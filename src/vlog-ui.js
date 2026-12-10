@@ -217,7 +217,7 @@ function vPaintRight() {
   vPoster();
 }
 async function vPoster() {
-  const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, c.width, c.height);
+  const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height);
   if (!V.plan) { x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
   if (V.poster) V.poster.cleanup();
   const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); } catch (e) { }

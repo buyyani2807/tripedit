@@ -6,7 +6,29 @@ const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}
 const thumb = id => S.thumbs.get(id) || '';
 const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  trip: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  studio: '<path d="M8 5.5v13l11-6.5z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  cc: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3"/>',
+  cut: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/>',
+  beat: '<path d="M3 12h3l2-6 4 12 3-9 2 3h4"/>',
+  tag: '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>',
+  album: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  wand: '<path d="M4 20L16 8M14 4v2M18 8h2M17 5l1.5-1.5M19 11l1 1M11 3l1 1"/>',
+  erase: '<path d="M7 21h12M5 15l8-8 6 6-6 6H9z"/>',
+  bg: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="11" r="3"/><path d="M6 20c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5"/>',
+};
+const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+function tabbar() {
+  const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? 'Trip' : 'New trip', 'trip', ['upload', 'review', 'share', 'edit'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
+  el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
+}
+A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
 function steps() {
+  tabbar();
   const P = S.project, el = $('#steps');
   if (!P || S.view === 'home') { el.innerHTML = ''; return; }
   const st = [['upload', 'Upload'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
@@ -62,17 +84,27 @@ function confirmDlg(title, body, yes) {
 async function viewHome() {
   const list = (await DB.all('projects')).sort((a, b) => b.created - a.created);
   main.innerHTML = `
-  <section class="band hero"><div class="wrap" style="max-width:640px;margin:0">
-    <h1>Your whole trip, turned into an album and a highlight reel</h1>
-    <p>Add every photo and video from the trip. TripEdit picks the best moments, builds a day-by-day album, and cuts a 30–60 second vertical reel. You review, tweak and share.</p>
-    <div class="row"><button class="btn primary big" data-act="newTrip">Start a new trip</button><button class="btn big onteal" data-act="demo">Try a sample trip</button></div>
-    <p class="small" style="margin-top:12px;opacity:.9">Free to use. Works in your browser. Your photos stay on your device.</p></div>
-    <div class="mock" aria-hidden="true"><span></span><span class="reel"></span><span></span><span></span><span></span></div>
+  <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
+    <p class="kicker"><i></i>On-device AI editor · made in India</p>
+    <h1>Shoot it. <span class="grad-t">We’ll edit it.</span></h1>
+    <p>Drop raw vlog clips or a whole trip. TripEdit cuts the pauses, writes captions in 12 Indian languages, syncs music to the beat and exports ready-to-post Reels, Shorts and Status in minutes.</p>
+    <div class="row"><button class="btn primary big" data-act="studio">${ico('studio', 20)} Make a reel</button><button class="btn big onteal" data-act="newTrip">Trip highlights</button></div>
+    <p class="small muted" style="margin-top:14px">Free · works in your browser · your videos stay on your phone</p></div>
+    <div class="devices" aria-hidden="true">
+      <div class="ph a"><div class="scr"><div class="sh"></div><div class="hook">3 cafés in Bandra under ₹300</div><div class="cap">yeh chai <b>best</b> hai</div><div class="tl"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+      <div class="ph b"><div class="scr"><div class="sh"></div><div class="hook">Goa in 30 seconds</div><div class="cap">day 1 · <b>Baga</b> beach</div><div class="tl"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+      <span class="chipf c1"><i>CC</i>Hinglish captions</span><span class="chipf c2"><i>✂</i>12 pauses cut</span><span class="chipf c3"><i>♪</i>On the beat</span>
+    </div>
   </section>
-  <section class="band studiocta"><div class="wrap row" style="justify-content:space-between">
-    <div style="max-width:640px"><p class="kicker">New · Reel Studio for creators</p><h2>Shot a vlog? Post it in minutes, not hours.</h2>
-    <p>Drop raw clips. TripEdit cuts pauses and “umm”s, adds B-roll, captions in Hindi, Hinglish and 10 more Indian languages, music on the beat, and exports for Reels, Shorts and WhatsApp Status. All on your phone.</p></div>
-    <button class="btn primary big" data-act="studio">Open Reel Studio</button></div></section>
+  <section class="band" style="padding-top:0"><div class="wrap">
+    <div class="create">
+      <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
+      <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>300 photos → a day-by-day album and a 30–60s reel.</p></button>
+      <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
+    </div>
+    <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
+    <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'newTrip'], ['erase', 'Remove object', 'newTrip'], ['bg', 'Background', 'newTrip']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+  </div></section>
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your trips</h2>
@@ -210,7 +242,7 @@ function reelPanel(P) {
 function bindPlayer() {
   const c = $('#pv'); if (!c) return; const P = S.project;
   const it = P.reel?.segs[0] && itemById(P.reel.segs[0].id);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#0e2a33'; ctx.fillRect(0, 0, c.width, c.height);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#141722'; ctx.fillRect(0, 0, c.width, c.height);
   if (it) { const im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, 9 / 16, { fx: it.m.fx, fy: it.m.fy }); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
 }
 A.playPv = async () => {
@@ -402,7 +434,7 @@ function viewShare() {
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
   </div></section>`;
   paintCrops(ids, aspect);
-  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
+  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
 }
 function paintCrops(ids, aspect) {
   for (const c of $$('#crops canvas')) {
