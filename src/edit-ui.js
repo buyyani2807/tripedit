@@ -3,7 +3,7 @@ const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles',
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
 function viewEdit() {
-  const P = S.project, it = itemById(S.edit?.id); if (!it) return go('review');
+  const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
   if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg;
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
@@ -201,7 +201,10 @@ A.editDone = async () => {
   if (it.edit || it.aiLayer) { const b = await editedThumb(P, it); await DB.put('thumbs', key, b).catch(() => { }); if (!S.orig.has(it.id)) S.orig.set(it.id, S.thumbs.get(it.id)); else if (S.thumbs.get(it.id) !== S.orig.get(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id)); S.thumbs.set(it.id, URL.createObjectURL(b)); }
   else { await DB.del('thumbs', key).catch(() => { }); if (S.orig.has(it.id)) S.thumbs.set(it.id, S.orig.get(it.id)); }
   S.out.photos = null; P.reelStale = P.reelStale || false; saveProject(true);
-  const id = it.id; S.edit = null; go('review'); openSheet(id);
+  const id = it.id; S.edit = null; for (const k of [...COL_IMG.keys()]) if (k.startsWith(id + ':')) COL_IMG.delete(k);
+  if (S.editBack === 'collage') { S.editBack = null; return go('collage'); }
+  if (P.kind === 'photos') return go('photos');
+  go('review'); openSheet(id);
 };
 
 /* ---------- plans and paywall ---------- */

@@ -7,6 +7,9 @@ const thumb = id => S.thumbs.get(id) || '';
 const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
 const ICON = {
+  grid: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   trip: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   studio: '<path d="M8 5.5v13l11-6.5z"/>',
@@ -23,14 +26,14 @@ const ICON = {
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function tabbar() {
   const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
-  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? 'Trip' : 'New trip', 'trip', ['upload', 'review', 'share', 'edit'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : 'Trip') : 'New trip', 'trip', ['upload', 'review', 'share', 'edit', 'photos', 'collage'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
   el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
 }
-A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
+A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.kind === 'photos' ? 'photos' : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
 function steps() {
   tabbar();
   const P = S.project, el = $('#steps');
-  if (!P || S.view === 'home') { el.innerHTML = ''; return; }
+  if (!P || S.view === 'home' || P.kind === 'photos' || S.view === 'collage') { el.innerHTML = ''; return; }
   const st = [['upload', 'Upload'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
   el.innerHTML = st.map(([v, l], i) => `<button data-act="go" data-v="${v}" ${i === cur ? 'aria-current="step"' : ''} class="${i < cur ? 'done' : ''}" ${i > 0 && !P.highlights ? 'disabled' : ''}><i>${i < cur ? '✓' : i + 1}</i>${l}</button>`).join('');
 }
@@ -38,8 +41,9 @@ function refresh(partial) {
   if (partial && S.view === 'upload' && $('#prog')) { paintProgress(); return; }
   if (partial && S.view === 'review' && !S.running) return;
   if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
+  if (partial && S.view === 'photos') { const g = $('#pgrid'); if (g) g.innerHTML = photoItems(S.project).map(photoTile).join(''); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -100,16 +104,18 @@ async function viewHome() {
     <div class="create">
       <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
       <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
+      <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
+      <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
     </div>
     <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
-    <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'newTrip'], ['erase', 'Remove object', 'newTrip'], ['bg', 'Background', 'newTrip']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+    <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove object', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['grid', 'Collage', 'collageNew']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
-    <h2>Your trips</h2>
-    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${plural(p.items.filter(i => i.type === 'photo').length, 'photo')} · ${plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
+    <h2>Your projects</h2>
+    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${p.kind === 'photos' ? (p.collage ? 'Collage · ' : 'Photo edits · ') : ''}${plural(p.items.filter(i => i.type === 'photo').length, 'photo')}${p.kind === 'photos' ? '' : ' · ' + plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
   ${list.length ? landingHTML() : ''}`;
@@ -151,7 +157,7 @@ async function openProject(id, view) {
   for (const [k, b] of ents) if (k.endsWith(':e')) { const id = k.slice(P.id.length + 1, -2); if (S.thumbs.has(id)) S.orig.set(id, S.thumbs.get(id)); S.thumbs.set(id, URL.createObjectURL(b)); }
   for (const it of P.items) if (it.status === 'working' || it.status === 'queued') { it.status = it.stored ? 'queued' : 'error'; if (!it.stored) { it.needsFile = true; it.error = 'Import was interrupted before this file was saved. Add it again to retry.'; } }
   if (P.highlights) curate(P); else regroup(P);
-  go(view || P.lastView || (P.highlights ? 'review' : 'upload'));
+  go(view || (P.lastView === 'edit' && P.kind === 'photos' ? 'photos' : P.lastView) || (P.kind === 'photos' ? 'photos' : P.highlights ? 'review' : 'upload'));
   if (P.items.some(i => i.status === 'queued')) runQueue();
 }
 A.delProject = async d => {
@@ -445,6 +451,7 @@ function viewShare() {
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
       : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
+   <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
    <div class="card"><h2>Photos</h2>
      <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
      <div class="seg3" role="group" aria-label="Shape" style="margin-bottom:8px">${asp.map(([a, l]) => `<button data-act="aspect" data-v="${a}" aria-pressed="${aspect === a}">${l}</button>`).join('')}</div>
