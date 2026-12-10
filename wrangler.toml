@@ -1,10 +1,15 @@
+# Deploys as a Cloudflare Worker: the built site in public/ is served as static assets,
+# and /api/* (Stripe payments, Premium AI) runs in worker/index.js.
 name = "tripedit"
-pages_build_output_dir = "public"
+main = "worker/index.js"
 compatibility_date = "2026-12-01"
 
-# Purchase records only (Stripe customer id -> plan, status, AI credits). No photos are ever stored.
-# Turn on when payments are set up: create the KV namespace, paste its id, and uncomment.
-# (Cloudflare reads bindings from this file, so a placeholder id here would fail the deploy.)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Turn on when payments are set up: create a KV namespace, paste its id here, and uncomment.
+# It holds purchase records only (Stripe customer id -> plan, status, AI credits). No photos are ever stored.
 # [[kv_namespaces]]
 # binding = "ENTITLEMENTS"
 # id = "REPLACE_WITH_KV_NAMESPACE_ID"

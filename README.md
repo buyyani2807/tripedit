@@ -3,7 +3,7 @@
 Turns a family trip's photos and videos into a curated album and a 30–60 second highlight reel, with an on-device photo editor and paid Premium plans.
 
 - **App** (`src/` → `public/index.html`): one self-contained page. Import, picking, album, reel rendering and every Free/Premium edit run in the browser. Photos stay on the device.
-- **Backend** (`functions/`): Cloudflare Pages Functions for Stripe payments and the Premium AI proxy. It stores purchase records only, never photos.
+- **Backend** (`functions/`, served by `worker/index.js`): Cloudflare Worker for Stripe payments and the Premium AI proxy. It stores purchase records only, never photos.
 
 Without the backend (opened as a file, or as the claude.ai preview) the app runs in **test mode**: "Start Premium" unlocks for free on that device.
 
@@ -30,20 +30,26 @@ node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to clic
 
 `docs/` holds the same built app. In GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/docs` → Save**. The site appears at `https://buyyani2807.github.io/tripedit/` within a minute or two and runs in test mode (Premium unlocks free, no backend).
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare (Worker with static assets)
 
-1. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.
-2. In Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo. Build command `./build.sh`, output directory `public`.
-3. Create a KV namespace (e.g. `tripedit-entitlements`), paste its id into `wrangler.toml` and uncomment the `ENTITLEMENTS` block (Cloudflare reads bindings from that file).
-4. Add these as encrypted environment variables:
+`wrangler.toml` deploys a Worker: `public/` is served as static assets, and `/api/*` runs in `worker/index.js`, which routes to the handlers in `functions/`.
+
+Website only (test mode, no payments):
+1. Cloudflare → **Workers & Pages → Create → Import a repository**, pick this repo. Build command `npm run build`, deploy command `npx wrangler deploy`.
+2. The site appears at `https://tripedit.<your-subdomain>.workers.dev`. Each push to `main` redeploys.
+
+Payments (later):
+3. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.
+4. Create a KV namespace (e.g. `tripedit-entitlements`), paste its id into `wrangler.toml` and uncomment the `ENTITLEMENTS` block.
+5. In the Worker → **Settings → Variables and Secrets**, add as secrets:
    - `STRIPE_SECRET_KEY`: Stripe secret key
    - `TOKEN_SECRET`: a long random string (`openssl rand -hex 32`)
-   - `STRIPE_WEBHOOK_SECRET`: from step 5
+   - `STRIPE_WEBHOOK_SECRET`: from step 6
    - `PRICE_PREMIUM_MONTH`, `PRICE_PREMIUM_YEAR`, `PRICE_PREMIUM_TRIP`, `PRICE_PREMIUM_AI`
    - `AI_ENDPOINT`, `AI_KEY`: leave unset until the AI provider is chosen. Premium AI answers "not switched on yet" until then.
-5. In Stripe → Developers → Webhooks, add `https://<your-domain>/api/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-6. Enable the Stripe customer portal (Settings → Billing → Customer portal) so buyers can manage or cancel.
-7. Add your custom domain in the Pages project.
+6. In Stripe → Developers → Webhooks, add `https://<your-domain>/api/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+7. Enable the Stripe customer portal (Settings → Billing → Customer portal) so buyers can manage or cancel.
+8. Optional: add a custom domain under the Worker's **Settings → Domains & Routes**.
 
 ## API
 
