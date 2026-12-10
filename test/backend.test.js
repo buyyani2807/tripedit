@@ -74,8 +74,28 @@ test('Premium AI: refuses without plan, 501 until provider set, spends a credit 
   mockFetch(() => jres({ id: 'cs_5', status: 'complete', payment_status: 'paid', customer: 'cus_5', subscription: 'sub_5', metadata: { plan: 'ai' } }));
   const aiTok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_5' }), env })).json()).token;
   assert.equal((await ai.onRequestPost({ request: form(aiTok), env })).status, 501);
-  env.AI_ENDPOINT = 'https://ai.example/edit'; env.AI_KEY = 'k';
-  mockFetch(() => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } }));
+  env.STABILITY_API_KEY = 'sk-stab';
+  let seen = null; mockFetch((url, init) => { seen = { url, init }; return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } }); });
   const r = await ai.onRequestPost({ request: form(aiTok), env });
-  assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), '99');
+  assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), '59');
+  assert.match(String(seen.url), /\/v2beta\/stable-image\/edit\/erase$/); assert.equal(seen.init.headers.authorization, 'Bearer sk-stab');
+  // restore costs 8 credits and goes to conservative upscale
+  const f2 = new FormData(); f2.set('token', aiTok); f2.set('op', 'restore'); f2.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' }));
+  const r2 = await ai.onRequestPost({ request: new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f2 }), env });
+  assert.equal(r2.headers.get('x-credits-left'), '51'); assert.match(String(seen.url), /upscale\/conservative$/);
+  // expand sends the margins to outpaint; replace without a prompt is refused before calling the provider
+  const f3 = new FormData(); f3.set('token', aiTok); f3.set('op', 'expand'); f3.set('left', '200'); f3.set('down', '5000'); f3.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' }));
+  await ai.onRequestPost({ request: new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f3 }), env });
+  assert.match(String(seen.url), /edit\/outpaint$/); assert.equal(seen.init.body.get('left'), '200'); assert.equal(seen.init.body.get('down'), '2000');
+  const f4 = new FormData(); f4.set('token', aiTok); f4.set('op', 'replace'); f4.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' }));
+  assert.equal((await ai.onRequestPost({ request: new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f4 }), env })).status, 400);
+});
+
+test('Premium AI tester code works without a subscription and spends nothing', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein' };
+  mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  const mk = code => { const f = new FormData(); f.set('code', code); f.set('op', 'upscale'); f.set('image', new File([new Uint8Array(10)], 'i.jpg')); return new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }); };
+  assert.equal((await ai.onRequestPost({ request: mk('wrong'), env })).status, 401);
+  const r = await ai.onRequestPost({ request: mk('letmein'), env }); assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), 'tester');
+  const c = await (await config.onRequestGet({ env })).json(); assert.equal(c.ai, true); assert.equal(c.aiTest, true);
 });

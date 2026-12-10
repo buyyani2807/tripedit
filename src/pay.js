@@ -10,8 +10,8 @@ async function api(path, body) {
 }
 async function initPayments() {
   if (!/^https?:$/.test(location.protocol)) return;
-  try { const c = await Promise.race([api('config'), sleep(4000).then(() => null)]); if (c?.payments) S.pay = c; } catch (e) { }
-  if (!S.pay) return;
+  try { const c = await Promise.race([api('config'), sleep(4000).then(() => null)]); if (c) S.cfg = c; if (c?.payments) S.pay = c; } catch (e) { }
+  if (!S.pay) { if (S.cfg?.ai) refresh(); return; }
   const sid = new URLSearchParams(location.search).get('session_id');
   if (sid) {
     history.replaceState(null, '', location.pathname + location.hash);
@@ -27,31 +27,60 @@ A.buy = d => buy(d.plan);
 A.portal = async () => { try { const r = await api('portal', { token: tokenGet() }); location.href = r.url; } catch (e) { toast(e.message); } };
 
 /* Premium AI: one photo at a time, only after the user agrees */
-function aiConsent(what) {
+const aiCode = () => { try { return localStorage.getItem('tripedit:aicode') || ''; } catch (e) { return ''; } };
+const aiCost = op => S.cfg?.aiCost?.[op] ?? 1;
+const aiCostLabel = op => aiCode() ? 'free for testers' : plural(aiCost(op), 'credit');
+function aiConsent(what, op) {
   return new Promise(res => {
-    const d = dialog(`<h3>Send this photo to the cloud?</h3><p>${esc(what)} needs TripEdit’s AI service. Only this photo is sent, resized and with location and other details removed. It is deleted as soon as the result comes back. This uses 1 of your ${S.ent?.credits ?? 0} AI credits this month.</p><div class="row"><button class="btn primary" id="aiOk">Send and edit</button><button class="btn" id="aiNo">Cancel</button></div>`);
+    const cost = aiCode() ? 'Tester access: no credits are used.' : `This uses ${plural(aiCost(op), 'AI credit')} (${S.ent?.credits ?? 0} left this month).`;
+    const d = dialog(`<h3>Send this photo to the cloud?</h3><p>${esc(what)} uses TripEdit’s AI service (Stability AI). Only this photo is sent, resized and with location and other details removed. Nothing is kept after the result comes back. ${cost}</p><div class="row"><button class="btn primary" id="aiOk">Send and edit</button><button class="btn" id="aiNo">Cancel</button></div>`);
     const end = v => { d.hidden = true; res(v); }; $('#aiOk').onclick = () => end(true); $('#aiNo').onclick = () => end(false);
   });
 }
-const aiReady = () => payMode() && S.pay.ai && S.ent?.ai;
-async function aiEdit(op, label, prompt) {
-  const ed = S.edit, it = itemById(ed.id), P = S.project;
-  if (!aiReady()) { A.plans(); return; }
-  if (!await aiConsent(label)) return;
-  $('#busy').hidden = false; $('#busy').textContent = 'Sending to AI…';
-  try {
-    const src = await getSource(it); const bmp = await decodeImage(src); const c = scaled(bmp, 2048); if (bmp.close) bmp.close();
-    const fd = new FormData(); fd.set('token', tokenGet()); fd.set('op', op); fd.set('image', await toBlob(c, 'image/jpeg', 0.92), 'image.jpg'); if (prompt) fd.set('prompt', prompt);
-    if (ed.stroke?.length) { const m = canvasOf(c.width, c.height), mx = m.getContext('2d'), S0 = Math.max(c.width, c.height); mx.fillStyle = '#000'; mx.fillRect(0, 0, m.width, m.height); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round'; for (const s of ed.stroke) { mx.lineWidth = s.r * S0 * 2; mx.beginPath(); s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * c.width, v * c.height) : mx.moveTo(u * c.width, v * c.height)); if (s.pts.length === 1) { mx.arc(s.pts[0][0] * c.width, s.pts[0][1] * c.height, s.r * S0, 0, 7); mx.fill(); } else mx.stroke(); } fd.set('mask', await toBlob(m, 'image/png'), 'mask.png'); }
-    const r = await api('ai/edit', fd); const out = await r.blob(); S.ent.credits = +(r.headers.get('x-credits-left') ?? S.ent.credits);
-    await DB.put('blobs', P.id + ':' + it.id + ':ai', out); it.aiLayer = true; saveProject();
-    ed.stroke = null; ed.base = null; toast('AI edit applied. The original is still kept.'); viewEdit();
-  } catch (e) { toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message); $('#busy').hidden = true; }
+const aiReady = () => !!S.cfg?.ai && (!!S.ent?.ai || !!aiCode());
+A.aiCode = () => { const v = ($('#aiCodeIn')?.value || '').trim(); if (!v) return; try { localStorage.setItem('tripedit:aicode', v); } catch (e) { } toast('Tester code saved on this device'); viewEdit(); };
+/* an edited source layer (AI result or on-device expand) replaces the photo underneath the recipe; the original file stays */
+async function setLayer(it, blob, reframe) {
+  const P = S.project, e = it.edit || (it.edit = defEdit());
+  await DB.put('blobs', P.id + ':' + it.id + ':ai', blob); it.aiLayer = true;
+  if (reframe) { if (!it.preLayerEdit) it.preLayerEdit = JSON.stringify(e); reframeEdit(e, reframe.W, reframe.H, reframe.m); if (e.bg?.mask) e.bg = defEdit().bg; } // the old mask stays stored, so undo can bring it back
+  saveProject(); S.edit.stroke = null; S.edit.base = null;
 }
-A.aiRemove = () => aiEdit('remove', 'Removing the marked object');
-A.aiBg = () => aiEdit('background', 'Replacing the background', ($('#aiPrompt')?.value || '').trim());
-A.aiExpand = () => aiEdit('expand', 'Expanding the frame');
+async function aiEdit(op, label, opts = {}) {
+  const ed = S.edit, it = itemById(ed.id);
+  if (!aiReady()) { A.plans(); return; }
+  const bmp0 = await decodeImage(await getSource(it)), W0 = srcW(bmp0), H0 = srcH(bmp0), ar = W0 / H0;
+  if (op !== 'upscale' && (ar > 2.5 || ar < 0.4)) { if (bmp0.close) bmp0.close(); return toast('AI edits need a photo no wider than 2.5 to 1. Crop it first.'); }
+  let mask = null;
+  if (op === 'background') { mask = MASKS.get(maskKey(it)) || await loadMask(it); if (!mask) { if (bmp0.close) bmp0.close(); toast('First tap “Find the subject”, so the AI knows what to keep'); return; } }
+  if (!await aiConsent(label, op)) { if (bmp0.close) bmp0.close(); return; }
+  const bz = $('#busy'); bz.hidden = false; bz.textContent = 'Sending to AI…';
+  try {
+    // upscale takes up to 1 megapixel in; everything else up to 2048 px
+    const side = op === 'upscale' ? Math.min(1536, Math.sqrt(1e6 * Math.max(ar, 1 / ar))) : op === 'restore' ? 1536 : 2048;
+    const c = scaled(bmp0, side); if (bmp0.close) bmp0.close();
+    const fd = new FormData(); if (aiCode()) fd.set('code', aiCode()); else fd.set('token', tokenGet());
+    fd.set('op', op); fd.set('image', await toBlob(c, 'image/jpeg', 0.92), 'image.jpg'); if (opts.prompt) fd.set('prompt', opts.prompt);
+    let m = null;
+    if (op === 'expand') { m = expandMargins(c.width, c.height, ed.expTo ?? 'more'); if (!m) { toast('The photo is already that shape'); bz.hidden = true; return; } for (const k of ['left', 'right', 'up', 'down']) { m[k] = Math.min(2000, m[k]); fd.set(k, String(m[k])); } }
+    const mk = canvasOf(c.width, c.height), mx = mk.getContext('2d');
+    if ((op === 'remove' || op === 'replace') && ed.stroke?.length) { const S0 = Math.max(c.width, c.height); mx.fillStyle = '#000'; mx.fillRect(0, 0, mk.width, mk.height); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round'; for (const s of ed.stroke) { mx.lineWidth = s.r * S0 * 2; mx.beginPath(); s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * c.width, v * c.height) : mx.moveTo(u * c.width, v * c.height)); if (s.pts.length === 1) { mx.arc(s.pts[0][0] * c.width, s.pts[0][1] * c.height, s.r * S0, 0, 7); mx.fill(); } else mx.stroke(); } fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); }
+    if (op === 'background') { mx.drawImage(mask, 0, 0, mk.width, mk.height); mx.globalCompositeOperation = 'difference'; mx.fillStyle = '#fff'; mx.fillRect(0, 0, mk.width, mk.height); fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); } // white = background to repaint
+    const r = await api('ai/edit', fd); const out = await r.blob(); const left = r.headers.get('x-credits-left'); if (S.ent && left && left !== 'tester') S.ent.credits = +left;
+    await setLayer(it, out, op === 'expand' ? { W: c.width, H: c.height, m } : null);
+    if (op === 'background') { it.edit.bg.mode = 'none'; saveProject(); }
+    toast('AI edit applied. The original is still kept.');
+  } catch (e) {
+    if (e.status === 401 && aiCode()) { try { localStorage.removeItem('tripedit:aicode'); } catch (x) { } toast('That tester code isn’t valid'); }
+    else toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message);
+  }
+  bz.textContent = 'Working…'; bz.hidden = true; viewEdit();
+}
+A.aiRemove = () => { const p = ($('#aiRepl')?.value || '').trim(); if (!S.edit.stroke?.length) return toast('Brush over the object first'); aiEdit(p ? 'replace' : 'remove', p ? 'Replacing the marked area' : 'Removing the marked object', { prompt: p }); };
+A.aiBg = () => { const p = ($('#aiPrompt')?.value || '').trim(); if (!p) return toast('Describe the new background first'); aiEdit('background', 'Painting a new background', { prompt: p }); };
+A.aiExpand = () => aiEdit('expand', 'Expanding the frame', { prompt: ($('#aiExpPrompt')?.value || '').trim() });
 A.aiRestore = () => aiEdit('restore', 'Restoring faces and damage');
-A.aiUndo = async () => { const it = itemById(S.edit.id); await DB.del('blobs', S.project.id + ':' + it.id + ':ai').catch(() => { }); it.aiLayer = false; S.edit.base = null; saveProject(); viewEdit(); };
+A.aiUpscale = () => aiEdit('upscale', 'Upscaling 4×');
+A.aiUndo = async () => { const it = itemById(S.edit.id); pushUndo(); await DB.del('blobs', S.project.id + ':' + it.id + ':ai').catch(() => { }); it.aiLayer = false; if (it.preLayerEdit) { it.edit = JSON.parse(it.preLayerEdit); delete it.preLayerEdit; } S.edit.base = null; saveProject(); viewEdit(); };
 async function getSource(it) { if (it.aiLayer) { const b = await DB.get('blobs', S.project.id + ':' + it.id + ':ai').catch(() => null); if (b) return b; } return getBlob(it); }
 initPayments();

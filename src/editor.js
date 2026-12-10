@@ -12,8 +12,8 @@ const STYLES_P = {
   noir: { name: 'Noir', mono: 1, con: 0.35, vignette: 0.45, grain: 0.04 },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], up: { scale: 1, sharp: 0 } });
-const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen' };
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
+const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
   const u = [];
@@ -24,6 +24,7 @@ function premiumUsed(e) {
   if (e.heal.length) u.push('heal');
   if (e.over.length) u.push('over');
   if (e.up.scale > 1 || e.up.sharp) u.push('up');
+  if (e.bg && e.bg.mode !== 'none' && e.bg.mask) u.push('bg');
   return u;
 }
 function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt }; }
@@ -105,7 +106,7 @@ function healPass(c, strokes) {
   const key0 = JSON.stringify(strokes);
   for (const g of groups) healRegion(c, g, strokes, key0);
 }
-function healRegion(c, g, strokes, key0) {
+function healRegion(c, g, strokes, key0, paint) {
   const W = c.width, H = c.height, S0 = Math.max(W, H);
   const size = Math.max(g.x1 - g.x0, g.y1 - g.y0), pad = size * 1.25 + 16;
   const bx = Math.max(0, Math.floor(g.x0 - pad)), by = Math.max(0, Math.floor(g.y0 - pad)), bw = Math.min(W, Math.ceil(g.x1 + pad)) - bx, bh = Math.min(H, Math.ceil(g.y1 + pad)) - by;
@@ -117,7 +118,7 @@ function healRegion(c, g, strokes, key0) {
   if (hit) { ctx.putImageData(hit, bx, by); return; }
   // mask: every stroke (a neighbour's object must never be copied in), grown a little to swallow halos around the object
   const mc = canvasOf(bw, bh), mx = mc.getContext('2d'); mx.translate(-bx, -by); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round';
-  for (const s of strokes) {
+  if (paint) paint(mx); else for (const s of strokes) {
     const r = s.r * S0 * 1.06 + 1.5; mx.lineWidth = r * 2; mx.beginPath();
     s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * W, v * H) : mx.moveTo(u * W, v * H));
     if (s.pts.length === 1) { mx.arc(s.pts[0][0] * W, s.pts[0][1] * H, r, 0, 7); mx.fill(); } else mx.stroke();
@@ -243,6 +244,53 @@ function healRegion(c, g, strokes, key0) {
   done(out);
 }
 
+/* background: blur, colour, another photo, or transparent, behind the subject mask (white = keep) */
+function bgPass(c, bg, mask, opaque) {
+  const W = c.width, H = c.height, mc = canvasOf(W, H), mx = mc.getContext('2d', { willReadFrequently: true });
+  mx.imageSmoothingQuality = 'high'; mx.drawImage(mask, 0, 0, W, H); const m = mx.getImageData(0, 0, W, H).data;
+  const mode = bg.mode === 'remove' && opaque ? 'color' : bg.mode, col = bg.mode === 'remove' ? '#ffffff' : bg.color;
+  let back = null;
+  if (mode === 'blur') {
+    // blur the scene with the subject pushed out first, so it doesn't leave a halo
+    const k = Math.max(2, Math.round(Math.max(W, H) / 22 * (0.3 + bg.blur))), sm = canvasOf(Math.max(1, W / k * 4), Math.max(1, H / k * 4)), sx = sm.getContext('2d', { willReadFrequently: true });
+    sx.drawImage(c, 0, 0, sm.width, sm.height); const sd = sx.getImageData(0, 0, sm.width, sm.height), mm = canvasOf(sm.width, sm.height), mmx = mm.getContext('2d', { willReadFrequently: true }); mmx.drawImage(mask, 0, 0, sm.width, sm.height);
+    const md = mmx.getImageData(0, 0, sm.width, sm.height).data, known = new Uint8Array(sm.width * sm.height), img = new Float32Array(known.length * 3);
+    for (let i = 0; i < known.length; i++) { known[i] = md[i * 4] < 90 ? 1 : 0; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = sd.data[i * 4 + ch]; }
+    diffuseFill(img, known, sm.width, sm.height); for (let i = 0; i < known.length; i++) for (let ch = 0; ch < 3; ch++) sd.data[i * 4 + ch] = img[i * 3 + ch];
+    sx.putImageData(sd, 0, 0); back = blurCopy(sm, 3); const b2 = canvasOf(W, H), bx = b2.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.filter = `blur(${Math.round(k / 3)}px)`; bx.drawImage(back, 0, 0, W, H); back = b2;
+  } else if (mode === 'photo') {
+    const p = BGIMGS.get(bg.photo); if (!p) return; back = canvasOf(W, H); const r = cropRect(p.width, p.height, W / H, { fx: 0.5, fy: 0.5 }); back.getContext('2d').drawImage(p, r.x, r.y, r.w, r.h, 0, 0, W, H);
+  } else if (mode === 'color') { back = canvasOf(W, H); const bx = back.getContext('2d'); bx.fillStyle = col; bx.fillRect(0, 0, W, H); }
+  const x = c.getContext('2d', { willReadFrequently: true }), im = x.getImageData(0, 0, W, H), d = im.data;
+  if (mode === 'remove') { for (let i = 0; i < d.length; i += 4) d[i + 3] = m[i]; x.putImageData(im, 0, 0); return; }
+  if (!back) return; const bd = back.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  for (let i = 0; i < d.length; i += 4) { const a = m[i] / 255; if (a >= 1) continue; for (let ch = 0; ch < 3; ch++) d[i + ch] = d[i + ch] * a + bd[i + ch] * (1 - a); }
+  x.putImageData(im, 0, 0);
+}
+/* expand the frame on the device: place the photo on a bigger canvas and grow the scene outwards from real patches */
+function expandCanvas(src, m) { // m: {left, right, up, down} in pixels of src
+  const W = srcW(src), H = srcH(src), W2 = W + m.left + m.right, H2 = H + m.up + m.down, c = canvasOf(W2, H2), x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high'; x.filter = `blur(${Math.round(Math.max(W2, H2) / 40)}px)`; x.drawImage(src, -m.left * 0.2, -m.up * 0.2, W2 + (m.left + m.right) * 0.2, H2 + (m.up + m.down) * 0.2); x.filter = 'none';
+  x.drawImage(src, m.left, m.up);
+  const g = { x0: 0, y0: 0, x1: W2, y1: H2 };
+  healRegion(c, g, [], 'expand:' + [W, H, m.left, m.right, m.up, m.down].join(','), mx => { mx.setTransform(1, 0, 0, 1, 0, 0); mx.fillStyle = '#fff'; mx.fillRect(0, 0, W2, H2); mx.clearRect(m.left + 1, m.up + 1, W - 2, H - 2); });
+  return c;
+}
+/* margins that take a W×H photo to the target aspect (w/h), or grow it by a share on every side */
+function expandMargins(W, H, target) {
+  if (target === 'more') { const a = Math.round(W * 0.15), b = Math.round(H * 0.15); return { left: a, right: a, up: b, down: b }; }
+  const ar = W / H; if (Math.abs(ar - target) < 0.01) return null;
+  if (target > ar) { const W2 = Math.round(H * target), d = W2 - W; return { left: d >> 1, right: d - (d >> 1), up: 0, down: 0 }; }
+  const H2 = Math.round(W / target), d = H2 - H; return { left: 0, right: 0, up: d >> 1, down: d - (d >> 1) };
+}
+/* after the frame grows, move brush strokes and overlays so they stay on the same spot of the photo */
+function reframeEdit(e, W, H, m) {
+  const W2 = W + m.left + m.right, H2 = H + m.up + m.down, sr = Math.max(W, H) / Math.max(W2, H2);
+  const mv = ([u, v]) => [(u * W + m.left) / W2, (v * H + m.up) / H2];
+  e.heal = e.heal.map(s => ({ r: s.r * sr, pts: s.pts.map(mv) }));
+  e.over = e.over.map(o => { const [x, y] = mv([o.x, o.y]); return { ...o, x, y, s: o.s * sr }; });
+}
+
 /* colour: exposure, contrast, highlights, shadows, white balance, saturation, vibrance, plus the style */
 function colorPass(c, adj, st, amt) {
   st = st || {}; const A = k => (st[k] || 0) * amt;
@@ -327,11 +375,12 @@ function editPipeline(c, it, P, opt = {}) {
   if (e.auto) clarityPass(c, 0.35);
   colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt);
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
+  if (e.bg && e.bg.mode !== 'none' && e.bg.mask) { const m = MASKS.get(maskKey(it)); if (m) bgPass(c, e.bg, m, opt.opaque); }
   if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
   drawOverlays(c, e.over, opt.boxes);
   return c;
 }
 async function editedThumb(P, it) {
-  const src = S.orig.get(it.id) || S.thumbs.get(it.id); const im = new Image(); im.src = src; await im.decode();
-  const c = scaled(im, 720); editPipeline(c, it, P); return toBlob(c, 'image/jpeg', 0.85);
+  let im; if (it.aiLayer) im = await decodeImage(await getSource(it)); else { const src = S.orig.get(it.id) || S.thumbs.get(it.id); im = new Image(); im.src = src; await im.decode(); }
+  await prepEdit(it); const c = scaled(im, 720); if (im.close) im.close(); editPipeline(c, it, P, { opaque: true }); return toBlob(c, 'image/jpeg', 0.85);
 }

@@ -14,15 +14,15 @@ function landingHTML() {
   <section class="band alt"><div class="wrap feats">
     ${feat('Smart picks with reasons', 'Every pick says why: “Sharpest of 5 similar photos”, “Only family photo from Day 4”. Restore anything it skipped.', '<span class="chipdemo">Sharpest of 5 similar photos</span><span class="chipdemo">Only family photo from Day 4</span><span class="chipdemo dim">Burst shot, a stronger frame was picked</span>')}
     ${feat('A highlight reel, cut for you', '30–60 seconds, 9:16 for Reels and Stories. Strong opener, every place on screen, a memorable close, with original music.', '<span class="phone"><i></i><i></i><i></i></span>')}
-    ${feat('A photo studio in your pocket', 'One-tap enhance, colour, portrait retouch, restoration, object removal, text and stickers, upscale. Compare with the original any time.', '<span class="split"><i></i><i></i></span>')}
+    ${feat('A photo studio in your pocket', 'One-tap enhance, colour, portrait retouch, restoration, object removal, background blur or swap, frame expansion, text and stickers, upscale. Compare with the original any time.', '<span class="split"><i></i><i></i></span>')}
     ${feat('Private by design', 'Photos are analysed and edited on your device. Nothing is uploaded unless you choose a cloud AI edit, and location is stripped from exports.', LOCK.replace(/18/g, '64'))}
   </div></section>
   <section class="band"><div class="wrap">
     <h2 class="lh">Simple pricing</h2>
     <div class="plans">
       <div class="card"><h3>Free</h3><p class="price">$0</p><p class="small muted">Album, carousel, highlight reel, one-tap enhance, basic edits, 4 styles, MP4 and JPEG export.</p></div>
-      <div class="card hl"><h3>Premium</h3><p class="price">${PRICE.month}<small>/month</small></p><p class="small">or ${PRICE.year}/year · ${PRICE.trip} for one trip</p><p class="small muted">Pro colour, 10 styles, portrait retouch, restoration, object removal, text and stickers, upscale.</p></div>
-      <div class="card"><h3>Premium AI</h3><p class="price">${PRICE.ai}<small>/month</small></p><p class="small muted">Cloud AI edits with 100 credits a month: background swap, large object removal, frame expansion, face restoration. Coming soon.</p></div>
+      <div class="card hl"><h3>Premium</h3><p class="price">${PRICE.month}<small>/month</small></p><p class="small">or ${PRICE.year}/year · ${PRICE.trip} for one trip</p><p class="small muted">Pro colour, 10 styles, portrait retouch, restoration, object removal, background removal and swap, frame expansion, text and stickers, upscale.</p></div>
+      <div class="card"><h3>Premium AI</h3><p class="price">${PRICE.ai}<small>/month</small></p><p class="small muted">Cloud AI edits with 60 credits a month: new backgrounds from a description, removing or replacing large objects, expanding into new scenery, face restoration and AI upscaling.</p></div>
     </div>
     <button class="btn" data-act="plans">Compare plans</button>
   </div></section>

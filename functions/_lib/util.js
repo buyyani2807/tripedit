@@ -59,9 +59,11 @@ export const PLANS = {
   month: { env: 'PRICE_PREMIUM_MONTH', mode: 'subscription', tier: 'premium' },
   year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' },
   trip: { env: 'PRICE_PREMIUM_TRIP', mode: 'payment', tier: 'premium', days: 30 }, // one trip = 30 days of Premium (assumption)
-  ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 100 }, // placeholder until provider cost is known
+  ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 60 },
 };
-export const AI_CREDITS = 100;
+// Provider: Stability AI. 1 credit ~ one $0.04-0.05 Stability call, so 60 credits cost at most ~$3 of the $5.99.
+export const AI_CREDITS = 60;
+export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8 };
 
 export async function getRecord(env, cid) { const r = await env.ENTITLEMENTS.get(`cust:${cid}`); return r ? JSON.parse(r) : null; }
 export async function putRecord(env, cid, rec) { await env.ENTITLEMENTS.put(`cust:${cid}`, JSON.stringify(rec)); }

@@ -18,7 +18,7 @@ class ReelPlayer {
     if (!blob) throw new Error('missing');
     if (it.type === 'photo') {
       const raw = await decodeImage(blob); const bmp = scaled(raw, Math.max(this.W, this.H) * 1.25); if (raw.close) raw.close();
-      editPipeline(bmp, it, this.P, { strip: !!this.opt.strip });
+      await prepEdit(it); editPipeline(bmp, it, this.P, { strip: !!this.opt.strip, opaque: true });
       const iw = srcW(bmp), ih = srcH(bmp), ar = iw / ih;
       const fit = ar > 1.15 && !(it.reelFill); // wide photos sit on a soft blurred backdrop instead of losing the sides (guess)
       const fx = it.crop?.fx ?? it.m.fx, fy = it.crop?.fy ?? it.m.fy;

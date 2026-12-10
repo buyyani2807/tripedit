@@ -1,10 +1,10 @@
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go('review');
-  if (!it.edit) it.edit = defEdit();
+  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg;
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
@@ -33,7 +33,28 @@ function toolPanel(it, e) {
     ${sl('brush', 'Brush size', S.edit.brush ?? 0.03, 0.008, 0.12, 0.002)}
     <div class="row"><button class="btn primary" data-act="eHeal" ${S.edit.stroke?.length ? '' : 'disabled'} id="healBtn">Remove marked area</button><button class="btn" data-act="eClearMask">Clear brush</button></div>
     <p class="small muted">${plural(e.heal.length, 'removal')} applied.</p>
-    ${aiReady() ? `<button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'}>Remove with AI (cloud, 1 credit)</button>` : '<p class="small muted">Removal on this device works best on small and medium objects. Large objects or busy scenes look best with Remove with AI, part of Premium AI.</p>'}`;
+    ${aiReady() ? `<div class="aibox"><p class="small"><b>AI (cloud)</b> for large objects and busy scenes, or to put something else there.</p><input type="text" id="aiRepl" placeholder="Replace with… (leave empty to just remove)"><button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'} id="aiRemBtn">Remove or replace with AI · ${aiCostLabel('remove')}</button></div>` : '<p class="small muted">Removal on this device works best on small and medium objects. Large objects, busy scenes and replacing an object with something new use Premium AI.</p>'}`;
+  if (t === 'bg') {
+    const bg = e.bg, others = P.items.filter(o => o.type === 'photo' && o.id !== it.id && !o.hidden).slice(0, 24);
+    const modes = [['none', 'Keep'], ['blur', 'Blur'], ['color', 'Colour'], ['photo', 'Photo'], ['remove', 'Remove']];
+    return `<p>Finds the people in the photo, or any object you tap, and changes what’s behind them. Runs on this device; the photo isn’t uploaded.</p>
+    <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="bgPeople" aria-pressed="${bg.people !== false}">${bg.people !== false ? '✓ ' : ''}People</button><button class="btn sm" data-act="bgTap" aria-pressed="${!!S.edit.tapMode}">${S.edit.tapMode ? '✓ Tap objects on the photo' : 'Tap to add an object'}</button>${bg.taps.length ? `<span class="small muted">${plural(bg.taps.length, 'object')} added</span>` : ''}${bg.mask ? '<button class="btn sm ghost" data-act="bgReset">Start over</button>' : ''}</div>
+    ${bg.mask ? `<div class="seg3 seg5" style="margin:10px 0">${modes.map(([k, l]) => `<button data-act="bgMode" data-m="${k}" aria-pressed="${bg.mode === k}">${l}</button>`).join('')}</div>` : `<button class="btn primary" data-act="bgFind" style="margin-top:10px">Find the subject</button><p class="small muted">The first time, this downloads the on-device model (about 35 MB).</p>`}
+    ${bg.mask && bg.mode === 'blur' ? sl('bg.blur', 'Blur amount', bg.blur, 0, 1, 0.05) : ''}
+    ${bg.mask && bg.mode === 'color' ? `<div class="row">${['#ffffff', '#f4efe6', '#dfe9f3', '#1d2b36', '#ff6a4d', '#7bd389', '#ffd23f', '#111111'].map(c => `<button class="sw8" data-act="bgColor" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${bg.color === c}"></button>`).join('')}</div>` : ''}
+    ${bg.mask && bg.mode === 'photo' ? `<p class="small muted">Pick another photo from this trip for the background.</p><div class="bgpick">${others.map(o => `<button data-act="bgPhoto" data-id="${o.id}" aria-pressed="${bg.photo === o.id}"><img src="${S.thumbs.get(o.id) || ''}" alt=""></button>`).join('')}</div>` : ''}
+    ${bg.mask && bg.mode === 'remove' ? '<p class="small muted">Saved as a PNG with a see-through background. In the album and the reel it sits on white.</p>' : ''}
+    ${aiReady() ? `<div class="aibox"><p class="small"><b>AI (cloud)</b> paints a brand-new background behind the subject.</p><input type="text" id="aiPrompt" placeholder="e.g. a sunset beach in Goa"><button class="btn teal" data-act="aiBg">New background with AI · ${aiCostLabel('background')}</button></div>` : ''}`;
+  }
+  if (t === 'expand') {
+    const tg = S.edit.expTo ?? 'more', opts = [['more', 'More room'], [4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16'], [16 / 9, '16:9']];
+    return `<p>Gives the photo more room around the edges, or reshapes it for a post, by growing the scene outwards instead of cropping.</p>
+    <div class="seg3 seg5" style="margin:8px 0">${opts.map(([k, l]) => `<button data-act="expTo" data-v="${k}" aria-pressed="${String(tg) === String(k)}">${l}</button>`).join('')}</div>
+    <button class="btn primary" data-act="expandLocal">Expand on this device</button>
+    <p class="small muted">Works best with sky, sea, sand, grass or plain walls around the edges.</p>
+    ${aiReady() ? `<div class="aibox"><p class="small"><b>AI (cloud)</b> paints in new scenery that matches, for busy scenes.</p><input type="text" id="aiExpPrompt" placeholder="Optional: what should be there"><button class="btn teal" data-act="aiExpand">Expand with AI · ${aiCostLabel('expand')}</button></div>` : ''}
+    ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo" style="margin-top:8px">Back to the original photo</button>' : ''}`;
+  }
   if (t === 'text' || t === 'stickers') {
     const sel = e.over[S.edit.sel];
     const colors = ['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'];
@@ -46,23 +67,27 @@ function toolPanel(it, e) {
      <p class="small muted">Drag on the photo to move ${sel ? 'the selected item' : 'an item'}. Tap one to select it.</p>`;
   }
   if (t === 'ai') {
-    if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: replacing backgrounds, removing or replacing large objects, expanding the frame and restoring damaged faces. Every use asks you first, and only that one photo is sent, with location removed.</p>${payMode() && S.pay.plans?.ai ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : '<p class="note small">Premium AI is coming soon.</p>'}`;
-    return `<p class="small muted">${S.ent.credits} AI credits left this month. Each edit uses 1 and asks before sending the photo.</p>
-      <label class="small muted">New background<input type="text" id="aiPrompt" placeholder="e.g. a sunset beach"></label><button class="btn teal" data-act="aiBg">Replace background</button>
-      <div class="row"><button class="btn" data-act="aiExpand">Expand the frame</button><button class="btn" data-act="aiRestore">Restore faces and damage</button></div>
-      <p class="small muted">To remove or replace a large object, brush it in the Remove tab and choose Remove with AI.</p>
-      ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo">Undo AI edits (back to the original)</button>' : ''}`;
+    if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: new backgrounds, removing or replacing large objects, expanding into new scenery, restoring faces and AI upscaling. Every use asks you first, and only that one photo is sent, resized and with location removed.</p>
+      ${S.cfg?.aiTest ? '<div class="row"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn" data-act="aiCode">Use code</button></div>' : ''}
+      ${payMode() && S.pay.plans?.ai ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : '<p class="note small">Premium AI is coming soon.</p>'}`;
+    return `<p class="small muted">${aiCode() ? 'Tester access: no credits are used.' : `${S.ent.credits} AI credits left this month.`} Each edit asks before sending the photo.</p>
+      <div class="aibox"><b>Restore faces and damage</b><p class="small muted">Sharpens faces and cleans up old, blurry or damaged photos, keeping them true to life.</p><button class="btn teal" data-act="aiRestore">Restore · ${aiCostLabel('restore')}</button></div>
+      <div class="aibox"><b>AI upscale 4×</b><p class="small muted">Adds real detail when enlarging small or cropped photos.</p><button class="btn teal" data-act="aiUpscale">Upscale · ${aiCostLabel('upscale')}</button></div>
+      <div class="aibox"><b>More</b><p class="small muted">New background: Background tab. Remove or replace large objects: Remove tab. Grow the frame with new scenery: Expand tab.</p><div class="row"><button class="btn sm" data-act="tool" data-t="bg">Background</button><button class="btn sm" data-act="tool" data-t="remove">Remove</button><button class="btn sm" data-act="tool" data-t="expand">Expand</button></div></div>
+      ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo">Undo AI and expand edits (back to the original)</button>' : ''}`;
   }
   if (t === 'size') {
-    const W = it.w, Hh = it.h; return `<p>Enlarge for prints or crops, with detail-preserving resampling and sharpening. (This is not generative upscaling; that comes with Premium AI.)</p>
+    const W = it.w, Hh = it.h; return `<p>Enlarge for prints or crops, with detail-preserving resampling and sharpening. (This is not generative upscaling; AI upscale 4× is below.)</p>
     <div class="seg3">${[1, 2, 4].map(s => `<button data-act="eScale" data-s="${s}" aria-pressed="${e.up.scale === s}">${s === 1 ? 'Original' : s + '×'}</button>`).join('')}</div>
-    <p class="small muted">Output up to ${Math.round(Math.min(W * e.up.scale, Math.sqrt(16e6 * W / Hh)))} × ${Math.round(Math.min(Hh * e.up.scale, Math.sqrt(16e6 * Hh / W)))} px (capped at 16 megapixels so phones can handle it)</p>${sl('up.sharp', 'Sharpen', e.up.sharp, 0, 1, 0.05)}`;
+    <p class="small muted">Output up to ${Math.round(Math.min(W * e.up.scale, Math.sqrt(16e6 * W / Hh)))} × ${Math.round(Math.min(Hh * e.up.scale, Math.sqrt(16e6 * Hh / W)))} px (capped at 16 megapixels so phones can handle it)</p>${sl('up.sharp', 'Sharpen', e.up.sharp, 0, 1, 0.05)}
+    ${aiReady() ? `<div class="aibox"><p class="small"><b>AI upscale 4× (cloud)</b> invents fine detail, good for small or heavily cropped photos.</p><button class="btn teal" data-act="aiUpscale">AI upscale · ${aiCostLabel('upscale')}</button></div>` : ''}`;
   }
   return '';
 }
 async function setupStage(it) {
   const ed = S.edit, P = S.project, ec = $('#ec'), em = $('#em');
   if (!ed.base || ed.baseId !== it.id) { $('#busy').hidden = false; const bmp = await decodeImage(await getSource(it)); ed.base = scaled(bmp, 1400); ed.baseId = it.id; if (bmp.close) bmp.close(); }
+  await prepEdit(it).catch(e => console.warn(e));
   ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
   renderEdit(); paintStyleThumbs(it);
   const cmp = $('#cmpBtn'); const showO = () => ec.getContext('2d').drawImage(ed.base, 0, 0); cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
@@ -70,6 +95,7 @@ async function setupStage(it) {
   const pos = e => { const b = em.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
   em.onpointerdown = e => {
     em.setPointerCapture(e.pointerId); const [u, v] = pos(e);
+    if (ed.tool === 'bg' && ed.tapMode) { pushUndo(); it.edit.bg.taps.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]); A.bgFind(); return; }
     if (ed.tool === 'remove') { ed.stroke = ed.stroke || []; ed.stroke.push({ pts: [[u, v]], r: ed.brush ?? 0.03 }); drag = { mode: 'paint' }; paintMask(); return; }
     if (ed.tool === 'text' || ed.tool === 'stickers') {
       const X = u * em.width, Y = v * em.height; const hit = (ed.boxes || []).findIndex(b => b && X >= b.x && X <= b.x + b.w && Y >= b.y && Y <= b.y + b.h);
@@ -82,8 +108,8 @@ async function setupStage(it) {
     if (drag.mode === 'paint') { ed.stroke[ed.stroke.length - 1].pts.push([u, v]); paintMask(); }
     else { const o = it.edit.over[ed.sel]; o.x = clamp(drag.o.x + u - drag.u, 0, 1); o.y = clamp(drag.o.y + v - drag.v, 0, 1); renderEdit(); }
   };
-  em.onpointerup = () => { if (drag?.mode === 'paint') { const b = $('#healBtn'); if (b) b.disabled = false; } drag = null; saveProject(); };
-  em.style.cursor = ed.tool === 'remove' ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
+  em.onpointerup = () => { if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } drag = null; saveProject(); };
+  em.style.cursor = ed.tool === 'remove' || (ed.tool === 'bg' && ed.tapMode) ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
 }
 function paintMask() {
   const em = $('#em'), x = em.getContext('2d'), W = em.width, Hh = em.height, S0 = Math.max(W, Hh); x.clearRect(0, 0, W, Hh);
@@ -98,7 +124,9 @@ function renderEdit() {
     const ed = S.edit, it = itemById(ed?.id), ec = $('#ec'); if (!it || !ec || !ed.base) return;
     const c = canvasOf(ed.base.width, ed.base.height); c.getContext('2d').drawImage(ed.base, 0, 0);
     ed.boxes = []; editPipeline(c, it, S.project, { boxes: ed.boxes });
-    const x = ec.getContext('2d'); x.drawImage(c, 0, 0);
+    const x = ec.getContext('2d'); x.clearRect(0, 0, ec.width, ec.height);
+    if (it.edit?.bg?.mode === 'remove' && it.edit.bg.mask) { const k = Math.max(12, Math.round(ec.width / 40)); for (let yy = 0; yy < ec.height; yy += k) for (let xx = 0; xx < ec.width; xx += k) { x.fillStyle = ((xx + yy) / k) % 2 ? '#d9d9d9' : '#f5f5f5'; x.fillRect(xx, yy, k, k); } } // see-through background
+    x.drawImage(c, 0, 0);
     if (ed.sel >= 0 && ed.boxes[ed.sel] && (ed.tool === 'text' || ed.tool === 'stickers')) { const b = ed.boxes[ed.sel]; x.save(); x.setLineDash([10, 8]); x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); x.restore(); }
     const bz = $('#busy'); if (bz) bz.hidden = true;
   });
@@ -109,7 +137,37 @@ function paintStyleThumbs(it) {
 function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (S.edit.tool === 'style') paintStyleThumbs(it); } }
 function pushUndo() { const it = itemById(S.edit.id); S.edit.undo.push(JSON.stringify(it.edit)); if (S.edit.undo.length > 40) S.edit.undo.shift(); }
 function editChanged(full) { saveProject(); if (full) viewEdit(); else renderEdit(); }
-A.tool = d => { S.edit.tool = d.t; S.edit.sel = -1; S.edit.stroke = null; viewEdit(); };
+A.tool = d => { S.edit.tool = d.t; S.edit.sel = -1; S.edit.stroke = null; S.edit.tapMode = false; viewEdit(); };
+/* background */
+A.bgFind = async () => {
+  const it = itemById(S.edit.id), e = it.edit, bz = $('#busy'); if (e.bg.people === false && !e.bg.taps.length) return toast('Turn on People or tap an object first');
+  bz.hidden = false; bz.textContent = MP ? 'Finding the subject…' : 'Loading the on-device model…';
+  try {
+    const bmp = await decodeImage(await getSource(it)); const r = await buildSubjectMask(bmp, e.bg); if (bmp.close) bmp.close();
+    if (r.cover < 0.005) { toast(e.bg.taps.length ? 'Nothing found there. Try tapping the middle of the object.' : 'No people found. Tap “Tap to add an object” and tap what to keep.'); bz.hidden = true; bz.textContent = 'Working…'; if (!e.bg.taps.length) return; }
+    await saveMask(it, r.canvas); e.bg.mask = Date.now(); if (e.bg.mode === 'none') e.bg.mode = 'blur'; saveProject();
+  } catch (err) { console.error(err); toast(err.message || 'The subject finder failed'); }
+  bz.textContent = 'Working…'; viewEdit();
+};
+A.bgPeople = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.bg.people = e.bg.people === false; if (e.bg.mask) A.bgFind(); else refreshPanel(); };
+A.bgTap = () => { S.edit.tapMode = !S.edit.tapMode; refreshPanel(); const em = $('#em'); if (em) em.style.cursor = S.edit.tapMode ? 'crosshair' : 'default'; if (S.edit.tapMode) toast('Tap the object to keep in front'); };
+A.bgReset = async () => { const it = itemById(S.edit.id); pushUndo(); it.edit.bg = defEdit().bg; S.edit.tapMode = false; await dropMask(it); editChanged(true); };
+A.bgMode = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.bg.mode = d.m; if (d.m === 'photo' && !e.bg.photo) { const o = S.project.items.find(o => o.type === 'photo' && o.id !== S.edit.id && !o.hidden); if (o) e.bg.photo = o.id; } prepEdit(itemById(S.edit.id)).then(() => editChanged(true)); };
+A.bgColor = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.bg.color = d.c; editChanged(true); };
+A.bgPhoto = d => { const it = itemById(S.edit.id); pushUndo(); it.edit.bg.photo = d.id; $('#busy').hidden = false; prepEdit(it).then(() => editChanged(true)); };
+/* expand */
+A.expTo = d => { S.edit.expTo = d.v === 'more' ? 'more' : +d.v; refreshPanel(); };
+A.expandLocal = async () => {
+  if (!isPremium()) return A.plans();
+  const it = itemById(S.edit.id), bz = $('#busy'); bz.hidden = false; bz.textContent = 'Growing the scene…'; await sleep(30);
+  try {
+    const bmp = await decodeImage(await getSource(it)); const src = scaled(bmp, 4096); if (bmp.close) bmp.close();
+    const m = expandMargins(src.width, src.height, S.edit.expTo ?? 'more'); if (!m) { toast('The photo is already that shape'); bz.hidden = true; return; }
+    const c = expandCanvas(src, m); await setLayer(it, await toBlob(c, 'image/jpeg', 0.93), { W: src.width, H: src.height, m });
+    toast('Expanded. The original is still kept.');
+  } catch (err) { console.error(err); toast('Expanding failed: ' + err.message); }
+  bz.textContent = 'Working…'; viewEdit();
+};
 A.eAuto = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.auto = !e.auto; editChanged(true); };
 A.esl = (d, el) => {
   const it = itemById(S.edit.id), e = it.edit, v = +el.value; const lab = el.closest('.sld')?.querySelector('b'); if (lab) lab.textContent = Math.round(v * 100);
@@ -140,14 +198,14 @@ A.editDone = async () => {
   const P = S.project, it = itemById(S.edit.id); const e = it.edit;
   if (e && JSON.stringify(e) === JSON.stringify(defEdit())) delete it.edit;
   const key = P.id + ':' + it.id + ':e';
-  if (it.edit) { const b = await editedThumb(P, it); await DB.put('thumbs', key, b).catch(() => { }); if (!S.orig.has(it.id)) S.orig.set(it.id, S.thumbs.get(it.id)); else if (S.thumbs.get(it.id) !== S.orig.get(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id)); S.thumbs.set(it.id, URL.createObjectURL(b)); }
+  if (it.edit || it.aiLayer) { const b = await editedThumb(P, it); await DB.put('thumbs', key, b).catch(() => { }); if (!S.orig.has(it.id)) S.orig.set(it.id, S.thumbs.get(it.id)); else if (S.thumbs.get(it.id) !== S.orig.get(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id)); S.thumbs.set(it.id, URL.createObjectURL(b)); }
   else { await DB.del('thumbs', key).catch(() => { }); if (S.orig.has(it.id)) S.thumbs.set(it.id, S.orig.get(it.id)); }
   S.out.photos = null; P.reelStale = P.reelStale || false; saveProject(true);
   const id = it.id; S.edit = null; go('review'); openSheet(id);
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026; Premium AI includes 100 credits a month
+const PRICE = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026; Premium AI includes 60 AI credits a month
 A.plans = () => { closeSheet(); $('#dlg').hidden = true; S.backTo = S.view === 'plans' ? S.backTo : S.view; go('plans'); };
 function viewPlans() {
   const prem = isPremium();

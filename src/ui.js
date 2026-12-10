@@ -274,9 +274,9 @@ function openSheet(id, seg) {
   </div>`;
   s.hidden = false;
   if (it.type === 'photo') {
-    const a = $('#cmpA'); const draw = () => { const b = $('#cmpB'); if (!b) return; b.width = a.naturalWidth; b.height = a.naturalHeight; b.getContext('2d').drawImage(a, 0, 0); editPipeline(b, it, P); setSplit(); };
+    const a = $('#cmpA'); const draw = () => { const b = $('#cmpB'); if (!b) return; b.width = a.naturalWidth; b.height = a.naturalHeight; b.getContext('2d').drawImage(a, 0, 0); editPipeline(b, it, P, { opaque: true }); setSplit(); };
     const setSplit = () => { const v = +$('#cmpR').value; $('#cmpB').style.clipPath = `inset(0 0 0 ${v}%)`; $('#cmpS').style.left = v + '%'; };
-    if (a.complete && a.naturalWidth) draw(); else a.onload = draw; $('#cmpR').oninput = setSplit;
+    prepEdit(it).catch(() => { }).then(() => { if (a.complete && a.naturalWidth) draw(); else a.onload = draw; }); $('#cmpR').oninput = setSplit;
   } else getBlob(it).then(b => { const v = $('#sheetVid'); if (!v || !b) return; const u = URL.createObjectURL(b); v.src = u; v.onloadedmetadata = () => { v.currentTime = it.trim?.in ?? it.seg.in; }; });
 }
 A.lockS = d => { A.lock(d); openSheet(d.id); };
@@ -382,13 +382,13 @@ A.makePhotos = async () => {
     const it = itemById(ids[k]); try {
       const bmp = await decodeImage(await getSource(it)); const e = strip ? stripEdit(it.edit) : it.edit, up = e?.up?.scale || 1;
       const full = scaled(bmp, up > 1 ? Math.max(srcW(bmp), srcH(bmp)) : 4096); if (bmp.close) bmp.close();
-      editPipeline(full, it, P, { strip, sharpen: up === 1 });
+      await prepEdit(it); editPipeline(full, it, P, { strip, sharpen: up === 1 }); const png = !strip && e?.bg?.mode === 'remove' && e.bg.mask;
       const r = cropRect(full.width, full.height, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy });
       let c = canvasOf(r.w, r.h); c.getContext('2d').drawImage(full, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
       if (up > 1) { const k2 = Math.min(up, Math.sqrt(16e6 / (r.w * r.h))); if (k2 > 1.05) { const big = upscaleCanvas(c, Math.pow(2, Math.ceil(Math.log2(k2)))); c = canvasOf(r.w * k2, r.h * k2); const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(big, 0, 0, c.width, c.height); } sharpenPass(c, Math.max(e.up.sharp, 0.35)); }
       else if (Math.max(c.width, c.height) > 4096) { const sc = 4096 / Math.max(c.width, c.height); const c2 = canvasOf(c.width * sc, c.height * sc); c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
-      let b = await toBlob(c, 'image/jpeg', 0.92); b = await withExif(b, it.time, P.settings.gps && it.lat != null ? { lat: it.lat, lon: it.lon } : null);
-      files.push({ name: `${slug(P.title)}-${String(k + 1).padStart(3, '0')}-${slug(dayLabel(P, it._day))}-${tag}.jpg`, blob: b });
+      let b; if (png) b = await toBlob(c, 'image/png'); else { b = await toBlob(c, 'image/jpeg', 0.92); b = await withExif(b, it.time, P.settings.gps && it.lat != null ? { lat: it.lat, lon: it.lon } : null); }
+      files.push({ name: `${slug(P.title)}-${String(k + 1).padStart(3, '0')}-${slug(dayLabel(P, it._day))}-${tag}.${png ? 'png' : 'jpg'}`, blob: b });
     } catch (e) { console.warn(e); }
     const pb = $('#pbar'); if (pb) pb.style.width = Math.round((k + 1) / ids.length * 100) + '%';
   }
@@ -410,7 +410,7 @@ A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
-window.TripEdit = { S, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
+window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
 (async () => {
   await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
   if (last && await DB.get('projects', last)) openProject(last); else go('home');

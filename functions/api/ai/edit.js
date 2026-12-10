@@ -1,23 +1,60 @@
-import { json, readToken, getRecord, putRecord, status, AI_CREDITS } from '../../_lib/util.js';
-// Premium AI: forwards ONE photo (already downscaled and stripped of metadata by the app) to the
-// generative image provider, returns the result, and keeps nothing. The app asks the user before every call.
-const OPS = new Set(['remove', 'replace', 'background', 'expand', 'restore', 'upscale']);
+import { json, readToken, getRecord, putRecord, status, AI_CREDITS, AI_COST } from '../../_lib/util.js';
+// Premium AI: forwards ONE photo (already downscaled and stripped of metadata by the app) to Stability AI,
+// returns the result, and keeps nothing. The app asks the user before every call.
+// Secrets: STABILITY_API_KEY (required for AI), AI_TEST_CODE (optional: lets testers use AI without a subscription).
+const STABILITY = 'https://api.stability.ai/v2beta/stable-image';
+const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
+function providerRequest(op, form, BASE) {
+  const f = new FormData(), img = form.get('image'), mask = form.get('mask'), prompt = String(form.get('prompt') || '').slice(0, 1000);
+  f.set('image', img, 'image.jpg'); f.set('output_format', 'png');
+  const withMask = () => { if (mask instanceof File) f.set('mask', mask, 'mask.png'); };
+  switch (op) {
+    case 'remove': withMask(); f.set('grow_mask', '6'); return [BASE + '/edit/erase', f];
+    case 'replace':
+      if (!prompt) return [null, 'Describe what to put there']; withMask(); f.set('prompt', prompt); f.set('grow_mask', '6');
+      f.set('negative_prompt', 'blurry, distorted, text, watermark'); return [BASE + '/edit/inpaint', f];
+    case 'background':
+      if (!prompt) return [null, 'Describe the new background']; if (!(mask instanceof File)) return [null, 'Background mask missing'];
+      withMask(); f.set('grow_mask', '0'); f.set('prompt', prompt + ', photo background, natural light, realistic');
+      f.set('negative_prompt', 'people, person, blurry, distorted, text, watermark'); return [BASE + '/edit/inpaint', f];
+    case 'expand': {
+      const m = { left: int(form.get('left'), 0, 2000), right: int(form.get('right'), 0, 2000), up: int(form.get('up'), 0, 2000), down: int(form.get('down'), 0, 2000) };
+      if (!(m.left || m.right || m.up || m.down)) return [null, 'Nothing to expand'];
+      for (const [k, v] of Object.entries(m)) f.set(k, String(v)); f.set('creativity', '0.4'); if (prompt) f.set('prompt', prompt);
+      return [BASE + '/edit/outpaint', f];
+    }
+    case 'restore':
+      f.set('prompt', 'restored photograph, natural detailed faces, sharp eyes, clean skin texture, true colours'); f.set('creativity', '0.2');
+      f.set('negative_prompt', 'painting, cartoon, plastic skin, oversharpened, artifacts'); return [BASE + '/upscale/conservative', f];
+    case 'upscale': return [BASE + '/upscale/fast', f];
+  }
+  return [null, 'Unknown operation'];
+}
 export async function onRequestPost({ request, env }) {
   const form = await request.formData().catch(() => null); if (!form) return json({ error: 'Expected form data' }, 400);
-  const t = await readToken(env.TOKEN_SECRET, form.get('token')); if (!t?.cid) return json({ error: 'Premium AI needs a subscription' }, 401);
-  const op = form.get('op'); if (!OPS.has(op)) return json({ error: 'Unknown operation' }, 400);
+  const op = form.get('op'); if (!(op in AI_COST)) return json({ error: 'Unknown operation' }, 400);
   const img = form.get('image'); if (!(img instanceof File) || img.size > 8e6) return json({ error: 'Image missing or over 8 MB' }, 400);
-  const rec = await getRecord(env, t.cid), st = status(rec);
-  if (!st.ai) return json({ error: 'Premium AI isn’t active on this account' }, 402);
-  if (st.credits <= 0) return json({ error: 'No AI credits left this month' }, 402);
-  if (!env.AI_ENDPOINT || !env.AI_KEY) return json({ error: 'Premium AI isn’t switched on yet' }, 501);
-  // Provider adapter: a single multipart POST. Swap this block when the provider is chosen.
-  const out = new FormData(); out.set('operation', op); out.set('image', img, 'image.jpg');
-  const mask = form.get('mask'); if (mask instanceof File) out.set('mask', mask, 'mask.png');
-  const prompt = form.get('prompt'); if (prompt) out.set('prompt', String(prompt).slice(0, 500));
-  const res = await fetch(env.AI_ENDPOINT, { method: 'POST', headers: { authorization: `Bearer ${env.AI_KEY}` }, body: out });
-  if (!res.ok) return json({ error: `AI provider error ${res.status}` }, 502);
-  if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
-  rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - 1); await putRecord(env, t.cid, rec);
-  return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || 'image/png', 'x-credits-left': String(rec.credits), 'cache-control': 'no-store' } });
+  const cost = AI_COST[op];
+  const tester = !!env.AI_TEST_CODE && form.get('code') === env.AI_TEST_CODE;
+  let t = null, rec = null;
+  if (!tester) {
+    t = await readToken(env.TOKEN_SECRET, form.get('token')); if (!t?.cid) return json({ error: 'Premium AI needs a subscription' }, 401);
+    rec = await getRecord(env, t.cid); const st = status(rec);
+    if (!st.ai) return json({ error: 'Premium AI isn’t active on this account' }, 402);
+    if (st.credits < cost) return json({ error: `Not enough AI credits left this month (this edit needs ${cost})` }, 402);
+  }
+  if (!env.STABILITY_API_KEY) return json({ error: 'Premium AI isn’t switched on yet' }, 501);
+  const [url, f] = providerRequest(op, form, env.STABILITY_BASE || STABILITY); if (!url) return json({ error: f }, 400); // STABILITY_BASE: only for local tests
+  const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${env.STABILITY_API_KEY}`, accept: 'image/*' }, body: f });
+  if (!res.ok) {
+    let msg = `AI provider error ${res.status}`; try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
+    return json({ error: msg }, res.status === 400 || res.status === 413 || res.status === 422 ? 422 : 502);
+  }
+  if ((res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED') return json({ error: 'The AI service declined this photo or prompt' }, 422);
+  let left = 'tester';
+  if (!tester) {
+    if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
+    rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - cost); await putRecord(env, t.cid, rec); left = String(rec.credits);
+  }
+  return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || 'image/png', 'x-credits-left': left, 'cache-control': 'no-store' } });
 }
