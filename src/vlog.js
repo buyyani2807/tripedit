@@ -20,7 +20,7 @@ const VPRESET = {
 /* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
 const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
 const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };
-const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base' });
+const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6 });
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
@@ -226,13 +226,12 @@ function vPlan() {
   function takeRoll(dur, near, avoid) {
     let best = null, bs = -1e9;
     for (const c of roll) {
-      if (c.id === avoid) continue;
       for (const w of c.wins || []) {
         const a = c.kind === 'photo' ? 0 : clamp(w.t - dur / 2, 0, Math.max(0, c.dur - dur)), b = a + dur;
         if (c.kind === 'video' && c.dur < dur - 0.05) continue;
         if (overlaps(c.id, a, b)) continue;
         const nearP = near ? Math.min(1, Math.abs(c.time - near) / 36e5) * 0.5 : 0; // same scene first (shot within the hour)
-        const s = w.score - nearP - (used.get(c.id)?.length || 0) * 0.25 + rnd() * 0.15;
+        const s = w.score - nearP - (used.get(c.id)?.length || 0) * 0.25 - (c.id === avoid ? 0.6 : 0) + rnd() * 0.15; // prefer a different clip next, but one long clip still fills the reel
         if (s > bs) { bs = s; best = { clip: c.id, in: a, dur: Math.min(dur, c.kind === 'photo' ? dur : c.dur - a), still: c.kind === 'photo' }; }
       }
     }

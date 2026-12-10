@@ -60,11 +60,14 @@ class VlogPlayer {
     const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
     // hook: the first 2.4 seconds decide whether people keep watching
     const hook = (V.opt.hook || '').trim();
-    if (hook && t < 2.6) {
-      const a = clamp(Math.min(t / 0.15, (2.6 - t) / 0.25), 0, 1), sc = 0.85 + 0.15 * clamp(t / 0.18, 0, 1);
+    const hd = +V.opt.hookDur || 2.6, hEnd = hd >= 999 ? this.plan.total + 1 : hd;
+    if (hook && t < hEnd) {
+      const a = clamp(Math.min(t / 0.15, (hEnd - t) / 0.25), 0, 1), sc = 0.85 + 0.15 * clamp(t / 0.18, 0, 1);
       ctx.save(); ctx.globalAlpha = a; const fs = u * (vert ? 0.082 : 0.07); ctx.font = `900 ${fs}px ${VFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const lines = wrapText(ctx, hook, W * (vert ? 0.78 : 0.6)).slice(0, 3), cy = H * (vert ? 0.22 : 0.2);
-      ctx.translate(W / 2, cy); ctx.scale(sc, sc);
+      const lines = wrapText(ctx, hook, W * (vert ? 0.78 : 0.6)).slice(0, 3), bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + fs * 0.7, bh = lines.length * fs * 1.28;
+      const cx = clamp((V.opt.hookX ?? 0.5) * W, bw / 2, W - bw / 2), cy = clamp((V.opt.hookY ?? 0.22) * H, bh / 2, H - bh / 2);
+      this.hookBox = { x: (cx - bw / 2) / W, y: (cy - bh / 2) / H, w: bw / W, h: bh / H };
+      ctx.translate(cx, cy); ctx.scale(sc, sc);
       lines.forEach((l, k) => { const y = (k - (lines.length - 1) / 2) * fs * 1.28, w = ctx.measureText(l).width + fs * 0.7; ctx.fillStyle = '#ff6a4d'; rrect(ctx, -w / 2, y - fs * 0.66, w, fs * 1.28, fs * 0.25); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(l, 0, y + fs * 0.04); });
       ctx.restore();
     }
@@ -194,7 +197,8 @@ function vPaintOpts() {
     ${o.music !== 'none' ? `<label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
     ${o.music === 'own' && V.music ? `<label><span>Song starts at (seconds)</span><input type="text" inputmode="decimal" value="${o.songAt}" data-chg="vOpt" data-k="songAt"></label>` : ''}
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
-    <label class="wide"><span>Hook text (first 2 seconds)</span><input type="text" value="${esc(o.hook)}" maxlength="70" data-chg="vOpt" data-k="hook" placeholder="e.g. 3 cafés in Bandra under ₹300"></label>
+    <label class="wide"><span>Hook text (first 2 seconds)</span><input type="text" value="${esc(o.hook)}" maxlength="70" data-chg="vOpt" data-k="hook" placeholder="e.g. 3 cafés in Bandra under ₹300"><span class="small muted">Drag the hook on the preview to place it anywhere.</span></label>
+    ${sel('hookDur', { 2.6: 'First 2.5 seconds', 5: 'First 5 seconds', 999: 'Whole reel' }, 'Show the hook for')}
     ${!V.clips.some(c => c.role === 'talk') ? sel('len', { 15: '15 seconds', 30: '30 seconds', 45: '45 seconds', 60: '60 seconds', 90: '90 seconds' }, 'Montage length') : ''}
     ${sel('model', Object.fromEntries(Object.entries(VMODEL).map(([k, v]) => [k, `${v[0]} captions (${v[2]} download)`])), 'Caption engine')}
     </div><div class="row vchecks">${chk('fillers', 'Cut “umm”, “uh” and long pauses')}${chk('cut', 'B-roll cutaways over long lines')}${chk('punch', 'Punch-in zoom on jump cuts')}${chk('intro', 'Quick B-roll cold open')}${chk('subsEn', 'Add English subtitle line')}${chk('fit', 'Fit wide shots (no crop)')}</div>`;
@@ -214,7 +218,25 @@ function vPaintRight() {
 async function vPoster() {
   const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, c.width, c.height);
   if (!V.plan) { x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
-  const p = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); } catch (e) { } p.cleanup();
+  if (V.poster) V.poster.cleanup();
+  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); } catch (e) { }
+  vBindHookDrag(c);
+}
+/* drag the hook anywhere on the preview (when it isn't playing) */
+function vBindHookDrag(c) {
+  if (c._drag) return; c._drag = 1; c.style.touchAction = 'none'; c.title = 'Drag the hook text to move it';
+  let drag = null;
+  const pos = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+  c.addEventListener('pointerdown', e => {
+    if (V.player || !V.poster || !(V.opt.hook || '').trim()) return; const p = pos(e), b = V.poster.hookBox || { x: 0, y: 0, w: 1, h: 1 };
+    const hit = p.x >= b.x - 0.04 && p.x <= b.x + b.w + 0.04 && p.y >= b.y - 0.04 && p.y <= b.y + b.h + 0.04;
+    drag = { dx: (V.opt.hookX ?? 0.5) - p.x, dy: (V.opt.hookY ?? 0.22) - p.y, jump: !hit }; if (drag.jump) { drag.dx = 0; drag.dy = 0; }
+    c.setPointerCapture(e.pointerId); move(e);
+  });
+  const move = e => { if (!drag) return; const p = pos(e); V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
+  c.addEventListener('pointermove', move);
+  const up = () => { if (!drag) return; drag = null; vSaveOpt(); };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
 A.vPick = () => $('#vpick').click();
@@ -224,11 +246,11 @@ A.vRole = d => { const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClip
 A.vStyle = d => { V.opt.style = d.s; Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
 A.vOpt = (d, el) => {
   const k = d.k; let v = el.type === 'checkbox' ? el.checked : el.value;
-  if (['mvol', 'len', 'songAt'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
+  if (['mvol', 'len', 'songAt', 'hookDur'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
   if (k === 'music' && v === 'own' && !V.music) { V.opt.music = 'own'; $('#vsong').click(); return; }
   V.opt[k] = v; vSaveOpt();
   if (['music', 'cap'].includes(k)) vPaintOpts();
-  if (k === 'hook' || k === 'look' || k === 'fit') { if (V.plan) vPoster(); return; }
+  if (k === 'hook' || k === 'look' || k === 'fit' || k === 'hookDur') { if (V.plan) vPoster(); return; }
   vRebuild();
 };
 A.vGuides = (d, el) => { V.guides = el.checked; vPoster(); };
@@ -297,10 +319,27 @@ A.vExport = async () => {
 };
 function vPaintOut() {
   const el = $('#vout'); if (!el || !V.out) return; const o = V.out;
-  el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${canShareFiles() ? `<button class="btn" data-act="vShare">Share to app…</button>` : ''}${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
+  el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
+    <p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${Object.entries(VSHARE).map(([k, v]) => `<button class="btn sm" data-act="vTo" data-p="${k}" style="--c:${v.c}"><i aria-hidden="true"></i>${v.n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="vShare">More…</button>` : ''}</div>
+    <p class="small muted">${vMobile() ? 'Opens your phone’s share list with the video. The caption is copied, so paste it in the app.' : 'Saves the video, copies the caption and opens the upload page. On a phone it goes straight to the app.'}</p>
     <label class="vpost"><span class="small muted">Post caption and hashtags (made on your device)</span><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea></label><button class="btn sm" data-act="vCopy">Copy caption</button>`;
 }
 A.vSave = () => saveFile(V.out.blob, V.out.name);
+/* Browsers can't post into these apps directly. On phones the system share list hands the video to the app; on computers we save it and open the upload page. */
+const VSHARE = { whatsapp: { n: 'WhatsApp', c: '#25d366', url: 'https://web.whatsapp.com/' }, instagram: { n: 'Instagram', c: '#e1306c', url: 'https://www.instagram.com/' }, facebook: { n: 'Facebook', c: '#1877f2', url: 'https://www.facebook.com/reels/create' }, youtube: { n: 'YouTube', c: '#ff0000', url: 'https://www.youtube.com/upload' } };
+const vMobile = () => matchMedia('(pointer:coarse)').matches && canShareFiles();
+A.vTo = async d => {
+  const o = V.out, sh = VSHARE[d.p]; if (!o || !sh) return; const text = $('#vPostTxt')?.value || o.post;
+  if (vMobile()) {
+    try { await navigator.clipboard.writeText(text); } catch (e) { }
+    toast(`Choose ${sh.n} in the list. Caption copied: paste it there.`);
+    try { await navigator.share({ files: [new File([o.blob], o.name, { type: o.blob.type })], title: V.opt.hook || 'My reel' }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t work here. Use Save video instead.'); }
+    return;
+  }
+  const w = window.open(sh.url, '_blank'); if (w) w.opener = null;
+  await saveFile(o.blob, o.name); try { await navigator.clipboard.writeText(text); } catch (e) { }
+  toast(`Video saved and caption copied. Upload it in the ${sh.n} tab.`);
+};
 A.vShare = () => shareFiles([{ blob: V.out.blob, name: V.out.name }], V.opt.hook || 'My reel');
 A.vSrt = () => saveFile(new Blob([V.out.srt], { type: 'application/x-subrip' }), V.out.name.replace(/\.\w+$/, '.srt'));
 A.vCopy = async () => { const t = $('#vPostTxt').value; try { await navigator.clipboard.writeText(t); toast('Caption copied'); } catch (e) { $('#vPostTxt').select(); toast('Select and copy the text'); } };
