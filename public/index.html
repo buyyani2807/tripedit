@@ -391,6 +391,30 @@ input[type=range]{accent-color:var(--coral)}
 .chips button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
 .chips button[aria-pressed=true]{border-color:transparent;background:linear-gradient(var(--card2),var(--card2)) padding-box,var(--grad) border-box;border:1.5px solid transparent}
 .tlc .trm{position:absolute;left:-1px;top:50%;width:12px;height:12px;margin-top:-6px;transform:rotate(45deg);background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--coral)}
+/* AI section */
+.aisec{position:relative;overflow:hidden}
+.aisec::before{content:"";position:absolute;inset:10% -10% auto auto;width:60%;height:70%;background:radial-gradient(closest-side,rgba(163,91,255,.18),transparent);pointer-events:none}
+.aihead{max-width:760px;margin-bottom:22px}.aihead .kicker{display:inline-flex;gap:6px;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:5px 12px;color:var(--ink);text-transform:none;letter-spacing:0}.aihead .kicker i{width:8px;height:8px;border-radius:50%;background:var(--grad);box-shadow:0 0 10px #ff4f7b}
+.aihead h2{font-size:clamp(28px,4.2vw,44px);line-height:1.08}
+.aigrid{display:grid;gap:16px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+@media(max-width:860px){.aigrid{grid-template-columns:1fr}}
+.aicol{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01)),var(--card);border:1px solid rgba(255,255,255,.07);border-radius:24px;padding:20px;display:grid;gap:14px;align-content:start;box-shadow:var(--shadow)}
+.aicol.pro{background:radial-gradient(120% 70% at 100% 0,rgba(255,79,123,.16),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),var(--card);border:1.5px solid transparent;background-clip:padding-box;position:relative}
+.aicol.pro::after{content:"";position:absolute;inset:-1.5px;border-radius:25px;padding:1.5px;background:var(--grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.7}
+.aitag{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--teal);justify-self:start}.aitag .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.aitag.pro{color:#ff8fae}.aitag.pro .dot{background:var(--grad);box-shadow:0 0 10px #ff4f7b}
+.aif{display:flex;gap:12px;align-items:flex-start}
+.aii{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.aicol.pro .aii{background:var(--grad);border:0;color:#fff}
+.aif h3{font-size:16px;margin:2px 0 2px}.aif h3 em{font-style:normal;font-size:11px;color:var(--mute)}.aif p{margin:0;font-size:14px;color:var(--mute);line-height:1.45}
+.aidemo{display:grid;gap:6px;justify-items:center;margin-top:4px}
+.aiph{position:relative;width:100%;max-width:300px;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:#2a2e40;animation:aibg 6s ease-in-out infinite}
+.aiph .sun{position:absolute;width:26%;aspect-ratio:1;border-radius:50%;left:60%;top:22%;background:#ffd36e;opacity:0;animation:aisun 6s ease-in-out infinite}
+.aiph .person{position:absolute;left:24%;bottom:0;width:22%;height:66%;border-radius:40% 40% 8px 8px;background:#14161f;box-shadow:0 -14px 0 -2px #14161f}
+.aiph .scan{position:absolute;top:0;bottom:0;width:30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:aiscan 6s ease-in-out infinite}
+@keyframes aibg{0%,25%{background:#2a2e40}45%,90%{background:linear-gradient(180deg,#ff9a5a 0%,#ff5f7e 45%,#3a7fb8 46%,#e9c98e 78%)}100%{background:#2a2e40}}
+@keyframes aisun{0%,30%{opacity:0}45%,90%{opacity:1}100%{opacity:0}}
+@keyframes aiscan{0%{left:-30%}40%{left:100%}100%{left:100%}}
 /* mobile bottom tab bar */
 .tabbar{display:none}
 @media(max-width:760px){
@@ -1916,6 +1940,7 @@ async function viewHome() {
     <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
     <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'newTrip'], ['erase', 'Remove object', 'newTrip'], ['bg', 'Background', 'newTrip']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
+  ${aiHTML()}
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your trips</h2>
@@ -1923,6 +1948,31 @@ async function viewHome() {
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
   ${list.length ? landingHTML() : ''}`;
+}
+/* the AI section on home: only what the app really does */
+function aiHTML() {
+  const f = (i, t, d, tag) => `<div class="aif"><span class="aii">${ico(i)}</span><div><h3>${t}${tag ? ` <em>${tag}</em>` : ''}</h3><p>${d}</p></div></div>`;
+  return `<section class="band aisec"><div class="wrap">
+    <div class="aihead"><p class="kicker"><i></i>AI inside</p><h2 class="lh">AI does the boring part of editing. <span class="grad-t">You keep the fun part.</span></h2>
+    <p class="muted">Most of it runs on your phone, so your videos never leave it. For the heavy edits a phone can’t do well, Premium AI uses a cloud model, and it asks before sending each photo.</p></div>
+    <div class="aigrid">
+      <div class="aicol"><div class="aitag"><span class="dot"></span>On your phone · free · private</div>
+        ${f('cc', 'Captions in 12 Indian languages', 'Speech-to-text writes word-by-word captions in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and more, plus English subtitles.')}
+        ${f('cut', 'Cuts pauses and “umm”s', 'Finds the silences and filler words in your talking clips and cuts them out, with punch-in zooms on the jump cuts.')}
+        ${f('album', 'Picks your best shots', 'Scores every photo for sharpness, faces and duplicates, then builds a balanced album across days and places, and says why it picked each one.')}
+        ${f('beat', 'Edits to the beat', 'Detects the tempo of the music, even your own song, and lands every cut on the beat.')}
+        ${f('bg', 'Cut-outs and backgrounds', 'Separates people from the background on the device, for blur, swaps and tap-to-select.')}
+        ${f('tag', 'Captions and hashtags to post', 'Writes the post caption from what you said and picks trending hashtags for Instagram, YouTube and Facebook.')}
+      </div>
+      <div class="aicol pro"><div class="aitag pro"><span class="dot"></span>Premium AI · cloud · asks first</div>
+        ${f('wand', 'New background from a sentence', 'Type “sunset beach in Goa” and AI paints it in behind you.')}
+        ${f('erase', 'Remove or replace big objects', 'Strangers, cars, bins: gone, or swapped for something you describe.')}
+        ${f('trip', 'Expand the frame', 'Turns a tight shot into a wide one by painting in matching scenery.')}
+        ${f('star', 'Restore faces and upscale 4×', 'Brings back detail in old, blurry or heavily cropped photos.')}
+        <div class="aidemo" aria-hidden="true"><div class="aiph"><i class="sun"></i><i class="person"></i><span class="scan"></span></div><p class="small muted">“a sunset beach in Goa”</p></div>
+        <button class="btn primary" data-act="plans">See Premium AI</button>
+      </div>
+    </div></div></section>`;
 }
 A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
 A.open = async d => openProject(d.id);
