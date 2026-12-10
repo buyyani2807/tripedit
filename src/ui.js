@@ -19,8 +19,29 @@ function refresh(partial) {
   if (partial) return;
   steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog })[S.view]();
 }
-function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } S.view = v; refresh(); scrollTo(0, 0); if (S.project) { S.project.lastView = v; saveProject(); } }
+function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
+/* browser and phone Back move between screens: each screen change adds a history entry */
+let navPop = false, navInit = false;
+function navRecord(v, prev) {
+  if (navPop) return;
+  const st = { v, p: S.project?.id || null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
+  const same = history.state && history.state.v === v && history.state.p === st.p;
+  if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
+  navInit = true;
+}
+addEventListener('popstate', async e => {
+  const st = e.state; navPop = true;
+  try {
+    closeSheet(); $('#dlg').hidden = true;
+    if (!st || st.v === 'home') { S.project = null; go('home'); }
+    else if (st.v === 'vlog') { S.project = null; go('vlog'); }
+    else if (st.v === 'plans') go('plans');
+    else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
+    else if (S.project) go(st.v === 'edit' && !S.edit ? 'review' : st.v);
+    else go('home');
+  } finally { navPop = false; }
+});
 A.home = () => { closeSheet(); S.project = null; go('home'); };
 
 /* ---------- dialogs (built in, since system prompts may be blocked) ---------- */
