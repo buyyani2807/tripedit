@@ -434,7 +434,7 @@ function viewShare() {
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
   </div></section>`;
   paintCrops(ids, aspect);
-  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
+  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px ' + FONT_DISPLAY + ''; x.fillText('Ready to render', 90, 960); }
 }
 function paintCrops(ids, aspect) {
   for (const c of $$('#crops canvas')) {
@@ -506,6 +506,7 @@ document.addEventListener('input', e => { const el = e.target.closest('[data-inp
 window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
 (async () => {
   await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
+  fontsFor();
   if (/studio/.test(location.hash)) go('vlog'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) localStorage.setItem('tripedit:last', S.project.id); else localStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);

@@ -17,8 +17,8 @@ const VFX = { none: 'None', glitch: 'Glitch', vhs: 'Retro VHS', leak: 'Light lea
 /* text and sticker layers drawn over the reel */
 const VTA = { pop: 'Pop', fade: 'Fade', slide: 'Slide up', type: 'Typewriter', bounce: 'Bounce', wave: 'Wave', zoom: 'Zoom', neon: 'Flicker', none: 'Still' };
 const VTS = { shadow: 'Clean', box: 'Box', outline: 'Outline', neon: 'Neon', grad: 'Gradient', tag: 'Tag' };
-const VTF = { sans: ['Sans', VFONT_STACK()], serif: ['Serif', 'Georgia,"Times New Roman",serif'], round: ['Rounded', 'ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif'], mono: ['Mono', 'ui-monospace,Menlo,Consolas,monospace'], hand: ['Hand', '"Segoe Print","Bradley Hand","Comic Sans MS",cursive'] };
-function VFONT_STACK() { return 'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif'; }
+const VTF = { sans: ['Sans', VFONT_STACK()], serif: ['Serif', 'Georgia,"Times New Roman","Indic",serif'], round: ['Rounded', 'ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Indic",system-ui,sans-serif'], mono: ['Mono', 'ui-monospace,Menlo,Consolas,"Indic",monospace'], hand: ['Hand', '"Segoe Print","Bradley Hand","Comic Sans MS","Indic",cursive'] };
+function VFONT_STACK() { return FONT_DISPLAY; }
 const VTC = ['#ffffff', '#ffe14d', '#ff4f7b', '#2fe0c2', '#7ab8ff', '#b07cff', '#ff9a3c', '#111111'];
 const VSTK = { React: ['😂', '😍', '🔥', '💯', '👀', '🙏', '❤️', '✨', '🎉', '👏', '🤯', '😋'], Travel: ['✈️', '🏖️', '🏔️', '🌴', '📍', '🗺️', '🚗', '🛺', '🚂', '🏕️', '🌅', '📸'], Food: ['🍛', '🍜', '☕', '🥭', '🌶️', '🍕', '🍦', '🥘', '🫖', '🍩'], India: ['🇮🇳', '🪔', '🛕', '🪁', '🏏', '🎆', '🌺', '🕌'], Arrows: ['👇', '👉', '⬇️', '➡️', '⭐', '❗', '✅', '❌'] };
 const VBADGE = ['NEW', 'MUST TRY', 'WAIT FOR IT…', 'PART 2', 'FOLLOW FOR MORE', 'SAVE THIS', 'LINK IN BIO', '₹ PRICE'];

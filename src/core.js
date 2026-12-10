@@ -1,4 +1,9 @@
 'use strict';
+/* ---------- type: Plus Jakarta Sans for display, Inter for UI, Noto Sans for Indian scripts (all self-hosted in /fonts) ---------- */
+const FONT_UI = '"Inter","Indic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const FONT_DISPLAY = '"Jakarta","Inter","Indic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+/* canvas text only uses a web font once it has loaded, so load the faces (and the script subsets the text needs) before drawing */
+async function fontsFor(text = '') { if (!document.fonts?.load) return; const t = (text || '') + 'Aa₹0'; try { await Promise.race([Promise.all([...['500', '700', '800'].map(w => document.fonts.load(`${w} 40px Jakarta`, t)), document.fonts.load('600 40px Inter', t), /[\u0900-\u0DFF]/.test(text) ? document.fonts.load('700 40px Indic', text.replace(/[^\u0900-\u0DFF\s]/g, '')) : 0]), new Promise(r => setTimeout(r, 4000))]); } catch (e) { } }
 /* ---------- small helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

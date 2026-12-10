@@ -1,5 +1,5 @@
 /* ---------- Reel Studio renderer: audio-clock driven, so cuts land exactly on the soundtrack; same code for preview and export ---------- */
-const VFONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif';
+const VFONT = FONT_DISPLAY;
 let vNoiseC = null;
 function vNoise() { if (vNoiseC) return vNoiseC; const c = vNoiseC = canvasOf(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; }
 /* reversed shots: browsers can't play video backwards, so grab the frames once (15 a second) and show them last to first */
@@ -229,8 +229,10 @@ class VlogPlayer {
     ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillRect(0, H * 0.8, W, H * 0.2); ctx.fillRect(W * 0.86, H * 0.45, W * 0.14, H * 0.35); ctx.fillRect(0, 0, W, H * 0.07);
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 ${W * 0.03}px ${VFONT}`; ctx.fillText('App buttons cover this area', W * 0.04, H * 0.83); ctx.restore();
   }
-  async poster() { if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
+  textAll() { return [V.opt.hook || '', ...(this.cap?.lines || []).map(l => l.text), ...(this.cap?.subs || []).map(l => l.text), ...V.layers.map(L => L.text || '')].join(' '); }
+  async poster() { await fontsFor(this.textAll()); if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
   async play({ record = false, onTick, mirror, from = 0, mute = false } = {}) {
+    await fontsFor(this.textAll());
     const ac = this.ac = new AudioContext({ sampleRate: this.mix.sampleRate }); await ac.resume().catch(() => { });
     const src = this.src = ac.createBufferSource(); src.buffer = this.mix; let dest = null;
     if (record) { dest = ac.createMediaStreamDestination(); src.connect(dest); } else if (!mute) src.connect(ac.destination); else { const g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
