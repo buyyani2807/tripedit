@@ -26,6 +26,10 @@ node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to clic
 | Premium, one trip | $4.99 once = 30 days | `PRICE_PREMIUM_TRIP` (one-time) |
 | Premium AI | $5.99/month, 100 AI credits | `PRICE_PREMIUM_AI` (recurring) |
 
+## Prototype site on GitHub Pages (no payments)
+
+`docs/` holds the same built app. In GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/docs` → Save**. The site appears at `https://buyyani2807.github.io/tripedit/` within a minute or two and runs in test mode (Premium unlocks free, no backend).
+
 ## Deploy to Cloudflare Pages
 
 1. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.

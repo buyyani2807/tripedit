@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TripEdit</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="TripEdit turns a whole vacation's photos and videos into a curated day-by-day album and a 30 to 60 second vertical highlight reel. You add the trip, tap Create my highlights, then review picks, swap shots, regenerate the reel and export MP4 and cropped JPEGs. Large photo previews on a clean white page with a teal and coral accent. A private, on-device photo curation and slideshow maker.">
+<style>
+/* VOICE: warm and calm; the family's photos do the talking, the tool stays quiet
+   IDEA: a printed travel photo book with a filmstrip reel beside it
+   PICTURE: the trip's own photos, large, and the 9:16 reel player
+   COLOUR and TYPE: white paper, deep lagoon ink, teal support, one coral accent; system sans
+   LAYOUT: one column on phones; reel beside the album above 900px; sticky Upload / Review / Share bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1c22);--card:light-dark(#f3f7f7,#12262d);--line:light-dark(#dbe5e6,#23404a);--ink:light-dark(#0e2a33,#e6f1f2);--mute:light-dark(#53707a,#9db7bd);--teal:light-dark(#0f7474,#4fc2bd);--coral:#ff6a4d;--coralInk:#2a0d06;--ok:light-dark(#137a46,#5fd39a);--warn:light-dark(#a24b00,#ffb067)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.02em}h2{font-size:22px}h3{font-size:17px}
+p{margin:0 0 .8em}
+.muted{color:var(--mute)}.small{font-size:13px}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:hover{border-color:var(--teal)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--coral);border-color:var(--coral);color:var(--coralInk)}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+.btn.big{min-height:56px;padding:14px 24px;font-size:18px;border-radius:16px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.danger{color:#c2361d;border-color:#e9b4a8}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+input[type=text],select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px;width:100%}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:8px max(4vw,12px)}
+.brand{font-weight:800;font-size:20px;border:0;background:none;cursor:pointer;padding:8px 0;color:var(--ink)}
+.brand b{color:var(--coral)}
+.steps{display:flex;gap:2px;margin-left:auto}
+.steps button{border:0;background:none;padding:8px 10px;min-height:44px;border-radius:10px;cursor:pointer;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:6px}
+.steps button[aria-current=step]{color:var(--ink);background:var(--card)}
+.steps i{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:12px;border:2px solid currentColor}
+.steps button.done i{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+.band{padding:clamp(20px,4vw,48px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--teal);color:#fff;display:grid;gap:24px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
+.hero p{font-size:18px;max-width:34em;opacity:.95}
+.hero .mock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;transform:rotate(-2deg)}
+.hero .mock span{aspect-ratio:4/5;border-radius:10px;background:linear-gradient(160deg,#ffd9a8,#ff8a6a 60%,#2f6f8f);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.hero .mock span:nth-child(2n){background:linear-gradient(180deg,#9fe0f0,#2aa3b8 55%,#e8d6a6 56%)}
+.hero .mock span:nth-child(3n){background:linear-gradient(200deg,#cfe8b4,#3c8f5a 50%,#173d33)}
+.hero .mock span.reel{grid-row:span 2;aspect-ratio:auto;background:linear-gradient(170deg,#173d4d,#0f7474 50%,#ff6a4d)}
+@media(max-width:480px){.steps button{padding:6px;font-size:15px;gap:4px}.steps i{display:none}.brand{font-size:18px}.top{gap:6px}}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.hero .mock{max-width:360px}}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drop{border:2px dashed var(--line);border-radius:20px;padding:28px 16px;text-align:center;display:grid;gap:10px;justify-items:center;background:var(--card)}
+.drop.over{border-color:var(--coral)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bar>span{display:block;height:100%;background:var(--teal);transition:width .3s}
+.bar.coral>span{background:var(--coral)}
+.prog{display:grid;gap:8px;margin:18px 0}
+.fails{display:grid;gap:6px;margin:8px 0}
+.fail{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:8px 12px;border-left:4px solid var(--warn)}
+.days{display:grid;gap:8px}
+.day{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:14px;padding:10px}
+.day .strip{display:flex;gap:4px;overflow:hidden}.day .strip img{width:44px;height:44px;object-fit:cover;border-radius:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:13px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+button.chip{cursor:pointer;min-height:32px}
+.chip.warn{border-color:var(--warn);color:var(--warn)}
+.chip.lock{background:var(--coral);border-color:var(--coral);color:var(--coralInk)}
+.privacy{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);margin-top:16px}
+.privacy svg{flex:none;margin-top:2px}
+.cta{position:sticky;bottom:0;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.review{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.review+.cta{justify-content:flex-end}.review{grid-template-columns:380px minmax(0,1fr)}.reelcol{position:sticky;top:72px;align-self:start;max-height:calc(100vh - 80px);overflow:auto}}
+.player{position:relative;aspect-ratio:9/16;width:min(100%,calc(62vh * 9 / 16));margin:0 auto;background:#000;border-radius:18px;overflow:hidden}
+.player canvas{width:100%;height:100%;display:block}
+.player .pp{position:absolute;inset:auto 12px 12px auto}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px;scroll-snap-type:x mandatory}
+.seg button{flex:none;width:62px;border:2px solid transparent;border-radius:10px;padding:0;background:none;cursor:pointer;position:relative;scroll-snap-align:start}
+.seg button img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px;display:block}
+.seg button small{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 4px;font-size:11px}
+.seg button.on{border-color:var(--coral)}
+.seg button .v{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:0 4px;font-size:11px}
+.seg button .lk{position:absolute;top:4px;right:4px;background:var(--coral);color:var(--coralInk);border-radius:6px;padding:0 4px;font-size:11px;font-weight:700}
+.seglabel{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.opts{display:grid;gap:10px;margin:10px 0}
+.seg3{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg3 button{flex:1;min-height:44px;border:0;background:var(--bg);cursor:pointer;font-weight:600}
+.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.titleIn{font-size:clamp(26px,4.5vw,40px);font-weight:800;border:0;border-bottom:2px dashed var(--line);background:none;width:100%;padding:4px 0;letter-spacing:-.01em}
+.titleIn:focus{outline:none;border-bottom-color:var(--teal)}
+.cover{position:relative;border-radius:18px;overflow:hidden;background:var(--card);margin:12px 0}
+.cover img{width:100%;max-height:62vh;object-fit:cover;display:block}
+.cover .lbl{position:absolute;left:12px;top:12px}
+.carousel{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.carousel button{flex:none;width:120px;padding:0;border:0;background:none;cursor:pointer;scroll-snap-align:start}
+.carousel img{width:120px;aspect-ratio:4/5;object-fit:cover;border-radius:10px;display:block}
+.sec{margin-top:28px}
+.sechead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:10px}
+.sechead input{font-size:20px;font-weight:800;border:0;background:none;padding:2px 0;min-width:6em;max-width:100%}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1200px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{position:relative;border-radius:14px;overflow:hidden;background:var(--card)}
+.tile>button.open{display:block;width:100%;border:0;padding:0;background:none;cursor:pointer}
+.tile img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.tile .why{position:absolute;left:6px;right:6px;bottom:6px;font-size:12px;line-height:1.3;color:#fff;background:rgba(8,24,30,.72);border-radius:8px;padding:4px 7px;pointer-events:none}
+.tile .tb{position:absolute;top:6px;right:6px;display:flex;gap:4px}
+.tile .tb button{width:40px;height:40px;border-radius:50%;border:0;background:rgba(8,24,30,.6);color:#fff;cursor:pointer;display:grid;place-items:center}
+.tile .tb button[aria-pressed=true]{background:var(--coral);color:var(--coralInk)}
+.tile .est{position:absolute;left:6px;top:6px}
+.tile.dim img{filter:grayscale(.6) brightness(.85)}
+details.skipped{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}
+details.skipped summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(4,14,18,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet .panel{background:var(--bg);width:min(760px,100%);max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px max(4vw,14px) 24px}
+@media(min-width:760px){.sheet{align-items:center}.sheet .panel{border-radius:20px}}
+.cmp{position:relative;border-radius:14px;overflow:hidden;background:#000;touch-action:pan-y}
+.cmp img,.cmp canvas{display:block;width:100%;max-height:60vh;object-fit:contain}
+.cmp .after{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
+.cmp .split{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.cmp .tag{position:absolute;top:8px;font-size:12px;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;padding:2px 6px}
+input[type=range]{width:100%;min-height:36px;accent-color:var(--teal)}
+.alts{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.alts button{flex:none;width:84px;padding:0;border:3px solid transparent;border-radius:10px;background:none;cursor:pointer}
+.alts button.on{border-color:var(--coral)}
+.alts img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}
+.dlg{position:fixed;inset:0;z-index:60;background:rgba(4,14,18,.55);display:grid;place-items:center;padding:16px}
+.dlg[hidden]{display:none}
+.dlg .panel{background:var(--bg);border-radius:18px;padding:20px;width:min(420px,100%);display:grid;gap:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.crops{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.crops button{padding:0;border:0;background:var(--card);border-radius:10px;cursor:pointer;overflow:hidden}
+.crops canvas{width:100%;display:block}
+.cropper{position:relative;touch-action:none;user-select:none;max-width:520px;margin:0 auto}
+.cropper canvas{width:100%;display:block;border-radius:10px}
+.share{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.share{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
+video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
+.note{font-size:14px;background:var(--card);border-radius:12px;padding:10px 12px;border-left:4px solid var(--teal)}
+.note.warn{border-left-color:var(--warn)}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--teal)}
+.prem{border-color:var(--coral);color:var(--ink)}
+@media(max-width:480px){.prem{padding:6px 8px;font-size:13px}}
+.estage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.estage{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.eside{max-height:calc(100vh - 140px);overflow:auto}}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;align-self:start}
+.stage canvas{display:block;width:100%;max-height:70vh;object-fit:contain}
+#em{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.busy{position:absolute;inset:auto 10px 10px auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:4px 10px;font-size:13px}
+.tools{display:flex;gap:4px;overflow-x:auto;margin:12px 0;border-bottom:1px solid var(--line)}
+.tools button{flex:none;border:0;background:none;padding:10px 12px;min-height:44px;font-weight:700;color:var(--mute);cursor:pointer;border-bottom:3px solid transparent}
+.tools button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--coral)}
+.tools i,.pbi{font-style:normal;color:var(--coral);font-size:12px;margin-left:3px}
+.tpanel{display:grid;gap:10px}
+.sld{display:grid;gap:0;font-size:14px}.sld span{display:flex;justify-content:space-between;color:var(--mute)}.sld b{color:var(--ink);font-variant-numeric:tabular-nums}
+.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.styles button{border:2px solid transparent;border-radius:12px;padding:0;background:var(--card);cursor:pointer;overflow:hidden;font-size:13px;font-weight:600}
+.styles button[aria-pressed=true]{border-color:var(--coral)}.styles canvas{width:100%;display:block}.styles span{display:block;padding:4px}
+.stk{display:flex;gap:8px;flex-wrap:wrap}.stk button{width:56px;height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--coral)}
+.sw8{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.plans{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:18px 0}
+.plans .hl{border:2px solid var(--coral)}.price{font-size:32px;font-weight:800;margin:0}.price small{font-size:15px;color:var(--mute)}
+.cmpT{width:100%;border-collapse:collapse;font-size:15px}.cmpT th,.cmpT td{border-bottom:1px solid var(--line);padding:8px;text-align:left}.cmpT td+td,.cmpT th+th{text-align:center}
+@media(max-width:600px){.cmpT{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+.onteal{background:transparent;color:#fff;border-color:#ffffffaa}
+.lh{font-size:clamp(26px,4vw,38px);max-width:22em}
+.how{list-style:none;padding:0;margin:18px 0 22px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));counter-reset:s}
+.how li{background:var(--card);border-radius:16px;padding:16px 16px 16px 60px;position:relative;counter-increment:s}
+.how li::before{content:counter(s);position:absolute;left:16px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--coral);color:var(--coralInk);display:grid;place-items:center;font-weight:800}
+.alt{background:var(--card)}
+.feats{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.feat{background:var(--bg);border-radius:18px;padding:18px;border:1px solid var(--line)}
+.fpic{height:150px;border-radius:12px;background:linear-gradient(160deg,#cfeefa,#2a9bb8 55%,#e9d6a4 56%);margin-bottom:14px;display:flex;flex-direction:column;gap:6px;justify-content:center;align-items:center;padding:10px;color:#0e2a33;overflow:hidden}
+.chipdemo{background:rgba(8,24,30,.75);color:#fff;border-radius:8px;padding:4px 8px;font-size:12px}.chipdemo.dim{opacity:.6}
+.phone{width:70px;height:124px;border-radius:12px;border:4px solid #0e2a33;background:linear-gradient(170deg,#173d4d,#0f7474 50%,#ff6a4d);display:flex;align-items:flex-end;gap:3px;padding:6px}.phone i{flex:1;height:4px;border-radius:2px;background:#fff8}
+.split{display:flex;width:100%;height:100%;border-radius:10px;overflow:hidden}.split i{flex:1;background:linear-gradient(160deg,#9db1b8,#56707a)}.split i+i{background:linear-gradient(160deg,#bfeaff,#1f9bc8 55%,#f0d49a);border-left:3px solid #fff}
+.qa details{border-bottom:1px solid var(--line);padding:6px 0}.qa summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.foot{border-top:1px solid var(--line);color:var(--mute)}
+.empty{padding:40px 0;text-align:center;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="brand" data-act="home" aria-label="TripEdit home">Trip<b>Edit</b></button>
+  <nav class="steps" id="steps" aria-label="Steps"></nav>
+  <button class="btn sm prem" data-act="plans">Premium</button>
+</header>
+<main id="main"><p class="band">Loading TripEdit…</p></main>
+<div id="sheet" class="sheet" hidden></div>
+<div id="dlg" class="dlg" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="picker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
+<input type="file" id="repicker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
+<script>
+{
+'use strict';
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
+const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+const H = 3600e3, MIN = 60e3;
+/* Times are kept as "wall clock written as UTC" so a photo taken at 14:30 local time shows 14:30 anywhere. */
+const dayKeyOf = ms => new Date(ms - 3 * H).toISOString().slice(0, 10); // a photo at 1am still belongs to the evening before (guess)
+const fmtDay = key => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+const fmtTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+const fmtMonth = ms => new Date(ms).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const utcToWall = ms => ms - new Date(ms).getTimezoneOffset() * MIN; // guess: the device's time zone
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function haversine(a, b, c, d) { const R = 6371, r = Math.PI / 180; const x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function once(el, ev, ms = 8000) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { cleanup(); rej(new Error('timeout ' + ev)); }, ms);
+    const ok = () => { cleanup(); res(); }, bad = () => { cleanup(); rej(new Error('This video format cannot be played in this browser.')); };
+    const cleanup = () => { clearTimeout(t); el.removeEventListener(ev, ok); el.removeEventListener('error', bad); };
+    el.addEventListener(ev, ok); el.addEventListener('error', bad);
+  });
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- storage: IndexedDB with an in-memory fallback ---------- */
+const DB = (() => {
+  const mem = { projects: new Map(), blobs: new Map(), thumbs: new Map() };
+  let dbp = null, ok = true;
+  function open() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open('tripedit', 1);
+        r.onupgradeneeded = () => { const d = r.result; for (const s of ['projects', 'blobs', 'thumbs']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); };
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    }).catch(e => { ok = false; return null; });
+    return dbp;
+  }
+  async function run(store, mode, fn) {
+    const d = await open();
+    if (!d) return fn(null, mem[store]);
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode); const s = t.objectStore(store); let out;
+      const r = fn(s); if (r && 'onsuccess' in r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
+    });
+  }
+  const range = p => IDBKeyRange.bound(p, p + '￿');
+  return {
+    get ok() { return ok; },
+    open,
+    get: (st, k) => run(st, 'readonly', (s, m) => s ? s.get(k) : m.get(k)),
+    put: (st, k, v) => run(st, 'readwrite', (s, m) => { if (s) return s.put(v, k); m.set(k, v); }),
+    del: (st, k) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(k); m.delete(k); }),
+    delPrefix: (st, p) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(range(p)); for (const k of [...m.keys()]) if (k.startsWith(p)) m.delete(k); }),
+    all: st => run(st, 'readonly', (s, m) => s ? s.getAll() : [...m.values()]),
+    entries: async (st, p) => {
+      const d = await open();
+      if (!d) return [...mem[st]].filter(([k]) => k.startsWith(p));
+      return new Promise((res, rej) => {
+        const out = []; const t = d.transaction(st, 'readonly'); const c = t.objectStore(st).openCursor(range(p));
+        c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } };
+        t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+      });
+    },
+  };
+})();
+
+/* ---------- metadata ---------- */
+function parseExifDate(s) {
+  const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(s || ''); if (!m) return null;
+  const [y, mo, d, h, mi, se] = m.slice(1).map(Number); if (y < 1990 || mo < 1 || mo > 12 || d < 1) return null;
+  return Date.UTC(y, mo - 1, d, h, mi, se);
+}
+function dateFromName(name) {
+  const m = /(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})[ _T-]{0,3}(?:at )?(\d{2})[.:_-]?(\d{2})[.:_-]?(\d{2})/.exec(name); if (!m) return null;
+  const [y, mo, d, h, mi, se] = m.slice(1).map(Number);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return null;
+  return Date.UTC(y, mo - 1, d, h, mi, se);
+}
+async function readJpegMeta(file) {
+  const buf = await file.slice(0, 256 * 1024).arrayBuffer(); const v = new DataView(buf); const out = {};
+  try {
+    if (v.getUint16(0) !== 0xFFD8) return out;
+    let off = 2;
+    while (off + 4 < v.byteLength) {
+      const mk = v.getUint16(off); if ((mk & 0xFF00) !== 0xFF00) break;
+      const len = v.getUint16(off + 2);
+      if (mk === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) return parseTiff(v, off + 10);
+      if (mk === 0xFFDA) break; off += 2 + len;
+    }
+  } catch (e) { }
+  return out;
+}
+function parseTiff(v, t) {
+  const out = {};
+  try {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+    const ifd = o => { const n = u16(o), tags = {}; for (let i = 0; i < n; i++) { const e = o + 2 + i * 12; tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), vo: e + 8 }; } return tags; };
+    const val = tag => {
+      if (!tag) return; const { type, count, vo } = tag; const sz = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 }[type] || 1;
+      const p = sz * count > 4 ? u32(vo) : vo;
+      if (type === 2) { let s = ''; for (let i = 0; i < count - 1; i++) { const c = v.getUint8(t + p + i); if (!c) break; s += String.fromCharCode(c); } return s; }
+      if (type === 3) return u16(p); if (type === 4) return u32(p);
+      if (type === 5) { const a = []; for (let i = 0; i < count; i++) a.push(u32(p + i * 8) / (u32(p + i * 8 + 4) || 1)); return a; }
+      return v.getUint8(t + p);
+    };
+    const i0 = ifd(u32(4));
+    out.orientation = val(i0[0x112]);
+    let dt = val(i0[0x132]);
+    if (i0[0x8769]) { const ex = ifd(val(i0[0x8769])); dt = val(ex[0x9003]) || val(ex[0x9004]) || dt; }
+    if (dt) { const ms = parseExifDate(dt); if (ms) out.time = ms; }
+    if (i0[0x8825]) {
+      const g = ifd(val(i0[0x8825])); const la = val(g[2]), lo = val(g[4]);
+      if (la && lo) { const f = a => a[0] + a[1] / 60 + a[2] / 3600; let lat = f(la), lon = f(lo); if (val(g[1]) === 'S') lat = -lat; if (val(g[3]) === 'W') lon = -lon; if (isFinite(lat) && isFinite(lon) && (lat || lon)) { out.lat = lat; out.lon = lon; } }
+    }
+  } catch (e) { }
+  return out;
+}
+async function readMovMeta(file) {
+  const out = {}; let off = 0;
+  try {
+    for (let k = 0; k < 64 && off + 8 <= file.size; k++) {
+      const h = new DataView(await file.slice(off, off + 16).arrayBuffer());
+      let len = h.getUint32(0); const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+      if (len === 1) len = Number(h.getBigUint64(8)); else if (len === 0) len = file.size - off;
+      if (type === 'moov') { parseMoov(new Uint8Array(await file.slice(off, off + Math.min(len, 6e6)).arrayBuffer()), out); break; }
+      if (len < 8) break; off += len;
+    }
+  } catch (e) { }
+  return out;
+}
+function parseMoov(b, out) {
+  const txt = new TextDecoder('latin1').decode(b);
+  const cd = /creationdate[\s\S]{0,80}?(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(txt); // Apple: local time with offset
+  if (cd) { const [y, mo, d, hh, mi, s] = cd.slice(1).map(Number); out.time = Date.UTC(y, mo - 1, d, hh, mi, s); out.src = 'video'; }
+  const i = txt.indexOf('mvhd');
+  if (!out.time && i > 0) {
+    const dv = new DataView(b.buffer, b.byteOffset + i + 4); const ver = dv.getUint8(0);
+    const secs = ver === 1 ? Number(dv.getBigUint64(4)) : dv.getUint32(4);
+    const ms = (secs - 2082844800) * 1000; if (ms > 946684800000) { out.time = utcToWall(ms); out.src = 'video'; }
+  }
+  const li = Math.max(txt.indexOf('\xa9xyz'), txt.indexOf('ISO6709'));
+  if (li > 0) { const m = /([+-]\d{1,2}\.\d+)([+-]\d{1,3}\.\d+)/.exec(txt.slice(li, li + 300)); if (m) { out.lat = +m[1]; out.lon = +m[2]; } }
+}
+
+/* ---------- decoding ---------- */
+async function decodeImage(blob) {
+  try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) { }
+  try { return await createImageBitmap(blob); } catch (e) { }
+  const url = URL.createObjectURL(blob);
+  try { const im = new Image(); im.src = url; await im.decode(); return im; }
+  catch (e) { throw new Error(/heic|heif/i.test(blob.type || '') ? 'This browser can’t read HEIC photos. Open TripEdit in Safari, or export as JPEG.' : 'This file couldn’t be read as a photo.'); }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+const srcW = s => s.videoWidth || s.naturalWidth || s.width, srcH = s => s.videoHeight || s.naturalHeight || s.height;
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function scaled(src, maxSide) { const w = srcW(src), h = srcH(src), k = Math.min(1, maxSide / Math.max(w, h)); const c = canvasOf(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
+const toBlob = (c, type = 'image/jpeg', q = 0.85) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, q));
+
+/* ---------- image analysis (all local) ---------- */
+function analyzeCanvas(c) {
+  const w = c.width, h = c.height; const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const n = w * h, L = new Float32Array(n), hist = new Uint32Array(256);
+  let sum = 0, hi = 0, lo = 0, skin = 0, sx = 0, sy = 0, rgS = 0, ybS = 0, rgQ = 0, ybQ = 0, wr = 0, wg = 0, wb = 0, wn = 0, sumSq = 0;
+  const sig = new Float32Array(27), sigN = new Float32Array(9);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * b; L[i] = l; sum += l; sumSq += l * l; hist[l | 0]++;
+    if (l > 248) hi++; if (l < 8) lo++;
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    const isSkin = cb >= 77 && cb <= 127 && cr >= 138 && cr <= 173 && r > g && g > b * 0.9 && l > 45 && l < 235 && (r - b) > 15;
+    if (isSkin) { skin++; sx += x; sy += y; }
+    else if (l > 35 && l < 225) { wr += r; wg += g; wb += b; wn++; }
+    const rg = r - g, yb = 0.5 * (r + g) - b; rgS += rg; ybS += yb; rgQ += rg * rg; ybQ += yb * yb;
+    const cell = Math.min(2, (y * 3 / h) | 0) * 3 + Math.min(2, (x * 3 / w) | 0);
+    sig[cell * 3] += r; sig[cell * 3 + 1] += g; sig[cell * 3 + 2] += b; sigN[cell]++;
+  }
+  const mean = sum / n;
+  // sharpness: variance of the Laplacian in a 4x4 grid of tiles; the subject only needs to be sharp somewhere
+  const T = 4, tv = new Float64Array(T * T), tm = new Float64Array(T * T), tn = new Float64Array(T * T);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; const lap = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w];
+    const t = Math.min(T - 1, (y * T / h) | 0) * T + Math.min(T - 1, (x * T / w) | 0);
+    tv[t] += lap * lap; tm[t] += lap; tn[t]++;
+  }
+  const tvar = [...tv].map((v, i) => tn[i] ? v / tn[i] - (tm[i] / tn[i]) ** 2 : 0);
+  const sortedT = [...tvar].sort((a, b) => b - a);
+  const sharp = (sortedT[0] + sortedT[1] + sortedT[2]) / 3;
+  const center = [5, 6, 9, 10].map(i => tvar[i]), edge = [0, 1, 2, 3, 4, 7, 8, 11, 12, 13, 14, 15].map(i => tvar[i]);
+  const sharpC = center.reduce((a, b) => a + b) / 4, sharpE = edge.reduce((a, b) => a + b) / 12;
+  let best = 0; tvar.forEach((v, i) => { if (v > tvar[best]) best = i; });
+  // percentiles
+  let acc = 0, p1 = 0, p99 = 255; for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc < n * 0.01) p1 = i; if (acc <= n * 0.99) p99 = i; }
+  // colourfulness (Hasler & Suesstrunk)
+  const rgM = rgS / n, ybM = ybS / n; const color = Math.sqrt(Math.max(0, rgQ / n - rgM * rgM) + Math.max(0, ybQ / n - ybM * ybM)) + 0.3 * Math.sqrt(rgM * rgM + ybM * ybM);
+  // perceptual hash (dHash 9x8)
+  const g9 = new Float32Array(72), g9n = new Float32Array(72);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = Math.min(7, (y * 8 / h) | 0) * 9 + Math.min(8, (x * 9 / w) | 0); g9[k] += L[y * w + x]; g9n[k]++; }
+  let h1 = 0, h2 = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const bit = g9[y * 9 + x] / g9n[y * 9 + x] > g9[y * 9 + x + 1] / g9n[y * 9 + x + 1] ? 1 : 0; const k = y * 8 + x; if (k < 32) h1 = (h1 | (bit << k)) >>> 0; else h2 = (h2 | (bit << (k - 32))) >>> 0; }
+  const sf = skin / n;
+  const fx = sf > 0.01 ? sx / skin / w : ((best % T) + 0.5) / T * 0.5 + 0.25, fy = sf > 0.01 ? Math.max(0, sy / skin / h - 0.08) : (((best / T) | 0) + 0.5) / T * 0.5 + 0.25;
+  const r2 = v => Math.round(v * 1000) / 1000;
+  return {
+    mean: r2(mean), hi: r2(hi / n), lo: r2(lo / n), p1, p99, contrast: r2(Math.sqrt(Math.max(0, sumSq / n - mean * mean))),
+    sharp: r2(sharp), sharpC: r2(sharpC), sharpE: r2(sharpE), color: r2(color), skin: r2(sf), faces: 0,
+    fx: r2(clamp(fx, 0.05, 0.95)), fy: r2(clamp(fy, 0.05, 0.95)),
+    wb: wn ? [r2(wr / wn), r2(wg / wn), r2(wb / wn)] : [128, 128, 128],
+    h1, h2, sig: [...sig].map((v, i) => Math.round(v / sigN[(i / 3) | 0])),
+  };
+}
+const pop = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0xF0F0F0F) * 0x1010101) >>> 24; };
+const ham = (a, b) => pop(a.m.h1 ^ b.m.h1) + pop(a.m.h2 ^ b.m.h2);
+const sigDist = (a, b) => { let s = 0; for (let i = 0; i < 27; i++) s += Math.abs(a.m.sig[i] - b.m.sig[i]); return s / 27 / 255; };
+async function detectFaces(c) {
+  if (!('FaceDetector' in window)) return 0;
+  try { const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 10 }); return (await fd.detect(c)).length; } catch (e) { return 0; }
+}
+
+/* ---------- one-tap enhancement: exposure, white balance, colour (skin-aware) ---------- */
+function enhParams(m) {
+  const lo = Math.min(m.p1, 18), hi = Math.max(m.p99, 238);
+  const mean = clamp((m.mean - lo) / (hi - lo), 0.05, 0.95);
+  const gamma = Math.abs(mean - 0.47) < 0.04 ? 1 : clamp(Math.log(0.47) / Math.log(mean), 0.72, 1.35);
+  const [r, g, b] = m.wb; const avg = (r + g + b) / 3;
+  const k = 0.55 * (1 - Math.min(0.7, m.skin * 6)); // less correction when lots of skin, to keep skin tones natural
+  const gain = [r, g, b].map(c => clamp(1 + (avg / Math.max(c, 1) - 1) * k, 0.92, 1.08));
+  return { lo, hi, gamma: Math.round(gamma * 1000) / 1000, gain, vib: 0.16 };
+}
+function applyEnh(c, p) {
+  const ctx = c.getContext('2d', { willReadFrequently: true }); const im = ctx.getImageData(0, 0, c.width, c.height); const d = im.data;
+  const lut = [0, 1, 2].map(ch => { const a = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) { let x = (v * p.gain[ch] - p.lo) / (p.hi - p.lo); x = clamp(x, 0, 1) ** p.gamma; a[v] = x * 255; } return a; });
+  const vib = p.vib;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = lut[0][d[i]], g = lut[1][d[i + 1]], b = lut[2][d[i + 2]];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); const sat = mx ? (mx - mn) / mx : 0;
+    let amt = vib * (1 - sat);
+    if (r > g && g > b && r - b > 20 && r - b < 120) amt *= 0.25; // protect skin hues
+    const avg = (r + g + b) / 3; d[i] = r + (r - avg) * amt; d[i + 1] = g + (g - avg) * amt; d[i + 2] = b + (b - avg) * amt;
+  }
+  ctx.putImageData(im, 0, 0); return c;
+}
+function videoFilter(m) { const b = clamp(Math.sqrt(118 / Math.max(m.mean, 20)), 0.88, 1.22); return `brightness(${b.toFixed(3)}) contrast(1.06) saturate(1.1)`; }
+
+/* ---------- crop maths ---------- */
+function cropRect(W, Hh, aspect, crop) {
+  if (!aspect) return { x: 0, y: 0, w: W, h: Hh };
+  const z = crop?.z || 1, fx = crop?.fx ?? 0.5, fy = crop?.fy ?? 0.5;
+  let w, h; if (W / Hh > aspect) { h = Hh / z; w = h * aspect; } else { w = W / z; h = w / aspect; }
+  return { x: clamp(fx * W - w / 2, 0, W - w), y: clamp(fy * Hh - h / 2, 0, Hh - h), w, h };
+}
+
+/* ---------- EXIF writer for exports: capture time always, GPS only when the user opts in ---------- */
+function exifSegment(time, gps) {
+  const ascii = s => { const a = new Uint8Array(s.length + 1); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+  const rat = vals => { const a = new Uint8Array(vals.length * 8), dv = new DataView(a.buffer); vals.forEach(([n, d], i) => { dv.setUint32(i * 8, n); dv.setUint32(i * 8 + 4, d); }); return a; };
+  const long = v => { const a = new Uint8Array(4); new DataView(a.buffer).setUint32(0, v); return a; };
+  const ifd = (entries, start) => {
+    const n = entries.length, head = 2 + n * 12 + 4; const extra = entries.reduce((s, e) => s + (e.data.length > 4 ? e.data.length + (e.data.length & 1) : 0), 0);
+    const buf = new Uint8Array(head + extra), dv = new DataView(buf.buffer); dv.setUint16(0, n); let off = head;
+    entries.forEach((e, i) => { const p = 2 + i * 12; dv.setUint16(p, e.tag); dv.setUint16(p + 2, e.type); dv.setUint32(p + 4, e.count); if (e.data.length <= 4) buf.set(e.data, p + 8); else { dv.setUint32(p + 8, start + off); buf.set(e.data, off); off += e.data.length + (e.data.length & 1); } });
+    return buf;
+  };
+  const dt = new Date(time).toISOString().replace(/-/g, ':').replace('T', ' ').slice(0, 19);
+  const i0n = gps ? 2 : 1, i0size = 2 + i0n * 12 + 4, exStart = 8 + i0size;
+  const exif = ifd([{ tag: 0x9003, type: 2, count: 20, data: ascii(dt) }], exStart);
+  let gpsB = null; const gpsStart = exStart + exif.length;
+  if (gps) {
+    const dms = v => { v = Math.abs(v); const d = Math.floor(v), m = Math.floor((v - d) * 60), s = Math.round(((v - d) * 60 - m) * 60 * 1000); return [[d, 1], [m, 1], [s, 1000]]; };
+    gpsB = ifd([
+      { tag: 0, type: 1, count: 4, data: new Uint8Array([2, 3, 0, 0]) },
+      { tag: 1, type: 2, count: 2, data: ascii(gps.lat >= 0 ? 'N' : 'S') }, { tag: 2, type: 5, count: 3, data: rat(dms(gps.lat)) },
+      { tag: 3, type: 2, count: 2, data: ascii(gps.lon >= 0 ? 'E' : 'W') }, { tag: 4, type: 5, count: 3, data: rat(dms(gps.lon)) },
+    ], gpsStart);
+  }
+  const i0 = ifd([{ tag: 0x8769, type: 4, count: 1, data: long(exStart) }].concat(gps ? [{ tag: 0x8825, type: 4, count: 1, data: long(gpsStart) }] : []), 8);
+  const tiffLen = 8 + i0.length + exif.length + (gpsB ? gpsB.length : 0);
+  const seg = new Uint8Array(10 + tiffLen), dv = new DataView(seg.buffer);
+  dv.setUint16(0, 0xFFE1); dv.setUint16(2, 8 + tiffLen); seg.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4);
+  seg.set([0x4D, 0x4D, 0, 42, 0, 0, 0, 8], 10); seg.set(i0, 18); seg.set(exif, 18 + i0.length); if (gpsB) seg.set(gpsB, 18 + i0.length + exif.length);
+  return seg;
+}
+async function withExif(jpeg, time, gps) { const b = new Uint8Array(await jpeg.arrayBuffer()); return new Blob([b.slice(0, 2), exifSegment(time, gps), b.slice(2)], { type: 'image/jpeg' }); }
+
+/* ---------- tiny ZIP writer (stored, no compression; JPEG/MP4 are already compressed) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(files) {
+  const parts = [], central = []; let off = 0; const enc = new TextEncoder(); const now = new Date();
+  const dtime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), ddate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, dtime, true); lh.setUint16(12, ddate, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, dtime, true); ch.setUint16(14, ddate, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(ch.buffer, name); off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+
+/* ---------- original, royalty-free music generated on the device ---------- */
+const STYLES = {
+  sunny: { name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
+  gentle: { name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
+  adventure: { name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+};
+const musicCache = new Map();
+async function renderMusic(style, dur) {
+  const key = style + ':' + Math.ceil(dur); if (musicCache.has(key)) return musicCache.get(key);
+  const st = STYLES[style] || STYLES.sunny, sr = 44100, oc = new OfflineAudioContext(2, Math.ceil((dur + 0.5) * sr), sr);
+  const beat = 60 / st.bpm, bar = beat * 4, mtof = m => 440 * 2 ** ((m - 69) / 12);
+  const bus = oc.createGain(); bus.gain.setValueAtTime(0, 0); bus.gain.linearRampToValueAtTime(1, 0.8); bus.gain.setValueAtTime(1, Math.max(0.9, dur - 2)); bus.gain.linearRampToValueAtTime(0, dur);
+  const comp = oc.createDynamicsCompressor(); bus.connect(comp); comp.connect(oc.destination);
+  const noise = oc.createBuffer(1, sr, sr); { const c = noise.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  const pad = (f, t, len) => { const g = oc.createGain(), lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.35); g.gain.setValueAtTime(0.035, t + len - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.2); lp.connect(g); g.connect(bus); for (const det of [-7, 7]) { const o = oc.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + 0.3); } };
+  const pluck = (f, t, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, v, 0.4); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.5); };
+  const bass = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o.frequency.value = f; env(g, t, 0.01, 0.22, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
+  const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.002, 0.5, 0.25); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); };
+  const hat = (t, v) => { const s = oc.createBufferSource(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; env(g, t, 0.001, v, 0.05); s.connect(hp); hp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.08); };
+  for (let b = 0; b * bar < dur; b++) {
+    const ch = st.prog[b % st.prog.length], t0 = b * bar;
+    ch.forEach(n => pad(mtof(n), t0, bar));
+    st.bass.forEach((on, i) => { if (on && b > 0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
+    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + 12; pluck(mtof(n), t0 + i * beat / 2, i % 2 ? 0.05 : 0.08); }
+    if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
+  }
+  const buf = await oc.startRendering();
+  let peak = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i += 3) peak = Math.max(peak, Math.abs(a[i])); }
+  const k = peak > 0 ? st.vol * 0.85 / peak : 1; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i++) a[i] *= k; }
+  musicCache.set(key, buf); return buf;
+}
+/* ---------- app state ---------- */
+const S = { project: null, thumbs: new Map(), orig: new Map(), edit: null, files: new Map(), view: 'home', running: false, out: { reel: null, photos: null }, player: null, persist: false };
+const isVideoFile = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+const isMediaFile = f => /^(image|video)\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif|mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+const itemById = id => S.project?.items.find(i => i.id === id);
+const ready = P => P.items.filter(i => i.status === 'done');
+let saveT = null;
+function saveProject(now) {
+  const P = S.project; if (!P) return;
+  const go = () => DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).catch(e => console.warn(e));
+  if (now) { clearTimeout(saveT); saveT = null; return go(); }
+  if (!saveT) saveT = setTimeout(() => { saveT = null; go(); }, 400);
+}
+async function getBlob(it) { return S.files.get(it.id) || await DB.get('blobs', S.project.id + ':' + it.id); }
+function newProject() {
+  return { id: 'p' + uid(), title: 'Our family trip', created: Date.now(), items: [], names: { day: {}, dest: {} }, settings: { reelLen: 45, sound: 'music', style: 'sunny', titles: true, gps: false, enhance: true }, albumOrder: [], coverId: null, carouselIds: null, reel: null, highlights: false, titleEdited: false };
+}
+
+/* ---------- import ("upload" into this device's private storage) ---------- */
+async function addFiles(list) {
+  const P = S.project; if (!P) return;
+  const byKey = new Map(P.items.map(i => [i.name + '|' + i.size + '|' + i.lastModified, i]));
+  let added = 0, dup = 0, skipped = 0;
+  for (const f of list) {
+    if (!isMediaFile(f)) { skipped++; continue; }
+    const key = f.name + '|' + f.size + '|' + f.lastModified, ex = byKey.get(key);
+    if (ex) { if (ex.status === 'error') { S.files.set(ex.id, f); ex.status = 'queued'; ex.error = null; added++; } else dup++; continue; }
+    const it = { id: uid(), name: f.name, size: f.size, lastModified: f.lastModified, mime: f.type, type: isVideoFile(f) ? 'video' : 'photo', status: 'queued' };
+    P.items.push(it); byKey.set(key, it); S.files.set(it.id, f); added++;
+  }
+  if (dup) toast(`${plural(dup, 'file')} already in this trip, skipped`); else if (skipped) toast(`${plural(skipped, 'file')} aren’t photos or videos, skipped`);
+  saveProject(true); if (added) runQueue(); refresh();
+}
+async function storeQueued(P) {
+  for (const it of P.items) {
+    if (it.stored || !S.files.has(it.id)) continue;
+    try { await DB.put('blobs', P.id + ':' + it.id, S.files.get(it.id)); it.stored = true; }
+    catch (e) { it.storeFailed = true; }
+  }
+  saveProject();
+}
+async function runQueue() {
+  if (S.running) return; S.running = true; const P = S.project;
+  try {
+    await storeQueued(P); // keep every original first, so leaving the page loses nothing
+    let lastPaint = 0;
+    while (S.project === P) {
+      const it = P.items.find(i => i.status === 'queued'); if (!it) break;
+      await processItem(P, it);
+      if (Date.now() - lastPaint > 350) { lastPaint = Date.now(); saveProject(); refresh(true); }
+      if (P.items.some(i => i.status === 'queued' && !i.stored && S.files.has(i.id))) await storeQueued(P);
+    }
+  } finally { S.running = false; }
+  if (S.project === P) { if (P.highlights) { curate(P); if (!P.reel) P.reel = planReel(P, 1); } saveProject(true); refresh(); }
+}
+async function processItem(P, it) {
+  it.status = 'working';
+  try {
+    const blob = await getBlob(it);
+    if (!blob) { it.needsFile = true; throw new Error('The original file isn’t on this device any more. Add it again to retry.'); }
+    it.needsFile = false;
+    const meta = it.type === 'video' ? await readMovMeta(blob) : (/jpe?g$/i.test(it.name) || /jpeg/.test(blob.type) ? await readJpegMeta(blob) : {});
+    it.time0 = meta.time ?? null; it.src0 = meta.time ? (meta.src || 'exif') : null;
+    if (meta.lat != null) { it.lat = meta.lat; it.lon = meta.lon; }
+    const thumb = it.type === 'video' ? await analyzeVideo(it, blob) : await analyzePhoto(it, blob);
+    await DB.put('thumbs', P.id + ':' + it.id, thumb).catch(() => { });
+    if (S.thumbs.has(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id));
+    S.thumbs.set(it.id, URL.createObjectURL(thumb));
+    it.status = 'done'; it.error = null;
+  } catch (e) { it.status = 'error'; it.error = e.message || String(e); }
+}
+async function analyzePhoto(it, blob) {
+  const bmp = await decodeImage(blob);
+  it.w = srcW(bmp); it.h = srcH(bmp);
+  const th = scaled(bmp, 720); if (bmp.close) bmp.close();
+  const small = scaled(th, 256);
+  it.m = analyzeCanvas(small); it.m.faces = await detectFaces(th);
+  return toBlob(th, 'image/jpeg', 0.82);
+}
+async function analyzeVideo(it, blob) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+  const url = URL.createObjectURL(blob); v.src = url;
+  try {
+    await once(v, 'loadedmetadata', 15000);
+    if (!v.videoWidth) throw new Error('This video can’t be decoded in this browser.');
+    it.w = v.videoWidth; it.h = v.videoHeight; it.dur = Math.round(v.duration * 100) / 100;
+    if (!isFinite(v.duration) || v.duration <= 0) throw new Error('This video has no readable length.');
+    const K = clamp(Math.round(v.duration / 1.2), 3, 9); const samples = []; let prev = null;
+    for (let k = 0; k < K; k++) {
+      const t = (k + 0.5) / K * v.duration; v.currentTime = t; await once(v, 'seeked', 8000);
+      const c = scaled(v, 256); const m = analyzeCanvas(c);
+      const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let diff = 0;
+      if (prev) { for (let i = 0; i < g.length; i += 16) diff += Math.abs(g[i] - prev[i]); diff /= g.length / 16 * 255; }
+      prev = g; samples.push({ t, m, motion: diff });
+    }
+    const maxSh = Math.max(...samples.map(s => s.m.sharp), 1);
+    samples.forEach(s => { const e = 1 - Math.abs(s.m.mean - 120) / 120; s.score = 0.5 * s.m.sharp / maxSh + 0.3 * e + 0.2 * Math.min(1, s.motion * 12) - (s.motion > 0.18 ? 0.3 : 0); });
+    const best = samples.reduce((a, b) => b.score > a.score ? b : a);
+    it.m = best.m; it.motion = Math.round(samples.reduce((s, x) => s + x.motion, 0) / samples.length * 1000) / 1000;
+    const len = Math.min(3.2, v.duration); it.seg = { in: Math.round(clamp(best.t - len / 2, 0, v.duration - len) * 100) / 100, len: Math.round(len * 100) / 100 };
+    v.currentTime = best.t; await once(v, 'seeked', 8000);
+    return toBlob(scaled(v, 720), 'image/jpeg', 0.82);
+  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+}
+
+/* ---------- days and destinations ---------- */
+function regroup(P) {
+  const items = ready(P); const known = items.filter(i => i.time0 != null);
+  const seq = n => { const m = /^(.*?)(\d{3,})(\D*)$/.exec(n); return m ? { pre: m[1], n: +m[2] } : null; };
+  for (const it of items) {
+    if (it.time0 != null) { it.time = it.time0; it.timeSrc = it.src0; continue; }
+    const fn = dateFromName(it.name); if (fn) { it.time = fn; it.timeSrc = 'name'; continue; }
+    const s = seq(it.name); let best = null;
+    if (s) for (const k of known) { const ks = seq(k.name); if (ks && ks.pre === s.pre) { const d = Math.abs(ks.n - s.n); if (d <= 40 && (!best || d < best.d)) best = { d, k, ks }; } }
+    if (best) { it.time = best.k.time0 + (s.n - best.ks.n) * 15e3; it.timeSrc = 'neighbor'; continue; }
+    it.time = utcToWall(it.lastModified); it.timeSrc = 'file';
+  }
+  const days = new Map();
+  for (const it of items) { const k = it.dayOverride || dayKeyOf(it.time); it._day = k; if (!days.has(k)) days.set(k, []); days.get(k).push(it); }
+  P._days = [...days.keys()].sort().map((k, i) => ({ key: k, idx: i + 1, items: days.get(k).sort((a, b) => a.time - b.time) }));
+  P._dayOf = new Map(P._days.map(d => [d.key, d]));
+  const geo = items.filter(i => i.lat != null).sort((a, b) => a.time - b.time); const dests = [];
+  for (const it of geo) {
+    let d = dests.find(d => haversine(d.lat, d.lon, it.lat, it.lon) < 30);
+    if (!d) { let id = 'g' + Math.round(it.lat * 5) + '_' + Math.round(it.lon * 5); while (dests.some(x => x.id === id)) id += 'x'; d = { id, lat: it.lat, lon: it.lon, n: 0 }; dests.push(d); }
+    d.n++; it._dest = d.id;
+  }
+  for (const it of items) if (it.lat == null) {
+    let best = null, bd = 12 * H; for (const g of geo) { const dd = Math.abs(g.time - it.time); if (dd < bd) { bd = dd; best = g; } }
+    it._dest = best ? best._dest : null;
+  }
+  P._dests = dests.map((d, i) => ({ ...d, name: P.names.dest[d.id] || `Place ${i + 1}` }));
+  P._destName = new Map(P._dests.map(d => [d.id, d.name]));
+  for (const d of P._days) { const c = new Map(); d.items.forEach(i => i._dest && c.set(i._dest, (c.get(i._dest) || 0) + 1)); d.dests = [...c.keys()]; d.main = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; }
+  if (!P.titleEdited && items.length) { const first = items.reduce((a, b) => a.time < b.time ? a : b); P.title = `Family trip · ${fmtMonth(first.time)}`; }
+}
+const dayLabel = (P, key) => P.names.day[key] || `Day ${P._dayOf?.get(key)?.idx ?? '?'}`;
+const destLine = (P, d) => d.dests.map(id => P._destName.get(id)).join(' → ');
+
+/* ---------- picking the best moments ---------- */
+function category(m) {
+  const people = m.faces > 0 || m.skin > 0.015;
+  if (m.faces > 0 && m.skin > 0.04 || m.skin > 0.07) return 'portrait';
+  if (people) return 'candid';
+  if (m.sharpC > 2.2 * (m.sharpE + 1) && m.sharpC > 60) return 'detail';
+  return 'scenery';
+}
+const CAT = { portrait: 'family portrait', candid: 'candid moment', scenery: 'scenery', detail: 'small detail' };
+function scoreItems(list) {
+  const rank = (key, out) => { const s = [...list].sort((a, b) => a.m[key] - b.m[key]); s.forEach((it, i) => it._r[out] = s.length > 1 ? i / (s.length - 1) : 0.6); };
+  list.forEach(i => i._r = {}); rank('sharp', 'sh'); rank('color', 'co'); rank('contrast', 'ct');
+  for (const it of list) {
+    const m = it.m; let e = 1 - Math.abs(m.mean - 120) / 120 - (m.hi + m.lo) * 2.5; e = clamp(e, 0, 1); it._r.ex = e;
+    it._people = m.faces > 0 || m.skin > 0.015; it._cat = category(m);
+    it._q = 0.36 * it._r.sh + 0.24 * e + 0.14 * it._r.co + 0.1 * it._r.ct + 0.16 * (it._people ? 1 : 0);
+    if (it.type === 'video') it._q += 0.05 * clamp(it.motion * 15, 0, 1);
+  }
+}
+function curate(P) {
+  regroup(P);
+  const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
+  scoreItems(photos); scoreItems(vids);
+  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; });
+  // 1. group duplicates, bursts and near-identical scenes
+  const s = [...photos].sort((a, b) => a.time - b.time), parent = s.map((_, i) => i), kind = s.map(() => '');
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const join = (a, b, k) => { const ra = find(a), rb = find(b), ks = [kind[ra], kind[rb], k]; parent[rb] = ra; kind[ra] = ks.includes('burst') ? 'burst' : ks.includes('similar') ? 'similar' : 'dup'; };
+  for (let a = 0; a < s.length; a++) for (let b = a + 1; b < s.length && s[b].time - s[a].time <= 15 * MIN; b++) {
+    const gap = s[b].time - s[a].time, hd = ham(s[a], s[b]), sd = sigDist(s[a], s[b]);
+    if (hd <= 3 && sd < 0.025) join(a, b, 'dup');
+    else if (gap <= 3e3 && (hd <= 22 && sd < 0.12)) join(a, b, 'burst');
+    else if (gap <= 90e3 && hd <= 14 && sd < 0.1) join(a, b, 'similar');
+    else if (hd <= 8 && sd < 0.06) join(a, b, 'similar');
+  }
+  const groups = new Map(); s.forEach((it, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(it); });
+  const cands = [];
+  for (const [r, g] of groups) {
+    const id = 'c' + g[0].id; g.forEach(i => { i._cl = g.length > 1 ? id : null; i._clKind = kind[r] || 'similar'; i._clSize = g.length; });
+    const open = g.filter(i => !i.excluded); if (!open.length) continue;
+    const locked = open.filter(i => i.locked);
+    if (locked.length) { cands.push(...locked); open.filter(i => !i.locked).forEach(i => i._skip = 'Similar to your must-include pick'); continue; }
+    const best = open.reduce((a, b) => b._q > a._q ? b : a); cands.push(best);
+    for (const i of open) if (i !== best) i._skip = i._clKind === 'dup' ? 'Duplicate of a picked photo' : i._clKind === 'burst' ? `Burst shot — a stronger frame was picked` : 'Nearly identical to a picked shot';
+    if (g.length > 1) {
+      const sharpest = open.every(i => i === best || i.m.sharp <= best.m.sharp), bestExp = open.every(i => i === best || i._r.ex <= best._r.ex);
+      best._clWhy = sharpest ? `Sharpest of ${g.length} similar photos` : bestExp ? `Best exposed of ${g.length} similar photos` : `Best of ${g.length} similar photos`;
+    } else best._clWhy = '';
+  }
+  // 2. balance quality with variety across days, places, people and kinds of shot
+  const target = clamp(Math.round(photos.length * 0.2), Math.min(photos.length, 12), 80);
+  const byDay = new Map(); for (const c of cands) { if (!byDay.has(c._day)) byDay.set(c._day, []); byDay.get(c._day).push(c); }
+  const W = [...byDay.values()].reduce((a, l) => a + Math.sqrt(l.length), 0) || 1;
+  const picks = [];
+  for (const [day, list] of byDay) {
+    const quota = Math.max(Math.min(2, list.length), Math.round(target * Math.sqrt(list.length) / W)) + list.filter(i => i.restored).length; // restoring adds, never bumps
+    const chosen = list.filter(i => i.locked), pool = list.filter(i => !i.locked);
+    while (chosen.length < quota && pool.length) {
+      let bi = -1, bs = -9;
+      pool.forEach((c, i) => {
+        let sc = c._q;
+        if (!chosen.some(x => x._cat === c._cat)) sc += 0.12;
+        if (c._dest && !chosen.some(x => x._dest === c._dest)) sc += 0.12;
+        if (c._people && !chosen.some(x => x._people)) sc += 0.15;
+        const gap = chosen.length ? Math.min(...chosen.map(x => Math.abs(x.time - c.time))) : 3 * H; sc += 0.12 * Math.min(1, gap / (90 * MIN));
+        if (sc > bs) { bs = sc; bi = i; }
+      });
+      const c = pool[bi]; if (c._q < 0.2 && !(c._people && c._q > 0.14)) break;
+      chosen.push(c); pool.splice(bi, 1);
+    }
+    picks.push(...chosen);
+    const dl = dayLabel(P, day);
+    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < 45 ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : `${dl} already has stronger ${CAT[c._cat]} shots`;
+  }
+  // every place gets at least one photo
+  for (const d of P._dests) if (!picks.some(p => p._dest === d.id)) { const c = cands.filter(c => c._dest === d.id && !picks.includes(c)).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyDest = true; } }
+  // 3. reasons people can read
+  for (const p of picks) {
+    p._pick = true; p._skip = '';
+    const dl = dayLabel(P, p._day), dayPicks = picks.filter(x => x._day === p._day), dayAll = P._dayOf.get(p._day).items;
+    if (p.locked) p._why = 'You marked this must-include';
+    else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only family photo from ${dl}`;
+    else if (p._people && !dayPicks.some(x => x !== p && x._people)) p._why = `Best family photo from ${dl}`;
+    else if (p._onlyDest) p._why = `Only pick from ${P._destName.get(p._dest)}`;
+    else if (p._clWhy) p._why = p._clWhy;
+    else if (p._people && p._r.sh < 0.35) p._why = 'Family moment — kept though slightly soft';
+    else p._why = { portrait: 'Clear family portrait', candid: 'Natural candid moment', scenery: p._r.ex > 0.7 ? 'Well-lit scenery' : 'Scenery', detail: 'Sharp close-up detail' }[p._cat] ;
+  }
+  for (const i of items) if (i.excluded) { i._pick = false; i._skip = 'You skipped this'; }
+  for (const v of vids) if (!v.excluded) { v._pick = true; v._why = v.locked ? 'You marked this must-include' : `Best ${v.seg?.len?.toFixed(1)}s of this clip`; }
+  // album order, cover, carousel
+  const albumIds = new Set(picks.map(p => p.id));
+  P.albumOrder = P.albumOrder.filter(id => albumIds.has(id));
+  P._picks = photos.filter(p => p._pick).sort((a, b) => a.time - b.time);
+  const coverScore = p => p._q + (p._people ? 0.15 : 0) + (p.w >= p.h ? 0.05 : 0);
+  P._cover = (P.coverId && albumIds.has(P.coverId)) ? P.coverId : P._picks.slice().sort((a, b) => coverScore(b) - coverScore(a))[0]?.id || null;
+  P._carousel = P.carouselIds ? P.carouselIds.filter(id => albumIds.has(id)) : suggestCarousel(P);
+  return P;
+}
+function suggestCarousel(P) {
+  const out = P._cover ? [P._cover] : []; const byDay = P._days.map(d => P._picks.filter(p => p._day === d.key).sort((a, b) => b._q - a._q));
+  for (let round = 0; out.length < 10 && round < 10; round++) for (const l of byDay) { const c = l.find(p => !out.includes(p.id) && (round > 1 || !out.some(id => itemById(id)?._cat === p._cat && itemById(id)?._day === p._day))); if (c && out.length < 10) out.push(c.id); }
+  return out.sort((a, b) => a === P._cover ? -1 : b === P._cover ? 1 : itemById(a).time - itemById(b).time);
+}
+function albumSections(P) {
+  const ord = new Map(P.albumOrder.map((id, i) => [id, i]));
+  return P._days.map(d => ({ day: d, items: P._picks.filter(p => p._day === d.key).sort((a, b) => (ord.has(a.id) && ord.has(b.id)) ? ord.get(a.id) - ord.get(b.id) : a.time - b.time) })).filter(s => s.items.length);
+}
+
+/* ---------- reel plan: strong opener, every place on screen, memorable close ---------- */
+function planReel(P, seed) {
+  const rnd = mulberry32(seed * 9973 + 7), L = P.settings.reelLen;
+  const vids = ready(P).filter(i => i.type === 'video' && !i.excluded), photos = P._picks || [];
+  const photoOnly = !vids.length, pd = photoOnly ? 2.4 : 2.0;
+  const dur = it => it.type === 'video' ? clamp(it.trim?.len ?? it.seg?.len ?? 3, 1.2, 8) : pd;
+  const sc = new Map([...vids, ...photos].map(i => [i, i._q + (i.locked ? 5 : 0) + rnd() * 0.12]));
+  const all = [...sc.keys()]; if (!all.length) return { seed, segs: [] };
+  const opener = all.reduce((a, b) => (sc.get(b) + (b.type === 'video' ? 0.06 : 0) + (b._people ? 0.05 : 0)) > (sc.get(a) + (a.type === 'video' ? 0.06 : 0) + (a._people ? 0.05 : 0)) ? b : a);
+  const lastDays = new Set(P._days.slice(-2).map(d => d.key));
+  const closePool = all.filter(i => i !== opener && lastDays.has(i._day)); const cp = closePool.length ? closePool : all.filter(i => i !== opener);
+  const closer = cp.length ? cp.reduce((a, b) => (sc.get(b) + 0.25 * (b._r?.co || 0)) > (sc.get(a) + 0.25 * (a._r?.co || 0)) ? b : a) : null;
+  // every day (and so every place) gets screen time, weighted by how much was shot
+  const groups = P._days.map(d => ({ key: d.key, days: [d.key] }));
+  const used = new Set([opener, closer].filter(Boolean));
+  let budget = L - dur(opener) - (closer ? dur(closer) : 0);
+  const gItems = groups.map(g => all.filter(i => !used.has(i) && g.days.includes(i._day)).sort((a, b) => sc.get(b) - sc.get(a)));
+  const wsum = gItems.reduce((s, l) => s + Math.sqrt(l.length || 0), 0) || 1;
+  const chosen = new Set();
+  gItems.forEach(l => { const share = budget * Math.sqrt(l.length) / wsum; let t = 0, vt = 0; for (const it of l) { if (!it.locked && t >= share - 0.5) continue; if (!it.locked && it.type === 'video' && vt > share * 0.6 && l.some(x => x.type === 'photo' && !chosen.has(x))) continue; chosen.add(it); t += dur(it); if (it.type === 'video') vt += dur(it); } });
+  let total = [...chosen, ...used].reduce((s, i) => s + dur(i), 0);
+  const rest = all.filter(i => !used.has(i) && !chosen.has(i)).sort((a, b) => sc.get(b) - sc.get(a));
+  while (total < L - 0.5 && rest.length) { const it = rest.shift(); chosen.add(it); total += dur(it); }
+  const mid = [...chosen].sort((a, b) => a.time - b.time);
+  const segs = [opener, ...mid, closer].filter(Boolean).map(it => ({ id: it.id, dur: dur(it), in: it.type === 'video' ? (it.trim?.in ?? it.seg?.in ?? 0) : 0 }));
+  // fit the length: stretch photos when short, tighten when locked picks push it long
+  const sum = () => segs.reduce((s, g) => s + g.dur, 0); const ph = segs.filter(g => itemById(g.id).type === 'photo');
+  if (sum() < Math.min(30, L) && ph.length) { const add = (Math.min(30, L) - sum()) / ph.length; ph.forEach(g => g.dur = Math.min(3.6, g.dur + add)); }
+  const cap = Math.min(60, L + 2); if (sum() > cap && ph.length) { const cut = (sum() - cap) / ph.length; ph.forEach(g => g.dur = Math.max(1.5, g.dur - cut)); }
+  segs.forEach(g => g.dur = Math.round(g.dur * 100) / 100);
+  let lastDay = null; segs.forEach((g, i) => { const it = itemById(g.id); if (i > 0 && it._day !== lastDay) g.title = true; lastDay = it._day; });
+  return { seed, segs, photoOnly };
+}
+const reelLength = P => (P.reel?.segs || []).reduce((s, g) => s + g.dur, 0);
+/* ---------- on-device photo editing pipeline ---------- */
+const STYLES_P = {
+  none: { name: 'Original' },
+  vivid: { name: 'Vivid', sat: 0.25, con: 0.12 },
+  warm: { name: 'Golden hour', temp: 0.2, sat: 0.1, fade: 0.04 },
+  mono: { name: 'Black & white', mono: 1, con: 0.15 },
+  cool: { name: 'Ocean', temp: -0.16, tint: -0.03, con: 0.06 },
+  film: { name: 'Film', fade: 0.1, sat: -0.12, temp: 0.06, grain: 0.06, con: -0.04 },
+  vintage: { name: 'Vintage', sepia: 0.7, fade: 0.08, vignette: 0.35, grain: 0.05 },
+  matte: { name: 'Matte', fade: 0.16, sat: -0.05, con: -0.08 },
+  pop: { name: 'Pop', sat: 0.35, con: 0.18, vignette: 0.2 },
+  noir: { name: 'Noir', mono: 1, con: 0.35, vignette: 0.45, grain: 0.04 },
+};
+const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], up: { scale: 1, sharp: 0 } });
+const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen' };
+function premiumUsed(e) {
+  if (!e) return [];
+  const u = [];
+  if (e.adj.hi || e.adj.sh || e.adj.temp || e.adj.tint || e.adj.vib) u.push('adv');
+  if (!FREE_STYLES.includes(e.style)) u.push('style');
+  if (e.retouch.smooth || e.retouch.glow) u.push('retouch');
+  if (e.restore.on) u.push('restore');
+  if (e.heal.length) u.push('heal');
+  if (e.over.length) u.push('over');
+  if (e.up.scale > 1 || e.up.sharp) u.push('up');
+  return u;
+}
+function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt }; }
+const isPremium = () => { if (payMode()) return !!S.ent?.premium; try { return localStorage.getItem('tripedit:plan') === 'premium'; } catch (e) { return S.premium === true; } };
+
+function blurCopy(c, radius) {
+  const k = Math.max(1, radius), s = canvasOf(Math.max(1, c.width / k), Math.max(1, c.height / k)), sx = s.getContext('2d');
+  sx.imageSmoothingQuality = 'high'; sx.drawImage(c, 0, 0, s.width, s.height);
+  const o = canvasOf(c.width, c.height), ox = o.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(s, 0, 0, o.width, o.height); return o;
+}
+const px = c => { const x = c.getContext('2d', { willReadFrequently: true }); return [x, x.getImageData(0, 0, c.width, c.height)]; };
+const isSkinPx = (r, g, b) => { const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b, l = 0.299 * r + 0.587 * g + 0.114 * b; return cb >= 77 && cb <= 127 && cr >= 138 && cr <= 173 && r > g && l > 45 && l < 240; };
+
+/* restoration for old or damaged prints: dust and scratch removal, fade and colour-cast repair, light denoise */
+function restorePass(c, str) {
+  const [x, im] = px(c), d = im.data, w = c.width, h = c.height, src = new Uint8ClampedArray(d);
+  const th = 60 - str * 35, a = new Array(9);
+  for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
+    const i = (y * w + xx) * 4;
+    for (let ch = 0; ch < 3; ch++) {
+      let k = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) a[k++] = src[i + (dy * w + dx) * 4 + ch];
+      a.sort((p, q) => p - q); if (Math.abs(src[i + ch] - a[4]) > th) d[i + ch] = a[4];
+    }
+  }
+  const hist = [0, 1, 2].map(() => new Uint32Array(256)); for (let i = 0; i < d.length; i += 4) { hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; }
+  const n = w * h, lut = hist.map(hh => { let acc = 0, lo = 0, hi = 255; for (let v = 0; v < 256; v++) { acc += hh[v]; if (acc < n * 0.005) lo = v; if (acc <= n * 0.995) hi = v; } const L = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) L[v] = clamp((v - lo) / Math.max(20, hi - lo), 0, 1) * 255 * str + v * (1 - str); return L; });
+  const sat = 0.25 * str;
+  for (let i = 0; i < d.length; i += 4) { const r = lut[0][d[i]], g = lut[1][d[i + 1]], b = lut[2][d[i + 2]], m = (r + g + b) / 3; d[i] = r + (r - m) * sat; d[i + 1] = g + (g - m) * sat; d[i + 2] = b + (b - m) * sat; }
+  x.putImageData(im, 0, 0);
+  const bl = blurCopy(c, 2); const [, bi] = px(bl), bd = bi.data; const [x2, im2] = px(c), d2 = im2.data;
+  for (let i = 0; i < d2.length; i += 4) { const diff = Math.abs(d2[i] - bd[i]) + Math.abs(d2[i + 1] - bd[i + 1]) + Math.abs(d2[i + 2] - bd[i + 2]); const k = diff < 24 ? 0.6 * str : 0; for (let ch = 0; ch < 3; ch++) d2[i + ch] += (bd[i + ch] - d2[i + ch]) * k; }
+  x2.putImageData(im2, 0, 0);
+}
+
+/* object and spot removal: multi-scale fill of the brushed area, with matched grain */
+function healPass(c, strokes) {
+  const W = c.width, H = c.height, S0 = Math.max(W, H);
+  const m = canvasOf(W, H), mx = m.getContext('2d'); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round';
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const s of strokes) {
+    const r = s.r * S0; mx.lineWidth = r * 2; mx.beginPath();
+    s.pts.forEach(([u, v], i) => { const X = u * W, Y = v * H; i ? mx.lineTo(X, Y) : mx.moveTo(X, Y); x0 = Math.min(x0, X - r); y0 = Math.min(y0, Y - r); x1 = Math.max(x1, X + r); y1 = Math.max(y1, Y + r); });
+    if (s.pts.length === 1) { mx.arc(s.pts[0][0] * W, s.pts[0][1] * H, r, 0, 7); mx.fill(); } else mx.stroke();
+  }
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.6 + 8;
+  const bx = Math.max(0, Math.floor(x0 - pad)), by = Math.max(0, Math.floor(y0 - pad)), bw = Math.min(W, Math.ceil(x1 + pad)) - bx, bh = Math.min(H, Math.ceil(y1 + pad)) - by;
+  if (bw < 2 || bh < 2) return;
+  const ctx = c.getContext('2d', { willReadFrequently: true }), im = ctx.getImageData(bx, by, bw, bh), md = mx.getImageData(bx, by, bw, bh).data;
+  const n = bw * bh, img = new Float32Array(n * 3), known = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { known[i] = md[i * 4] < 128 ? 1 : 0; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = im.data[i * 4 + ch]; }
+  const fill = (img, known, w, h) => {
+    if (Math.max(w, h) > 8) {
+      const cw = Math.ceil(w / 2), chh = Math.ceil(h / 2), ci = new Float32Array(cw * chh * 3), ck = new Uint8Array(cw * chh);
+      for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++) { let s0 = 0, s1 = 0, s2 = 0, k = 0; for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const X = x * 2 + dx, Y = y * 2 + dy; if (X < w && Y < h && known[Y * w + X]) { const j = (Y * w + X) * 3; s0 += img[j]; s1 += img[j + 1]; s2 += img[j + 2]; k++; } } const o = y * cw + x; if (k) { ci[o * 3] = s0 / k; ci[o * 3 + 1] = s1 / k; ci[o * 3 + 2] = s2 / k; ck[o] = 1; } }
+      fill(ci, ck, cw, chh);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (known[i]) continue; const o = (Math.min(chh - 1, y >> 1) * cw + Math.min(cw - 1, x >> 1)) * 3; img[i * 3] = ci[o]; img[i * 3 + 1] = ci[o + 1]; img[i * 3 + 2] = ci[o + 2]; }
+    } else {
+      const k2 = known.slice(); let left = k2.reduce((a, b) => a + (1 - b), 0), guard = 0;
+      while (left && guard++ < 200) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (k2[i]) continue; let s = [0, 0, 0], k = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && k2[Y * w + X]) { for (let ch = 0; ch < 3; ch++) s[ch] += img[(Y * w + X) * 3 + ch]; k++; } } if (k) { for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = s[ch] / k; k2[i] = 1; left--; } }
+    }
+    for (let it = 0; it < 6; it++) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (known[i]) continue; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = (img[(i - 1) * 3 + ch] + img[(i + 1) * 3 + ch] + img[(i - w) * 3 + ch] + img[(i + w) * 3 + ch]) / 4; }
+  };
+  // grain: match the noise level of the surroundings so the patch doesn't look smeared
+  let gs = 0, gn = 0; for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) { const i = y * bw + x; if (known[i] && known[i + 1]) { const dlt = img[i * 3 + 1] - img[(i + 1) * 3 + 1]; gs += dlt * dlt; gn++; } }
+  const sigma = gn ? Math.min(18, Math.sqrt(gs / gn / 2)) : 0;
+  fill(img, known, bw, bh);
+  const d = im.data;
+  for (let i = 0; i < n; i++) { if (known[i]) continue; const a = md[i * 4] / 255, g = (Math.random() + Math.random() + Math.random() - 1.5) * sigma * 1.4; for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = d[i * 4 + ch] * (1 - a) + (img[i * 3 + ch] + g) * a; }
+  ctx.putImageData(im, bx, by);
+}
+
+/* colour: exposure, contrast, highlights, shadows, white balance, saturation, vibrance, plus the style */
+function colorPass(c, adj, st, amt) {
+  st = st || {}; const A = k => (st[k] || 0) * amt;
+  const exp = adj.exp, con = adj.con + A('con'), sat = adj.sat + A('sat'), vib = adj.vib, temp = adj.temp + A('temp'), tint = adj.tint + A('tint'), fade = A('fade'), mono = A('mono'), sepia = A('sepia'), grain = A('grain'), hi = adj.hi, sh = adj.sh;
+  if (!exp && !con && !sat && !vib && !temp && !tint && !fade && !mono && !sepia && !grain && !hi && !sh) return;
+  const lut = new Float32Array(256), ef = 2 ** exp;
+  for (let v = 0; v < 256; v++) { let y = v * ef; y = (y - 128) * (1 + con) + 128; y = fade * 255 * 0.14 + y * (1 - fade * 0.14); lut[v] = y; }
+  const [x, im] = px(c), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = lut[d[i]] + temp * 40, g = lut[d[i + 1]] - tint * 40, b = lut[d[i + 2]] - temp * 40;
+    if (hi || sh) { const l = clamp((0.299 * r + 0.587 * g + 0.114 * b) / 255, 0.001, 1); const nl = l + sh * 0.45 * (1 - l) ** 2 * l ** 0.5 + hi * 0.45 * l ** 2 * (1 - l) ** 0.3; const f = nl / l; r *= f; g *= f; b *= f; }
+    const m = (r + g + b) / 3;
+    if (sat) { r = m + (r - m) * (1 + sat); g = m + (g - m) * (1 + sat); b = m + (b - m) * (1 + sat); }
+    if (vib) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx > 0 ? (mx - mn) / mx : 0; let k = vib * (1 - s); if (isSkinPx(r, g, b)) k *= 0.3; r = m + (r - m) * (1 + k); g = m + (g - m) * (1 + k); b = m + (b - m) * (1 + k); }
+    if (mono) { const l = 0.3 * r + 0.59 * g + 0.11 * b; r += (l - r) * mono; g += (l - g) * mono; b += (l - b) * mono; }
+    if (sepia) { const sr = 0.393 * r + 0.769 * g + 0.189 * b, sg = 0.349 * r + 0.686 * g + 0.168 * b, sb = 0.272 * r + 0.534 * g + 0.131 * b; r += (sr - r) * sepia; g += (sg - g) * sepia; b += (sb - b) * sepia; }
+    if (grain) { const n = (Math.random() - 0.5) * grain * 255; r += n; g += n; b += n; }
+    d[i] = r; d[i + 1] = g; d[i + 2] = b;
+  }
+  x.putImageData(im, 0, 0);
+  const vg = A('vignette'); if (vg) { const W = c.width, Hh = c.height, gr = x.createRadialGradient(W / 2, Hh / 2, Math.min(W, Hh) * 0.35, W / 2, Hh / 2, Math.hypot(W, Hh) / 2); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${vg * 0.75})`); x.fillStyle = gr; x.fillRect(0, 0, W, Hh); }
+}
+/* portrait retouch: smooth skin texture (keeping eyes and edges crisp) and add a soft warm glow */
+function retouchPass(c, rt) {
+  const bl = blurCopy(c, Math.max(3, Math.round(Math.max(c.width, c.height) / 180))); const [, bi] = px(bl), bd = bi.data; const [x, im] = px(c), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2]; if (!isSkinPx(r, g, b)) continue;
+    const diff = Math.abs(r - bd[i]) + Math.abs(g - bd[i + 1]) + Math.abs(b - bd[i + 2]); const edge = clamp(1 - (diff - 18) / 40, 0, 1);
+    const k = rt.smooth * 0.85 * edge; d[i] = r + (bd[i] - r) * k + rt.glow * 14; d[i + 1] = g + (bd[i + 1] - g) * k + rt.glow * 9; d[i + 2] = b + (bd[i + 2] - b) * k + rt.glow * 4;
+  }
+  x.putImageData(im, 0, 0);
+}
+/* "AI" one-click enhancer extra: local contrast (clarity) on top of the auto exposure/white balance fix */
+function clarityPass(c, amt) {
+  const bl = blurCopy(c, Math.max(8, Math.round(Math.max(c.width, c.height) / 40))); const [, bi] = px(bl), bd = bi.data; const [x, im] = px(c), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765, w = 4 * l * (1 - l); for (let ch = 0; ch < 3; ch++) d[i + ch] += (d[i + ch] - bd[i + ch]) * amt * w; }
+  x.putImageData(im, 0, 0);
+}
+function sharpenPass(c, amt) {
+  if (!amt) return; const bl = blurCopy(c, 2); const [, bi] = px(bl), bd = bi.data; const [x, im] = px(c), d = im.data;
+  for (let i = 0; i < d.length; i += 4) for (let ch = 0; ch < 3; ch++) { const df = d[i + ch] - bd[i + ch]; if (Math.abs(df) > 2) d[i + ch] += df * amt * 1.4; }
+  x.putImageData(im, 0, 0);
+}
+function upscaleCanvas(c, scale) {
+  let cur = c; let s = 1;
+  while (s < scale) { const n = canvasOf(cur.width * 2, cur.height * 2), nx = n.getContext('2d'); nx.imageSmoothingQuality = 'high'; nx.drawImage(cur, 0, 0, n.width, n.height); cur = n; s *= 2; }
+  return cur;
+}
+const STICKERS = {
+  heart: 'M12 21s-7.5-4.6-9.6-9.2C.9 8.3 3.3 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.7 0 6.1 4.3 4.6 7.8C19.5 16.4 12 21 12 21z',
+  star: 'M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z',
+  sun: 'M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M11 0h2v4h-2z M11 20h2v4h-2z M0 11h4v2H0z M20 11h4v2h-4z M3.5 5L5 3.5l2.8 2.8-1.5 1.5z M16.2 17.7l1.5-1.5 2.8 2.8-1.5 1.5z M3.5 19l2.8-2.8 1.5 1.5L5 20.5z M16.2 6.3L19 3.5 20.5 5l-2.8 2.8z',
+  pin: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z',
+  plane: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z',
+  wave: 'M2 14c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3v3c-2.5 0-2.5-3-5-3s-2.5 3-5 3-2.5-3-5-3-2.5 3-5 3z',
+};
+const FONTS = { bold: '800 {s}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif', serif: '700 {s}px Georgia,"Times New Roman",serif', script: 'italic 600 {s}px "Brush Script MT","Segoe Script","Snell Roundhand",cursive' };
+function drawOverlays(c, over, boxes) {
+  if (!over?.length) return; const x = c.getContext('2d'), W = c.width, Hh = c.height;
+  over.forEach((o, i) => {
+    const s = o.s * W, cx = o.x * W, cy = o.y * Hh; x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = s * 0.12; x.fillStyle = o.color || '#fff';
+    let bw, bh;
+    if (o.type === 'text') {
+      x.font = FONTS[o.font || 'bold'].replace('{s}', s.toFixed(1)); x.textAlign = 'center'; x.textBaseline = 'middle';
+      const lines = String(o.text).split('\n'); bw = Math.max(...lines.map(l => x.measureText(l).width)) + s * 0.4; bh = lines.length * s * 1.15 + s * 0.2;
+      if (o.bg) { x.shadowBlur = 0; x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.roundRect ? x.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, s * 0.25) : x.rect(cx - bw / 2, cy - bh / 2, bw, bh); x.fill(); x.fillStyle = o.color || '#fff'; }
+      lines.forEach((l, k) => x.fillText(l, cx, cy + (k - (lines.length - 1) / 2) * s * 1.15));
+    } else {
+      const p = new Path2D(STICKERS[o.kind] || STICKERS.heart); bw = bh = s; x.translate(cx - s / 2, cy - s / 2); x.scale(s / 24, s / 24); x.fill(p, 'evenodd');
+    }
+    x.restore(); if (boxes) boxes[i] = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+  });
+}
+/* the whole recipe, applied to a copy; the original file is never touched */
+function editPipeline(c, it, P, opt = {}) {
+  const e = opt.strip ? stripEdit(it.edit) : it.edit;
+  const auto = (P.settings.enhance && !it.enhOff) || e?.auto;
+  if (!e) { if (auto) applyEnh(c, enhParams(it.m)); return c; }
+  if (e.restore.on) restorePass(c, e.restore.str);
+  if (e.heal.length) healPass(c, e.heal);
+  if (auto) applyEnh(c, enhParams(it.m));
+  if (e.auto) clarityPass(c, 0.35);
+  colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt);
+  if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
+  if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
+  drawOverlays(c, e.over, opt.boxes);
+  return c;
+}
+async function editedThumb(P, it) {
+  const src = S.orig.get(it.id) || S.thumbs.get(it.id); const im = new Image(); im.src = src; await im.decode();
+  const c = scaled(im, 720); editPipeline(c, it, P); return toBlob(c, 'image/jpeg', 0.85);
+}
+/* ---------- reel renderer: draws the plan onto a 9:16 canvas, for preview and for MP4 export ---------- */
+const FADE = 0.4;
+class ReelPlayer {
+  constructor(canvas, P, opt = {}) {
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height; this.P = P; this.opt = opt;
+    this.prep = new Map(); this.done = new Map(); this.raf = 0; this.playing = false;
+    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, start: t }; t += s.dur; return o; }); this.total = t;
+    this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
+  }
+  seg(i) {
+    if (i < 0 || i >= this.tl.length) return Promise.resolve(null);
+    if (!this.prep.has(i)) { const p = this._prep(this.tl[i]).then(r => { this.done.set(i, r); return r; }, e => { const r = { err: e }; this.done.set(i, r); return r; }); this.prep.set(i, p); }
+    return this.prep.get(i);
+  }
+  drop(i) { const r = this.done.get(i); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); URL.revokeObjectURL(r.url); } this.done.delete(i); this.prep.delete(i); }
+  async _prep(seg) {
+    const it = itemById(seg.id), blob = it.type === 'photo' ? await getSource(it) : await getBlob(it), W = this.W, H = this.H;
+    if (!blob) throw new Error('missing');
+    if (it.type === 'photo') {
+      const raw = await decodeImage(blob); const bmp = scaled(raw, Math.max(this.W, this.H) * 1.25); if (raw.close) raw.close();
+      editPipeline(bmp, it, this.P, { strip: !!this.opt.strip });
+      const iw = srcW(bmp), ih = srcH(bmp), ar = iw / ih;
+      const fit = ar > 1.15 && !(it.reelFill); // wide photos sit on a soft blurred backdrop instead of losing the sides (guess)
+      const fx = it.crop?.fx ?? it.m.fx, fy = it.crop?.fy ?? it.m.fy;
+      let fg, bg = null;
+      if (fit) {
+        fg = canvasOf(W * 1.08, W * 1.08 / ar); fg.getContext('2d').drawImage(bmp, 0, 0, fg.width, fg.height);
+        const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(iw, ih, 9 / 16, { fx, fy }); sx.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height);
+        bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none';
+      } else {
+        const r = cropRect(iw, ih, 9 / 16, { fx, fy, z: 1 }); const k = 1.12;
+        fg = canvasOf(W * k, H * k); fg.getContext('2d').drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, fg.width, fg.height);
+      }
+      return { kind: 'photo', fg, bg, fit, fx, fy };
+    }
+    const v = document.createElement('video'), url = URL.createObjectURL(blob); v.src = url; v.playsInline = true; v.preload = 'auto';
+    v.muted = !this.opt.clipAudio; await once(v, 'loadeddata', 15000);
+    v.currentTime = seg.in || 0; await once(v, 'seeked', 8000);
+    const fit = v.videoWidth / v.videoHeight > 1.15;
+    let bg = null; if (fit) { const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(v.videoWidth, v.videoHeight, 9 / 16, {}); sx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height); bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none'; }
+    let gain = null; if (this.opt.clipAudio && this.ac) { try { const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; src.connect(gain); gain.connect(this.out); } catch (e) { } }
+    return { kind: 'video', v, url, bg, fit, gain, filter: it.ccOff ? 'none' : videoFilter(it.m) };
+  }
+  drawSeg(r, seg, lt, idx) {
+    const { ctx, W, H } = this, p = clamp(lt / seg.dur, 0, 1), e = p * p * (3 - 2 * p);
+    if (r.kind === 'photo') {
+      if (r.fit) { ctx.drawImage(r.bg, 0, 0); const z = 1 + 0.05 * e, w = r.fg.width / 1.08 * z, h = r.fg.height / 1.08 * z; ctx.drawImage(r.fg, (W - w) / 2, H * 0.46 - h / 2, w, h); }
+      else {
+        const zin = idx % 2 === 0, z = zin ? 1 + 0.1 * e : 1.1 - 0.1 * e; // gentle Ken Burns, alternating in and out
+        const fw = r.fg.width, fh = r.fg.height, ww = fw / z, wh = fh / z;
+        const cx = clamp(fw / 2 + (r.fx - 0.5) * fw * 0.1, ww / 2, fw - ww / 2), cy = clamp(fh / 2 + (r.fy - 0.5) * fh * 0.1, wh / 2, fh - wh / 2);
+        ctx.drawImage(r.fg, cx - ww / 2, cy - wh / 2, ww, wh, 0, 0, W, H);
+      }
+    } else {
+      const v = r.v, vw = v.videoWidth, vh = v.videoHeight;
+      if ('filter' in ctx) ctx.filter = r.filter;
+      if (r.fit) { ctx.filter = 'none'; ctx.drawImage(r.bg, 0, 0); if ('filter' in ctx) ctx.filter = r.filter; const w = W, h = W * vh / vw; ctx.drawImage(v, 0, H * 0.46 - h / 2, w, h); }
+      else { const q = cropRect(vw, vh, W / H, {}); ctx.drawImage(v, q.x, q.y, q.w, q.h, 0, 0, W, H); }
+      if ('filter' in ctx) ctx.filter = 'none';
+    }
+  }
+  drawTitle(text, sub, lt, big) {
+    const { ctx, W, H } = this; const a = clamp(Math.min((lt - 0.15) / 0.4, (2.4 - lt) / 0.4), 0, 1); if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, H * 0.62, W, H * 0.38);
+    ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = W * 0.02; ctx.textBaseline = 'alphabetic';
+    const fs = W * (big ? 0.085 : 0.065); ctx.font = `800 ${fs}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;
+    const x = W * 0.07; let y = H * 0.86; const lines = wrapText(ctx, text, W * 0.86).slice(0, 2);
+    lines.reverse().forEach(l => { ctx.fillText(l, x, y - (sub ? fs * 0.8 : 0)); y -= fs * 1.1; });
+    if (sub) { ctx.font = `600 ${W * 0.04}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`; ctx.fillText(sub, x, H * 0.86 + W * 0.01); }
+    ctx.restore();
+  }
+  frameAt(t) {
+    const { ctx, W, H, tl } = this; let i = tl.findIndex(s => t < s.start + s.dur); if (i < 0) i = tl.length - 1;
+    const seg = tl[i], r = this.done.get(i), lt = t - seg.start;
+    if (!r) return false;
+    if (i !== this.cur) {
+      if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
+      this.cur = i; for (let k = 1; k <= 3; k++) this.seg(i + k);
+      if (r.v) { r.v.currentTime = seg.in || 0; r.v.play().catch(() => { }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
+      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime(r.v ? 0.3 : 1, this.ac.currentTime, 0.15);
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (!r.err) this.drawSeg(r, seg, lt, i);
+    if (i > 0 && lt < FADE) { ctx.globalAlpha = 1 - lt / FADE; ctx.drawImage(this.snap, 0, 0); ctx.globalAlpha = 1; }
+    if (this.P.settings.titles) {
+      if (i === 0) this.drawTitle(this.P.title, tripRange(this.P), lt, true);
+      else if (seg.title) { const it = itemById(seg.id); const d = this.P._dayOf.get(it._day); this.drawTitle(dayLabel(this.P, it._day), d ? [fmtDay(d.key), destLine(this.P, d)].filter(Boolean).join(' · ') : '', lt, false); }
+    }
+    const fin = Math.min(t / 0.5, (this.total - t) / 0.7); if (fin < 1) { ctx.globalAlpha = 1 - clamp(fin, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    return true;
+  }
+  async play({ record = false, onTick, onSeg } = {}) {
+    const P = this.P, mode = P.settings.sound; this.cur = null;
+    this.opt.clipAudio = mode === 'clip' || mode === 'mix'; this.opt.duck = mode === 'mix';
+    if (mode !== 'none') {
+      this.ac = new AudioContext(); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
+      if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
+      if (mode === 'music' || mode === 'mix') { const buf = await renderMusic(P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); this.musicGain.connect(this.out); }
+    }
+    await Promise.all([0, 1, 2].map(i => this.seg(i)));
+    let rec = null, chunks = [], mime = '';
+    if (record) {
+      const stream = this.c.captureStream(30); if (this.dest) stream.addTrack(this.dest.stream.getAudioTracks()[0]);
+      mime = pickMime(!!this.dest); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6, audioBitsPerSecond: 160e3 });
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
+    }
+    if (this.music) this.music.start(this.ac.currentTime + 0.02);
+    this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
+    await new Promise(resolve => {
+      const step = now => {
+        if (!this.playing) return resolve();
+        const dt = Math.min(0.1, (now - last) / 1000); last = now;
+        const okk = this.frameAt(Math.min(t, this.total - 0.001));
+        if (okk) t += dt; // waits (without skipping) if the next shot isn't decoded yet
+        if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur); }
+        onTick && onTick(t / this.total);
+        if (t >= this.total) { this.playing = false; return resolve(); }
+        this.raf = requestAnimationFrame(step);
+      };
+      this.raf = requestAnimationFrame(step);
+    });
+    let blob = null;
+    if (rec) { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: mime.split(';')[0] }); }
+    this.cleanup(); return blob;
+  }
+  stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
+  cleanup() { try { this.music?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+}
+function wrapText(ctx, text, maxW) { const words = String(text).split(/\s+/), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; }
+function tripRange(P) { const d = P._days; if (!d?.length) return ''; const a = fmtDay(d[0].key), b = fmtDay(d[d.length - 1].key); return d.length > 1 ? `${a} – ${b}` : a; }
+function pickMime(audio) {
+  // H.264 video first (plays everywhere); AAC audio where the browser has an encoder, otherwise Opus
+  const list = audio ? ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  return list.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+const canRecordMp4 = () => !!window.MediaRecorder && pickMime(true).startsWith('video/mp4');
+const recordsH264 = () => /avc1/.test(pickMime(true));
+/* ---------- UI ---------- */
+const A = {}; const main = $('#main');
+const LOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}<span>Private by default. Photos and videos are analysed and edited in this browser and stored only on this device. Nothing is uploaded to a server and there is no cloud processing. Originals are never changed; every edit is applied to a copy when you export.</span></p>`;
+const thumb = id => S.thumbs.get(id) || '';
+const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+
+function steps() {
+  const P = S.project, el = $('#steps');
+  if (!P || S.view === 'home') { el.innerHTML = ''; return; }
+  const st = [['upload', 'Upload'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
+  el.innerHTML = st.map(([v, l], i) => `<button data-act="go" data-v="${v}" ${i === cur ? 'aria-current="step"' : ''} class="${i < cur ? 'done' : ''}" ${i > 0 && !P.highlights ? 'disabled' : ''}><i>${i < cur ? '✓' : i + 1}</i>${l}</button>`).join('');
+}
+function refresh(partial) {
+  if (partial && S.view === 'upload' && $('#prog')) { paintProgress(); return; }
+  if (partial && S.view === 'review' && !S.running) return;
+  if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
+  if (partial) return;
+  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans })[S.view]();
+}
+function go(v) { if (S.player) { S.player.stop(); S.player = null; } S.view = v; refresh(); scrollTo(0, 0); if (S.project) { S.project.lastView = v; saveProject(); } }
+A.go = d => go(d.v);
+A.home = () => { closeSheet(); S.project = null; go('home'); };
+
+/* ---------- dialogs (built in, since system prompts may be blocked) ---------- */
+function dialog(html) { const d = $('#dlg'); d.innerHTML = `<div class="panel" role="dialog" aria-modal="true">${html}</div>`; d.hidden = false; return d; }
+function askText(title, value) {
+  return new Promise(res => {
+    const d = dialog(`<h3>${esc(title)}</h3><input type="text" id="dlgIn" value="${esc(value)}"><div class="row"><button class="btn teal" id="dlgOk">Save</button><button class="btn" id="dlgNo">Cancel</button></div>`);
+    const inp = $('#dlgIn'); inp.focus(); inp.select();
+    const end = v => { d.hidden = true; res(v); };
+    $('#dlgOk').onclick = () => end(inp.value.trim()); $('#dlgNo').onclick = () => end(null); inp.onkeydown = e => { if (e.key === 'Enter') end(inp.value.trim()); if (e.key === 'Escape') end(null); };
+  });
+}
+function confirmDlg(title, body, yes) {
+  return new Promise(res => { const d = dialog(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row"><button class="btn danger" id="dlgOk">${esc(yes)}</button><button class="btn" id="dlgNo">Cancel</button></div>`); const end = v => { d.hidden = true; res(v); }; $('#dlgOk').onclick = () => end(true); $('#dlgNo').onclick = () => end(false); $('#dlgNo').focus(); });
+}
+
+/* ---------- home ---------- */
+async function viewHome() {
+  const list = (await DB.all('projects')).sort((a, b) => b.created - a.created);
+  main.innerHTML = `
+  <section class="band hero"><div class="wrap" style="max-width:640px;margin:0">
+    <h1>Your whole trip, turned into an album and a highlight reel</h1>
+    <p>Add every photo and video from the trip. TripEdit picks the best moments, builds a day-by-day album, and cuts a 30–60 second vertical reel. You review, tweak and share.</p>
+    <div class="row"><button class="btn primary big" data-act="newTrip">Start a new trip</button><button class="btn big onteal" data-act="demo">Try a sample trip</button></div>
+    <p class="small" style="margin-top:12px;opacity:.9">Free to use. Works in your browser. Your photos stay on your device.</p></div>
+    <div class="mock" aria-hidden="true"><span></span><span class="reel"></span><span></span><span></span><span></span></div>
+  </section>
+  ${list.length ? '' : landingHTML()}
+  <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
+    <h2>Your trips</h2>
+    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${plural(p.items.filter(i => i.type === 'photo').length, 'photo')} · ${plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
+    ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
+    ${PRIV}</div></section>
+  ${list.length ? landingHTML() : ''}`;
+}
+A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
+A.open = async d => openProject(d.id);
+async function openProject(id, view) {
+  const P = await DB.get('projects', id); if (!P) return toast('Trip not found');
+  S.project = P; S.files.clear(); S.out = { reel: null, photos: null };
+  for (const u of S.thumbs.values()) URL.revokeObjectURL(u); S.thumbs.clear();
+  for (const u of S.orig.values()) URL.revokeObjectURL(u); S.orig.clear();
+  const ents = await DB.entries('thumbs', P.id + ':');
+  for (const [k, b] of ents) if (!k.endsWith(':e')) S.thumbs.set(k.slice(P.id.length + 1), URL.createObjectURL(b));
+  for (const [k, b] of ents) if (k.endsWith(':e')) { const id = k.slice(P.id.length + 1, -2); if (S.thumbs.has(id)) S.orig.set(id, S.thumbs.get(id)); S.thumbs.set(id, URL.createObjectURL(b)); }
+  for (const it of P.items) if (it.status === 'working' || it.status === 'queued') { it.status = it.stored ? 'queued' : 'error'; if (!it.stored) { it.needsFile = true; it.error = 'Import was interrupted before this file was saved. Add it again to retry.'; } }
+  if (P.highlights) curate(P); else regroup(P);
+  go(view || P.lastView || (P.highlights ? 'review' : 'upload'));
+  if (P.items.some(i => i.status === 'queued')) runQueue();
+}
+A.delProject = async d => {
+  const P = await DB.get('projects', d.id); if (!P) return;
+  if (!await confirmDlg('Delete this trip?', `“${P.title}” and its ${P.items.length} imported files, edits and exports will be removed from this device. Files in your photo library aren’t affected.`, 'Delete trip')) return;
+  await DB.delPrefix('blobs', d.id + ':'); await DB.delPrefix('thumbs', d.id + ':'); await DB.del('projects', d.id);
+  if (S.project?.id === d.id) { S.project = null; S.files.clear(); }
+  toast('Trip deleted from this device'); go('home');
+};
+async function requestPersist() { try { if (navigator.storage?.persist) S.persist = await navigator.storage.persist(); } catch (e) { } }
+
+/* ---------- upload ---------- */
+function counts(P) {
+  const c = { total: P.items.length, done: 0, err: 0, queued: 0, photos: 0, videos: 0 };
+  for (const i of P.items) { if (i.status === 'done') { c.done++; i.type === 'photo' ? c.photos++ : c.videos++; } else if (i.status === 'error') c.err++; else c.queued++; }
+  return c;
+}
+function viewUpload() {
+  const P = S.project;
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">
+    <h1>Add your trip</h1>
+    <p class="muted">Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.</p>
+    <div class="drop" id="drop">
+      <button class="btn primary big" data-act="pick">Choose photos and videos</button>
+      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>
+    </div>
+    <div class="prog" id="prog" aria-live="polite"></div>
+    <div id="days"></div>
+    <div class="cta"><button class="btn primary big" data-act="create" id="createBtn">Create my highlights</button><span class="muted small" id="ctaNote"></span></div>
+    ${PRIV}</div></section>`;
+  const dz = $('#drop');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+  paintProgress();
+}
+function paintProgress() {
+  const P = S.project, c = counts(P), pct = c.total ? Math.round((c.done + c.err) / c.total * 100) : 0;
+  const fails = P.items.filter(i => i.status === 'error');
+  $('#prog').innerHTML = c.total ? `
+    <div class="row" style="justify-content:space-between"><strong>${c.queued ? `Importing ${c.done + c.err + 1} of ${c.total}…` : `${plural(c.done, 'file')} ready`}</strong><span class="muted small">${plural(c.photos, 'photo')} · ${plural(c.videos, 'video')}${c.err ? ` · <span style="color:var(--warn)">${c.err} need attention</span>` : ''}</span></div>
+    <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    ${c.queued ? '<p class="muted small">You can leave this page; progress is saved on this device and picks up when you come back.</p>' : ''}
+    ${fails.length ? `<div class="fails">${fails.slice(0, 30).map(i => `<div class="fail"><span><strong>${esc(i.name)}</strong><br><span class="small muted">${esc(i.error)}</span></span>${i.needsFile ? `<button class="btn sm" data-act="repick">Add again</button>` : `<button class="btn sm" data-act="retry" data-id="${i.id}">Retry</button>`}</div>`).join('')}${fails.length > 1 ? `<div class="row"><button class="btn sm" data-act="retryAll">Retry all</button><button class="btn sm ghost" data-act="dropFailed">Remove failed files</button></div>` : ''}</div>` : ''}` : '';
+  const btn = $('#createBtn'); btn.disabled = !c.done; $('#ctaNote').textContent = c.queued && c.done ? 'You can start now; the rest join as they finish.' : '';
+  if (c.done) { regroup(P); paintDays(); } else $('#days').innerHTML = '';
+}
+function paintDays() {
+  const P = S.project, est = ready(P).filter(i => i.timeSrc === 'file' || i.timeSrc === 'neighbor').length;
+  $('#days').innerHTML = `<h2 style="margin-top:12px">${plural(P._days.length, 'day')}${P._dests.length ? ` · ${plural(P._dests.length, 'place')}` : ''}</h2>
+  ${est ? `<p class="note warn">${plural(est, 'file')} had no capture time, so TripEdit estimated it from neighbouring files or the file date. Check the days below and move any strays in Review.</p>` : ''}
+  ${P._dests.length ? `<p class="small muted">Places are found from location data in the files. Tap a place to name it (no online lookup is used).</p><div class="row" style="margin-bottom:10px">${P._dests.map(d => `<button class="chip" data-act="renameDest" data-id="${d.id}">${esc(d.name)} · ${d.n}</button>`).join('')}</div>` : '<p class="small muted">No location data found, so the album is organised by day.</p>'}
+  <div class="days">${P._days.map(d => `<div class="day"><div><strong>${esc(dayLabel(P, d.key))}</strong><br><span class="small muted">${fmtDay(d.key)}</span></div><div class="strip">${d.items.slice(0, 8).map(i => img(i.id)).join('')}</div><div class="small muted" style="text-align:right">${plural(d.items.length, 'file')}<br>${esc(destLine(P, d))}</div></div>`).join('')}</div>`;
+}
+A.pick = () => $('#picker').click(); A.repick = () => $('#repicker').click();
+$('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
+A.retryAll = () => { S.project.items.forEach(i => { if (i.status === 'error' && !i.needsFile) { i.status = 'queued'; i.error = null; } }); runQueue(); refresh(); };
+A.dropFailed = () => { const P = S.project; const gone = P.items.filter(i => i.status === 'error'); P.items = P.items.filter(i => i.status !== 'error'); gone.forEach(i => { DB.del('blobs', P.id + ':' + i.id); }); saveProject(); refresh(); };
+A.renameDest = async d => { const P = S.project, cur = P._destName.get(d.id); const v = await askText('Name this place', cur); if (v) { P.names.dest[d.id] = v; saveProject(); if (P.highlights) curate(P); else regroup(P); refresh(); } };
+A.create = () => {
+  const P = S.project; P.highlights = true; curate(P); P.reel = planReel(P, 1); P.reelStale = false; saveProject(true); go('review');
+  toast(`Picked ${P._picks.length} photos${P._picks.length ? ` and planned a ${Math.round(reelLength(P))}s reel` : ''}`);
+};
+
+/* ---------- review: album and reel together ---------- */
+function bgProgress() { const c = counts(S.project); return c.queued ? `<div class="note">Still importing ${c.queued} more files… picks update when they finish. <div class="bar" style="margin-top:6px"><span style="width:${Math.round(c.done / c.total * 100)}%"></span></div></div>` : ''; }
+function viewReview() {
+  const P = S.project; if (!P._picks) curate(P);
+  const ph = ready(P).filter(i => i.type === 'photo').length, vd = ready(P).filter(i => i.type === 'video').length;
+  const secs = albumSections(P), skipped = ready(P).filter(i => i.type === 'photo' && !i._pick);
+  main.innerHTML = `<section class="band"><div class="wrap">
+    <div id="bgprog">${bgProgress()}</div>
+    <input class="titleIn" data-inp="title" value="${esc(P.title)}" aria-label="Album title">
+    <p class="muted">${tripRange(P)} · ${plural(P._picks.length, 'photo')} picked from ${ph}${vd ? `, ${plural(vd, 'clip')}` : ''} · ${plural(P._days.length, 'day')}${P._dests.length ? `, ${plural(P._dests.length, 'place')}` : ''}. Tap any photo to swap, lock, enhance or crop it.</p>
+    <div class="review">
+      <div class="reelcol">${reelPanel(P)}</div>
+      <div>
+        <div class="cover">${P._cover ? `<button class="open" data-act="sheet" data-id="${P._cover}" style="border:0;padding:0;width:100%;cursor:pointer;background:none">${img(P._cover, 'Album cover')}</button><span class="chip lbl">Cover · tap a photo and choose “Make cover” to change</span>` : '<p class="empty">No photos picked yet.</p>'}</div>
+        <h2>Carousel <span class="muted small">(${P._carousel.length} for social posts)</span></h2>
+        <div class="carousel">${P._carousel.map(id => `<button data-act="sheet" data-id="${id}">${img(id)}</button>`).join('')}</div>
+        ${secs.map(s => `<section class="sec"><div class="sechead"><input data-chg="dayName" data-key="${s.day.key}" value="${esc(dayLabel(P, s.day.key))}" aria-label="Section name"><span class="small muted">${fmtDay(s.day.key)}${s.day.dests.length ? ' · ' : ''}${s.day.dests.map(id => `<button class="chip" data-act="renameDest" data-id="${id}">${esc(P._destName.get(id))}</button>`).join(' ')} · ${plural(s.items.length, 'pick')} of ${s.day.items.filter(i => i.type === 'photo').length}</span></div>
+          <div class="grid">${s.items.map(i => tile(i)).join('')}</div></section>`).join('')}
+        <details class="skipped"><summary>Skipped photos (${skipped.length}) — tap one to restore it</summary>
+          <div class="grid" style="margin-top:10px">${skipped.sort((a, b) => a.time - b.time).map(i => tile(i, true)).join('')}</div></details>
+      </div>
+    </div>
+    <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
+  </div></section>`;
+  bindPlayer();
+}
+function tile(i, dim) {
+  return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
+  <span class="why">${esc(dim ? i._skip : i._why)}</span>
+  ${i.timeSrc === 'file' || i.timeSrc === 'neighbor' ? '<span class="chip warn est">Time estimated</span>' : ''}
+  <span class="tb">${dim ? `<button data-act="restore" data-id="${i.id}" aria-label="Restore" title="Restore">↺</button>` : `<button data-act="lock" data-id="${i.id}" aria-pressed="${!!i.locked}" aria-label="Must include" title="Must include">${STAR}</button>`}</span></div>`;
+}
+function reelPanel(P) {
+  const segs = P.reel?.segs || [], len = reelLength(P), st = P.settings;
+  const opt = (k, v, l) => `<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${l}</button>`;
+  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${P.reel?.photoOnly ? ' · slideshow' : ''}</span></h2>
+  ${P.reelStale ? '<p class="note">Your picks changed. Regenerate to update the reel; locked picks are kept.</p>' : ''}
+  <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
+  <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
+  <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
+  <div class="opts">
+    <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
+    <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
+    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (original, royalty-free, made on this device)<select data-chg="style">${Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${st.style === k ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>` : ''}
+    <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> Show trip, day and place titles</label>
+    <button class="btn teal" data-act="regen">Regenerate reel</button>
+  </div>`;
+}
+function bindPlayer() {
+  const c = $('#pv'); if (!c) return; const P = S.project;
+  const it = P.reel?.segs[0] && itemById(P.reel.segs[0].id);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#0e2a33'; ctx.fillRect(0, 0, c.width, c.height);
+  if (it) { const im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, 9 / 16, { fx: it.m.fx, fy: it.m.fy }); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
+}
+A.playPv = async () => {
+  const b = $('#ppBtn'); if (S.player) { S.player.stop(); S.player = null; b.textContent = 'Play preview'; return; }
+  const P = S.project; if (!P.reel?.segs.length) return toast('Nothing to play yet');
+  const pl = S.player = new ReelPlayer($('#pv'), P); b.textContent = 'Stop';
+  const segBtns = $$('#segs button');
+  await pl.play({ onSeg: i => segBtns.forEach((x, k) => x.classList.toggle('on', k === i)) }).catch(e => toast('Preview failed: ' + e.message));
+  if (S.player === pl) { S.player = null; b.textContent = 'Play preview'; }
+};
+A.set = d => { const P = S.project; P.settings[d.k] = isNaN(+d.v) ? d.v : +d.v; if (d.k === 'reelLen') { P.reel = planReel(P, P.reel?.seed || 1); P.reelStale = false; } saveProject(); refresh(); };
+A.sound = (d, el) => { S.project.settings.sound = el.value; saveProject(); refresh(); };
+A.style = (d, el) => { S.project.settings.style = el.value; saveProject(); };
+A.titles = (d, el) => { S.project.settings.titles = el.checked; saveProject(); };
+A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true; saveProject(); };
+A.dayName = (d, el) => { const P = S.project; const v = el.value.trim(); if (v) P.names.day[d.key] = v; else delete P.names.day[d.key]; saveProject(); };
+A.regen = () => { const P = S.project; P.reel = planReel(P, (P.reel?.seed || 1) + 1); P.reelStale = false; saveProject(); refresh(); toast('New reel generated · locked picks kept'); };
+function changed(msg) { const P = S.project; curate(P); P.reelStale = true; saveProject(); if (msg) toast(msg); }
+A.lock = d => { const it = itemById(d.id); it.locked = !it.locked; if (it.locked) it.excluded = false; changed(it.locked ? 'Marked must-include' : 'No longer must-include'); refreshKeep(); };
+A.restore = d => { const it = itemById(d.id); it.excluded = false; it.locked = true; it.restored = true; changed('Restored and marked must-include'); refreshKeep(); };
+A.skip = d => { const it = itemById(d.id); it.excluded = true; it.locked = false; it.restored = false; changed('Skipped'); refreshKeep(); closeSheet(); };
+A.swap = d => {
+  const P = S.project, cur = itemById(d.id), alt = itemById(d.alt);
+  alt.locked = true; alt.excluded = false; alt.restored = !!cur.restored; cur.excluded = true; cur.locked = false; cur.restored = false;
+  const swapId = a => a === cur.id ? alt.id : a;
+  P.albumOrder = P.albumOrder.map(swapId); if (P.coverId === cur.id) P.coverId = alt.id; if (P.carouselIds) P.carouselIds = P.carouselIds.map(swapId);
+  if (P.reel) P.reel.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; });
+  changed('Swapped · your choice is locked in'); closeSheet(); refreshKeep();
+};
+A.cover = d => { S.project.coverId = d.id; curate(S.project); saveProject(); toast('Cover updated'); closeSheet(); refreshKeep(); };
+A.carousel = d => { const P = S.project; const l = [...P._carousel]; const i = l.indexOf(d.id); if (i >= 0) l.splice(i, 1); else l.push(d.id); P.carouselIds = l; curate(P); saveProject(); openSheet(d.id); refreshKeep(); };
+A.move = d => {
+  const P = S.project; const sec = albumSections(P).find(s => s.items.some(i => i.id === d.id)); if (!sec) return;
+  const ids = sec.items.map(i => i.id), i = ids.indexOf(d.id), j = i + (+d.dir); if (j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  const all = albumSections(P).flatMap(s => s.day.key === sec.day.key ? ids : s.items.map(x => x.id)); P.albumOrder = all; saveProject(); openSheet(d.id); refreshKeep();
+};
+A.moveDay = (d, el) => { const it = itemById(d.id); it.dayOverride = el.value || null; changed('Moved to ' + (el.value ? dayLabel(S.project, el.value) : 'its original day')); openSheet(d.id); refreshKeep(); };
+A.enh = (d, el) => { const it = itemById(d.id); it.enhOff = !el.checked; saveProject(); };
+A.cc = (d, el) => { const it = itemById(d.id); it.ccOff = !el.checked; saveProject(); };
+A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
+A.segDel = d => { const P = S.project; P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
+A.segAdd = d => { const P = S.project, it = itemById(d.id); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
+A.trim = (d, el) => {
+  const P = S.project, it = itemById(d.id); const tin = +$('#trIn').value, tl = +$('#trLen').value;
+  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl };
+  P.reel?.segs.forEach(s => { if (s.id === it.id) { s.in = it.trim.in; s.dur = it.trim.len; } });
+  $('#trTxt').textContent = `${it.trim.in.toFixed(1)}s – ${(it.trim.in + it.trim.len).toFixed(1)}s`; const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
+};
+function refreshKeep() { const y = scrollY; const open = $('details.skipped')?.open; refresh(); if (open && $('details.skipped')) $('details.skipped').open = true; scrollTo(0, y); }
+
+/* ---------- item sheet ---------- */
+function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
+A.closeSheet = closeSheet;
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('#dlg').hidden = true; } });
+A.sheet = d => openSheet(d.id, d.seg);
+function openSheet(id, seg) {
+  const P = S.project, it = itemById(id); if (!it) return; const s = $('#sheet');
+  const alts = it._cl ? ready(P).filter(x => x._cl === it._cl && x.id !== it.id) : [];
+  const inReel = (P.reel?.segs || []).findIndex(g => g.id === id); const sk = seg != null ? +seg : inReel;
+  const dayOpts = P._days.map(d => `<option value="${d.key}" ${d.key === it._day ? 'selected' : ''}>${esc(dayLabel(P, d.key))} · ${fmtDay(d.key)}</option>`).join('');
+  const est = it.timeSrc === 'file' || it.timeSrc === 'neighbor';
+  const status = it._pick ? `<span class="chip">${it.type === 'video' ? 'In reel pool' : 'Picked'}</span> ${esc(it._why)}` : `<span class="chip warn">Skipped</span> ${esc(it._skip)}`;
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Photo details">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><strong>${esc(dayLabel(P, it._day))} · ${fmtTime(it.time)}${est ? ' <span class="chip warn">time estimated</span>' : ''}</strong><button class="btn ghost sm" data-act="closeSheet" aria-label="Close">Close</button></div>
+    ${it.type === 'photo' ? `<div class="cmp" id="cmp"><img id="cmpA" src="${S.orig.get(id) || thumb(id)}" alt=""><canvas class="after" id="cmpB"></canvas><span class="split" id="cmpS"></span><span class="tag" style="left:8px">Original</span><span class="tag" style="right:8px">${it.edit ? 'Edited' : 'Enhanced'}</span></div>
+      <input type="range" min="0" max="100" value="50" id="cmpR" aria-label="Compare original and enhanced">` : `<video id="sheetVid" class="out" controls playsinline muted preload="metadata"></video>`}
+    <p style="margin-top:10px">${status}</p>
+    ${alts.length ? `<h3>Similar shots (${alts.length})</h3><p class="small muted">Prefer another one? Tap it to swap. Your choice is locked in when the reel regenerates.</p><div class="alts">${alts.sort((a, b) => a.time - b.time).map(a => `<button data-act="swap" data-id="${id}" data-alt="${a.id}" aria-label="Use this shot instead">${img(a.id)}</button>`).join('')}</div>` : ''}
+    <div class="acts">
+      ${it._pick || it.locked ? `<button class="btn ${it.locked ? 'primary' : ''}" data-act="lockS" data-id="${id}" aria-pressed="${!!it.locked}">${STAR} ${it.locked ? 'Must-include (on)' : 'Must include'}</button>` : `<button class="btn primary" data-act="restoreS" data-id="${id}">↺ Restore this ${it.type}</button>`}
+      ${it._pick ? `<button class="btn" data-act="skip" data-id="${id}">Skip ${it.type === 'video' ? 'clip' : 'photo'}</button>` : ''}
+      ${it.type === 'photo' && it._pick ? `<button class="btn" data-act="cover" data-id="${id}">Make cover</button><button class="btn" data-act="carousel" data-id="${id}">${P._carousel.includes(id) ? 'Remove from carousel' : 'Add to carousel'}</button><button class="btn" data-act="move" data-id="${id}" data-dir="-1">Move earlier</button><button class="btn" data-act="move" data-id="${id}" data-dir="1">Move later</button>` : ''}
+      ${it.type === 'photo' ? `<button class="btn teal" data-act="edit" data-id="${id}">Edit photo${premiumUsed(it.edit).length && !isPremium() ? ' ★' : ''}</button><button class="btn" data-act="cropEdit" data-id="${id}">Adjust crop</button>` : ''}
+      ${sk >= 0 ? `<button class="btn" data-act="segMove" data-seg="${sk}" data-dir="-1">Earlier in reel</button><button class="btn" data-act="segMove" data-seg="${sk}" data-dir="1">Later in reel</button><button class="btn" data-act="segDel" data-seg="${sk}">Remove from reel</button>` : (it._pick || it.locked) && P.reel ? `<button class="btn" data-act="segAdd" data-id="${id}">Add to reel</button>` : ''}
+    </div>
+    ${it.type === 'photo' ? `<label class="sw"><input type="checkbox" data-chg="enh" data-id="${id}" ${it.enhOff ? '' : 'checked'}> One-tap enhance (exposure, white balance, colour; skin tones protected)</label>` :
+      `<h3>Trim</h3><p class="small muted" id="trTxt">${(it.trim?.in ?? it.seg.in).toFixed(1)}s – ${((it.trim?.in ?? it.seg.in) + (it.trim?.len ?? it.seg.len)).toFixed(1)}s of ${it.dur.toFixed(1)}s</p>
+       <label class="small muted">Start<input type="range" id="trIn" min="0" max="${Math.max(0, it.dur - 1).toFixed(2)}" step="0.1" value="${it.trim?.in ?? it.seg.in}" data-inp="trim" data-id="${id}"></label>
+       <label class="small muted">Length<input type="range" id="trLen" min="1.2" max="${Math.min(8, it.dur).toFixed(2)}" step="0.1" value="${it.trim?.len ?? it.seg.len}" data-inp="trim" data-id="${id}"></label>
+       <label class="sw"><input type="checkbox" data-chg="cc" data-id="${id}" ${it.ccOff ? '' : 'checked'}> Light colour correction</label>
+       <p class="small muted">Stabilisation isn’t available in this version; shaky clips are scored lower instead.</p>`}
+    <label class="small muted">Day<select data-chg="moveDay" data-id="${id}">${dayOpts}<option value="">Use capture time</option></select></label>
+    <p class="small muted" style="margin-top:8px">${esc(it.name)} · ${it.w}×${it.h}${it.lat != null ? ' · has location' : ''}</p>
+  </div>`;
+  s.hidden = false;
+  if (it.type === 'photo') {
+    const a = $('#cmpA'); const draw = () => { const b = $('#cmpB'); if (!b) return; b.width = a.naturalWidth; b.height = a.naturalHeight; b.getContext('2d').drawImage(a, 0, 0); editPipeline(b, it, P); setSplit(); };
+    const setSplit = () => { const v = +$('#cmpR').value; $('#cmpB').style.clipPath = `inset(0 0 0 ${v}%)`; $('#cmpS').style.left = v + '%'; };
+    if (a.complete && a.naturalWidth) draw(); else a.onload = draw; $('#cmpR').oninput = setSplit;
+  } else getBlob(it).then(b => { const v = $('#sheetVid'); if (!v || !b) return; const u = URL.createObjectURL(b); v.src = u; v.onloadedmetadata = () => { v.currentTime = it.trim?.in ?? it.seg.in; }; });
+}
+A.lockS = d => { A.lock(d); openSheet(d.id); };
+A.restoreS = d => { A.restore(d); openSheet(d.id); };
+
+/* ---------- crop editor ---------- */
+A.cropEdit = d => cropEditor(d.id, S.cropAspect || 4 / 5);
+function cropEditor(id, aspect) {
+  const it = itemById(id); const s = $('#sheet');
+  const asp = [[4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16 reel'], [0, 'Original']];
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Adjust crop"><div class="row" style="justify-content:space-between"><h3>Adjust crop</h3><button class="btn ghost sm" data-act="sheet" data-id="${id}">Done</button></div>
+    <p class="small muted">Drag the photo to move the frame. The same focus point is used for every shape.</p>
+    <div class="seg3" role="group" style="margin-bottom:10px">${asp.map(([a, l]) => `<button data-act="cropAsp" data-id="${id}" data-a="${a}" aria-pressed="${a === aspect}">${l}</button>`).join('')}</div>
+    <div class="cropper"><canvas id="crc"></canvas></div>
+    <label class="small muted">Zoom<input type="range" id="crz" min="1" max="2.5" step="0.05" value="${it.crop?.z || 1}"></label>
+    <button class="btn sm" data-act="cropReset" data-id="${id}">Reset to suggested crop</button></div>`;
+  s.hidden = false;
+  const c = $('#crc'), im = new Image(); im.src = thumb(id);
+  const cr = () => it.crop || { fx: it.m.fx, fy: it.m.fy, z: 1 };
+  const draw = () => {
+    const W = im.naturalWidth, Hh = im.naturalHeight; c.width = W; c.height = Hh; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    if (!aspect) return; const r = cropRect(W, Hh, aspect, cr());
+    x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.rect(0, 0, W, Hh); x.rect(r.x, r.y + r.h, r.w, -r.h); x.fill('evenodd');
+    x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(r.x, r.y, r.w, r.h);
+    x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 1; for (let k = 1; k < 3; k++) { x.beginPath(); x.moveTo(r.x + r.w * k / 3, r.y); x.lineTo(r.x + r.w * k / 3, r.y + r.h); x.moveTo(r.x, r.y + r.h * k / 3); x.lineTo(r.x + r.w, r.y + r.h * k / 3); x.stroke(); }
+  };
+  im.onload = draw;
+  let drag = null;
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, c: { ...cr() } }; };
+  c.onpointermove = e => { if (!drag) return; const b = c.getBoundingClientRect(); it.crop = { ...drag.c, fx: clamp(drag.c.fx + (e.clientX - drag.x) / b.width, 0, 1), fy: clamp(drag.c.fy + (e.clientY - drag.y) / b.height, 0, 1) }; draw(); };
+  c.onpointerup = () => { drag = null; saveProject(); };
+  $('#crz').oninput = e => { it.crop = { ...cr(), z: +e.target.value }; draw(); saveProject(); };
+}
+A.cropAsp = d => { S.cropAspect = +d.a; cropEditor(d.id, +d.a); };
+A.cropReset = d => { delete itemById(d.id).crop; saveProject(); cropEditor(d.id, S.cropAspect ?? 4 / 5); };
+
+/* ---------- share ---------- */
+function viewShare() {
+  const P = S.project; if (!P._picks) curate(P); const o = S.out, st = P.settings;
+  const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
+  const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
+  const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [0, 'Original']];
+  main.innerHTML = `<section class="band"><div class="wrap">
+  <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
+  <div class="share">
+   <div class="card"><h2>Highlight reel</h2>
+     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${{ music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>`
+      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div><button class="btn primary big" data-act="makeReel" id="mkReel">Create video</button>`}
+   </div>
+   <div class="card"><h2>Photos</h2>
+     <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
+     <div class="seg3" role="group" aria-label="Shape" style="margin-bottom:8px">${asp.map(([a, l]) => `<button data-act="aspect" data-v="${a}" aria-pressed="${aspect === a}">${l}</button>`).join('')}</div>
+     <p class="small muted">Crop preview — tap any photo to adjust its crop.</p>
+     <div class="crops" id="crops">${ids.map(id => `<button data-act="cropFromShare" data-id="${id}" aria-label="Adjust crop"><canvas data-id="${id}"></canvas></button>`).join('')}</div>
+     <label class="sw"><input type="checkbox" data-chg="enhAll" ${st.enhance ? 'checked' : ''}> Apply one-tap enhancements (you can turn them off per photo)</label>
+     <label class="sw"><input type="checkbox" data-chg="gps" ${st.gps ? 'checked' : ''}> Keep location (GPS) in exported photos</label>
+     <p class="small muted">${st.gps ? 'Location will be included where the original had it.' : 'Location is removed from exports. Capture date is kept so galleries sort correctly.'}</p>
+     ${o.photos ? `<p><strong>${plural(o.photos.files.length, 'photo')} ready</strong> · ${(o.photos.files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1)} MB</p><div class="row"><button class="btn primary" data-act="savePhotos">${o.photos.files.length > 1 ? 'Save all as ZIP' : 'Save photo'}</button>${canShareFiles() ? '<button class="btn teal" data-act="sharePhotos">Share…</button>' : ''}<button class="btn" data-act="makePhotos">Create again</button></div>`
+      : `<div class="prog"><div class="bar"><span id="pbar" style="width:0%"></span></div></div><button class="btn primary big" data-act="makePhotos" ${ids.length ? '' : 'disabled'}>Create ${plural(ids.length, 'photo')}</button>`}
+   </div>
+  </div>
+  <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
+  </div></section>`;
+  paintCrops(ids, aspect);
+  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
+}
+function paintCrops(ids, aspect) {
+  for (const c of $$('#crops canvas')) {
+    const it = itemById(c.dataset.id), im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy }); c.width = 220; c.height = Math.round(220 * r.h / r.w); c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id);
+  }
+}
+A.scope = d => { S.scope = d.v; S.out.photos = null; refresh(); };
+A.aspect = d => { S.aspect = +d.v; S.out.photos = null; refresh(); };
+A.cropFromShare = d => { S.cropAspect = S.aspect ?? 4 / 5; cropEditor(d.id, S.cropAspect); S.out.photos = null; $('#sheet').onclickclose = true; };
+A.enhAll = (d, el) => { S.project.settings.enhance = el.checked; S.out.photos = null; saveProject(); refresh(); };
+A.gps = (d, el) => { S.project.settings.gps = el.checked; S.out.photos = null; saveProject(); refresh(); };
+const slug = s => (s || 'trip').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
+A.makeReel = async () => {
+  const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty');
+  if (S.out.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; refresh(); }
+  const pw = needsPaywall(P.reel.segs.map(s => s.id)); let strip = false;
+  if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
+  const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
+  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  try {
+    const pl = new ReelPlayer($('#rc'), P, { strip });
+    const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel.${ext}` };
+    toast('Video ready');
+  } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
+  finally { try { lock?.release(); } catch (e) { } }
+  refresh();
+};
+A.makePhotos = async () => {
+  const P = S.project, scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
+  const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover] : albumSections(P).flatMap(s => s.items.map(i => i.id));
+  S.out.photos = null; refresh(); const pw = needsPaywall(ids); let strip = false;
+  if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
+  const files = []; const tag = aspect === 1 ? '1x1' : aspect ? '4x5' : 'original';
+  for (let k = 0; k < ids.length; k++) {
+    const it = itemById(ids[k]); try {
+      const bmp = await decodeImage(await getSource(it)); const e = strip ? stripEdit(it.edit) : it.edit, up = e?.up?.scale || 1;
+      const full = scaled(bmp, up > 1 ? Math.max(srcW(bmp), srcH(bmp)) : 4096); if (bmp.close) bmp.close();
+      editPipeline(full, it, P, { strip, sharpen: up === 1 });
+      const r = cropRect(full.width, full.height, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy });
+      let c = canvasOf(r.w, r.h); c.getContext('2d').drawImage(full, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+      if (up > 1) { const k2 = Math.min(up, Math.sqrt(16e6 / (r.w * r.h))); if (k2 > 1.05) { const big = upscaleCanvas(c, Math.pow(2, Math.ceil(Math.log2(k2)))); c = canvasOf(r.w * k2, r.h * k2); const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(big, 0, 0, c.width, c.height); } sharpenPass(c, Math.max(e.up.sharp, 0.35)); }
+      else if (Math.max(c.width, c.height) > 4096) { const sc = 4096 / Math.max(c.width, c.height); const c2 = canvasOf(c.width * sc, c.height * sc); c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
+      let b = await toBlob(c, 'image/jpeg', 0.92); b = await withExif(b, it.time, P.settings.gps && it.lat != null ? { lat: it.lat, lon: it.lon } : null);
+      files.push({ name: `${slug(P.title)}-${String(k + 1).padStart(3, '0')}-${slug(dayLabel(P, it._day))}-${tag}.jpg`, blob: b });
+    } catch (e) { console.warn(e); }
+    const pb = $('#pbar'); if (pb) pb.style.width = Math.round((k + 1) / ids.length * 100) + '%';
+  }
+  S.out.photos = { files, tag, scope }; refresh(); toast(`${plural(files.length, 'photo')} ready to save`);
+};
+const canShareFiles = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { return false; } };
+let dl = null; (async () => { try { if (window.claude?.use) dl = await window.claude.use('downloads'); } catch (e) { } })();
+async function saveFile(blob, name) {
+  if (dl) { try { await dl.save({ filename: name, data: blob }); toast('Saved'); return; } catch (e) { if (e?.code === 'declined') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+}
+async function shareFiles(files, title) { try { await navigator.share({ files: files.map(f => new File([f.blob], f.name, { type: f.blob.type })), title }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing isn’t available for these files here. Use Save instead.'); } }
+A.saveReel = () => saveFile(S.out.reel.blob, S.out.reel.name);
+A.shareReel = () => shareFiles([{ blob: S.out.reel.blob, name: S.out.reel.name }], S.project.title);
+A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) return saveFile(f[0].blob, f[0].name); toast('Packing ZIP…'); saveFile(await makeZip(f), `${slug(S.project.title)}-${S.out.photos.scope}-${S.out.photos.tag}.zip`); };
+A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
+
+/* ---------- event wiring ---------- */
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
+document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
+document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
+window.TripEdit = { S, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
+(async () => {
+  await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
+  if (last && await DB.get('projects', last)) openProject(last); else go('home');
+})();
+setInterval(() => { try { if (S.project) localStorage.setItem('tripedit:last', S.project.id); else localStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);
+/* ---------- editor screen ---------- */
+const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const PBADGE = '<span class="pb">Premium</span>';
+A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
+function viewEdit() {
+  const P = S.project, it = itemById(S.edit?.id); if (!it) return go('review');
+  if (!it.edit) it.edit = defEdit();
+  const ed = S.edit, e = it.edit, used = premiumUsed(e);
+  main.innerHTML = `<section class="band edit"><div class="wrap">
+   <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
+   <div class="estage"><div class="stage" id="stage"><canvas id="ec"></canvas><canvas id="em"></canvas><div class="busy" id="busy" hidden>Working…</div></div>
+    <div class="eside">
+     <div class="row" style="justify-content:space-between"><button class="btn sm" id="cmpBtn">Hold to compare</button><span class="small muted">Edits apply to a copy. The original stays untouched.</span></div>
+     ${used.length && !isPremium() ? `<p class="note warn small">Preview only: ${esc(used.map(k => PREMIUM_LABELS[k]).join(', '))} ${used.length > 1 ? 'are' : 'is'} Premium. <button class="btn sm" data-act="plans">See Premium</button></p>` : ''}
+     <div class="tools" role="tablist">${TOOLS.map(([k, l, p]) => `<button role="tab" data-act="tool" data-t="${k}" aria-selected="${ed.tool === k}">${l}${p === 1 && !isPremium() ? '<i>★</i>' : p === 2 && !aiReady() ? '<i>AI</i>' : ''}</button>`).join('')}</div>
+     <div class="tpanel">${toolPanel(it, e)}</div>
+    </div></div>
+  </div></section>`;
+  setupStage(it);
+}
+const sl = (k, label, v, min, max, step, prem) => `<label class="sld"><span>${label}${prem && !isPremium() ? ' <i class="pbi">★</i>' : ''}<b>${Math.round(v * 100)}</b></span><input type="range" data-inp="esl" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
+function toolPanel(it, e) {
+  const t = S.edit.tool, P = S.project;
+  if (t === 'auto') return `<p>One tap fixes exposure, white balance and colour, then adds local contrast. Skin tones are protected.</p>
+    <button class="btn ${e.auto ? 'teal' : 'primary'} big" data-act="eAuto">${e.auto ? '✓ Enhanced · tap to undo' : 'Enhance photo'}</button>
+    <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label>`;
+  if (t === 'adjust') return `${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
+    ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}`;
+  if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
+  if (t === 'portrait') return `<p class="small muted">Works on skin-coloured areas, keeping eyes, hair and edges sharp.</p>${sl('retouch.smooth', 'Smooth skin', e.retouch.smooth, 0, 1, 0.05)}${sl('retouch.glow', 'Warm glow', e.retouch.glow, 0, 1, 0.05)}`;
+  if (t === 'restore') return `<p>For scanned prints and old photos: removes dust and scratches, repairs faded colour and casts, and reduces grain.</p><label class="sw"><input type="checkbox" data-chg="eRestore" ${e.restore.on ? 'checked' : ''}> Restore this photo</label>${e.restore.on ? sl('restore.str', 'Strength', e.restore.str, 0.2, 1, 0.05) : ''}`;
+  if (t === 'remove') return `<p>Brush over a small object, person in the background, or blemish, then tap Remove. Works best on simple backgrounds like sky, sand, water or walls.</p>
+    ${sl('brush', 'Brush size', S.edit.brush ?? 0.03, 0.008, 0.12, 0.002)}
+    <div class="row"><button class="btn primary" data-act="eHeal" ${S.edit.stroke?.length ? '' : 'disabled'} id="healBtn">Remove marked area</button><button class="btn" data-act="eClearMask">Clear brush</button></div>
+    <p class="small muted">${plural(e.heal.length, 'removal')} applied.</p>
+    ${aiReady() ? `<button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'}>Remove with AI (cloud, 1 credit)</button>` : '<p class="small muted">Large objects or busy scenes need the AI version, part of Premium AI.</p>'}`;
+  if (t === 'text' || t === 'stickers') {
+    const sel = e.over[S.edit.sel];
+    const colors = ['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'];
+    return `${t === 'text' ? `<div class="row"><input type="text" id="txIn" placeholder="Type a caption" value="${sel?.type === 'text' ? esc(sel.text) : ''}" style="flex:1"><button class="btn primary" data-act="eAddText">${sel?.type === 'text' ? 'Update' : 'Add text'}</button></div>
+      <div class="seg3" style="margin:8px 0">${Object.keys(FONTS).map(f => `<button data-act="eFont" data-f="${f}" aria-pressed="${(sel?.font || S.edit.font || 'bold') === f}">${{ bold: 'Bold', serif: 'Classic', script: 'Script' }[f]}</button>`).join('')}</div>
+      <label class="sw"><input type="checkbox" data-chg="eBg" ${sel?.bg ? 'checked' : ''}> Dark label behind text</label>`
+      : `<div class="stk">${Object.keys(STICKERS).map(k => `<button data-act="eSticker" data-k="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" width="36" height="36"><path d="${STICKERS[k]}" fill="currentColor" fill-rule="evenodd"/></svg></button>`).join('')}</div>`}
+     <div class="row" style="margin:8px 0">${colors.map(c => `<button class="sw8" data-act="eColor" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>
+     ${sel ? `${sl('over.s', 'Size', sel.s, 0.03, 0.4, 0.005)}<button class="btn sm danger" data-act="eDelOver">Delete selected</button>` : ''}
+     <p class="small muted">Drag on the photo to move ${sel ? 'the selected item' : 'an item'}. Tap one to select it.</p>`;
+  }
+  if (t === 'ai') {
+    if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: replacing backgrounds, removing or replacing large objects, expanding the frame and restoring damaged faces. Every use asks you first, and only that one photo is sent, with location removed.</p>${payMode() && S.pay.plans?.ai ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : '<p class="note small">Premium AI is coming soon.</p>'}`;
+    return `<p class="small muted">${S.ent.credits} AI credits left this month. Each edit uses 1 and asks before sending the photo.</p>
+      <label class="small muted">New background<input type="text" id="aiPrompt" placeholder="e.g. a sunset beach"></label><button class="btn teal" data-act="aiBg">Replace background</button>
+      <div class="row"><button class="btn" data-act="aiExpand">Expand the frame</button><button class="btn" data-act="aiRestore">Restore faces and damage</button></div>
+      <p class="small muted">To remove or replace a large object, brush it in the Remove tab and choose Remove with AI.</p>
+      ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo">Undo AI edits (back to the original)</button>' : ''}`;
+  }
+  if (t === 'size') {
+    const W = it.w, Hh = it.h; return `<p>Enlarge for prints or crops, with detail-preserving resampling and sharpening. (This is not generative upscaling; that comes with Premium AI.)</p>
+    <div class="seg3">${[1, 2, 4].map(s => `<button data-act="eScale" data-s="${s}" aria-pressed="${e.up.scale === s}">${s === 1 ? 'Original' : s + '×'}</button>`).join('')}</div>
+    <p class="small muted">Output up to ${Math.round(Math.min(W * e.up.scale, Math.sqrt(16e6 * W / Hh)))} × ${Math.round(Math.min(Hh * e.up.scale, Math.sqrt(16e6 * Hh / W)))} px (capped at 16 megapixels so phones can handle it)</p>${sl('up.sharp', 'Sharpen', e.up.sharp, 0, 1, 0.05)}`;
+  }
+  return '';
+}
+async function setupStage(it) {
+  const ed = S.edit, P = S.project, ec = $('#ec'), em = $('#em');
+  if (!ed.base || ed.baseId !== it.id) { $('#busy').hidden = false; const bmp = await decodeImage(await getSource(it)); ed.base = scaled(bmp, 1400); ed.baseId = it.id; if (bmp.close) bmp.close(); }
+  ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
+  renderEdit(); paintStyleThumbs(it);
+  const cmp = $('#cmpBtn'); const showO = () => ec.getContext('2d').drawImage(ed.base, 0, 0); cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
+  let drag = null;
+  const pos = e => { const b = em.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+  em.onpointerdown = e => {
+    em.setPointerCapture(e.pointerId); const [u, v] = pos(e);
+    if (ed.tool === 'remove') { ed.stroke = ed.stroke || []; ed.stroke.push({ pts: [[u, v]], r: ed.brush ?? 0.03 }); drag = { mode: 'paint' }; paintMask(); return; }
+    if (ed.tool === 'text' || ed.tool === 'stickers') {
+      const X = u * em.width, Y = v * em.height; const hit = (ed.boxes || []).findIndex(b => b && X >= b.x && X <= b.x + b.w && Y >= b.y && Y <= b.y + b.h);
+      if (hit !== ed.sel) { ed.sel = hit; refreshPanel(); renderEdit(); }
+      if (hit >= 0) { pushUndo(); drag = { mode: 'move', u, v, o: { ...it.edit.over[hit] } }; }
+    }
+  };
+  em.onpointermove = e => {
+    if (!drag) return; const [u, v] = pos(e);
+    if (drag.mode === 'paint') { ed.stroke[ed.stroke.length - 1].pts.push([u, v]); paintMask(); }
+    else { const o = it.edit.over[ed.sel]; o.x = clamp(drag.o.x + u - drag.u, 0, 1); o.y = clamp(drag.o.y + v - drag.v, 0, 1); renderEdit(); }
+  };
+  em.onpointerup = () => { if (drag?.mode === 'paint') { const b = $('#healBtn'); if (b) b.disabled = false; } drag = null; saveProject(); };
+  em.style.cursor = ed.tool === 'remove' ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
+}
+function paintMask() {
+  const em = $('#em'), x = em.getContext('2d'), W = em.width, Hh = em.height, S0 = Math.max(W, Hh); x.clearRect(0, 0, W, Hh);
+  x.strokeStyle = x.fillStyle = 'rgba(255,106,77,.55)'; x.lineCap = x.lineJoin = 'round';
+  for (const s of S.edit.stroke || []) { x.lineWidth = s.r * S0 * 2; x.beginPath(); s.pts.forEach(([u, v], i) => i ? x.lineTo(u * W, v * Hh) : x.moveTo(u * W, v * Hh)); if (s.pts.length === 1) { x.arc(s.pts[0][0] * W, s.pts[0][1] * Hh, s.r * S0, 0, 7); x.fill(); } else x.stroke(); }
+}
+let edRaf = 0;
+function renderEdit() {
+  cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(() => {
+    const ed = S.edit, it = itemById(ed?.id), ec = $('#ec'); if (!it || !ec || !ed.base) return;
+    const c = canvasOf(ed.base.width, ed.base.height); c.getContext('2d').drawImage(ed.base, 0, 0);
+    ed.boxes = []; editPipeline(c, it, S.project, { boxes: ed.boxes });
+    const x = ec.getContext('2d'); x.drawImage(c, 0, 0);
+    if (ed.sel >= 0 && ed.boxes[ed.sel] && (ed.tool === 'text' || ed.tool === 'stickers')) { const b = ed.boxes[ed.sel]; x.save(); x.setLineDash([10, 8]); x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); x.restore(); }
+    const bz = $('#busy'); if (bz) bz.hidden = true;
+  });
+}
+function paintStyleThumbs(it) {
+  const ed = S.edit; for (const c of $$('canvas[data-style]')) { const x = c.getContext('2d'); const r = cropRect(ed.base.width, ed.base.height, 1, { fx: it.m.fx, fy: it.m.fy }); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); colorPass(c, defEdit().adj, STYLES_P[c.dataset.style], 1); }
+}
+function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (S.edit.tool === 'style') paintStyleThumbs(it); } }
+function pushUndo() { const it = itemById(S.edit.id); S.edit.undo.push(JSON.stringify(it.edit)); if (S.edit.undo.length > 40) S.edit.undo.shift(); }
+function editChanged(full) { saveProject(); if (full) viewEdit(); else renderEdit(); }
+A.tool = d => { S.edit.tool = d.t; S.edit.sel = -1; S.edit.stroke = null; viewEdit(); };
+A.eAuto = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.auto = !e.auto; editChanged(true); };
+A.esl = (d, el) => {
+  const it = itemById(S.edit.id), e = it.edit, v = +el.value; const lab = el.closest('.sld')?.querySelector('b'); if (lab) lab.textContent = Math.round(v * 100);
+  if (d.k === 'brush') { S.edit.brush = v; return; }
+  if (!S.edit.sliding) { pushUndo(); S.edit.sliding = true; el.addEventListener('change', () => { S.edit.sliding = false; viewEdit(); }, { once: true }); }
+  if (d.k === 'over.s') { const o = e.over[S.edit.sel]; if (o) o.s = v; }
+  else { const [a, b] = d.k.split('.'); if (b) e[a][b] = v; else e[a] = v; }
+  saveProject(); renderEdit();
+};
+A.eStyle = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.style = d.s; e.styleAmt = 1; editChanged(true); };
+A.eRestore = (d, el) => { const e = itemById(S.edit.id).edit; pushUndo(); e.restore.on = el.checked; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
+A.eClearMask = () => { S.edit.stroke = null; paintMask(); refreshPanel(); };
+A.eHeal = () => { const e = itemById(S.edit.id).edit; if (!S.edit.stroke?.length) return; pushUndo(); e.heal.push(...S.edit.stroke.map(s => ({ r: s.r, pts: s.pts.filter((p, i) => i % 2 === 0 || i === s.pts.length - 1).map(([u, v]) => [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]) }))); S.edit.stroke = null; $('#busy').hidden = false; setTimeout(() => { paintMask(); editChanged(true); }, 30); };
+A.eAddText = () => {
+  const e = itemById(S.edit.id).edit, t = $('#txIn').value.trim(); if (!t) return toast('Type some text first'); pushUndo();
+  const sel = e.over[S.edit.sel]; if (sel?.type === 'text') sel.text = t; else { e.over.push({ type: 'text', text: t, x: 0.5, y: 0.82, s: 0.08, color: S.edit.color || '#ffffff', font: S.edit.font || 'bold', bg: false }); S.edit.sel = e.over.length - 1; }
+  editChanged(true);
+};
+A.eSticker = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.over.push({ type: 'sticker', kind: d.k, x: 0.5, y: 0.5, s: 0.16, color: S.edit.color || '#ff6a4d' }); S.edit.sel = e.over.length - 1; editChanged(true); };
+A.eColor = d => { const e = itemById(S.edit.id).edit; S.edit.color = d.c; const o = e.over[S.edit.sel]; if (o) { pushUndo(); o.color = d.c; editChanged(); } };
+A.eFont = d => { const e = itemById(S.edit.id).edit; S.edit.font = d.f; const o = e.over[S.edit.sel]; if (o?.type === 'text') { pushUndo(); o.font = d.f; renderEdit(); saveProject(); } $$('[data-act=eFont]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === d.f)); };
+A.eBg = (d, el) => { const o = itemById(S.edit.id).edit.over[S.edit.sel]; if (o) { pushUndo(); o.bg = el.checked; editChanged(); } };
+A.eDelOver = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.over.splice(S.edit.sel, 1); S.edit.sel = -1; editChanged(true); };
+A.eScale = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.up.scale = +d.s; editChanged(true); };
+A.editUndo = () => { const it = itemById(S.edit.id), u = S.edit.undo.pop(); if (u) { it.edit = JSON.parse(u); S.edit.sel = -1; editChanged(true); } };
+A.editReset = () => { const it = itemById(S.edit.id); pushUndo(); it.edit = defEdit(); S.edit.sel = -1; S.edit.stroke = null; editChanged(true); };
+A.editDone = async () => {
+  const P = S.project, it = itemById(S.edit.id); const e = it.edit;
+  if (e && JSON.stringify(e) === JSON.stringify(defEdit())) delete it.edit;
+  const key = P.id + ':' + it.id + ':e';
+  if (it.edit) { const b = await editedThumb(P, it); await DB.put('thumbs', key, b).catch(() => { }); if (!S.orig.has(it.id)) S.orig.set(it.id, S.thumbs.get(it.id)); else if (S.thumbs.get(it.id) !== S.orig.get(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id)); S.thumbs.set(it.id, URL.createObjectURL(b)); }
+  else { await DB.del('thumbs', key).catch(() => { }); if (S.orig.has(it.id)) S.thumbs.set(it.id, S.orig.get(it.id)); }
+  S.out.photos = null; P.reelStale = P.reelStale || false; saveProject(true);
+  const id = it.id; S.edit = null; go('review'); openSheet(id);
+};
+
+/* ---------- plans and paywall ---------- */
+const PRICE = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026; Premium AI includes 100 credits a month
+A.plans = () => { closeSheet(); $('#dlg').hidden = true; S.backTo = S.view === 'plans' ? S.backTo : S.view; go('plans'); };
+function viewPlans() {
+  const prem = isPremium();
+  const row = (label, f, p, a) => `<tr><td>${label}</td><td>${f}</td><td>${p}</td><td>${a}</td></tr>`;
+  const y = '✓', n = '—';
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:980px">
+   <button class="btn sm" data-act="go" data-v="${S.backTo && S.backTo !== 'plans' ? S.backTo : (S.project ? 'review' : 'home')}">← Back</button>
+   <h1 style="margin-top:12px">TripEdit Premium</h1>
+   <p class="muted">Everything in Free and Premium runs on your device, so your photos stay private. ${prem ? '<strong>Premium is active on this device.</strong>' : ''}</p>
+   <div class="plans">
+    <div class="card"><h2>Free</h2><p class="price">$0</p><p class="small muted">Album, carousel and highlight reel, one-tap enhance, basic adjustments, 4 styles, crops and MP4/JPEG export.</p></div>
+    <div class="card hl"><h2>Premium</h2><p class="price">${PRICE.month}<small>/month</small></p><p class="small">or ${PRICE.year}/year · or ${PRICE.trip} for a single trip</p><p class="small muted">Adds pro colour, all styles, portrait retouch, restoration, object and spot removal, text and stickers, upscale and sharpen.</p>
+     ${payMode() ? (prem ? '<button class="btn" data-act="portal">Manage or cancel your plan</button>' : `<div class="row">${S.pay.plans.month ? `<button class="btn primary" data-act="buy" data-plan="month">${PRICE.month}/month</button>` : ''}${S.pay.plans.year ? `<button class="btn primary" data-act="buy" data-plan="year">${PRICE.year}/year</button>` : ''}${S.pay.plans.trip ? `<button class="btn" data-act="buy" data-plan="trip">${PRICE.trip} one trip</button>` : ''}</div><p class="small muted">Secure checkout by Stripe. One trip = 30 days of Premium.</p>`)
+      : prem ? '<button class="btn" data-act="unsub">Turn off Premium on this device</button>' : '<button class="btn primary big" data-act="unlock">Start Premium</button><p class="small muted">Test mode: payments aren’t connected here, so this unlocks Premium on this device for free.</p>'}</div>
+    <div class="card"><h2>Premium AI</h2><p class="price">${payMode() && S.pay.plans?.ai ? `${PRICE.ai}<small>/month</small>` : 'Coming soon'}</p>${payMode() && S.pay.plans?.ai ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">Cloud generative editing with monthly credits: replace or remove large objects, swap backgrounds, expand the frame, restore damaged faces, generative upscale. Each use asks before a photo leaves your device.</p></div>
+   </div>
+   <div class="scroll"><table class="cmpT"><thead><tr><th>Feature</th><th>Free</th><th>Premium</th><th>Premium AI</th></tr></thead><tbody>
+    ${row('Curated album, carousel, highlight reel', y, y, y)}${row('One-click AI enhancer', y, y, y)}${row('Exposure, contrast, saturation', y, y, y)}${row('Highlights, shadows, white balance, vibrance', n, y, y)}
+    ${row('Styles and looks', '4', '10', '10+')}${row('Portrait and face retouch', n, y, y)}${row('Photo restoration (dust, scratches, fading)', n, y, 'AI face restore')}
+    ${row('Object and spot removal', n, 'Small objects', 'Any size')}${row('Text and stickers', n, y, y)}${row('Upscale and sharpen', n, '2× and 4×', 'Generative')}
+    ${row('Background removal and replacement', n, n, y)}${row('Object replacement, expansion and additions', n, n, y)}
+   </tbody></table></div>
+  </div></section>`;
+  const hd = $$('.cmpT th').map(t => t.textContent); $$('.cmpT tr').forEach(tr => [...tr.cells].forEach((c, i) => c.dataset.l = hd[i] || ''));
+}
+A.unlock = () => { try { localStorage.setItem('tripedit:plan', 'premium'); } catch (e) { S.premium = true; } toast('Premium unlocked on this device (test mode)'); go(S.backTo || 'review'); };
+A.unsub = () => { try { localStorage.removeItem('tripedit:plan'); } catch (e) { S.premium = false; } toast('Premium turned off'); refresh(); };
+function needsPaywall(ids) { if (isPremium()) return []; return ids.map(itemById).filter(i => i && premiumUsed(i.edit).length); }
+function paywall(list) {
+  return new Promise(res => {
+    const d = dialog(`<h3>${plural(list.length, 'photo')} use${list.length === 1 ? 's' : ''} Premium edits</h3><p>${esc([...new Set(list.flatMap(i => premiumUsed(i.edit)))].map(k => PREMIUM_LABELS[k]).join(', '))}.</p>
+      <div class="row"><button class="btn primary" id="pwBuy">Start Premium</button><button class="btn" id="pwFree">Export without them</button><button class="btn ghost" id="pwNo">Cancel</button></div>${payMode() ? '' : '<p class="small muted">Test mode: payments aren’t connected here.</p>'}`);
+    const end = v => { d.hidden = true; res(v); };
+    $('#pwBuy').onclick = () => { if (payMode()) { end(null); A.plans(); return; } try { localStorage.setItem('tripedit:plan', 'premium'); } catch (e) { S.premium = true; } end('premium'); };
+    $('#pwFree').onclick = () => end('strip'); $('#pwNo').onclick = () => end(null);
+  });
+}
+/* ---------- payments and Premium AI (only when served from the TripEdit site with its backend) ---------- */
+S.pay = null; S.ent = null;
+const tokenGet = () => { try { return localStorage.getItem('tripedit:token'); } catch (e) { return null; } };
+const tokenSet = t => { try { t ? localStorage.setItem('tripedit:token', t) : localStorage.removeItem('tripedit:token'); } catch (e) { } };
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body instanceof FormData ? { method: 'POST', body } : body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const ct = r.headers.get('content-type') || '';
+  if (!ct.includes('json')) { if (r.ok) return r; throw new Error('Server error ' + r.status); }
+  const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error || 'Server error'), { status: r.status }); return j;
+}
+async function initPayments() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  try { const c = await Promise.race([api('config'), sleep(4000).then(() => null)]); if (c?.payments) S.pay = c; } catch (e) { }
+  if (!S.pay) return;
+  const sid = new URLSearchParams(location.search).get('session_id');
+  if (sid) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    try { const r = await api('verify', { session_id: sid }); tokenSet(r.token); S.ent = r; toast('Thanks! Premium is active'); } catch (e) { toast('We couldn’t confirm the payment yet: ' + e.message); }
+  } else if (tokenGet()) { try { S.ent = await api('entitlement', { token: tokenGet() }); } catch (e) { S.ent = null; } }
+  refresh();
+}
+function payMode() { return !!S.pay?.payments; }
+async function buy(plan) {
+  try { const r = await api('checkout', { plan }); location.href = r.url; } catch (e) { toast('Checkout couldn’t start: ' + e.message); }
+}
+A.buy = d => buy(d.plan);
+A.portal = async () => { try { const r = await api('portal', { token: tokenGet() }); location.href = r.url; } catch (e) { toast(e.message); } };
+
+/* Premium AI: one photo at a time, only after the user agrees */
+function aiConsent(what) {
+  return new Promise(res => {
+    const d = dialog(`<h3>Send this photo to the cloud?</h3><p>${esc(what)} needs TripEdit’s AI service. Only this photo is sent, resized and with location and other details removed. It is deleted as soon as the result comes back. This uses 1 of your ${S.ent?.credits ?? 0} AI credits this month.</p><div class="row"><button class="btn primary" id="aiOk">Send and edit</button><button class="btn" id="aiNo">Cancel</button></div>`);
+    const end = v => { d.hidden = true; res(v); }; $('#aiOk').onclick = () => end(true); $('#aiNo').onclick = () => end(false);
+  });
+}
+const aiReady = () => payMode() && S.pay.ai && S.ent?.ai;
+async function aiEdit(op, label, prompt) {
+  const ed = S.edit, it = itemById(ed.id), P = S.project;
+  if (!aiReady()) { A.plans(); return; }
+  if (!await aiConsent(label)) return;
+  $('#busy').hidden = false; $('#busy').textContent = 'Sending to AI…';
+  try {
+    const src = await getSource(it); const bmp = await decodeImage(src); const c = scaled(bmp, 2048); if (bmp.close) bmp.close();
+    const fd = new FormData(); fd.set('token', tokenGet()); fd.set('op', op); fd.set('image', await toBlob(c, 'image/jpeg', 0.92), 'image.jpg'); if (prompt) fd.set('prompt', prompt);
+    if (ed.stroke?.length) { const m = canvasOf(c.width, c.height), mx = m.getContext('2d'), S0 = Math.max(c.width, c.height); mx.fillStyle = '#000'; mx.fillRect(0, 0, m.width, m.height); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round'; for (const s of ed.stroke) { mx.lineWidth = s.r * S0 * 2; mx.beginPath(); s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * c.width, v * c.height) : mx.moveTo(u * c.width, v * c.height)); if (s.pts.length === 1) { mx.arc(s.pts[0][0] * c.width, s.pts[0][1] * c.height, s.r * S0, 0, 7); mx.fill(); } else mx.stroke(); } fd.set('mask', await toBlob(m, 'image/png'), 'mask.png'); }
+    const r = await api('ai/edit', fd); const out = await r.blob(); S.ent.credits = +(r.headers.get('x-credits-left') ?? S.ent.credits);
+    await DB.put('blobs', P.id + ':' + it.id + ':ai', out); it.aiLayer = true; saveProject();
+    ed.stroke = null; ed.base = null; toast('AI edit applied. The original is still kept.'); viewEdit();
+  } catch (e) { toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message); $('#busy').hidden = true; }
+}
+A.aiRemove = () => aiEdit('remove', 'Removing the marked object');
+A.aiBg = () => aiEdit('background', 'Replacing the background', ($('#aiPrompt')?.value || '').trim());
+A.aiExpand = () => aiEdit('expand', 'Expanding the frame');
+A.aiRestore = () => aiEdit('restore', 'Restoring faces and damage');
+A.aiUndo = async () => { const it = itemById(S.edit.id); await DB.del('blobs', S.project.id + ':' + it.id + ':ai').catch(() => { }); it.aiLayer = false; S.edit.base = null; saveProject(); viewEdit(); };
+async function getSource(it) { if (it.aiLayer) { const b = await DB.get('blobs', S.project.id + ':' + it.id + ':ai').catch(() => null); if (b) return b; } return getBlob(it); }
+initPayments();
+/* ---------- public landing page and the sample-trip demo ---------- */
+function landingHTML() {
+  const feat = (title, body, pic) => `<div class="feat"><div class="fpic" aria-hidden="true">${pic}</div><h3>${title}</h3><p>${body}</p></div>`;
+  return `
+  <section class="band"><div class="wrap">
+    <h2 class="lh">From 300 photos to a finished album in minutes</h2>
+    <ol class="how">
+      <li><b>Add the whole trip.</b> Pick every photo and video from your phone or computer. TripEdit sorts them by day and place.</li>
+      <li><b>Tap “Create my highlights”.</b> It drops duplicates and blurry bursts, and picks a balanced set across days, places and people.</li>
+      <li><b>Review and share.</b> Swap any pick, lock favourites, then save a vertical reel and cropped photos for your feed.</li>
+    </ol>
+    <div class="row"><button class="btn primary big" data-act="newTrip">Start with your photos</button><button class="btn big" data-act="demo">Try a sample trip</button></div>
+  </div></section>
+  <section class="band alt"><div class="wrap feats">
+    ${feat('Smart picks with reasons', 'Every pick says why: “Sharpest of 5 similar photos”, “Only family photo from Day 4”. Restore anything it skipped.', '<span class="chipdemo">Sharpest of 5 similar photos</span><span class="chipdemo">Only family photo from Day 4</span><span class="chipdemo dim">Burst shot, a stronger frame was picked</span>')}
+    ${feat('A highlight reel, cut for you', '30–60 seconds, 9:16 for Reels and Stories. Strong opener, every place on screen, a memorable close, with original music.', '<span class="phone"><i></i><i></i><i></i></span>')}
+    ${feat('A photo studio in your pocket', 'One-tap enhance, colour, portrait retouch, restoration, object removal, text and stickers, upscale. Compare with the original any time.', '<span class="split"><i></i><i></i></span>')}
+    ${feat('Private by design', 'Photos are analysed and edited on your device. Nothing is uploaded unless you choose a cloud AI edit, and location is stripped from exports.', LOCK.replace(/18/g, '64'))}
+  </div></section>
+  <section class="band"><div class="wrap">
+    <h2 class="lh">Simple pricing</h2>
+    <div class="plans">
+      <div class="card"><h3>Free</h3><p class="price">$0</p><p class="small muted">Album, carousel, highlight reel, one-tap enhance, basic edits, 4 styles, MP4 and JPEG export.</p></div>
+      <div class="card hl"><h3>Premium</h3><p class="price">${PRICE.month}<small>/month</small></p><p class="small">or ${PRICE.year}/year · ${PRICE.trip} for one trip</p><p class="small muted">Pro colour, 10 styles, portrait retouch, restoration, object removal, text and stickers, upscale.</p></div>
+      <div class="card"><h3>Premium AI</h3><p class="price">${PRICE.ai}<small>/month</small></p><p class="small muted">Cloud AI edits with 100 credits a month: background swap, large object removal, frame expansion, face restoration. Coming soon.</p></div>
+    </div>
+    <button class="btn" data-act="plans">Compare plans</button>
+  </div></section>
+  <section class="band alt"><div class="wrap qa">
+    <h2 class="lh">Questions</h2>
+    <details><summary>Do my photos get uploaded?</summary><p>No. TripEdit runs in your browser and keeps your trip on this device. The only exception is a Premium AI edit, which asks first and sends just that one photo, without location.</p></details>
+    <details><summary>Are my originals changed?</summary><p>Never. Every edit is a recipe applied to a copy when you export.</p></details>
+    <details><summary>Which phones and browsers work?</summary><p>Any recent Chrome, Edge or Safari on phone or computer. Chrome, Edge and Safari export MP4 reels. Use Safari for iPhone HEIC photos.</p></details>
+    <details><summary>Can I delete everything?</summary><p>Yes. Delete a trip and all of its files, edits and exports are removed from this device.</p></details>
+  </div></section>
+  <footer class="band foot"><div class="wrap row" style="justify-content:space-between"><span><b>Trip<span style="color:var(--coral)">Edit</span></b> · prototype</span><span class="small">Made for families who take too many photos.</span></div></footer>`;
+}
+
+/* A small synthetic trip so visitors can try TripEdit without their own photos */
+async function makeSampleTrip(onProg) {
+  const places = [{ name: 'coast', lat: 36.6, lon: -121.9, sky: ['#9fd8f5', '#3a8fc2'], ground: ['#2c7fae', '#e6cf9c'] }, { name: 'hills', lat: 37.74, lon: -119.59, sky: ['#b8dcf7', '#6aa7d8'], ground: ['#4d8a52', '#2f5a35'] }];
+  const files = []; let seq = 3200; const start = Date.UTC(2025, 6, 4, 9, 0, 0);
+  const skins = ['#e0ac8a', '#c68660', '#8d5538', '#ecbca0'], shirts = ['#d94b3d', '#2f62b5', '#f2c33a', '#f5f5f5'];
+  for (let day = 0; day < 4; day++) {
+    const pl = places[day < 2 ? 0 : 1];
+    for (let sc = 0; sc < 6; sc++) {
+      const kind = ['portrait', 'scenery', 'candid', 'scenery', 'detail', 'candid'][(sc + day) % 6];
+      const burst = sc % 3 === 0 ? 4 : 1; const portrait = (sc + day) % 4 === 0;
+      for (let k = 0; k < burst; k++) {
+        const W = portrait ? 900 : 1200, Hh = portrait ? 1200 : 900; const c = canvasOf(W, Hh), x = c.getContext('2d');
+        const hz = Hh * (0.45 + 0.08 * Math.sin(sc + day)), sk = x.createLinearGradient(0, 0, 0, hz); sk.addColorStop(0, pl.sky[0]); sk.addColorStop(1, pl.sky[1]); x.fillStyle = sk; x.fillRect(0, 0, W, hz);
+        const gr = x.createLinearGradient(0, hz, 0, Hh); gr.addColorStop(0, pl.ground[0]); gr.addColorStop(1, pl.ground[1]); x.fillStyle = gr; x.fillRect(0, hz, W, Hh - hz);
+        x.fillStyle = '#fff6'; for (let i = 0; i < 5; i++) { x.beginPath(); x.ellipse((i * 271 + sc * 97) % W, hz * 0.3 + (i * 53) % 80, 90, 26, 0, 0, 7); x.fill(); }
+        const sh = k * 8;
+        if (kind === 'portrait' || kind === 'candid') {
+          const n = kind === 'portrait' ? 3 : 2, f = Math.min(W, Hh) * (kind === 'portrait' ? 0.14 : 0.08);
+          for (let i = 0; i < n; i++) { const cx = W * (0.3 + 0.4 * i / Math.max(1, n - 1)) + sh, cy = Hh * (kind === 'portrait' ? 0.48 : 0.62); x.fillStyle = shirts[(i + sc) % 4]; x.fillRect(cx - f * 0.7, cy + f * 0.8, f * 1.4, f * 1.8); x.fillStyle = skins[(i + day) % 4]; x.beginPath(); x.ellipse(cx, cy, f * 0.55, f * 0.72, 0, 0, 7); x.fill(); x.fillStyle = '#3a2618'; x.beginPath(); x.ellipse(cx, cy - f * 0.5, f * 0.6, f * 0.32, 0, 0, 7); x.fill(); x.fillStyle = '#222'; x.beginPath(); x.arc(cx - f * 0.18, cy - f * 0.03, f * 0.07, 0, 7); x.arc(cx + f * 0.18, cy - f * 0.03, f * 0.07, 0, 7); x.fill(); x.strokeStyle = '#8a3030'; x.lineWidth = f * 0.05; x.beginPath(); x.arc(cx, cy + f * 0.15, f * 0.22, 0.3, 2.8); x.stroke(); }
+        } else if (kind === 'detail') {
+          const r = Math.min(W, Hh) * 0.2; for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; x.fillStyle = `hsl(${20 + i * 3},90%,60%)`; x.beginPath(); x.arc(W / 2 + Math.cos(a) * r * 0.6 + sh, Hh / 2 + Math.sin(a) * r * 0.6, r * 0.35, 0, 7); x.fill(); } x.fillStyle = '#f6d23c'; x.beginPath(); x.arc(W / 2 + sh, Hh / 2, r * 0.3, 0, 7); x.fill();
+        } else { x.fillStyle = '#ffffff22'; for (let i = 0; i < 8; i++) x.fillRect((i * 151 + sc * 40) % W, hz + (i * 67) % (Hh - hz), 60 + i * 9, 20 + i * 4); }
+        if (burst > 1 && k !== 1) x.filter = 'none';
+        let out = c; if (burst > 1 && k !== 1) { out = canvasOf(W, Hh); const ox = out.getContext('2d'); ox.filter = `blur(${2 + k}px)`; ox.drawImage(c, 0, 0); }
+        const t = start + day * 864e5 + sc * 95 * MIN + k * 600;
+        const blob = await withExif(await toBlob(out, 'image/jpeg', 0.85), t, { lat: pl.lat + (sc % 3) * 0.01, lon: pl.lon });
+        files.push(new File([blob], `IMG_${++seq}.JPG`, { type: 'image/jpeg', lastModified: t }));
+        onProg && onProg(files.length);
+      }
+    }
+  }
+  return files;
+}
+A.demo = async () => {
+  const P = newProject(); P.title = 'Sample trip · July 2025'; P.titleEdited = true; S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null };
+  await saveProject(true); go('upload'); toast('Making sample photos…');
+  const files = await makeSampleTrip(n => { const p = $('#ctaNote'); if (p) p.textContent = `Preparing sample photo ${n}…`; });
+  await addFiles(files);
+};
+}
+</script>
+</body></html>

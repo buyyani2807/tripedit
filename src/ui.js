@@ -44,14 +44,17 @@ async function viewHome() {
   <section class="band hero"><div class="wrap" style="max-width:640px;margin:0">
     <h1>Your whole trip, turned into an album and a highlight reel</h1>
     <p>Add every photo and video from the trip. TripEdit picks the best moments, builds a day-by-day album, and cuts a 30–60 second vertical reel. You review, tweak and share.</p>
-    <button class="btn primary big" data-act="newTrip">Start a new trip</button></div>
+    <div class="row"><button class="btn primary big" data-act="newTrip">Start a new trip</button><button class="btn big onteal" data-act="demo">Try a sample trip</button></div>
+    <p class="small" style="margin-top:12px;opacity:.9">Free to use. Works in your browser. Your photos stay on your device.</p></div>
     <div class="mock" aria-hidden="true"><span></span><span class="reel"></span><span></span><span></span><span></span></div>
   </section>
-  <section class="band"><div class="wrap">
+  ${list.length ? '' : landingHTML()}
+  <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your trips</h2>
     ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${plural(p.items.filter(i => i.type === 'photo').length, 'photo')} · ${plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
-    ${PRIV}</div></section>`;
+    ${PRIV}</div></section>
+  ${list.length ? landingHTML() : ''}`;
 }
 A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
 A.open = async d => openProject(d.id);
