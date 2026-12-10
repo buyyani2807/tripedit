@@ -34,7 +34,7 @@ node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to clic
 
 1. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.
 2. In Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo. Build command `./build.sh`, output directory `public`.
-3. Create a KV namespace (e.g. `tripedit-entitlements`) and bind it to the project as `ENTITLEMENTS`.
+3. Create a KV namespace (e.g. `tripedit-entitlements`), paste its id into `wrangler.toml` and uncomment the `ENTITLEMENTS` block (Cloudflare reads bindings from that file).
 4. Add these as encrypted environment variables:
    - `STRIPE_SECRET_KEY`: Stripe secret key
    - `TOKEN_SECRET`: a long random string (`openssl rand -hex 32`)

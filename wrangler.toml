@@ -3,6 +3,8 @@ pages_build_output_dir = "public"
 compatibility_date = "2026-12-01"
 
 # Purchase records only (Stripe customer id -> plan, status, AI credits). No photos are ever stored.
-[[kv_namespaces]]
-binding = "ENTITLEMENTS"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+# Turn on when payments are set up: create the KV namespace, paste its id, and uncomment.
+# (Cloudflare reads bindings from this file, so a placeholder id here would fail the deploy.)
+# [[kv_namespaces]]
+# binding = "ENTITLEMENTS"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
