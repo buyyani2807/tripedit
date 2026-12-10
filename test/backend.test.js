@@ -116,6 +116,6 @@ test('link-preview crawlers get a small page with absolute og tags', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'), p = previewPage(html, 'https://example.app');
   assert.ok(p.length < 6000, 'small: ' + p.length);
   assert.match(p, /<meta property="og:title" content="TripEdit:/);
-  assert.match(p, /<meta property="og:image" content="https:\/\/example\.app\/og\/share\.jpg/);
+  assert.match(p, /<meta property="og:image" content="https:\/\/example\.app\/og\/tripedit-share-2\.jpg">/);
   assert.match(p, /<meta property="og:description"/); assert.ok(!p.includes('tripedit.workers.dev'));
 });
