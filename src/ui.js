@@ -99,7 +99,7 @@ async function viewHome() {
   <section class="band" style="padding-top:0"><div class="wrap">
     <div class="create">
       <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
-      <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>300 photos → a day-by-day album and a 30–60s reel.</p></button>
+      <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
     </div>
     <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>

@@ -1,5 +1,5 @@
 /* ---------- Reel Studio: raw vlog clips -> a post-ready reel (jump cuts, smart B-roll, captions, beat-synced music). All on the device. ---------- */
-const V = { clips: [], plan: null, mix: null, mixKey: '', busy: false, out: null, player: null, words: new Map(), subs: new Map(), edits: {}, music: null, asr: null };
+const V = { layers: [], clips: [], plan: null, mix: null, mixKey: '', busy: false, out: null, player: null, words: new Map(), subs: new Map(), edits: {}, music: null, asr: null };
 
 /* creator templates: each one is a starting set of choices the creator can still change */
 const VSTYLE = {
@@ -14,18 +14,29 @@ const VPACE = { relaxed: { gap: 0.6, pre: 0.18, post: 0.25, name: 'Relaxed' }, n
 const VFILT = { auto: ['Reel look', ''], natural: ['Natural', 'contrast(1.05) saturate(1.08)'], vivid: ['Vivid', 'saturate(1.4) contrast(1.12)'], warm: ['Warm desi', 'sepia(.12) saturate(1.22) contrast(1.06) brightness(1.03)'], golden: ['Golden hour', 'sepia(.28) saturate(1.3) brightness(1.05) hue-rotate(-8deg)'], cool: ['Cool', 'saturate(1.1) hue-rotate(12deg) brightness(1.02)'], teal: ['Teal & orange', 'contrast(1.15) saturate(1.25) hue-rotate(-6deg) sepia(.08)'], pastel: ['Pastel', 'saturate(.75) brightness(1.1) contrast(.9)'], fade: ['Faded film', 'contrast(.85) brightness(1.08) saturate(.8) sepia(.1)'], retro: ['Retro 90s', 'sepia(.35) contrast(1.1) saturate(1.3) hue-rotate(-12deg)'], dreamy: ['Dreamy', 'brightness(1.08) saturate(1.15) contrast(.92) blur(.4px)'], cine: ['Cinematic', 'contrast(1.12) saturate(.82) brightness(.96)'], noir: ['Noir', 'grayscale(1) contrast(1.45) brightness(.92)'], mono: ['Black & white', 'grayscale(1) contrast(1.15)'], none: ['Original', 'none'] };
 const VTR = { none: 'Cut', fade: 'Fade', flash: 'Flash', slide: 'Slide', zoom: 'Zoom', whip: 'Whip', spin: 'Spin', glitch: 'Glitch' };
 const VFX = { none: 'None', glitch: 'Glitch', vhs: 'Retro VHS', leak: 'Light leak', grain: 'Film grain', vignette: 'Vignette', shake: 'Shake', pulse: 'Beat pulse', rgb: 'RGB split', bw: 'Colour pop' };
+/* text and sticker layers drawn over the reel */
+const VTA = { pop: 'Pop', fade: 'Fade', slide: 'Slide up', type: 'Typewriter', bounce: 'Bounce', wave: 'Wave', zoom: 'Zoom', neon: 'Flicker', none: 'Still' };
+const VTS = { shadow: 'Clean', box: 'Box', outline: 'Outline', neon: 'Neon', grad: 'Gradient', tag: 'Tag' };
+const VTF = { sans: ['Sans', VFONT_STACK()], serif: ['Serif', 'Georgia,"Times New Roman",serif'], round: ['Rounded', 'ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif'], mono: ['Mono', 'ui-monospace,Menlo,Consolas,monospace'], hand: ['Hand', '"Segoe Print","Bradley Hand","Comic Sans MS",cursive'] };
+function VFONT_STACK() { return 'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif'; }
+const VTC = ['#ffffff', '#ffe14d', '#ff4f7b', '#2fe0c2', '#7ab8ff', '#b07cff', '#ff9a3c', '#111111'];
+const VSTK = { React: ['😂', '😍', '🔥', '💯', '👀', '🙏', '❤️', '✨', '🎉', '👏', '🤯', '😋'], Travel: ['✈️', '🏖️', '🏔️', '🌴', '📍', '🗺️', '🚗', '🛺', '🚂', '🏕️', '🌅', '📸'], Food: ['🍛', '🍜', '☕', '🥭', '🌶️', '🍕', '🍦', '🥘', '🫖', '🍩'], India: ['🇮🇳', '🪔', '🛕', '🪁', '🏏', '🎆', '🌺', '🕌'], Arrows: ['👇', '👉', '⬇️', '➡️', '⭐', '❗', '✅', '❌'] };
+const VBADGE = ['NEW', 'MUST TRY', 'WAIT FOR IT…', 'PART 2', 'FOLLOW FOR MORE', 'SAVE THIS', 'LINK IN BIO', '₹ PRICE'];
+const VBG = { fill: 'Fill (crop)', blur: 'Blur', black: 'Black', white: 'White', grad: 'Gradient' };
 const VKF = { none: 'None', in: 'Zoom in', out: 'Zoom out', left: 'Pan left', right: 'Pan right', up: 'Pan up', punch: 'Punch in' };
 const VLOOK = { natural: ['Natural', 'contrast(1.05) saturate(1.08)'], warm: ['Warm desi', 'sepia(.12) saturate(1.22) contrast(1.06) brightness(1.03)'], vivid: ['Vivid', 'saturate(1.35) contrast(1.1)'], cine: ['Cinematic', 'contrast(1.12) saturate(.82) brightness(.96)'], mono: ['Black & white', 'grayscale(1) contrast(1.15)'], none: ['Original', 'none'] };
 const VPRESET = {
   reels: { name: 'Instagram Reels', w: 1080, h: 1920, max: 180, tags: ['#reels', '#reelsinstagram', '#instareels'] },
   shorts: { name: 'YouTube Shorts', w: 1080, h: 1920, max: 180, tags: ['#shorts', '#youtubeshorts'] },
   status: { name: 'WhatsApp Status', w: 1080, h: 1920, max: 60, tags: [] },
+  feed: { name: 'Instagram post (4:5)', w: 1080, h: 1350, max: 90, tags: ['#instagood'] },
+  square: { name: 'Square post (1:1)', w: 1080, h: 1080, max: 90, tags: ['#instagood'] },
   youtube: { name: 'YouTube video (16:9)', w: 1920, h: 1080, max: 0, tags: ['#vlog'] },
 };
 /* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
 const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
 const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };
-const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full' });
+const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full', bg: '' });
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
@@ -407,7 +418,7 @@ async function vLoadTrends() { // the Worker can serve a newer list (TRENDS_JSON
   if (V.trendsLoaded) return; V.trendsLoaded = true;
   try { const r = await Promise.race([fetch('/api/trends'), sleep(3000).then(() => null)]); if (r?.ok) { const j = await r.json(); if (j?.max && j?.places) V.trends = j; } } catch (e) { }
 }
-const VPLAT = { reels: 'instagram', shorts: 'youtube', status: 'whatsapp', youtube: 'youtube' };
+const VPLAT = { reels: 'instagram', shorts: 'youtube', status: 'whatsapp', youtube: 'youtube', feed: 'instagram', square: 'instagram' };
 const VPLAT_NAME = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', whatsapp: 'WhatsApp' };
 const hasWord = (text, k) => k.includes(' ') ? text.includes(k) : new RegExp(`(^|[^a-z])${k.replace(/[^a-z0-9]/g, '')}([^a-z]|$)`).test(text);
 function vWhen() { const ts = V.clips.filter(c => c.status === 'done' && c.time).map(c => c.time); return ts.length ? Math.max(...ts) : Date.now(); }

@@ -3,7 +3,7 @@ function landingHTML() {
   const feat = (title, body, pic) => `<div class="feat"><div class="fpic" aria-hidden="true">${pic}</div><h3>${title}</h3><p>${body}</p></div>`;
   return `
   <section class="band"><div class="wrap">
-    <h2 class="lh">From 300 photos to a finished album in minutes</h2>
+    <h2 class="lh">From hundreds of photos to a finished album in minutes</h2>
     <ol class="how">
       <li><b>Add the whole trip.</b> Pick every photo and video from your phone or computer. TripEdit sorts them by day and place.</li>
       <li><b>Tap “Create my highlights”.</b> It drops duplicates and blurry bursts, and picks a balanced set across days, places and people.</li>
