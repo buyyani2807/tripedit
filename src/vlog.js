@@ -276,15 +276,28 @@ function vPlan() {
   }
   let total = t;
   if (pre.max && total > pre.max) { notes.push(`Trimmed to ${fmtDur(pre.max)}, the ${pre.name} limit.`); total = pre.max; for (let i = segs.length - 1; i >= 0; i--) { const s = segs[i]; if (s.start >= total) segs.splice(i, 1); else if (s.start + s.dur > total) s.dur = total - s.start; } }
-  // flatten into visual shots
-  const shots = [];
-  for (const s of segs) {
-    if (s.kind === 'roll') { if (s.clip) shots.push({ clip: s.clip, in: s.in || 0, start: s.start, dur: s.dur, zoom: 1, still: s.still, roll: 1 }); continue; }
-    let cur = s.start; for (const c of s.cuts || []) { if (c.start > cur) shots.push({ clip: s.clip, in: s.in + (cur - s.start), start: cur, dur: c.start - cur, zoom: s.zoom }); const e = Math.min(c.start + c.dur, total); shots.push({ clip: c.clip, in: c.in, start: c.start, dur: e - c.start, zoom: 1, still: c.still, roll: 1 }); cur = e; }
-    const end = Math.min(s.start + s.dur, total); if (end > cur) shots.push({ clip: s.clip, in: s.in + (cur - s.start), start: cur, dur: end - cur, zoom: s.zoom });
-  }
+  for (const s of segs) for (const c of s.cuts || []) c.at = c.start - s.start;
   const raw = talk.reduce((a, c) => a + c.dur, 0);
-  return { segs, shots: shots.filter(x => x.dur > 0.04), total, notes, raw, montage, beat, off };
+  return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0 });
+}
+/* lay the segments end to end and flatten them into visual shots. Each segment: dur = time on the reel, in = source start,
+   sp = speed (source seconds per reel second), rev = played backwards; cutaways sit at an offset (at) inside their segment */
+function vFlatten(plan) {
+  let t = 0;
+  for (const s of plan.segs) { s.sp = s.sp || 1; for (const c of s.cuts || []) if (c.at == null) c.at = c.start - s.start; s.start = t; for (const c of s.cuts || []) c.start = t + c.at; t += s.dur; }
+  const total = plan.max ? Math.min(t, plan.max) : t, shots = [];
+  plan.segs.forEach((s, si) => {
+    const src = lt => s.rev ? s.in + (s.dur - lt) * s.sp : s.in + lt * s.sp; // source time of a point inside the segment
+    const piece = (a, b) => shots.push({ clip: s.clip, in: s.rev ? src(b - s.start) : src(a - s.start), start: a, dur: b - a, zoom: s.zoom || 1, still: s.still, roll: s.kind === 'roll' ? 1 : 0, sp: s.sp, rev: s.rev, si });
+    if (s.kind === 'roll') { if (s.clip) piece(s.start, Math.min(s.start + s.dur, total)); return; }
+    let cur = s.start;
+    for (const c of (s.cuts || []).filter(c => c.at >= 0 && c.at < s.dur - 0.2).sort((a, b) => a.at - b.at)) {
+      if (c.start > cur) piece(cur, Math.min(c.start, total));
+      const e = Math.min(c.start + c.dur, s.start + s.dur, total); if (e > c.start) shots.push({ clip: c.clip, in: c.in, start: c.start, dur: e - c.start, zoom: 1, still: c.still, roll: 1, sp: 1, si }); cur = Math.max(cur, e);
+    }
+    const end = Math.min(s.start + s.dur, total); if (end > cur) piece(cur, end);
+  });
+  return Object.assign(plan, { shots: shots.filter(x => x.dur > 0.04), total });
 }
 function itemTime(id) { return V.clips.find(c => c.id === id)?.time; }
 function vClip(id) { return V.clips.find(c => c.id === id); }
@@ -309,8 +322,9 @@ function vCaptionTrack(plan) {
   for (const s of plan.segs) {
     if (s.kind !== 'talk') continue;
     const k = s.clip + ':' + lang + ':' + V.opt.model, words = V.words.get(k) || [], tr = V.subs.get(k) || [];
-    for (const w of words) { const m = (w.t0 + w.t1) / 2; if (m < s.in || m >= s.in + s.dur || FILLER.test(cleanWord(w.text)) && V.opt.fillers) continue; out.push({ t0: s.start + Math.max(0, w.t0 - s.in), t1: s.start + Math.min(s.dur, w.t1 - s.in), text: vScriptText(w.text), key: k + ':' + w.t0 }); }
-    for (const w of tr) { const a = Math.max(w.t0, s.in), b = Math.min(w.t1, s.in + s.dur); if (b - a < 0.25) continue; const prev = subs[subs.length - 1]; if (prev && prev.text === w.text && Math.abs(prev.t1 - (s.start + a - s.in)) < 0.3) { prev.t1 = s.start + b - s.in; continue; } subs.push({ t0: s.start + a - s.in, t1: s.start + b - s.in, text: w.text }); }
+    if (s.rev) continue; const sp = s.sp || 1, span = s.dur * sp; // reversed speech gets no captions
+    for (const w of words) { const m = (w.t0 + w.t1) / 2; if (m < s.in || m >= s.in + span || FILLER.test(cleanWord(w.text)) && V.opt.fillers) continue; out.push({ t0: s.start + Math.max(0, w.t0 - s.in) / sp, t1: s.start + Math.min(span, w.t1 - s.in) / sp, text: vScriptText(w.text), key: k + ':' + w.t0 }); }
+    for (const w of tr) { const a = Math.max(w.t0, s.in), b = Math.min(w.t1, s.in + span); if (b - a < 0.25) continue; const prev = subs[subs.length - 1]; if (prev && prev.text === w.text && Math.abs(prev.t1 - (s.start + (a - s.in) / sp)) < 0.3) { prev.t1 = s.start + (b - s.in) / sp; continue; } subs.push({ t0: s.start + (a - s.in) / sp, t1: s.start + (b - s.in) / sp, text: w.text }); }
   }
   out.sort((a, b) => a.t0 - b.t0);
   // group into lines: pop = short punchy lines, clean = sentences, bold = one word
@@ -330,9 +344,14 @@ function vCaptionTrack(plan) {
   return { lines, words: out, subs };
 }
 
+function vReverseBuf(ab, from, len) {
+  const sr = ab.sampleRate, a = Math.floor(from * sr), n = Math.max(1, Math.min(ab.length - a, Math.ceil(len * sr))), out = new AudioBuffer({ length: n, numberOfChannels: ab.numberOfChannels, sampleRate: sr });
+  for (let ch = 0; ch < ab.numberOfChannels; ch++) { const i = ab.getChannelData(ch), o = out.getChannelData(ch); for (let k = 0; k < n; k++) o[k] = i[a + n - 1 - k]; }
+  return out;
+}
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
 async function vMixAudio(plan, onProg, level = 1) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
@@ -345,10 +364,13 @@ async function vMixAudio(plan, onProg, level = 1) {
     const c = vClip(id); onProg && onProg(`Cleaning up the voice (${++k} of ${clips.length})…`);
     let ab; try { ab = await new OfflineAudioContext(1, sr, sr).decodeAudioData(await c.file.arrayBuffer()); } catch (e) { continue; }
     for (const s of talkSegs.filter(x => x.clip === id)) {
-      const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = ab; src.connect(g); g.connect(hp);
-      const f = 0.008, a = s.start, b = s.start + s.dur;
+      if (s.start >= plan.total) continue;
+      const sp = s.sp || 1, src = oc.createBufferSource(), g = oc.createGain(); src.connect(g); g.connect(hp);
+      const f = 0.008, a = s.start, b = Math.min(plan.total, s.start + s.dur); let off = s.in;
+      if (s.rev) { src.buffer = vReverseBuf(ab, s.in, s.dur * sp); off = 0; } else src.buffer = ab;
+      src.playbackRate.value = sp;
       g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + f); g.gain.setValueAtTime(1, Math.max(a + f, b - f)); g.gain.linearRampToValueAtTime(0, b);
-      src.start(a, s.in, s.dur);
+      src.start(a, off, (b - a) * sp);
     }
   }
   if (V.opt.music !== 'none' && level > 0) {
