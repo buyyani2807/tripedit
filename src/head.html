@@ -323,6 +323,21 @@ input[type=range]{accent-color:var(--coral)}
 .toolrow svg{width:26px;height:26px}
 .studiocta{background:none}
 .foot{border-top:1px solid rgba(255,255,255,.06)}
+/* timeline */
+.tlwrap{position:relative;background:var(--bg2);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:8px 0 10px;margin-top:12px}
+.tlhead{display:flex;gap:8px;align-items:center;padding:0 12px 6px;font-variant-numeric:tabular-nums;font-size:13px}.tlhead #tlT{font-weight:700}.tlhead .btn{margin-left:auto;min-height:30px;padding:2px 8px;font-size:12px}.tlhead .btn+.btn{margin-left:0}
+.tl{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tl::-webkit-scrollbar{display:none}
+.tlin{display:flex;gap:2px;width:max-content;height:58px;align-items:stretch}
+.tlc{position:relative;flex:none;border:0;border-radius:8px;background:#222 center/auto 100% repeat-x;cursor:pointer;padding:0;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.tlc.roll{filter:saturate(.85)}
+.tlc.on{box-shadow:inset 0 0 0 2.5px #fff,0 0 0 2px var(--coral)}
+.tlc b{position:absolute;left:4px;top:3px;font-size:11px;background:rgba(0,0,0,.65);color:#fff;border-radius:5px;padding:0 4px}.tlc b+b{left:auto;right:4px}
+.tlc i{position:absolute;bottom:0;height:9px;background:var(--teal);opacity:.9;border-radius:3px 3px 0 0}
+.tlbox{position:relative}.tlph{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;border-radius:2px;box-shadow:0 0 8px rgba(0,0,0,.8);pointer-events:none}
+.tlbar{display:flex;gap:4px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}.tlbar::-webkit-scrollbar{display:none}
+.tlbar button{flex:none;display:grid;justify-items:center;gap:3px;min-width:58px;padding:8px 4px;border:0;border-radius:14px;background:transparent;color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer}
+.tlbar button:hover:not(:disabled){background:var(--card)}.tlbar button[aria-pressed=true]{background:var(--card2);color:var(--coral)}.tlbar button:disabled{opacity:.35;cursor:default}
+.tlopt{display:grid;gap:8px;padding:6px 0}
 /* mobile bottom tab bar */
 .tabbar{display:none}
 @media(max-width:760px){

@@ -1,5 +1,12 @@
 /* ---------- Reel Studio renderer: audio-clock driven, so cuts land exactly on the soundtrack; same code for preview and export ---------- */
 const VFONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif';
+/* reversed shots: browsers can't play video backwards, so grab the frames once (15 a second) and show them last to first */
+async function vRevFrames(v, sh, W, H) {
+  const span = Math.min(sh.dur * (sh.sp || 1), 8), n = Math.max(2, Math.round(span / (sh.sp || 1) * 15)), k = Math.min(1, 640 / Math.max(W, H) * 1.5);
+  const sw = srcW(v), shh = srcH(v), s = Math.min(1, Math.max(W, H) * k / Math.max(sw, shh)), c = canvasOf(Math.round(sw * s), Math.round(shh * s)), x = c.getContext('2d'), out = [];
+  for (let i = 0; i < n; i++) { const at = sh.in + span * i / (n - 1); if (Math.abs(v.currentTime - at) > 1e-3) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } x.drawImage(v, 0, 0, c.width, c.height); out.push(await createImageBitmap(c)); }
+  v.removeAttribute('src'); v.load(); return out.reverse();
+}
 class VlogPlayer {
   constructor(canvas, plan, cap, mix, opt = {}) {
     this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height;
@@ -17,9 +24,11 @@ class VlogPlayer {
     if (c.kind === 'photo') return { kind: 'photo', img: c.still, c };
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = c.url;
     await once(v, 'loadeddata', 15000); v.currentTime = sh.in; await once(v, 'seeked', 8000);
+    if (sh.rev) return { kind: 'video', frames: await vRevFrames(v, sh, this.W, this.H), c };
+    v.playbackRate = sh.sp || 1; v.defaultPlaybackRate = sh.sp || 1;
     return { kind: 'video', v, c };
   }
-  drop(i) { const r = this.ready.get(i); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); } this.ready.delete(i); this.prep.delete(i); }
+  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); } this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
     if (!this.shots.length) { this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, this.W, this.H); return true; }
@@ -31,8 +40,9 @@ class VlogPlayer {
       this.i = i; for (let k = 1; k <= 3; k++) this.load(i + k);
     }
     const lt = t - sh.start;
-    if (r.v) {
-      const exp = sh.in + lt;
+    if (r.frames) this.drawBase(r, sh, lt);
+    else if (r.v) {
+      const exp = sh.in + lt * (sh.sp || 1);
       if (live) { if (Math.abs(r.v.currentTime - exp) > 0.25 && !r.v.seeking) r.v.currentTime = exp; if (r.v.paused && !r.v.seeking) r.v.play().catch(() => { }); }
       else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking) r.v.currentTime = exp;
       if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt);
@@ -42,7 +52,7 @@ class VlogPlayer {
     return true;
   }
   drawBase(r, sh, lt) {
-    const { bx: ctx, W, H } = this, src = r.v || r.img, sw = srcW(src), shh = srcH(src);
+    const { bx: ctx, W, H } = this, src = r.frames ? r.frames[clamp(Math.floor(lt / sh.dur * r.frames.length), 0, r.frames.length - 1)] : r.v || r.img, sw = srcW(src), shh = srcH(src);
     let z = sh.zoom || 1; if (r.kind === 'photo') z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     const look = VLOOK[V.opt.look]?.[1] || 'none', ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const f = (look === 'none' ? '' : look) + ex || 'none';
@@ -208,19 +218,83 @@ function vPaintRight() {
   const cw = wide ? 640 : 360, ch = wide ? 360 : 640;
   const stats = P ? (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
   el.innerHTML = `<div class="player ${wide ? 'wide' : ''}"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas>${P ? `<button class="btn sm pp" data-act="vPlay" id="vPlayBtn">Play</button>` : ''}</div>
-    ${P ? `${stats}<div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
+    ${P ? `${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp"><h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
       ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
       <button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
     ${V.cap?.lines.length ? `<details class="vcaps"><summary>Edit captions (${V.cap.lines.length})</summary><p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}</details>` : ''}`
     : `<div class="note small">Your reel appears here. Tip: shoot talking clips facing the camera and a few seconds of B-roll at each place. TripEdit sorts out the rest.</div>`}`;
-  vPoster();
+  vPoster(); vPaintTL();
 }
+/* ---------- timeline: scroll to scrub, tap a clip to trim, split, change speed, reverse, copy, move or delete ---------- */
+const PPS = 56; // pixels per second on the timeline
+function vPaintTL() {
+  const el = $('#vtl'); if (!el || !V.plan) return; const P = V.plan, sel = V.sel ?? -1, s = P.segs[sel];
+  const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
+  const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
+  el.innerHTML = `<div class="tlwrap"><div class="tlhead"><span id="tlT">0:00.0</span><span class="muted">${fmtDur(P.total)}</span>${V.manual ? `<button class="btn sm ghost" data-act="vAuto">Auto-edit again</button>` : ''}<button class="btn sm ghost" data-act="vUndo" ${V.hist?.length ? '' : 'disabled'} aria-label="Undo">↶ Undo</button></div>
+    <div class="tlbox"><div class="tl" id="tlS"><div class="tlin" style="padding:0 50%">${blocks}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
+    <div class="tlbar" role="toolbar" aria-label="Clip tools">
+      <button data-act="vSplit" ${s ? '' : 'disabled'}>${ico('cut')}Split</button>
+      <button data-act="vTool" data-t="trim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'trim'}">${TLI.trim}Trim</button>
+      <button data-act="vTool" data-t="speed" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'speed'}">${TLI.speed}Speed</button>
+      <button data-act="vRev" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${!!s?.rev}">${TLI.rev}Reverse</button>
+      <button data-act="vDup" ${s ? '' : 'disabled'}>${TLI.dup}Copy</button>
+      <button data-act="vMove" data-d="-1" ${s && sel > 0 ? '' : 'disabled'}>${TLI.left}Left</button>
+      <button data-act="vMove" data-d="1" ${s && sel < P.segs.length - 1 ? '' : 'disabled'}>${TLI.right}Right</button>
+      <button data-act="vDelSeg" ${s && P.segs.length > 1 ? '' : 'disabled'}>${TLI.del}Delete</button>
+    </div>
+    ${!s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it.</p>'
+      : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}</div>`
+      : V.tool === 'trim' ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
+        : `<div class="tlopt"><label class="sld"><span>Start <b id="trA">${s.in.toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in}" data-chg="vTrim" data-k="a" id="trIa"></label><label class="sld"><span>End <b id="trB">${(s.in + s.dur * sp).toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in + s.dur * sp}" data-chg="vTrim" data-k="b" id="trIb"></label><p class="small muted">Clip is ${c.dur.toFixed(1)}s long. Trimmed part: ${(s.dur).toFixed(1)}s on the reel.</p></div>`)
+      : `<p class="small muted">Clip ${sel + 1} of ${P.segs.length} · ${s.kind === 'talk' ? 'talking' : isPhoto ? 'photo' : 'B-roll'} · ${s.dur.toFixed(1)}s. Split cuts at the white line.</p>`}`;
+  const sc = $('#tlS'); sc.scrollLeft = (V.tlT || 0) * PPS;
+  let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { V.tlT = clamp(sc.scrollLeft / PPS, 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); }); };
+}
+const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const TLI = Object.fromEntries(Object.entries({
+  trim: '<path d="M7 4v16M17 4v16M7 8h10M7 16h10"/>', speed: '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/>', rev: '<path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/>',
+  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+}).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
+function vEdit(fn) {
+  const P = V.plan; (V.hist = V.hist || []).push(JSON.stringify(P.segs)); if (V.hist.length > 40) V.hist.shift();
+  fn(P); V.manual = true; vFlatten(P); V.cap = vCaptionTrack(P); V.out = null; V.mix = null; V.mixKey = '';
+  if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight();
+}
+const vSegAt = t => { const P = V.plan; let i = P.segs.findIndex(s => t >= s.start && t < s.start + s.dur); return i < 0 ? P.segs.length - 1 : i; };
+A.vSel = d => { const i = +d.i; V.sel = V.sel === i ? -1 : i; if (V.sel >= 0) { const s = V.plan.segs[i]; if (V.tlT < s.start || V.tlT >= s.start + s.dur) V.tlT = s.start + Math.min(0.3, s.dur / 2); } else V.tool = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
+A.vTool = d => { V.tool = V.tool === d.t ? null : d.t; vPaintTL(); };
+A.vSplit = () => {
+  const t = V.tlT || 0, i = vSegAt(t), s = V.plan.segs[i], lt = t - s.start; if (lt < 0.15 || s.dur - lt < 0.15) return toast('Move the white line inside a clip, away from its edges');
+  vEdit(P => {
+    const sp = s.sp || 1, a = { ...s, dur: lt, cuts: (s.cuts || []).filter(c => c.at < lt - 0.2).map(c => ({ ...c, dur: Math.min(c.dur, lt - c.at) })) };
+    const b = { ...s, dur: s.dur - lt, cuts: (s.cuts || []).filter(c => c.at >= lt).map(c => ({ ...c, at: c.at - lt })) };
+    if (s.rev) { a.in = s.in + (s.dur - lt) * sp; b.in = s.in; } else b.in = s.in + lt * sp;
+    P.segs.splice(i, 1, a, b); V.sel = i + 1;
+  });
+  toast('Split');
+};
+A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.sp || 1; s.dur = s.dur * old / v; s.sp = v; for (const c of s.cuts || []) c.at = c.at * old / v; }); };
+A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; });
+A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
+A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
+A.vDelSeg = () => vEdit(P => { P.segs.splice(V.sel, 1); V.sel = -1; V.tool = null; });
+A.vUndo = () => { const h = V.hist?.pop(); if (!h) return; V.plan.segs = JSON.parse(h); V.sel = -1; V.tool = null; vFlatten(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
+A.vAuto = () => { V.manual = false; V.hist = []; V.sel = -1; V.tool = null; A.vMake({ quiet: 1 }); };
+let vTrimT = 0;
+A.vTrim = (d, el) => {
+  const s = V.plan.segs[V.sel], c = vClip(s.clip), sp = s.sp || 1; let a = +$('#trIa').value, b = +$('#trIb').value;
+  if (d.k === 'a') a = Math.min(a, b - 0.3); else b = Math.max(b, a + 0.3); a = clamp(a, 0, c.dur - 0.3); b = clamp(b, a + 0.3, c.dur);
+  $('#trA').textContent = a.toFixed(1) + 's'; $('#trB').textContent = b.toFixed(1) + 's';
+  clearTimeout(vTrimT); vTrimT = setTimeout(() => vEdit(() => { s.in = a; s.dur = (b - a) / sp; s.cuts = (s.cuts || []).filter(x => x.at < s.dur - 0.5); V.tlT = d.k === 'a' ? s.start : s.start + s.dur - 0.05; }), 350);
+};
+A.vTrimP = (d, el) => { const v = +el.value; $('#trD').textContent = v.toFixed(1) + 's'; clearTimeout(vTrimT); vTrimT = setTimeout(() => vEdit(P => { P.segs[V.sel].dur = v; }), 300); };
 async function vPoster() {
   const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height);
   if (!V.plan) { x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
   if (V.poster) V.poster.cleanup();
-  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); } catch (e) { }
+  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); if (V.tlT > 0.05) { const i = p.shotAt(V.tlT); await p.load(i); const r = p.ready.get(i); if (r?.v) { r.v.currentTime = p.shots[i].in + (V.tlT - p.shots[i].start) * (p.shots[i].sp || 1); await once(r.v, 'seeked', 3000).catch(() => { }); } p.frame(V.tlT, false); } } catch (e) { }
   vBindHookDrag(c);
 }
 /* drag the hook anywhere on the preview (when it isn't playing) */
@@ -241,9 +315,9 @@ function vBindHookDrag(c) {
 }
 A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
 A.vPick = () => $('#vpick').click();
-A.vClear = () => { V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.plan = null; V.cap = null; V.mix = null; V.out = null; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
-A.vDel = d => { const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
-A.vRole = d => { const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
+A.vClear = () => { V.manual = false; V.hist = []; V.sel = -1; V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.plan = null; V.cap = null; V.mix = null; V.out = null; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
+A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
+A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
 A.vStyle = d => { V.opt.style = d.s; Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
 A.vOpt = (d, el) => {
   const k = d.k; let v = el.type === 'checkbox' ? el.checked : el.value;
@@ -256,7 +330,7 @@ A.vOpt = (d, el) => {
 };
 A.vGuides = (d, el) => { V.guides = el.checked; vPoster(); };
 A.vCapEdit = (d, el) => { V.edits[d.key] = el.value.trim(); V.cap = vCaptionTrack(V.plan); vPoster(); };
-A.vRemix = () => { V.opt.seed++; vRebuild(); };
+A.vRemix = () => { V.manual = false; V.sel = -1; V.opt.seed++; vRebuild(); };
 let vRebuildT = 0;
 function vRebuild() { if (!V.plan) return; clearTimeout(vRebuildT); vRebuildT = setTimeout(() => A.vMake({ quiet: 1 }), 250); }
 async function vModelConsent() {
@@ -289,7 +363,7 @@ A.vMake = async (d = {}) => {
         }
       }
     }
-    V.plan = vPlan(); V.cap = vCaptionTrack(V.plan); V.out = null;
+    V.plan = V.manual && V.plan ? vFlatten(V.plan) : (V.hist = [], V.sel = -1, vPlan()); V.cap = vCaptionTrack(V.plan); V.out = null;
     if (!V.opt.hook && V.cap.lines.length) V.opt.hook = '';
     vPaintRight(); if (!d.quiet && innerWidth < 900) $('#vright')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     vNote(V.plan.shots.length ? 'Ready. Play it, tweak anything above, then export.' : 'Nothing usable yet: add a clip with picture.');
@@ -377,4 +451,4 @@ A.vSample = async () => {
     await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
   } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
 };
-Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, vMixAudio, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
+Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, vMixAudio, vFlatten, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
