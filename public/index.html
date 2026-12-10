@@ -655,33 +655,63 @@ async function makeZip(files) {
 
 /* ---------- original, royalty-free music generated on the device ---------- */
 const STYLES = {
-  sunny: { name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
-  gentle: { name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
-  desi: { name: 'Desi groove', bpm: 100, prog: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [60, 64, 67, 70]], arp: [0, 2, 1, 2, 0, 1, 2, 1], drums: 3, bass: [1, 0, 0, 1, 1, 0, 1, 0], vol: 0.82 },
-  adventure: { name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+  // mood groups the pickers use; every track is original and made on the device, so there is nothing to license
+  sunny: { mood: 'Happy', name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
+  adventure: { mood: 'Happy', name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+  bollypop: { mood: 'Happy', name: 'Bolly pop', bpm: 118, prog: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 5, bass: [1, 0, 1, 0, 1, 0, 1, 1], vol: 0.8, lead: [12, null, 14, 12, 9, null, 7, null, 9, 12, null, 9, 7, null, 4, null] },
+  kids: { mood: 'Happy', name: 'Happy kids', bpm: 132, prog: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 2, bass: [1, 0, 1, 0, 1, 0, 1, 0], vol: 0.78, wave: 'square', arpOct: 12, arpVol: 0.6 },
+  desi: { mood: 'Desi', name: 'Desi groove', bpm: 100, prog: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [60, 64, 67, 70]], arp: [0, 2, 1, 2, 0, 1, 2, 1], drums: 3, bass: [1, 0, 0, 1, 1, 0, 1, 0], vol: 0.82 },
+  bhangra: { mood: 'Desi', name: 'Bhangra beat', bpm: 124, prog: [[55, 59, 62], [53, 57, 60], [55, 59, 62], [53, 58, 62]], arp: [0, 1, 2, 1, 0, 1, 2, 2], drums: 4, bass: [1, 0, 0, 1, 0, 0, 1, 0], vol: 0.82, wave: 'sawtooth', arpVol: 0.45, lead: [7, 7, 9, 7, 5, null, 7, null, 10, 9, 7, 5, 7, null, null, null] },
+  festive: { mood: 'Desi', name: 'Festive dhol', bpm: 132, prog: [[62, 66, 69], [55, 59, 62, 67], [57, 61, 64], [62, 66, 69]], arp: [0, 1, 2, 0, 1, 2, 1, 0], drums: 4, bass: [1, 0, 1, 0, 1, 0, 1, 0], vol: 0.82, lead: [12, 14, 16, 14, 12, null, 9, null, 12, 14, 12, 9, 7, null, null, null] },
+  sufi: { mood: 'Desi', name: 'Sufi evening', bpm: 92, prog: [[62, 65, 69], [55, 58, 62], [57, 61, 64], [62, 65, 69]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 3, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.84, drone: 1, lead: [0, null, 1, 0, -2, null, -4, null, -2, 0, null, 1, 3, null, 1, null] },
+  temple: { mood: 'Desi', name: 'Temple bells', bpm: 96, prog: [[60, 64, 67, 69], [62, 67, 69], [60, 64, 67, 72], [55, 60, 64, 67]], arp: [0, 2, 3, 1, 0, 3, 2, 1], drums: 3, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.82, drone: 1, wave: 'sine', arpOct: 24, arpVol: 0.9 },
+  gentle: { mood: 'Calm', name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
+  lofi: { mood: 'Calm', name: 'Lo-fi chai', bpm: 82, prog: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], arp: [0, 3, 2, 3, 1, 3, 2, 3], drums: 6, bass: [1, 0, 0, 1, 0, 0, 1, 0], vol: 0.82, swing: 0.18, lp: 2600, wave: 'sine', arpVol: 0.8 },
+  monsoon: { mood: 'Calm', name: 'Monsoon rain', bpm: 78, prog: [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 55, 59, 64]], arp: [0, 2, 3, 2, 0, 3, 2, 1], drums: 6, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.82, rain: 1, lp: 3000, swing: 0.12 },
+  sunset: { mood: 'Calm', name: 'Sunset house', bpm: 120, prog: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 65]], arp: [0, 2, 1, 3, 0, 2, 1, 3], drums: 5, bass: [0, 1, 0, 1, 0, 1, 0, 1], vol: 0.8 },
+  epic: { mood: 'Cinematic', name: 'Epic journey', bpm: 90, prog: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 7, bass: [1, 0, 0, 0, 1, 0, 1, 0], vol: 0.84, lead: [12, null, null, 14, 15, null, 14, null, 12, null, 10, null, 9, null, null, null] },
+  romantic: { mood: 'Cinematic', name: 'Romantic', bpm: 70, prog: [[60, 64, 67], [57, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.84, wave: 'sine', arpVol: 0.9, lead: [16, null, 14, 12, 14, null, null, null, 12, null, 11, 9, 7, null, null, null] },
+  nostalgia: { mood: 'Cinematic', name: 'Old memories', bpm: 86, prog: [[52, 55, 59], [48, 52, 55], [55, 59, 62], [50, 54, 57]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 1, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.84, lp: 3400 },
 };
+const MOODS = ['Happy', 'Desi', 'Calm', 'Cinematic'];
+const trackOptions = (sel, extra = '') => MOODS.map(m => `<optgroup label="${m}">${Object.entries(STYLES).filter(([, s]) => s.mood === m).map(([k, s]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${s.name}</option>`).join('')}</optgroup>`).join('') + extra;
 const musicCache = new Map();
 async function renderMusic(style, dur) {
   const key = style + ':' + Math.ceil(dur); if (musicCache.has(key)) return musicCache.get(key);
   const st = STYLES[style] || STYLES.sunny, sr = 44100, oc = new OfflineAudioContext(2, Math.ceil((dur + 0.5) * sr), sr);
   const beat = 60 / st.bpm, bar = beat * 4, mtof = m => 440 * 2 ** ((m - 69) / 12);
   const bus = oc.createGain(); bus.gain.setValueAtTime(0, 0); bus.gain.linearRampToValueAtTime(1, 0.8); bus.gain.setValueAtTime(1, Math.max(0.9, dur - 2)); bus.gain.linearRampToValueAtTime(0, dur);
-  const comp = oc.createDynamicsCompressor(); bus.connect(comp); comp.connect(oc.destination);
+  const comp = oc.createDynamicsCompressor(); comp.connect(oc.destination);
+  if (st.lp) { const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = st.lp; bus.connect(lp); lp.connect(comp); } else bus.connect(comp);
   const noise = oc.createBuffer(1, sr, sr); { const c = noise.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
   const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   const pad = (f, t, len) => { const g = oc.createGain(), lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.35); g.gain.setValueAtTime(0.035, t + len - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.2); lp.connect(g); g.connect(bus); for (const det of [-7, 7]) { const o = oc.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + 0.3); } };
-  const pluck = (f, t, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, v, 0.4); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.5); };
+  const pluck = (f, t, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = st.wave || 'triangle'; v *= st.arpVol ?? 1; o.frequency.value = f; env(g, t, 0.005, v, 0.4); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.5); };
   const bass = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o.frequency.value = f; env(g, t, 0.01, 0.22, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
   const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.002, 0.5, 0.25); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); };
   const hat = (t, v) => { const s = oc.createBufferSource(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; env(g, t, 0.001, v, 0.05); s.connect(hp); hp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.08); };
   // tabla-like strokes: the low bayan bends down in pitch, the high dayan rings briefly
   const tabla = (t, low, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; if (low) { o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.25); env(g, t, 0.003, v, 0.35); } else { o.frequency.setValueAtTime(520, t); env(g, t, 0.001, v, 0.09); const o2 = oc.createOscillator(); o2.frequency.value = 1300; o2.connect(g); o2.start(t); o2.stop(t + 0.12); } o.connect(g); g.connect(bus); o.start(t); o.stop(t + (low ? 0.4 : 0.15)); };
+  const snap = (t, f, v, len) => { const s = oc.createBufferSource(), bp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.2; env(g, t, 0.002, v, len); s.connect(bp); bp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.05); };
+  const boom = (t, v, f0, f1, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6); env(g, t, 0.003, v, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
+  // a flute-like lead with gentle vibrato
+  const flute = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(), l = oc.createOscillator(), lg = oc.createGain(); o.type = 'sine'; o.frequency.value = f; l.frequency.value = 5.5; lg.gain.value = f * 0.006; l.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.06); g.gain.setValueAtTime(0.09, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.15); o.connect(g); g.connect(bus); o.start(t); l.start(t); o.stop(t + len + 0.2); l.stop(t + len + 0.2); };
+  // tanpura-like drone on the root and fifth
+  const drone = (f, t, len) => { for (const m of [1, 1.5, 2]) { const o = oc.createOscillator(), lp = oc.createBiquadFilter(), g = oc.createGain(); o.type = 'sawtooth'; o.frequency.value = f * m; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(m === 1.5 ? 0.012 : 0.018, t + 0.5); g.gain.setValueAtTime(m === 1.5 ? 0.012 : 0.018, t + len - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.3); o.connect(lp); lp.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.4); } };
+  if (st.rain) { const s = oc.createBufferSource(), lp = oc.createBiquadFilter(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 5000; hp.type = 'highpass'; hp.frequency.value = 700; g.gain.value = 0.035; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(bus); s.start(0); s.stop(dur + 0.4); }
+  const sw = i => (i % 2 ? (st.swing || 0) * beat / 2 : 0), root = st.prog[0][0];
   for (let b = 0; b * bar < dur; b++) {
     const ch = st.prog[b % st.prog.length], t0 = b * bar;
+    if (st.drone) drone(mtof(root - 24), t0, bar);
+    if (st.lead && b >= 2 && b % 4 >= 2) { const half = (b % 4 - 2) * 8; for (let i = 0; i < 8; i++) { const n = st.lead[half + i]; if (n == null) continue; let len = 1; while (i + len < 8 && st.lead[half + i + len] == null) len++; flute(mtof(root + 12 + n), t0 + i * beat / 2 + sw(i), Math.min(len, 3) * beat / 2 * 0.95); } }
     ch.forEach(n => pad(mtof(n), t0, bar));
     st.bass.forEach((on, i) => { if (on && b > 0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
-    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + 12; pluck(mtof(n), t0 + i * beat / 2, i % 2 ? 0.05 : 0.08); }
+    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + (st.arpOct ?? 12); pluck(mtof(n), t0 + i * beat / 2 + sw(i), i % 2 ? 0.05 : 0.08); }
     if (st.drums === 3 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) tabla(t, true, i === 0 ? 0.5 : 0.32); tabla(t, false, i % 2 ? 0.07 : 0.11); if (i === 5) tabla(t + beat / 4, false, 0.05); }
+    else if (st.drums === 4 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) boom(t, i === 0 ? 0.55 : 0.4, 120, 58, 0.3); if ([2, 6].includes(i)) snap(t, 2200, 0.22, 0.08); else snap(t, 3500, 0.05, 0.04); } // dhol: dagga boom + tilli slap
+    else if (st.drums === 5 && b > 0) for (let i = 0; i < 4; i++) { kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.07); if (i % 2) snap(t0 + i * beat, 1500, 0.16, 0.12); } // four on the floor with claps
+    else if (st.drums === 6 && b > 0) { kick(t0); kick(t0 + beat * 2.5); snap(t0 + beat, 1800, 0.1, 0.1); snap(t0 + beat * 3, 1800, 0.1, 0.1); for (let i = 0; i < 8; i++) hat(t0 + i * beat / 2 + sw(i), i % 2 ? 0.025 : 0.04); } // laid-back lo-fi
+    else if (st.drums === 7 && b > 0) { boom(t0, 0.6, 90, 38, 0.8); boom(t0 + beat * 1.5, 0.35, 110, 60, 0.4); boom(t0 + beat * 2.5, 0.45, 90, 40, 0.6); if (b % 2 === 0) snap(t0, 900, 0.12, 0.6); for (let i = 0; i < 4; i++) hat(t0 + i * beat + beat / 2, 0.03); } // cinematic toms
     else if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
   }
   const buf = await oc.startRendering();
@@ -1450,7 +1480,10 @@ class ReelPlayer {
   constructor(canvas, P, opt = {}) {
     this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height; this.P = P; this.opt = opt;
     this.prep = new Map(); this.done = new Map(); this.raf = 0; this.playing = false;
-    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, start: t }; t += s.dur; return o; }); this.total = t;
+    // with music, every cut lands on the beat of the chosen track (built-in or the creator's own song)
+    const st = P.settings, withMusic = st.sound === 'music' || st.sound === 'mix', beat = !withMusic ? 0 : st.style === 'own' ? (st.songBpm ? 60 / st.songBpm : 0) : 60 / (STYLES[st.style] || STYLES.sunny).bpm;
+    const snapDur = d => beat ? Math.max(beat, Math.round(d / beat) * beat) : d;
+    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; return o; }); this.total = t;
     this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
   }
   seg(i) {
@@ -1541,7 +1574,7 @@ class ReelPlayer {
     if (mode !== 'none') {
       this.ac = new AudioContext(); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
-      if (mode === 'music' || mode === 'mix') { const buf = await renderMusic(P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); this.musicGain.connect(this.out); }
+      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
     let rec = null, chunks = [], mime = '';
@@ -1550,7 +1583,7 @@ class ReelPlayer {
       mime = pickMime(!!this.dest); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6, audioBitsPerSecond: 160e3 });
       rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
     }
-    if (this.music) this.music.start(this.ac.currentTime + 0.02);
+    if (this.music) { const t0 = this.ac.currentTime + 0.02; this.music.start(t0, this.songAt || 0); if (this.fade) { this.fade.gain.setValueAtTime(1, t0 + Math.max(0, this.total - 1.5)); this.fade.gain.linearRampToValueAtTime(0.0001, t0 + this.total); } }
     this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
     await new Promise(resolve => {
       const step = now => {
@@ -1786,7 +1819,7 @@ function reelPanel(P) {
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
-    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (original, royalty-free, made on this device)<select data-chg="style">${Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${st.style === k ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>` : ''}
+    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? 'My song: ' + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
     <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> Show trip, day and place titles</label>
     <button class="btn teal" data-act="regen">Regenerate reel</button>
   </div>`;
@@ -1807,7 +1840,26 @@ A.playPv = async () => {
 };
 A.set = d => { const P = S.project; P.settings[d.k] = isNaN(+d.v) ? d.v : +d.v; if (d.k === 'reelLen') { P.reel = planReel(P, P.reel?.seed || 1); P.reelStale = false; } saveProject(); refresh(); };
 A.sound = (d, el) => { S.project.settings.sound = el.value; saveProject(); refresh(); };
-A.style = (d, el) => { S.project.settings.style = el.value; saveProject(); };
+A.style = (d, el) => {
+  const P = S.project, v = el.value;
+  if (v === 'newsong' || (v === 'own' && !P.settings.songName)) { el.value = P.settings.style; const f = $('#songPick'); f.onchange = () => pickSong(f); f.click(); return; }
+  P.settings.style = v; saveProject(); refresh();
+};
+/* the creator's own song for the trip reel: kept on this device with the trip, beat found so cuts land on it */
+async function pickSong(input) {
+  const f = input.files[0]; input.value = ''; if (!f) return; const P = S.project; toast('Reading your song…');
+  try {
+    const ab = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer()), bt = vDetectBeat(ab);
+    await DB.put('blobs', P.id + ':song', f); S.song = { id: P.id, buf: ab };
+    Object.assign(P.settings, { style: 'own', songName: f.name, songBpm: bt.bpm, songPhase: bt.phase }); saveProject(); refresh();
+    toast(`Song ready · about ${Math.round(bt.bpm)} BPM`);
+  } catch (e) { toast('That audio file couldn’t be read here.'); }
+}
+async function songBuffer(P) {
+  if (S.song?.id === P.id) return S.song.buf;
+  const b = await DB.get('blobs', P.id + ':song'); if (!b) return null;
+  const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await b.arrayBuffer()); S.song = { id: P.id, buf }; return buf;
+}
 A.titles = (d, el) => { S.project.settings.titles = el.checked; saveProject(); };
 A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true; saveProject(); };
 A.dayName = (d, el) => { const P = S.project; const v = el.value.trim(); if (v) P.names.day[d.key] = v; else delete P.names.day[d.key]; saveProject(); };
@@ -2643,13 +2695,13 @@ function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
   const sel = (k, opts, label, hint = '') => `<label><span>${label}</span><select data-chg="vOpt" data-k="${k}">${Object.entries(opts).map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint}</label>`;
   const chk = (k, label) => `<label class="ck"><input type="checkbox" data-chg="vOpt" data-k="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
-  const music = { ...Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.name + ' · original'])), own: V.music ? `My song: ${V.music.name}` : 'My own song…', none: 'No music (add a trending sound in the app)' };
+  const own = V.music ? `My song: ${esc(V.music.name)}` : 'My own song…';
   el.innerHTML = `<div class="vopts">
     ${sel('lang', Object.fromEntries(Object.entries(VLANG).map(([k, v]) => [k, v[0]])), 'Spoken language')}
     ${sel('cap', VCAP, 'Captions')}
     ${sel('pace', Object.fromEntries(Object.entries(VPACE).map(([k, v]) => [k, v.name])), 'Cut pace')}
     ${sel('look', Object.fromEntries(Object.entries(VLOOK).map(([k, v]) => [k, v[0]])), 'Look')}
-    ${sel('music', music, 'Music', o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : '')}
+    <label><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option><option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select>${o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : ''}</label>
     ${o.music !== 'none' ? `<label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
     ${o.music === 'own' && V.music ? `<label><span>Song starts at (seconds)</span><input type="text" inputmode="decimal" value="${o.songAt}" data-chg="vOpt" data-k="songAt"></label>` : ''}
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
@@ -2830,7 +2882,7 @@ A.vSample = async () => {
     await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
   } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
 };
-Object.assign(window.TripEdit, { vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
+Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
 /* ---------- editor screen ---------- */
 const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';
