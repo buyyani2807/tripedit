@@ -1,6 +1,6 @@
 // Local stand-in for Cloudflare Pages: serves public/ and runs functions/ with an in-memory KV and a fake Stripe.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js') };
+const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'trends': await import('../functions/api/trends.js') };
 const m = new Map(); const env = { STRIPE_SECRET_KEY: 'sk_test', TOKEN_SECRET: 'dev', STRIPE_WEBHOOK_SECRET: 'wh', ENTITLEMENTS: { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v) }, PRICE_PREMIUM_MONTH: 'p1', PRICE_PREMIUM_YEAR: 'p2', PRICE_PREMIUM_TRIP: 'p3', PRICE_PREMIUM_AI: 'p4' };
 const PORT = 8090; const sessions = new Map(); let n = 0;
 const realFetch = globalThis.fetch;

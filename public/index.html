@@ -219,7 +219,7 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .player.wide{aspect-ratio:16/9;width:100%}
 .vexp .bar{margin-top:10px}
 .vshare .btn i{width:10px;height:10px;border-radius:50%;background:var(--c)}
-.vpost{display:grid;gap:4px;margin:10px 0 6px}.vpost textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);width:100%}
+.vpost{display:grid;gap:4px;margin:10px 0 6px}.vpost select{min-height:36px;width:auto;padding:4px 8px;font-size:14px;margin-left:4px}.vpost textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);width:100%}
 .vcaps label{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;margin:6px 0}.vcaps summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 </style>
 </head>
@@ -238,6 +238,110 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 <input type="file" id="repicker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
 <script>
 {
+// Hashtag knowledge for Reel Studio post captions. The app has this built in; GET /api/trends serves it,
+// and a TRENDS_JSON variable in Cloudflare (Worker → Settings → Variables) overrides any top-level key without a new release.
+// Limits: Instagram allows at most 5 hashtags per post or reel (since Dec 2025). YouTube shows the first 3 above a Short's title.
+const TRENDS_BUILTIN = {
+  updated: '2026-12-10',
+  max: { instagram: 5, facebook: 4, youtube: 3, whatsapp: 0 },
+  // platform tags that fill any free slots, most useful first
+  always: {
+    instagram: ['#reelitfeelit', '#instareels', '#reelsinstagram', '#explore'],
+    facebook: ['#fbreels', '#reels', '#viral'],
+    youtube: ['#shorts', '#youtubeshorts'],
+  },
+  style: {
+    vlog: ['#dayinmylife', '#minivlog', '#vlog'],
+    talk: ['#learnoninstagram', '#tips', '#knowledge'],
+    travel: ['#travelreels', '#incredibleindia', '#travelindia'],
+    food: ['#foodreels', '#indianfood', '#foodiesofindia'],
+    cine: ['#cinematic', '#cinematicreels', '#travelgram'],
+  },
+  lang: {
+    hinglish: ['#desi', '#hindireels'], hi: ['#hindireels', '#desi'], en: [], te: ['#telugureels', '#telugu'], ta: ['#tamilreels', '#tamil'],
+    bn: ['#bengalireels', '#bangla'], mr: ['#marathireels', '#marathi'], gu: ['#gujaratireels', '#gujarati'], kn: ['#kannadareels', '#kannada'],
+    ml: ['#malayalamreels', '#mallu'], pa: ['#punjabireels', '#punjabi'], ur: ['#urdu', '#urdupoetry'],
+  },
+  // words heard in the reel (or typed in the hook) -> topic tags
+  topics: [
+    { k: ['street food', 'vada pav', 'pani puri', 'golgappa', 'chaat', 'momos', 'samosa'], tags: ['#streetfood', '#indianstreetfood'] },
+    { k: ['biryani', 'dosa', 'idli', 'thali', 'paneer', 'khana', 'food', 'restaurant', 'tasty', 'swad'], tags: ['#foodie', '#indianfood'] },
+    { k: ['chai', 'chaay', 'coffee', 'cafe', 'café'], tags: ['#chailover', '#cafehopping'] },
+    { k: ['beach', 'samundar', 'sea', 'waves'], tags: ['#beachvibes', '#beachlife'] },
+    { k: ['mountain', 'pahad', 'pahaad', 'trek', 'trekking', 'hills', 'snow'], tags: ['#mountains', '#trekking'] },
+    { k: ['temple', 'mandir', 'darshan', 'gudi', 'kovil'], tags: ['#temple', '#spiritual'] },
+    { k: ['wedding', 'shaadi', 'shadi', 'sangeet', 'haldi', 'mehendi', 'baraat'], tags: ['#indianwedding', '#weddingreels'] },
+    { k: ['gym', 'workout', 'fitness', 'exercise', 'yoga'], tags: ['#fitness', '#workout'] },
+    { k: ['makeup', 'grwm', 'outfit', 'saree', 'lehenga', 'kurta'], tags: ['#grwm', '#ootd'] },
+    { k: ['bike', 'ride', 'road trip', 'roadtrip', 'drive'], tags: ['#roadtrip', '#bikeride'] },
+    { k: ['cricket', 'match', 'ipl'], tags: ['#cricket', '#cricketlovers'] },
+    { k: ['family', 'parivar', 'mummy', 'papa', 'maa'], tags: ['#familytime', '#family'] },
+    { k: ['friends', 'dost', 'doston', 'yaar', 'gang'], tags: ['#friends', '#friendsforever'] },
+    { k: ['sunset', 'sunrise'], tags: ['#sunset', '#goldenhour'] },
+  ],
+  // places: matched by words heard or typed, or by the clips' GPS (within 60 km)
+  places: [
+    { n: 'Mumbai', k: ['mumbai', 'bombay', 'bandra', 'juhu', 'colaba', 'marine drive'], at: [19.07, 72.88], tags: ['#mumbai', '#mumbaidiaries'] },
+    { n: 'Delhi', k: ['delhi', 'dilli', 'chandni chowk', 'india gate', 'connaught'], at: [28.61, 77.21], tags: ['#delhi', '#delhidiaries'] },
+    { n: 'Bengaluru', k: ['bangalore', 'bengaluru', 'bengluru', 'koramangala', 'indiranagar'], at: [12.97, 77.59], tags: ['#bangalore', '#nammabengaluru'] },
+    { n: 'Hyderabad', k: ['hyderabad', 'charminar', 'secunderabad', 'hitech city'], at: [17.39, 78.49], tags: ['#hyderabad', '#hyderabaddiaries'] },
+    { n: 'Chennai', k: ['chennai', 'madras', 'marina'], at: [13.08, 80.27], tags: ['#chennai', '#namma_chennai'] },
+    { n: 'Kolkata', k: ['kolkata', 'calcutta', 'howrah'], at: [22.57, 88.36], tags: ['#kolkata', '#kolkatadiaries'] },
+    { n: 'Pune', k: ['pune', 'poona'], at: [18.52, 73.86], tags: ['#pune', '#punediaries'] },
+    { n: 'Ahmedabad', k: ['ahmedabad', 'amdavad'], at: [23.02, 72.57], tags: ['#ahmedabad', '#amdavad'] },
+    { n: 'Jaipur', k: ['jaipur', 'hawa mahal', 'amer'], at: [26.91, 75.79], tags: ['#jaipur', '#pinkcity'] },
+    { n: 'Udaipur', k: ['udaipur', 'lake pichola'], at: [24.59, 73.71], tags: ['#udaipur', '#rajasthan'] },
+    { n: 'Jaisalmer', k: ['jaisalmer', 'sam dunes'], at: [26.92, 70.91], tags: ['#jaisalmer', '#rajasthan'] },
+    { n: 'Goa', k: ['goa', 'panjim', 'baga', 'calangute', 'anjuna', 'palolem'], at: [15.49, 73.83], tags: ['#goa', '#goadiaries'] },
+    { n: 'Kerala', k: ['kerala', 'munnar', 'alleppey', 'alappuzha', 'kochi', 'cochin', 'varkala', 'wayanad'], at: [9.93, 76.27], tags: ['#kerala', '#godsowncountry'] },
+    { n: 'Manali', k: ['manali', 'solang', 'rohtang', 'kasol'], at: [32.24, 77.19], tags: ['#manali', '#himachal'] },
+    { n: 'Shimla', k: ['shimla', 'kufri'], at: [31.1, 77.17], tags: ['#shimla', '#himachal'] },
+    { n: 'Ladakh', k: ['ladakh', 'leh', 'pangong', 'nubra'], at: [34.15, 77.58], tags: ['#ladakh', '#leh'] },
+    { n: 'Kashmir', k: ['kashmir', 'srinagar', 'gulmarg', 'pahalgam', 'dal lake'], at: [34.08, 74.8], tags: ['#kashmir', '#heavenonearth'] },
+    { n: 'Rishikesh', k: ['rishikesh', 'haridwar', 'ganga aarti'], at: [30.09, 78.27], tags: ['#rishikesh', '#uttarakhand'] },
+    { n: 'Varanasi', k: ['varanasi', 'banaras', 'kashi', 'ghat'], at: [25.32, 82.97], tags: ['#varanasi', '#banaras'] },
+    { n: 'Agra', k: ['agra', 'taj mahal'], at: [27.18, 78.01], tags: ['#tajmahal', '#agra'] },
+    { n: 'Amritsar', k: ['amritsar', 'golden temple', 'wagah'], at: [31.63, 74.87], tags: ['#amritsar', '#goldentemple'] },
+    { n: 'Tirupati', k: ['tirupati', 'tirumala'], at: [13.63, 79.42], tags: ['#tirupati', '#tirumala'] },
+    { n: 'Visakhapatnam', k: ['vizag', 'visakhapatnam', 'araku'], at: [17.69, 83.22], tags: ['#vizag', '#visakhapatnam'] },
+    { n: 'Mysuru', k: ['mysore', 'mysuru'], at: [12.3, 76.64], tags: ['#mysore', '#karnataka'] },
+    { n: 'Coorg', k: ['coorg', 'kodagu', 'madikeri'], at: [12.42, 75.74], tags: ['#coorg', '#karnataka'] },
+    { n: 'Ooty', k: ['ooty', 'kodaikanal', 'nilgiris'], at: [11.41, 76.7], tags: ['#ooty', '#tamilnadu'] },
+    { n: 'Pondicherry', k: ['pondicherry', 'puducherry', 'pondy'], at: [11.94, 79.81], tags: ['#pondicherry', '#pondy'] },
+    { n: 'Hampi', k: ['hampi'], at: [15.34, 76.46], tags: ['#hampi', '#karnataka'] },
+    { n: 'Darjeeling', k: ['darjeeling', 'gangtok', 'sikkim'], at: [27.04, 88.26], tags: ['#darjeeling', '#northeastindia'] },
+    { n: 'Meghalaya', k: ['meghalaya', 'shillong', 'cherrapunji', 'dawki'], at: [25.58, 91.89], tags: ['#meghalaya', '#northeastindia'] },
+    { n: 'Andaman', k: ['andaman', 'havelock', 'port blair'], at: [11.62, 92.73], tags: ['#andaman', '#islandlife'] },
+    { n: 'Rann of Kutch', k: ['kutch', 'rann'], at: [23.73, 69.86], tags: ['#rannofkutch', '#gujarat'] },
+  ],
+  // dated events: 'MM-DD' repeats every year, 'YYYY-MM-DD' is for one year (festivals that move)
+  events: [
+    { n: 'Christmas', from: '12-18', to: '12-26', tags: ['#christmas', '#merrychristmas'] },
+    { n: 'New Year', from: '12-27', to: '01-03', tags: ['#newyear', '#newyearvibes'] },
+    { n: 'Republic Day', from: '01-24', to: '01-27', tags: ['#republicday', '#jaihind'] },
+    { n: 'Valentine’s', from: '02-10', to: '02-15', tags: ['#valentinesday', '#couplegoals'] },
+    { n: 'Independence Day', from: '08-13', to: '08-16', tags: ['#independenceday', '#jaihind'] },
+    { n: 'Sankranti / Pongal', from: '2027-01-11', to: '2027-01-17', tags: ['#sankranti', '#pongal'] },
+    { n: 'Eid', from: '2027-03-08', to: '2027-03-12', tags: ['#eidmubarak', '#eid'] },
+    { n: 'Holi', from: '2027-03-18', to: '2027-03-24', tags: ['#holi', '#happyholi'] },
+    { n: 'Bakrid', from: '2027-05-15', to: '2027-05-18', tags: ['#eidaladha', '#bakrid'] },
+    { n: 'Raksha Bandhan', from: '2027-08-15', to: '2027-08-18', tags: ['#rakshabandhan', '#rakhi'] },
+    { n: 'Janmashtami', from: '2027-08-22', to: '2027-08-26', tags: ['#janmashtami', '#krishna'] },
+    { n: 'Ganesh Chaturthi', from: '2027-09-01', to: '2027-09-14', tags: ['#ganeshchaturthi', '#ganpatibappamorya'] },
+    { n: 'Onam', from: '2027-09-08', to: '2027-09-14', tags: ['#onam', '#happyonam'] },
+    { n: 'Navratri', from: '2027-09-29', to: '2027-10-08', tags: ['#navratri', '#garba'] },
+    { n: 'Durga Puja', from: '2027-10-05', to: '2027-10-09', tags: ['#durgapuja', '#pujo'] },
+    { n: 'Dussehra', from: '2027-10-08', to: '2027-10-10', tags: ['#dussehra', '#vijayadashami'] },
+    { n: 'Diwali', from: '2027-10-23', to: '2027-11-01', tags: ['#diwali', '#happydiwali'] },
+    { n: 'Chhath', from: '2027-11-02', to: '2027-11-05', tags: ['#chhathpuja', '#chhath'] },
+  ],
+  seasons: [
+    { months: [12, 1, 2], tags: ['#wintervibes', '#winter'] },
+    { months: [3, 4, 5], tags: ['#summervibes', '#summer'] },
+    { months: [6, 7, 8, 9], tags: ['#monsoon', '#monsoonvibes'] },
+    { months: [10, 11], tags: ['#festiveseason', '#festivevibes'] },
+  ],
+};
 'use strict';
 /* ---------- small helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1967,7 +2071,7 @@ async function vAnalyze(c) {
       const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); c.still = scaled(im, 2200); if (im.close) im.close();
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
-    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time;
+    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time; if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
     await vVisual(c);
     c.pcm = await vDecodePcm(c.file).catch(() => null);
     c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
@@ -2296,16 +2400,55 @@ async function vMixAudio(plan, onProg) {
 }
 
 /* ---------- post copy: a caption and a few hashtags, made from the transcript on the device ---------- */
-const STOP = new Set('the a an and or but to of in on at for with is are was were be this that it i you we they he she my your our me so just very really like okay ok hai hain ka ki ke ko se me mein main hum tum aap ye yeh wo woh to toh bhi kya nahi na ho tha thi the ek aur par pe jo jab tab ab kar karo raha rahe rahi wala wali vale'.split(' '));
-function vPostCopy(plan, cap) {
-  const pre = VPRESET[V.opt.preset], st = VSTYLE[V.opt.style];
+/* ---------- post copy: caption + hashtags per app, from what the reel is about (words, place, date, language) ---------- */
+V.trends = TRENDS_BUILTIN;
+async function vLoadTrends() { // the Worker can serve a newer list (TRENDS_JSON) without an app release
+  if (V.trendsLoaded) return; V.trendsLoaded = true;
+  try { const r = await Promise.race([fetch('/api/trends'), sleep(3000).then(() => null)]); if (r?.ok) { const j = await r.json(); if (j?.max && j?.places) V.trends = j; } } catch (e) { }
+}
+const VPLAT = { reels: 'instagram', shorts: 'youtube', status: 'whatsapp', youtube: 'youtube' };
+const VPLAT_NAME = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', whatsapp: 'WhatsApp' };
+const hasWord = (text, k) => k.includes(' ') ? text.includes(k) : new RegExp(`(^|[^a-z])${k.replace(/[^a-z0-9]/g, '')}([^a-z]|$)`).test(text);
+function vWhen() { const ts = V.clips.filter(c => c.status === 'done' && c.time).map(c => c.time); return ts.length ? Math.max(...ts) : Date.now(); }
+function vEvent(T, ms) {
+  const d = new Date(ms), iso = d.toISOString().slice(0, 10), md = iso.slice(5);
+  for (const e of T.events || []) {
+    const on = e.from.length === 5 ? (e.from <= e.to ? md >= e.from && md <= e.to : md >= e.from || md <= e.to) : iso >= e.from && iso <= e.to;
+    if (on) return e;
+  }
+  const m = d.getUTCMonth() + 1, s = (T.seasons || []).find(x => x.months.includes(m)); return s ? { n: 'season', tags: s.tags } : null;
+}
+function vPlace(T, text) {
+  for (const p of T.places || []) if (p.k.some(k => hasWord(text, k))) return p;
+  const g = V.clips.find(c => c.lat != null && c.lon != null); if (!g) return null;
+  let best = null, bd = 60; for (const p of T.places || []) { const d = haversine(g.lat, g.lon, p.at[0], p.at[1]); if (d < bd) { bd = d; best = p; } } return best;
+}
+function vTags(platform, cap) {
+  const T = V.trends, max = T.max?.[platform] ?? 5; if (!max) return { tags: [], why: [] };
+  const text = [V.opt.hook, ...(cap?.lines || []).map(l => l.text), ...V.clips.map(c => c.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' '))].join(' ').toLowerCase();
+  const place = vPlace(T, text), ev = vEvent(T, vWhen()), topics = (T.topics || []).filter(t => t.k.some(k => hasWord(text, k)));
+  const topic = topics.flatMap(t => t.tags), st = T.style?.[V.opt.style] || [], lang = cap?.lines?.length ? (T.lang?.[V.opt.lang] || []) : [], alw = T.always?.[platform] || [];
+  const shorts = platform === 'youtube' && VPRESET[V.opt.preset].h > VPRESET[V.opt.preset].w;
+  const first = platform === 'youtube' ? [shorts ? alw[0] : null, place?.tags[0], topic[0] || st[0]]
+    : platform === 'facebook' ? [place?.tags[0], topic[0] || st[0], ev?.tags[0], alw[0]]
+    : [place?.tags[0], topic[0], st[0], ev?.tags[0], lang[0]];
+  const pool = [...first, ...topic.slice(1), ...st.slice(1), place?.tags[1], ev?.tags[1], ...alw, ...lang.slice(1)];
+  const tags = [...new Set(pool.filter(Boolean).map(t => '#' + String(t).replace(/^#/, '').toLowerCase().replace(/[^\p{L}\p{N}_]/gu, '')).filter(t => t.length > 2))].slice(0, max);
+  const why = [place && `place: ${place.n}`, ev && ev.n !== 'season' && ev.n, topics[0] && `topic: ${topics[0].k.find(k => hasWord(text, k))}`].filter(Boolean);
+  return { tags, why };
+}
+function vPostCopy(plan, cap, platform = VPLAT[V.opt.preset] || 'instagram') {
+  const st = VSTYLE[V.opt.style], hook = (V.opt.hook || st.hook || '').trim();
   const text = (cap?.lines || []).map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
   let first = text.split(/(?<=[.!?।])\s/)[0] || ''; if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
-  const freq = new Map(); for (const w of text.toLowerCase().split(/[^a-z0-9ऀ-ൿ]+/)) { if (w.length < 4 || STOP.has(w) || /^\d+$/.test(w)) continue; freq.set(w, (freq.get(w) || 0) + 1); }
-  const kw = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => '#' + w);
-  const base = { vlog: ['#dayinmylife', '#vlog', '#minivlog'], talk: ['#tips', '#learnoninstagram'], travel: ['#travel', '#incredibleindia', '#travelreels'], food: ['#foodie', '#foodreview', '#indianfood'], cine: ['#cinematic', '#travel'] }[V.opt.style] || [];
-  const tags = [...new Set([...kw, ...base, ...pre.tags])].slice(0, 8);
-  return [V.opt.hook || st.hook, first && first !== V.opt.hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+  const { tags } = vTags(platform, cap);
+  return [hook, first && first !== hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+}
+/* keep whatever the creator typed, swap only the hashtag line for another app */
+function vSwapTags(text, platform, cap) {
+  const lines = String(text).replace(/\s+$/, '').split('\n'); while (lines.length && /^(\s*#[\p{L}\p{N}_]+\s*)+$/u.test(lines[lines.length - 1])) lines.pop();
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const { tags } = vTags(platform, cap); return tags.length ? lines.join('\n') + '\n\n' + tags.join(' ') : lines.join('\n');
 }
 function vSrt(cap) {
   const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, x = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
@@ -2482,7 +2625,7 @@ function viewVlog() {
     <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); };
   $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
-  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight();
+  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends();
 }
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
@@ -2625,7 +2768,7 @@ A.vExport = async () => {
     const blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
     V.player = null; if (!blob || !blob.size) throw new Error('The recorder produced no video');
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}.${ext}`;
-    V.out = { blob, name, post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
+    V.out = { blob, name, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
     vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`);
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; }
@@ -2635,14 +2778,17 @@ function vPaintOut() {
   el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
     <p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${Object.entries(VSHARE).map(([k, v]) => `<button class="btn sm" data-act="vTo" data-p="${k}" style="--c:${v.c}"><i aria-hidden="true"></i>${v.n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="vShare">More…</button>` : ''}</div>
     <p class="small muted">${vMobile() ? 'Opens your phone’s share list with the video. The caption is copied, so paste it in the app.' : 'Saves the video, copies the caption and opens the upload page. On a phone it goes straight to the app.'}</p>
-    <label class="vpost"><span class="small muted">Post caption and hashtags (made on your device)</span><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea></label><button class="btn sm" data-act="vCopy">Copy caption</button>`;
+    <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>`;
 }
 A.vSave = () => saveFile(V.out.blob, V.out.name);
 /* Browsers can't post into these apps directly. On phones the system share list hands the video to the app; on computers we save it and open the upload page. */
 const VSHARE = { whatsapp: { n: 'WhatsApp', c: '#25d366', url: 'https://web.whatsapp.com/' }, instagram: { n: 'Instagram', c: '#e1306c', url: 'https://www.instagram.com/' }, facebook: { n: 'Facebook', c: '#1877f2', url: 'https://www.facebook.com/reels/create' }, youtube: { n: 'YouTube', c: '#ff0000', url: 'https://www.youtube.com/upload' } };
 const vMobile = () => matchMedia('(pointer:coarse)').matches && canShareFiles();
+function vWhyLine(p) { const max = V.trends.max?.[p] ?? 5, { why } = vTags(p, V.cap); return max ? `${VPLAT_NAME[p]}: up to ${max} hashtags, picked from ${why.length ? why.join(' · ') + ', ' : ''}the style and current trends.` : 'WhatsApp: no hashtags.'; }
+function vSetPlat(p) { const o = V.out; if (!o) return; o.plat = p; const ta = $('#vPostTxt'); if (ta) ta.value = vSwapTags(ta.value, p, V.cap); const s = $('#vPlat'); if (s) s.value = p; const w = $('#vWhy'); if (w) w.textContent = vWhyLine(p); }
+A.vPlat = (d, el) => vSetPlat(el.value);
 A.vTo = async d => {
-  const o = V.out, sh = VSHARE[d.p]; if (!o || !sh) return; const text = $('#vPostTxt')?.value || o.post;
+  const o = V.out, sh = VSHARE[d.p]; if (!o || !sh) return; if (o.plat !== d.p) vSetPlat(d.p); const text = $('#vPostTxt')?.value || o.post;
   if (vMobile()) {
     try { await navigator.clipboard.writeText(text); } catch (e) { }
     toast(`Choose ${sh.n} in the list. Caption copied: paste it there.`);
@@ -2684,7 +2830,7 @@ A.vSample = async () => {
     await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
   } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
 };
-Object.assign(window.TripEdit, { V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
+Object.assign(window.TripEdit, { vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
 /* ---------- editor screen ---------- */
 const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';

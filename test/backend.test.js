@@ -6,6 +6,7 @@ import * as verify from '../functions/api/verify.js';
 import * as entitlement from '../functions/api/entitlement.js';
 import * as webhook from '../functions/api/webhook.js';
 import * as config from '../functions/api/config.js';
+import * as trends from '../functions/api/trends.js';
 import * as ai from '../functions/api/ai/edit.js';
 
 const kv = () => { const m = new Map(); return { get: async k => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, m }; };
@@ -98,4 +99,12 @@ test('Premium AI tester code works without a subscription and spends nothing', a
   assert.equal((await ai.onRequestPost({ request: mk('wrong'), env })).status, 401);
   const r = await ai.onRequestPost({ request: mk('letmein'), env }); assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), 'tester');
   const c = await (await config.onRequestGet({ env })).json(); assert.equal(c.ai, true); assert.equal(c.aiTest, true);
+});
+
+test('trends: built-in list, overridable from TRENDS_JSON', async () => {
+  const a = await (await trends.onRequestGet({ env: {} })).json();
+  assert.equal(a.max.instagram, 5); assert.ok(a.places.length > 20);
+  const b = await (await trends.onRequestGet({ env: { TRENDS_JSON: '{"always":{"instagram":["#newtrend"]}}' } })).json();
+  assert.deepEqual(b.always.instagram, ['#newtrend']); assert.equal(b.max.instagram, 5);
+  const c = await (await trends.onRequestGet({ env: { TRENDS_JSON: 'not json' } })).json(); assert.equal(c.max.instagram, 5);
 });
