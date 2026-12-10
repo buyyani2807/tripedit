@@ -4,7 +4,10 @@ class ReelPlayer {
   constructor(canvas, P, opt = {}) {
     this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height; this.P = P; this.opt = opt;
     this.prep = new Map(); this.done = new Map(); this.raf = 0; this.playing = false;
-    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, start: t }; t += s.dur; return o; }); this.total = t;
+    // with music, every cut lands on the beat of the chosen track (built-in or the creator's own song)
+    const st = P.settings, withMusic = st.sound === 'music' || st.sound === 'mix', beat = !withMusic ? 0 : st.style === 'own' ? (st.songBpm ? 60 / st.songBpm : 0) : 60 / (STYLES[st.style] || STYLES.sunny).bpm;
+    const snapDur = d => beat ? Math.max(beat, Math.round(d / beat) * beat) : d;
+    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; return o; }); this.total = t;
     this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
   }
   seg(i) {
@@ -95,7 +98,7 @@ class ReelPlayer {
     if (mode !== 'none') {
       this.ac = new AudioContext(); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
-      if (mode === 'music' || mode === 'mix') { const buf = await renderMusic(P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); this.musicGain.connect(this.out); }
+      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
     let rec = null, chunks = [], mime = '';
@@ -104,7 +107,7 @@ class ReelPlayer {
       mime = pickMime(!!this.dest); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6, audioBitsPerSecond: 160e3 });
       rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
     }
-    if (this.music) this.music.start(this.ac.currentTime + 0.02);
+    if (this.music) { const t0 = this.ac.currentTime + 0.02; this.music.start(t0, this.songAt || 0); if (this.fade) { this.fade.gain.setValueAtTime(1, t0 + Math.max(0, this.total - 1.5)); this.fade.gain.linearRampToValueAtTime(0.0001, t0 + this.total); } }
     this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
     await new Promise(resolve => {
       const step = now => {

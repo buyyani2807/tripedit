@@ -311,33 +311,63 @@ async function makeZip(files) {
 
 /* ---------- original, royalty-free music generated on the device ---------- */
 const STYLES = {
-  sunny: { name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
-  gentle: { name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
-  desi: { name: 'Desi groove', bpm: 100, prog: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [60, 64, 67, 70]], arp: [0, 2, 1, 2, 0, 1, 2, 1], drums: 3, bass: [1, 0, 0, 1, 1, 0, 1, 0], vol: 0.82 },
-  adventure: { name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+  // mood groups the pickers use; every track is original and made on the device, so there is nothing to license
+  sunny: { mood: 'Happy', name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
+  adventure: { mood: 'Happy', name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+  bollypop: { mood: 'Happy', name: 'Bolly pop', bpm: 118, prog: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 5, bass: [1, 0, 1, 0, 1, 0, 1, 1], vol: 0.8, lead: [12, null, 14, 12, 9, null, 7, null, 9, 12, null, 9, 7, null, 4, null] },
+  kids: { mood: 'Happy', name: 'Happy kids', bpm: 132, prog: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 2, bass: [1, 0, 1, 0, 1, 0, 1, 0], vol: 0.78, wave: 'square', arpOct: 12, arpVol: 0.6 },
+  desi: { mood: 'Desi', name: 'Desi groove', bpm: 100, prog: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [60, 64, 67, 70]], arp: [0, 2, 1, 2, 0, 1, 2, 1], drums: 3, bass: [1, 0, 0, 1, 1, 0, 1, 0], vol: 0.82 },
+  bhangra: { mood: 'Desi', name: 'Bhangra beat', bpm: 124, prog: [[55, 59, 62], [53, 57, 60], [55, 59, 62], [53, 58, 62]], arp: [0, 1, 2, 1, 0, 1, 2, 2], drums: 4, bass: [1, 0, 0, 1, 0, 0, 1, 0], vol: 0.82, wave: 'sawtooth', arpVol: 0.45, lead: [7, 7, 9, 7, 5, null, 7, null, 10, 9, 7, 5, 7, null, null, null] },
+  festive: { mood: 'Desi', name: 'Festive dhol', bpm: 132, prog: [[62, 66, 69], [55, 59, 62, 67], [57, 61, 64], [62, 66, 69]], arp: [0, 1, 2, 0, 1, 2, 1, 0], drums: 4, bass: [1, 0, 1, 0, 1, 0, 1, 0], vol: 0.82, lead: [12, 14, 16, 14, 12, null, 9, null, 12, 14, 12, 9, 7, null, null, null] },
+  sufi: { mood: 'Desi', name: 'Sufi evening', bpm: 92, prog: [[62, 65, 69], [55, 58, 62], [57, 61, 64], [62, 65, 69]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 3, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.84, drone: 1, lead: [0, null, 1, 0, -2, null, -4, null, -2, 0, null, 1, 3, null, 1, null] },
+  temple: { mood: 'Desi', name: 'Temple bells', bpm: 96, prog: [[60, 64, 67, 69], [62, 67, 69], [60, 64, 67, 72], [55, 60, 64, 67]], arp: [0, 2, 3, 1, 0, 3, 2, 1], drums: 3, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.82, drone: 1, wave: 'sine', arpOct: 24, arpVol: 0.9 },
+  gentle: { mood: 'Calm', name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
+  lofi: { mood: 'Calm', name: 'Lo-fi chai', bpm: 82, prog: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], arp: [0, 3, 2, 3, 1, 3, 2, 3], drums: 6, bass: [1, 0, 0, 1, 0, 0, 1, 0], vol: 0.82, swing: 0.18, lp: 2600, wave: 'sine', arpVol: 0.8 },
+  monsoon: { mood: 'Calm', name: 'Monsoon rain', bpm: 78, prog: [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65], [52, 55, 59, 64]], arp: [0, 2, 3, 2, 0, 3, 2, 1], drums: 6, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.82, rain: 1, lp: 3000, swing: 0.12 },
+  sunset: { mood: 'Calm', name: 'Sunset house', bpm: 120, prog: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 65]], arp: [0, 2, 1, 3, 0, 2, 1, 3], drums: 5, bass: [0, 1, 0, 1, 0, 1, 0, 1], vol: 0.8 },
+  epic: { mood: 'Cinematic', name: 'Epic journey', bpm: 90, prog: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 7, bass: [1, 0, 0, 0, 1, 0, 1, 0], vol: 0.84, lead: [12, null, null, 14, 15, null, 14, null, 12, null, 10, null, 9, null, null, null] },
+  romantic: { mood: 'Cinematic', name: 'Romantic', bpm: 70, prog: [[60, 64, 67], [57, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.84, wave: 'sine', arpVol: 0.9, lead: [16, null, 14, 12, 14, null, null, null, 12, null, 11, 9, 7, null, null, null] },
+  nostalgia: { mood: 'Cinematic', name: 'Old memories', bpm: 86, prog: [[52, 55, 59], [48, 52, 55], [55, 59, 62], [50, 54, 57]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 1, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.84, lp: 3400 },
 };
+const MOODS = ['Happy', 'Desi', 'Calm', 'Cinematic'];
+const trackOptions = (sel, extra = '') => MOODS.map(m => `<optgroup label="${m}">${Object.entries(STYLES).filter(([, s]) => s.mood === m).map(([k, s]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${s.name}</option>`).join('')}</optgroup>`).join('') + extra;
 const musicCache = new Map();
 async function renderMusic(style, dur) {
   const key = style + ':' + Math.ceil(dur); if (musicCache.has(key)) return musicCache.get(key);
   const st = STYLES[style] || STYLES.sunny, sr = 44100, oc = new OfflineAudioContext(2, Math.ceil((dur + 0.5) * sr), sr);
   const beat = 60 / st.bpm, bar = beat * 4, mtof = m => 440 * 2 ** ((m - 69) / 12);
   const bus = oc.createGain(); bus.gain.setValueAtTime(0, 0); bus.gain.linearRampToValueAtTime(1, 0.8); bus.gain.setValueAtTime(1, Math.max(0.9, dur - 2)); bus.gain.linearRampToValueAtTime(0, dur);
-  const comp = oc.createDynamicsCompressor(); bus.connect(comp); comp.connect(oc.destination);
+  const comp = oc.createDynamicsCompressor(); comp.connect(oc.destination);
+  if (st.lp) { const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = st.lp; bus.connect(lp); lp.connect(comp); } else bus.connect(comp);
   const noise = oc.createBuffer(1, sr, sr); { const c = noise.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
   const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   const pad = (f, t, len) => { const g = oc.createGain(), lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.35); g.gain.setValueAtTime(0.035, t + len - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.2); lp.connect(g); g.connect(bus); for (const det of [-7, 7]) { const o = oc.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + 0.3); } };
-  const pluck = (f, t, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, v, 0.4); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.5); };
+  const pluck = (f, t, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = st.wave || 'triangle'; v *= st.arpVol ?? 1; o.frequency.value = f; env(g, t, 0.005, v, 0.4); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.5); };
   const bass = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o.frequency.value = f; env(g, t, 0.01, 0.22, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
   const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.002, 0.5, 0.25); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); };
   const hat = (t, v) => { const s = oc.createBufferSource(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; env(g, t, 0.001, v, 0.05); s.connect(hp); hp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.08); };
   // tabla-like strokes: the low bayan bends down in pitch, the high dayan rings briefly
   const tabla = (t, low, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; if (low) { o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.25); env(g, t, 0.003, v, 0.35); } else { o.frequency.setValueAtTime(520, t); env(g, t, 0.001, v, 0.09); const o2 = oc.createOscillator(); o2.frequency.value = 1300; o2.connect(g); o2.start(t); o2.stop(t + 0.12); } o.connect(g); g.connect(bus); o.start(t); o.stop(t + (low ? 0.4 : 0.15)); };
+  const snap = (t, f, v, len) => { const s = oc.createBufferSource(), bp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.2; env(g, t, 0.002, v, len); s.connect(bp); bp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.05); };
+  const boom = (t, v, f0, f1, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6); env(g, t, 0.003, v, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
+  // a flute-like lead with gentle vibrato
+  const flute = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(), l = oc.createOscillator(), lg = oc.createGain(); o.type = 'sine'; o.frequency.value = f; l.frequency.value = 5.5; lg.gain.value = f * 0.006; l.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.06); g.gain.setValueAtTime(0.09, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.15); o.connect(g); g.connect(bus); o.start(t); l.start(t); o.stop(t + len + 0.2); l.stop(t + len + 0.2); };
+  // tanpura-like drone on the root and fifth
+  const drone = (f, t, len) => { for (const m of [1, 1.5, 2]) { const o = oc.createOscillator(), lp = oc.createBiquadFilter(), g = oc.createGain(); o.type = 'sawtooth'; o.frequency.value = f * m; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(m === 1.5 ? 0.012 : 0.018, t + 0.5); g.gain.setValueAtTime(m === 1.5 ? 0.012 : 0.018, t + len - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.3); o.connect(lp); lp.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.4); } };
+  if (st.rain) { const s = oc.createBufferSource(), lp = oc.createBiquadFilter(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 5000; hp.type = 'highpass'; hp.frequency.value = 700; g.gain.value = 0.035; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(bus); s.start(0); s.stop(dur + 0.4); }
+  const sw = i => (i % 2 ? (st.swing || 0) * beat / 2 : 0), root = st.prog[0][0];
   for (let b = 0; b * bar < dur; b++) {
     const ch = st.prog[b % st.prog.length], t0 = b * bar;
+    if (st.drone) drone(mtof(root - 24), t0, bar);
+    if (st.lead && b >= 2 && b % 4 >= 2) { const half = (b % 4 - 2) * 8; for (let i = 0; i < 8; i++) { const n = st.lead[half + i]; if (n == null) continue; let len = 1; while (i + len < 8 && st.lead[half + i + len] == null) len++; flute(mtof(root + 12 + n), t0 + i * beat / 2 + sw(i), Math.min(len, 3) * beat / 2 * 0.95); } }
     ch.forEach(n => pad(mtof(n), t0, bar));
     st.bass.forEach((on, i) => { if (on && b > 0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
-    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + 12; pluck(mtof(n), t0 + i * beat / 2, i % 2 ? 0.05 : 0.08); }
+    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + (st.arpOct ?? 12); pluck(mtof(n), t0 + i * beat / 2 + sw(i), i % 2 ? 0.05 : 0.08); }
     if (st.drums === 3 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) tabla(t, true, i === 0 ? 0.5 : 0.32); tabla(t, false, i % 2 ? 0.07 : 0.11); if (i === 5) tabla(t + beat / 4, false, 0.05); }
+    else if (st.drums === 4 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) boom(t, i === 0 ? 0.55 : 0.4, 120, 58, 0.3); if ([2, 6].includes(i)) snap(t, 2200, 0.22, 0.08); else snap(t, 3500, 0.05, 0.04); } // dhol: dagga boom + tilli slap
+    else if (st.drums === 5 && b > 0) for (let i = 0; i < 4; i++) { kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.07); if (i % 2) snap(t0 + i * beat, 1500, 0.16, 0.12); } // four on the floor with claps
+    else if (st.drums === 6 && b > 0) { kick(t0); kick(t0 + beat * 2.5); snap(t0 + beat, 1800, 0.1, 0.1); snap(t0 + beat * 3, 1800, 0.1, 0.1); for (let i = 0; i < 8; i++) hat(t0 + i * beat / 2 + sw(i), i % 2 ? 0.025 : 0.04); } // laid-back lo-fi
+    else if (st.drums === 7 && b > 0) { boom(t0, 0.6, 90, 38, 0.8); boom(t0 + beat * 1.5, 0.35, 110, 60, 0.4); boom(t0 + beat * 2.5, 0.45, 90, 40, 0.6); if (b % 2 === 0) snap(t0, 900, 0.12, 0.6); for (let i = 0; i < 4; i++) hat(t0 + i * beat + beat / 2, 0.03); } // cinematic toms
     else if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
   }
   const buf = await oc.startRendering();
