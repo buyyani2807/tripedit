@@ -23,7 +23,7 @@ const STYLES_P = {
   retro: { name: 'Retro 90s', sepia: 0.3, sat: 0.18, con: 0.08, grain: 0.05, th: [12, 4, -4] },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, geo: { r: 0, fh: false, fv: false, a: 0, c: null, asp: 'free' }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
 const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
@@ -38,7 +38,7 @@ function premiumUsed(e) {
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) u.push('bg');
   return u;
 }
-function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx }; }
+function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx, geo: e.geo || f.geo }; }
 const isPremium = () => { if (payMode()) return !!S.ent?.premium; try { return localStorage.getItem('tripedit:plan') === 'premium'; } catch (e) { return S.premium === true; } };
 
 function blurCopy(c, radius) {
@@ -294,6 +294,39 @@ function expandMargins(W, H, target) {
   if (target > ar) { const W2 = Math.round(H * target), d = W2 - W; return { left: d >> 1, right: d - (d >> 1), up: 0, down: 0 }; }
   const H2 = Math.round(W / target), d = H2 - H; return { left: 0, right: 0, up: d >> 1, down: d - (d >> 1) };
 }
+/* ---------- crop and rotate: quarter turns, flips, straighten (auto-zoomed so no corners show), then the crop box ---------- */
+const GEO_ASP = { free: ['Free', 0], orig: ['Original', -1], '1:1': ['1:1', 1], '4:5': ['4:5', 4 / 5], '9:16': ['9:16', 9 / 16], '16:9': ['16:9', 16 / 9], '3:4': ['3:4', 3 / 4], '3:2': ['3:2', 3 / 2] };
+const geoIdle = g => !g || (!g.r && !g.fh && !g.fv && !g.a && !g.c);
+/* the frame after turning and straightening (before the crop box), in pixels */
+function geoFrame(g, W, H) { return (g?.r || 0) % 180 ? [H, W] : [W, H]; }
+function geoMatrix(g, W, H, noCrop) {
+  const [RW, RH] = geoFrame(g, W, H), th = Math.abs(g.a || 0) * Math.PI / 180, k = g.a ? Math.max(Math.cos(th) + RH / RW * Math.sin(th), RW / RH * Math.sin(th) + Math.cos(th)) : 1;
+  const c = !noCrop && g.c ? g.c : { x: 0, y: 0, w: 1, h: 1 }, OW = Math.max(1, c.w * RW), OH = Math.max(1, c.h * RH);
+  const M = new DOMMatrix().translate(-c.x * RW, -c.y * RH).translate(RW / 2, RH / 2).rotate(g.a || 0).scale(k).scale(g.fh ? -1 : 1, g.fv ? -1 : 1).rotate(g.r || 0).translate(-W / 2, -H / 2);
+  return { M, OW, OH, k, RW, RH };
+}
+/* applies the geometry to a canvas in place (its size changes) */
+function applyGeo(c, g, noCrop) {
+  if (geoIdle(g) || (noCrop && !g.r && !g.fh && !g.fv && !g.a)) return c;
+  const W = c.width, H = c.height, { M, OW, OH } = geoMatrix(g, W, H, noCrop), tmp = canvasOf(W, H); tmp.getContext('2d').drawImage(c, 0, 0);
+  c.width = Math.max(1, Math.round(OW)); c.height = Math.max(1, Math.round(OH)); const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.setTransform(new DOMMatrix().scale(c.width / OW, c.height / OH).multiply(M)); x.drawImage(tmp, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+  return c;
+}
+/* largest centred box of an aspect ratio inside the turned frame, as fractions */
+function geoBox(g, W, H, asp) {
+  const [RW, RH] = geoFrame(g, W, H); if (asp === -1) asp = RW / RH; if (!asp) return null;
+  let w = RW, h = w / asp; if (h > RH) { h = RH; w = h * asp; } return { x: (1 - w / RW) / 2, y: (1 - h / RH) / 2, w: w / RW, h: h / RH };
+}
+/* keeps brush strokes and text on the same spot of the photo when the crop or turn changes */
+function geoRemap(e, g0, g1, W, H) {
+  if (!e.heal?.length && !e.over?.length) return;
+  const a = geoMatrix(g0, W, H), b = geoMatrix(g1, W, H), inv = a.M.inverse();
+  const mv = ([u, v]) => { const p = b.M.transformPoint(inv.transformPoint(new DOMPoint(u * a.OW, v * a.OH))); return [p.x / b.OW, p.y / b.OH]; };
+  const sw = (b.k / a.k) * a.OW / b.OW, sm = (b.k / a.k) * Math.max(a.OW, a.OH) / Math.max(b.OW, b.OH);
+  e.heal = e.heal.map(st => ({ r: st.r * sm, pts: st.pts.map(mv) }));
+  e.over = e.over.map(o => { const [x, y] = mv([o.x, o.y]); return { ...o, x, y, s: o.s * sw }; });
+}
 /* after the frame grows, move brush strokes and overlays so they stay on the same spot of the photo */
 function reframeEdit(e, W, H, m) {
   const W2 = W + m.left + m.right, H2 = H + m.up + m.down, sr = Math.max(W, H) / Math.max(W2, H2);
@@ -380,6 +413,7 @@ function drawOverlays(c, over, boxes) {
 /* the whole recipe, applied to a copy; the original file is never touched */
 function editPipeline(c, it, P, opt = {}) {
   const e = opt.strip ? stripEdit(it.edit) : it.edit;
+  if (e?.geo) applyGeo(c, e.geo);
   const auto = (P.settings.enhance && !it.enhOff) || e?.auto;
   if (!e) { if (auto) applyEnh(c, enhParams(it.m)); return c; }
   if (e.restore.on) restorePass(c, e.restore.str);

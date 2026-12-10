@@ -1,10 +1,10 @@
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
-  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx;
+  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx; if (!it.edit.geo) it.edit.geo = defEdit().geo;
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
@@ -26,6 +26,12 @@ function toolPanel(it, e) {
     <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label>`;
   if (t === 'adjust') return `${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
     ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}`;
+  if (t === 'crop') { const g = e.geo || defEdit().geo, ib = (act, l, k) => `<button class="btn sm" data-act="${act}" ${k ? `data-k="${k}"` : ''}>${l}</button>`;
+    return `<p class="small muted">Drag the box or its corners on the photo. Pick a shape for Instagram, Reels or YouTube.</p>
+    <div class="chips colchips">${Object.entries(GEO_ASP).map(([k, [l]]) => `<button data-act="geoAsp" data-v="${k}" aria-pressed="${(g.asp || 'free') === k}">${l}</button>`).join('')}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:10px 0">${ib('geoTurn', '⟲ Rotate left', '-90')}${ib('geoTurn', '⟳ Rotate right', '90')}${ib('geoFlip', '⇋ Flip', 'h')}${ib('geoFlip', '⇵ Flip vertical', 'v')}</div>
+    <label class="sld"><span>Straighten<b id="geoAv">${(g.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="geoA" min="-15" max="15" step="0.5" value="${g.a || 0}"></label>
+    <div class="row">${geoIdle(g) ? '' : '<button class="btn sm ghost" data-act="geoReset">Reset crop and rotation</button>'}<button class="btn sm primary" data-act="tool" data-t="adjust">Done</button></div>`; }
   if (t === 'fx') return `<div class="styles">${Object.entries(PFX).map(([k, n]) => `<button data-act="eFx" data-f="${k}" aria-pressed="${(e.fx?.k || 'none') === k}"><canvas data-fx="${k}" width="120" height="120"></canvas><span>${n}</span></button>`).join('')}</div>${e.fx && e.fx.k !== 'none' ? sl('fx.amt', 'Strength', e.fx.amt ?? 1, 0.1, 1, 0.05) : '<p class="small muted">Film, retro and glitch effects on top of your filter. Free.</p>'}`;
   if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
   if (t === 'portrait') return `<p class="small muted">Works on skin-coloured areas, keeping eyes, hair and edges sharp.</p>${sl('retouch.smooth', 'Smooth skin', e.retouch.smooth, 0, 1, 0.05)}${sl('retouch.glow', 'Warm glow', e.retouch.glow, 0, 1, 0.05)}`;
@@ -91,11 +97,15 @@ async function setupStage(it) {
   await prepEdit(it).catch(e => console.warn(e));
   ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
   renderEdit(); paintStyleThumbs(it);
-  const cmp = $('#cmpBtn'); const showO = () => ec.getContext('2d').drawImage(ed.base, 0, 0); cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
+  const cmp = $('#cmpBtn'); const showO = () => { const o = canvasOf(ed.base.width, ed.base.height); o.getContext('2d').drawImage(ed.base, 0, 0); if (ed.tool !== 'crop') applyGeo(o, it.edit.geo); ec.getContext('2d').drawImage(o, 0, 0, ec.width, ec.height); }; cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
   let drag = null;
   const pos = e => { const b = em.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
   em.onpointerdown = e => {
     em.setPointerCapture(e.pointerId); const [u, v] = pos(e);
+    if (ed.tool === 'crop') { const g = it.edit.geo, b = g.c || { x: 0, y: 0, w: 1, h: 1 }, near = (a, z) => Math.abs(a - z) < 0.06; let corner = null;
+      for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (near(u, b.x + b.w * cx) && near(v, b.y + b.h * cy)) corner = [cx, cy];
+      if (!corner && !(u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h)) return;
+      pushUndo(); drag = { mode: 'crop', corner, u, v, b: { ...b }, g0: JSON.parse(JSON.stringify(g)) }; return; }
     if (ed.tool === 'bg' && ed.tapMode) { pushUndo(); it.edit.bg.taps.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]); A.bgFind(); return; }
     if (ed.tool === 'remove') { ed.stroke = ed.stroke || []; ed.stroke.push({ pts: [[u, v]], r: ed.brush ?? 0.03 }); drag = { mode: 'paint' }; paintMask(); return; }
     if (ed.tool === 'text' || ed.tool === 'stickers') {
@@ -106,12 +116,50 @@ async function setupStage(it) {
   };
   em.onpointermove = e => {
     if (!drag) return; const [u, v] = pos(e);
+    if (drag.mode === 'crop') { cropDrag(it, drag, u, v); return; }
     if (drag.mode === 'paint') { ed.stroke[ed.stroke.length - 1].pts.push([u, v]); paintMask(); }
     else { const o = it.edit.over[ed.sel]; o.x = clamp(drag.o.x + u - drag.u, 0, 1); o.y = clamp(drag.o.y + v - drag.v, 0, 1); renderEdit(); }
   };
-  em.onpointerup = () => { if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } drag = null; saveProject(); };
-  em.style.cursor = ed.tool === 'remove' || (ed.tool === 'bg' && ed.tapMode) ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
+  em.onpointerup = () => { if (drag?.mode === 'crop') geoDone(it, drag.g0); if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } drag = null; saveProject(); };
+  em.style.cursor = ed.tool === 'crop' ? 'move' : ed.tool === 'remove' || (ed.tool === 'bg' && ed.tapMode) ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
 }
+/* ---------- crop and rotate ---------- */
+function paintCrop() {
+  const em = $('#em'), it = itemById(S.edit.id); if (!em || !it) return; const x = em.getContext('2d'), W = em.width, H = em.height, b = it.edit.geo.c || { x: 0, y: 0, w: 1, h: 1 };
+  const X = b.x * W, Y = b.y * H, w = b.w * W, h = b.h * H, u = Math.min(W, H); x.clearRect(0, 0, W, H);
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, W, Y); x.fillRect(0, Y + h, W, H - Y - h); x.fillRect(0, Y, X, h); x.fillRect(X + w, Y, W - X - w, h);
+  x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = Math.max(1, u / 500); x.beginPath(); for (const k of [1, 2]) { x.moveTo(X + w * k / 3, Y); x.lineTo(X + w * k / 3, Y + h); x.moveTo(X, Y + h * k / 3); x.lineTo(X + w, Y + h * k / 3); } x.stroke();
+  x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, u / 300); x.strokeRect(X, Y, w, h);
+  const L = u * 0.06; x.lineWidth = Math.max(4, u / 110); x.beginPath(); for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const px = X + w * cx, py = Y + h * cy, sx = cx ? -1 : 1, sy = cy ? -1 : 1; x.moveTo(px + sx * L, py); x.lineTo(px, py); x.lineTo(px, py + sy * L); } x.stroke();
+}
+/* the crop box's aspect as a ratio of fractions (width share / height share) */
+function geoAspN(it) { const g = it.edit.geo, a = GEO_ASP[g.asp || 'free']?.[1]; if (!a) return 0; const ed = S.edit, [RW, RH] = geoFrame(g, ed.base.width, ed.base.height); return (a === -1 ? RW / RH : a) * RH / RW; }
+function cropDrag(it, d, u, v) {
+  const g = it.edit.geo, b = { ...d.b }, an = geoAspN(it), MIN = 0.08;
+  if (!d.corner) { b.x = clamp(d.b.x + u - d.u, 0, 1 - b.w); b.y = clamp(d.b.y + v - d.v, 0, 1 - b.h); }
+  else {
+    const [cx, cy] = d.corner, fx = cx ? d.b.x : d.b.x + d.b.w, fy = cy ? d.b.y : d.b.y + d.b.h; // the fixed corner
+    let w = clamp(cx ? u - fx : fx - u, MIN, cx ? 1 - fx : fx), h = clamp(cy ? v - fy : fy - v, MIN, cy ? 1 - fy : fy);
+    if (an) { if (w / h > an) w = h * an; else h = w / an; const mw = cx ? 1 - fx : fx, mh = cy ? 1 - fy : fy; if (w > mw) { w = mw; h = w / an; } if (h > mh) { h = mh; w = h * an; } }
+    b.w = w; b.h = h; b.x = cx ? fx : fx - w; b.y = cy ? fy : fy - h;
+  }
+  g.c = b.x < 0.001 && b.y < 0.001 && b.w > 0.999 && b.h > 0.999 ? null : b; paintCrop();
+}
+/* after any crop or turn: keep brush strokes and text in place; a background cut-out has to be found again */
+function geoDone(it, g0) {
+  const e = it.edit, ed = S.edit; geoRemap(e, g0, e.geo, ed.base.width, ed.base.height);
+  if (e.bg?.mask && JSON.stringify(g0) !== JSON.stringify(e.geo)) { e.bg = defEdit().bg; toast('Crop changed: tap Find the subject again for the background'); }
+  saveProject();
+}
+function geoChange(fn) { const it = itemById(S.edit.id), e = it.edit; pushUndo(); const g0 = JSON.parse(JSON.stringify(e.geo)); fn(e.geo); geoDone(it, g0); refreshPanel(); renderEdit(); }
+A.geoAsp = d => geoChange(g => { g.asp = d.v; const ed = S.edit; g.c = d.v === 'free' ? g.c : geoBox(g, ed.base.width, ed.base.height, GEO_ASP[d.v][1]); });
+A.geoTurn = d => geoChange(g => { g.r = ((g.r || 0) + +d.k + 360) % 360; const ed = S.edit, a = GEO_ASP[g.asp || 'free'][1]; g.c = a ? geoBox(g, ed.base.width, ed.base.height, a) : null; });
+A.geoFlip = d => geoChange(g => { if (d.k === 'h') g.fh = !g.fh; else g.fv = !g.fv; });
+A.geoReset = () => geoChange(g => Object.assign(g, defEdit().geo));
+A.geoA = (d, el) => {
+  const it = itemById(S.edit.id), e = it.edit, ed = S.edit; if (!ed.geoSlide) { pushUndo(); ed.geoSlide = JSON.parse(JSON.stringify(e.geo)); el.addEventListener('change', () => { const g0 = ed.geoSlide; ed.geoSlide = null; geoDone(it, g0); refreshPanel(); }, { once: true }); }
+  e.geo.a = +el.value; const lab = $('#geoAv'); if (lab) lab.textContent = (+el.value).toFixed(1) + '°'; renderEdit();
+};
 function paintMask() {
   const em = $('#em'), x = em.getContext('2d'), W = em.width, Hh = em.height, S0 = Math.max(W, Hh); x.clearRect(0, 0, W, Hh);
   x.strokeStyle = x.fillStyle = 'rgba(255,106,77,.55)'; x.lineCap = x.lineJoin = 'round';
@@ -124,7 +172,9 @@ function renderEdit() {
   cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(() => {
     const ed = S.edit, it = itemById(ed?.id), ec = $('#ec'); if (!it || !ec || !ed.base) return;
     const c = canvasOf(ed.base.width, ed.base.height); c.getContext('2d').drawImage(ed.base, 0, 0);
-    ed.boxes = []; editPipeline(c, it, S.project, { boxes: ed.boxes });
+    ed.boxes = []; if (ed.tool === 'crop') { const e = it.edit; applyGeo(c, e.geo, true); colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt); } else editPipeline(c, it, S.project, { boxes: ed.boxes });
+    const em = $('#em'); if (ec.width !== c.width || ec.height !== c.height) { ec.width = em.width = c.width; ec.height = em.height = c.height; }
+    if (ed.tool === 'crop') paintCrop(); else if (em && !(ed.stroke || []).length) em.getContext('2d').clearRect(0, 0, em.width, em.height);
     const x = ec.getContext('2d'); x.clearRect(0, 0, ec.width, ec.height);
     if (it.edit?.bg?.mode === 'remove' && it.edit.bg.mask) { const k = Math.max(12, Math.round(ec.width / 40)); for (let yy = 0; yy < ec.height; yy += k) for (let xx = 0; xx < ec.width; xx += k) { x.fillStyle = ((xx + yy) / k) % 2 ? '#d9d9d9' : '#f5f5f5'; x.fillRect(xx, yy, k, k); } } // see-through background
     x.drawImage(c, 0, 0);
@@ -146,7 +196,7 @@ A.bgFind = async () => {
   const it = itemById(S.edit.id), e = it.edit, bz = $('#busy'); if (e.bg.people === false && !e.bg.taps.length) return toast('Turn on People or tap an object first');
   bz.hidden = false; bz.textContent = MP ? 'Finding the subject…' : 'Loading the on-device model…';
   try {
-    const bmp = await decodeImage(await getSource(it)); const r = await buildSubjectMask(bmp, e.bg); if (bmp.close) bmp.close();
+    const bmp = await decodeImage(await getSource(it)), src = scaled(bmp, 2048); if (bmp.close) bmp.close(); applyGeo(src, e.geo); const r = await buildSubjectMask(src, e.bg);
     if (r.cover < 0.005) { toast(e.bg.taps.length ? 'Nothing found there. Try tapping the middle of the object.' : 'No people found. Tap “Tap to add an object” and tap what to keep.'); bz.hidden = true; bz.textContent = 'Working…'; if (!e.bg.taps.length) return; }
     await saveMask(it, r.canvas); e.bg.mask = Date.now(); if (e.bg.mode === 'none') e.bg.mode = 'blur'; saveProject();
   } catch (err) { console.error(err); toast(err.message || 'The subject finder failed'); }
