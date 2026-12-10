@@ -356,6 +356,23 @@ input[type=range]{accent-color:var(--coral)}
 .ctile .go{position:absolute;top:18px;right:18px;font-size:13px;font-weight:700;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:999px}
 .ctile.t1{background:radial-gradient(120% 90% at 100% 0,rgba(255,176,58,.55),transparent 60%),linear-gradient(140deg,#ff4f7b,#7a2bd6)}
 .ctile.t2{background:radial-gradient(120% 90% at 100% 0,rgba(47,224,194,.5),transparent 60%),linear-gradient(140deg,#1e5fd6,#14183a)}
+.ctile.t4{background:radial-gradient(120% 90% at 100% 0,rgba(255,106,77,.5),transparent 60%),linear-gradient(140deg,#b0266b,#2a1450)}
+.ctile.t5{background:radial-gradient(120% 90% at 100% 0,rgba(123,211,137,.45),transparent 60%),linear-gradient(140deg,#0f7474,#132a3a)}
+.ptile .chip.est{position:absolute;left:6px;top:6px}.ptile .ph0{display:block;aspect-ratio:4/5;background:linear-gradient(110deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));background-size:200% 100%;animation:shim 1.2s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+@media(min-width:700px){.pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.colstage{background:#06070b;display:grid;place-items:center}.colstage canvas{max-height:72vh;width:auto;max-width:100%;touch-action:none}
+.colpick{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.colpick button{position:relative;flex:none;width:64px;height:64px;padding:0;border-radius:12px;overflow:hidden;border:2px solid transparent;background:var(--card);cursor:pointer}
+.colpick button img{width:100%;height:100%;object-fit:cover;display:block}.colpick button[aria-pressed=false] img{opacity:.45}
+.colpick button[aria-pressed=true]{border-color:var(--coral)}.colpick b{position:absolute;right:4px;top:4px;background:var(--coral);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;display:grid;place-items:center}
+.colpick .colAdd{display:grid;place-items:center;color:var(--mute);border:2px dashed var(--line)}
+.ch{font-size:14px;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.colLayouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.colLayouts button{display:grid;gap:4px;justify-items:center;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:11px}
+.colLayouts svg{width:44px;height:44px}.colLayouts rect{fill:currentColor;opacity:.55}
+.colLayouts button[aria-pressed=true]{border-color:var(--coral);color:var(--ink)}.colLayouts button[aria-pressed=true] rect{fill:var(--coral);opacity:1}
+.colbg{flex-wrap:wrap;gap:8px}.colbg i{font-size:10px;color:#fff;font-style:normal}
 .ctile.t3{background:radial-gradient(120% 90% at 100% 0,rgba(255,210,58,.45),transparent 60%),linear-gradient(140deg,#e2702a,#3a1a3a)}
 .toolrow{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
 .toolrow::-webkit-scrollbar{display:none}
@@ -445,4 +462,5 @@ input[type=range]{accent-color:var(--coral)}
 <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb03a"/><stop offset=".55" stop-color="#ff4f7b"/><stop offset="1" stop-color="#a35bff"/></linearGradient></defs></svg>
 <input type="file" id="picker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
+<input type="file" id="photoPicker" multiple accept="image/*,.heic,.heif" hidden>
 <input type="file" id="repicker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
