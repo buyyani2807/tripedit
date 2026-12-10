@@ -105,6 +105,7 @@ async function viewHome() {
     <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
     <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'newTrip'], ['erase', 'Remove object', 'newTrip'], ['bg', 'Background', 'newTrip']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
+  ${aiHTML()}
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your trips</h2>
@@ -112,6 +113,31 @@ async function viewHome() {
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
   ${list.length ? landingHTML() : ''}`;
+}
+/* the AI section on home: only what the app really does */
+function aiHTML() {
+  const f = (i, t, d, tag) => `<div class="aif"><span class="aii">${ico(i)}</span><div><h3>${t}${tag ? ` <em>${tag}</em>` : ''}</h3><p>${d}</p></div></div>`;
+  return `<section class="band aisec"><div class="wrap">
+    <div class="aihead"><p class="kicker"><i></i>AI inside</p><h2 class="lh">AI does the boring part of editing. <span class="grad-t">You keep the fun part.</span></h2>
+    <p class="muted">Most of it runs on your phone, so your videos never leave it. For the heavy edits a phone can’t do well, Premium AI uses a cloud model, and it asks before sending each photo.</p></div>
+    <div class="aigrid">
+      <div class="aicol"><div class="aitag"><span class="dot"></span>On your phone · free · private</div>
+        ${f('cc', 'Captions in 12 Indian languages', 'Speech-to-text writes word-by-word captions in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and more, plus English subtitles.')}
+        ${f('cut', 'Cuts pauses and “umm”s', 'Finds the silences and filler words in your talking clips and cuts them out, with punch-in zooms on the jump cuts.')}
+        ${f('album', 'Picks your best shots', 'Scores every photo for sharpness, faces and duplicates, then builds a balanced album across days and places, and says why it picked each one.')}
+        ${f('beat', 'Edits to the beat', 'Detects the tempo of the music, even your own song, and lands every cut on the beat.')}
+        ${f('bg', 'Cut-outs and backgrounds', 'Separates people from the background on the device, for blur, swaps and tap-to-select.')}
+        ${f('tag', 'Captions and hashtags to post', 'Writes the post caption from what you said and picks trending hashtags for Instagram, YouTube and Facebook.')}
+      </div>
+      <div class="aicol pro"><div class="aitag pro"><span class="dot"></span>Premium AI · cloud · asks first</div>
+        ${f('wand', 'New background from a sentence', 'Type “sunset beach in Goa” and AI paints it in behind you.')}
+        ${f('erase', 'Remove or replace big objects', 'Strangers, cars, bins: gone, or swapped for something you describe.')}
+        ${f('trip', 'Expand the frame', 'Turns a tight shot into a wide one by painting in matching scenery.')}
+        ${f('star', 'Restore faces and upscale 4×', 'Brings back detail in old, blurry or heavily cropped photos.')}
+        <div class="aidemo" aria-hidden="true"><div class="aiph"><i class="sun"></i><i class="person"></i><span class="scan"></span></div><p class="small muted">“a sunset beach in Goa”</p></div>
+        <button class="btn primary" data-act="plans">See Premium AI</button>
+      </div>
+    </div></div></section>`;
 }
 A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
 A.open = async d => openProject(d.id);
