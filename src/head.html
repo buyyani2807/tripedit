@@ -338,6 +338,10 @@ input[type=range]{accent-color:var(--coral)}
 .tlbar button{flex:none;display:grid;justify-items:center;gap:3px;min-width:58px;padding:8px 4px;border:0;border-radius:14px;background:transparent;color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer}
 .tlbar button:hover:not(:disabled){background:var(--card)}.tlbar button[aria-pressed=true]{background:var(--card2);color:var(--coral)}.tlbar button:disabled{opacity:.35;cursor:default}
 .tlopt{display:grid;gap:8px;padding:6px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.chips button[aria-pressed=true]{border-color:transparent;background:linear-gradient(var(--card2),var(--card2)) padding-box,var(--grad) border-box;border:1.5px solid transparent}
+.tlc .trm{position:absolute;left:-1px;top:50%;width:12px;height:12px;margin-top:-6px;transform:rotate(45deg);background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--coral)}
 /* mobile bottom tab bar */
 .tabbar{display:none}
 @media(max-width:760px){
