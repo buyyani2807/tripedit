@@ -1,0 +1,335 @@
+/* ---------- Reel Studio renderer: audio-clock driven, so cuts land exactly on the soundtrack; same code for preview and export ---------- */
+const VFONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Noto Sans Tamil","Noto Sans Telugu",sans-serif';
+class VlogPlayer {
+  constructor(canvas, plan, cap, mix, opt = {}) {
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height;
+    this.plan = plan; this.shots = plan.shots; this.cap = cap; this.mix = mix; this.opt = opt;
+    this.base = canvasOf(this.W, this.H); this.bx = this.base.getContext('2d');
+    this.prep = new Map(); this.ready = new Map(); this.i = -1; this.raf = 0; this.playing = false;
+  }
+  load(i) {
+    if (i < 0 || i >= this.shots.length) return Promise.resolve(null);
+    if (!this.prep.has(i)) this.prep.set(i, this._load(this.shots[i]).then(r => (this.ready.set(i, r), r), e => { const r = { err: e }; this.ready.set(i, r); return r; }));
+    return this.prep.get(i);
+  }
+  async _load(sh) {
+    const c = vClip(sh.clip); if (!c) throw new Error('missing clip');
+    if (c.kind === 'photo') return { kind: 'photo', img: c.still, c };
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = c.url;
+    await once(v, 'loadeddata', 15000); v.currentTime = sh.in; await once(v, 'seeked', 8000);
+    return { kind: 'video', v, c };
+  }
+  drop(i) { const r = this.ready.get(i); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); } this.ready.delete(i); this.prep.delete(i); }
+  shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
+  frame(t, live) {
+    if (!this.shots.length) { this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, this.W, this.H); return true; }
+    const i = this.shotAt(t), sh = this.shots[i], r = this.ready.get(i);
+    if (!r) { this.load(i); return false; }
+    if (i !== this.i) {
+      const old = this.ready.get(this.i); if (old?.v) old.v.pause();
+      for (const k of [...this.ready.keys()]) if (k < i - 1 || k > i + 4) this.drop(k);
+      this.i = i; for (let k = 1; k <= 3; k++) this.load(i + k);
+    }
+    const lt = t - sh.start;
+    if (r.v) {
+      const exp = sh.in + lt;
+      if (live) { if (Math.abs(r.v.currentTime - exp) > 0.25 && !r.v.seeking) r.v.currentTime = exp; if (r.v.paused && !r.v.seeking) r.v.play().catch(() => { }); }
+      else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking) r.v.currentTime = exp;
+      if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt);
+    } else if (!r.err) this.drawBase(r, sh, lt);
+    const { ctx } = this; ctx.drawImage(this.base, 0, 0);
+    this.overlays(t);
+    return true;
+  }
+  drawBase(r, sh, lt) {
+    const { bx: ctx, W, H } = this, src = r.v || r.img, sw = srcW(src), shh = srcH(src);
+    let z = sh.zoom || 1; if (r.kind === 'photo') z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
+    const look = VLOOK[V.opt.look]?.[1] || 'none', ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
+    const f = (look === 'none' ? '' : look) + ex || 'none';
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const far = Math.abs(Math.log((sw / shh) / (W / H))) > 0.5;
+    if (V.opt.fit && far) {
+      const q = cropRect(sw, shh, W / H, {}); if ('filter' in ctx) ctx.filter = 'blur(18px) brightness(0.55)'; ctx.drawImage(src, q.x, q.y, q.w, q.h, -20, -20, W + 40, H + 40);
+      if ('filter' in ctx) ctx.filter = f; const k = Math.min(W / sw, H / shh) * z, w = sw * k, h = shh * k; ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+    } else {
+      if ('filter' in ctx) ctx.filter = f; const q = cropRect(sw, shh, W / H, { z, fx: 0.5, fy: z > 1 ? 0.42 : 0.5 }); ctx.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H);
+    }
+    if ('filter' in ctx) ctx.filter = 'none';
+  }
+  overlays(t) {
+    const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
+    // hook: the first 2.4 seconds decide whether people keep watching
+    const hook = (V.opt.hook || '').trim();
+    if (hook && t < 2.6) {
+      const a = clamp(Math.min(t / 0.15, (2.6 - t) / 0.25), 0, 1), sc = 0.85 + 0.15 * clamp(t / 0.18, 0, 1);
+      ctx.save(); ctx.globalAlpha = a; const fs = u * (vert ? 0.082 : 0.07); ctx.font = `900 ${fs}px ${VFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const lines = wrapText(ctx, hook, W * (vert ? 0.78 : 0.6)).slice(0, 3), cy = H * (vert ? 0.22 : 0.2);
+      ctx.translate(W / 2, cy); ctx.scale(sc, sc);
+      lines.forEach((l, k) => { const y = (k - (lines.length - 1) / 2) * fs * 1.28, w = ctx.measureText(l).width + fs * 0.7; ctx.fillStyle = '#ff6a4d'; rrect(ctx, -w / 2, y - fs * 0.66, w, fs * 1.28, fs * 0.25); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(l, 0, y + fs * 0.04); });
+      ctx.restore();
+    }
+    const cap = this.cap; if (!cap || V.opt.cap === 'off') return this.guides();
+    const line = cap.lines.find(l => t >= l.t0 && t < l.t1);
+    const sub = V.opt.subsEn ? cap.subs.find(s => t >= s.t0 && t < s.t1) : null;
+    const by = H * (vert ? 0.69 : 0.83), cx = vert ? W * 0.47 : W / 2, maxW = W * (vert ? 0.8 : 0.7);
+    let bottom = by;
+    if (line && line.words.length) bottom = this.caption(line, t, cx, by, maxW, u, vert);
+    if (sub) { ctx.save(); const fs = u * (vert ? 0.04 : 0.032); ctx.font = `600 ${fs}px ${VFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const ls = wrapText(ctx, sub.text, maxW).slice(0, 2); let y = bottom + fs * 0.5; for (const l of ls) { const w = ctx.measureText(l).width + fs * 0.8; ctx.fillStyle = 'rgba(0,0,0,.55)'; rrect(ctx, cx - w / 2, y - fs * 0.15, w, fs * 1.3, fs * 0.3); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(l, cx, y); y += fs * 1.4; } ctx.restore(); }
+    this.guides();
+  }
+  caption(line, t, cx, by, maxW, u, vert) {
+    const { ctx } = this, st = V.opt.cap; ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    if (st === 'bold') {
+      const w = line.words.find(x => t >= x.t0 && t < x.t1) || line.words[0], fs = u * (vert ? 0.13 : 0.09), p = clamp((t - w.t0) / 0.1, 0, 1), sc = 0.7 + 0.3 * (1 - (1 - p) ** 3);
+      const txt = /[a-z]/i.test(w.text) ? w.text.toUpperCase() : w.text; ctx.font = `900 ${fs}px ${VFONT}`; ctx.textAlign = 'center';
+      ctx.translate(cx, by); ctx.scale(sc, sc); ctx.lineWidth = fs * 0.16; ctx.strokeStyle = '#000'; ctx.strokeText(txt, 0, 0);
+      ctx.fillStyle = cap_i(line, w) % 2 ? '#ffe14d' : '#fff'; ctx.fillText(txt, 0, 0); ctx.restore(); return by + fs * 0.6;
+    }
+    const pop = st === 'pop', fs = u * (pop ? (vert ? 0.078 : 0.055) : (vert ? 0.054 : 0.042)); ctx.font = `${pop ? 900 : 700} ${fs}px ${VFONT}`;
+    const sp = ctx.measureText(' ').width, rows = [[]]; let rw = 0;
+    for (const w of line.words) { const ww = ctx.measureText(w.text).width; if (rw && rw + sp + ww > maxW) { rows.push([]); rw = 0; } rows[rows.length - 1].push({ w, ww }); rw += (rw ? sp : 0) + ww; }
+    const lh = fs * 1.22, top = by - (rows.length - 1) * lh / 2;
+    if (!pop) { const bw = Math.min(maxW, Math.max(...rows.map(r => r.reduce((a, x) => a + x.ww, 0) + sp * (r.length - 1)))) + fs * 0.9; ctx.fillStyle = 'rgba(0,0,0,.6)'; rrect(ctx, cx - bw / 2, top - lh / 2 - fs * 0.15, bw, rows.length * lh + fs * 0.3, fs * 0.3); ctx.fill(); }
+    rows.forEach((r, k) => {
+      const tw = r.reduce((a, x) => a + x.ww, 0) + sp * (r.length - 1); let x = cx - tw / 2; const y = top + k * lh;
+      for (const { w, ww } of r) {
+        const on = t >= w.t0 && t < w.t1 + 0.05, said = t >= w.t0;
+        if (pop) { ctx.save(); const s = on ? 1 + 0.08 * clamp(1 - (t - w.t0) / 0.15, 0, 1) : 1; ctx.translate(x + ww / 2, y); ctx.scale(s, s); ctx.lineWidth = fs * 0.2; ctx.strokeStyle = '#000'; ctx.strokeText(w.text, -ww / 2, 0); ctx.fillStyle = on ? '#ffe14d' : said ? '#fff' : 'rgba(255,255,255,.92)'; ctx.fillText(w.text, -ww / 2, 0); ctx.restore(); }
+        else { ctx.fillStyle = '#fff'; ctx.fillText(w.text, x, y); }
+        x += ww + sp;
+      }
+    });
+    ctx.restore(); return top + rows.length * lh - lh / 2;
+  }
+  guides() {
+    if (!this.opt.guides || this.H < this.W) return; const { ctx, W, H } = this;
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillRect(0, H * 0.8, W, H * 0.2); ctx.fillRect(W * 0.86, H * 0.45, W * 0.14, H * 0.35); ctx.fillRect(0, 0, W, H * 0.07);
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 ${W * 0.03}px ${VFONT}`; ctx.fillText('App buttons cover this area', W * 0.04, H * 0.83); ctx.restore();
+  }
+  async poster() { if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
+  async play({ record = false, onTick, mirror } = {}) {
+    const ac = this.ac = new AudioContext({ sampleRate: this.mix.sampleRate }); await ac.resume().catch(() => { });
+    const src = this.src = ac.createBufferSource(); src.buffer = this.mix; let dest = null;
+    if (record) { dest = ac.createMediaStreamDestination(); src.connect(dest); } else src.connect(ac.destination);
+    await Promise.all([0, 1, 2].map(i => this.load(i)));
+    let rec = null, chunks = [], mime = '';
+    if (record) {
+      const stream = this.c.captureStream(30); stream.addTrack(dest.stream.getAudioTracks()[0]);
+      mime = pickMime(true); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: this.W * this.H > 1.5e6 ? 10e6 : 6e6, audioBitsPerSecond: 192e3 });
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
+    }
+    const total = this.plan.total, mx = mirror?.getContext('2d');
+    const vis = () => { if (document.hidden && ac.state === 'running') { this.hold = true; ac.suspend(); } };
+    document.addEventListener('visibilitychange', vis);
+    this.frame(0, false); const t0 = ac.currentTime + 0.06; src.start(t0); this.playing = true; this.hold = false;
+    await new Promise(resolve => {
+      const step = () => {
+        if (!this.playing) return resolve();
+        const t = clamp(ac.currentTime - t0, 0, total);
+        const ok = this.frame(Math.min(t, total - 0.001), true);
+        if (!ok && ac.state === 'running') { this.hold = true; ac.suspend(); const r = this.ready.get(this.i); r?.v?.pause(); }
+        else if (ok && this.hold && ac.state === 'suspended' && !document.hidden) { this.hold = false; ac.resume(); }
+        if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
+        onTick && onTick(t / total);
+        if (t >= total - 0.001) { this.playing = false; return resolve(); }
+        this.raf = requestAnimationFrame(step);
+      };
+      this.raf = requestAnimationFrame(step);
+    });
+    document.removeEventListener('visibilitychange', vis);
+    let blob = null;
+    if (rec) { await sleep(200); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: mime.split(';')[0] }); }
+    this.cleanup(); return blob;
+  }
+  stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
+  cleanup() { try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+}
+const cap_i = (line, w) => line.words.indexOf(w);
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+
+/* ---------- Reel Studio screen ---------- */
+function viewVlog() {
+  main.innerHTML = `<section class="band studio"><div class="wrap">
+    <div class="shead"><p class="kicker">Reel Studio · for creators</p><h1>Raw clips in. Post-ready reel out.</h1>
+    <p class="muted">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
+    <div class="sgrid">
+      <div>
+        <h2>1 · Your clips</h2><div id="vclips"></div>
+        <h2>2 · Style</h2><div id="vstyles" class="vstyles"></div>
+        <h2>3 · Fine-tune</h2><div id="vopts"></div>
+        <div class="cta"><button class="btn primary big" data-act="vMake" id="vMakeBtn">Make my reel</button><span class="muted small" id="vnote" role="status" aria-live="polite"></span></div>
+        <p class="privacy">${LOCK.replace(/18/g, '20')}<span>Runs on this device. Your clips and voice are never uploaded. Captions use a speech model that is downloaded once and then works offline.</span></p>
+      </div>
+      <div id="vright" class="vright"></div>
+    </div></div></section>
+    <input type="file" id="vpick" accept="video/*,image/*,.mov,.mp4,.m4v,.heic" multiple hidden>
+    <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
+  $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); };
+  $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
+  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight();
+}
+const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
+function vPaintClips() {
+  const el = $('#vclips'); if (!el) return;
+  el.innerHTML = V.clips.length ? `<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
+      <span class="vth">${c.thumb ? `<img src="${c.thumb}" alt="">` : `<i>${c.kind === 'photo' ? 'Photo' : 'Video'}</i>`}</span>
+      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound')) : 'Not read yet'}</span></span>
+      ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
+      <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
+    <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
+    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button></div>`;
+}
+function vPaintStyles() { const el = $('#vstyles'); if (el) el.innerHTML = Object.entries(VSTYLE).map(([k, s]) => `<button data-act="vStyle" data-s="${k}" aria-pressed="${V.opt.style === k}"><b>${s.name}</b><span>${s.desc}</span></button>`).join(''); }
+function vPaintOpts() {
+  const o = V.opt, el = $('#vopts'); if (!el) return;
+  const sel = (k, opts, label, hint = '') => `<label><span>${label}</span><select data-chg="vOpt" data-k="${k}">${Object.entries(opts).map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint}</label>`;
+  const chk = (k, label) => `<label class="ck"><input type="checkbox" data-chg="vOpt" data-k="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
+  const music = { ...Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.name + ' · original'])), own: V.music ? `My song: ${V.music.name}` : 'My own song…', none: 'No music (add a trending sound in the app)' };
+  el.innerHTML = `<div class="vopts">
+    ${sel('lang', Object.fromEntries(Object.entries(VLANG).map(([k, v]) => [k, v[0]])), 'Spoken language')}
+    ${sel('cap', VCAP, 'Captions')}
+    ${sel('pace', Object.fromEntries(Object.entries(VPACE).map(([k, v]) => [k, v.name])), 'Cut pace')}
+    ${sel('look', Object.fromEntries(Object.entries(VLOOK).map(([k, v]) => [k, v[0]])), 'Look')}
+    ${sel('music', music, 'Music', o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : '')}
+    ${o.music !== 'none' ? `<label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
+    ${o.music === 'own' && V.music ? `<label><span>Song starts at (seconds)</span><input type="text" inputmode="decimal" value="${o.songAt}" data-chg="vOpt" data-k="songAt"></label>` : ''}
+    ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
+    <label class="wide"><span>Hook text (first 2 seconds)</span><input type="text" value="${esc(o.hook)}" maxlength="70" data-chg="vOpt" data-k="hook" placeholder="e.g. 3 cafés in Bandra under ₹300"></label>
+    ${!V.clips.some(c => c.role === 'talk') ? sel('len', { 15: '15 seconds', 30: '30 seconds', 45: '45 seconds', 60: '60 seconds', 90: '90 seconds' }, 'Montage length') : ''}
+    ${sel('model', Object.fromEntries(Object.entries(VMODEL).map(([k, v]) => [k, `${v[0]} captions (${v[2]} download)`])), 'Caption engine')}
+    </div><div class="row vchecks">${chk('fillers', 'Cut “umm”, “uh” and long pauses')}${chk('cut', 'B-roll cutaways over long lines')}${chk('punch', 'Punch-in zoom on jump cuts')}${chk('intro', 'Quick B-roll cold open')}${chk('subsEn', 'Add English subtitle line')}${chk('fit', 'Fit wide shots (no crop)')}</div>`;
+}
+function vPaintRight() {
+  const el = $('#vright'); if (!el) return; const P = V.plan, pre = VPRESET[V.opt.preset], wide = pre.w > pre.h;
+  const cw = wide ? 640 : 360, ch = wide ? 360 : 640;
+  const stats = P ? (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
+  el.innerHTML = `<div class="player ${wide ? 'wide' : ''}"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas>${P ? `<button class="btn sm pp" data-act="vPlay" id="vPlayBtn">Play</button>` : ''}</div>
+    ${P ? `${stats}<div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
+    <div class="card vexp"><h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
+      <button class="btn primary" data-act="vExport" id="vExpBtn">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
+    ${V.cap?.lines.length ? `<details class="vcaps"><summary>Edit captions (${V.cap.lines.length})</summary><p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}</details>` : ''}`
+    : `<div class="note small">Your reel appears here. Tip: shoot talking clips facing the camera and a few seconds of B-roll at each place. TripEdit sorts out the rest.</div>`}`;
+  vPoster();
+}
+async function vPoster() {
+  const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, c.width, c.height);
+  if (!V.plan) { x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
+  const p = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); } catch (e) { } p.cleanup();
+}
+A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
+A.vPick = () => $('#vpick').click();
+A.vClear = () => { V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.plan = null; V.cap = null; V.mix = null; V.out = null; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
+A.vDel = d => { const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
+A.vRole = d => { const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
+A.vStyle = d => { V.opt.style = d.s; Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
+A.vOpt = (d, el) => {
+  const k = d.k; let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (['mvol', 'len', 'songAt'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
+  if (k === 'music' && v === 'own' && !V.music) { V.opt.music = 'own'; $('#vsong').click(); return; }
+  V.opt[k] = v; vSaveOpt();
+  if (['music', 'cap'].includes(k)) vPaintOpts();
+  if (k === 'hook' || k === 'look' || k === 'fit') { if (V.plan) vPoster(); return; }
+  vRebuild();
+};
+A.vGuides = (d, el) => { V.guides = el.checked; vPoster(); };
+A.vCapEdit = (d, el) => { V.edits[d.key] = el.value.trim(); V.cap = vCaptionTrack(V.plan); vPoster(); };
+A.vRemix = () => { V.opt.seed++; vRebuild(); };
+let vRebuildT = 0;
+function vRebuild() { if (!V.plan) return; clearTimeout(vRebuildT); vRebuildT = setTimeout(() => A.vMake({ quiet: 1 }), 250); }
+async function vModelConsent() {
+  try { if (localStorage.getItem('tripedit:asrok') === V.opt.model) return true; } catch (e) { }
+  const m = VMODEL[V.opt.model];
+  return new Promise(res => {
+    const d = dialog(`<h3>Turn on captions?</h3><p>Captions are written on this device by a speech model (Whisper). The first time, TripEdit downloads it from Hugging Face (${m[2]}). After that it works offline. Your clips and voice are never uploaded.</p><div class="row"><button class="btn teal" id="dlgOk">Download and continue</button><button class="btn" id="dlgNo">No captions</button></div>`);
+    const end = v => { d.hidden = true; if (v) { try { localStorage.setItem('tripedit:asrok', V.opt.model); } catch (e) { } } res(v); };
+    $('#dlgOk').onclick = () => end(true); $('#dlgNo').onclick = () => end(false);
+  });
+}
+A.vMake = async (d = {}) => {
+  if (V.busy) { V.again = true; return; }
+  if (!V.clips.length) return A.vPick();
+  if (V.player) { V.player.stop(); V.player = null; }
+  V.busy = true; const btn = $('#vMakeBtn'); if (btn) btn.disabled = true;
+  try {
+    const todo = V.clips.filter(c => c.status === 'new');
+    for (let k = 0; k < todo.length; k++) { vNote(`Watching clip ${k + 1} of ${todo.length}: finding speech, pauses and the best moments…`); await vAnalyze(todo[k]); vPaintClips(); }
+    vPaintOpts();
+    const talk = V.clips.filter(c => c.status === 'done' && c.role === 'talk' && c.pcm);
+    if (V.opt.cap !== 'off' && talk.length) {
+      if (!V.asr && !(await vModelConsent())) { V.opt.cap = 'off'; vPaintOpts(); }
+      else {
+        for (let k = 0; k < talk.length; k++) {
+          const lbl = `Writing captions for clip ${k + 1} of ${talk.length} on this device…`; vNote(lbl);
+          const files = new Map(); const prog = p => { if (p.status === 'progress' && p.total) { files.set(p.file, [p.loaded, p.total]); let a = 0, b = 0; files.forEach(([x, y]) => { a += x; b += y; }); vNote(`Downloading the captions model (one time): ${Math.round(a / b * 100)}%`); } else if (p.status === 'ready') vNote(lbl); };
+          try { await vWordsFor(talk[k], prog); if (V.opt.subsEn) { vNote(`Translating clip ${k + 1} to English subtitles…`); await vSubsFor(talk[k], prog); } }
+          catch (e) { toast('Captions couldn’t run here: ' + e.message); console.warn(e); break; }
+        }
+      }
+    }
+    V.plan = vPlan(); V.cap = vCaptionTrack(V.plan); V.out = null;
+    if (!V.opt.hook && V.cap.lines.length) V.opt.hook = '';
+    vPaintRight(); if (!d.quiet && innerWidth < 900) $('#vright')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    vNote(V.plan.shots.length ? 'Ready. Play it, tweak anything above, then export.' : 'Nothing usable yet: add a clip with picture.');
+  } catch (e) { vNote('Something went wrong: ' + e.message); console.error(e); }
+  finally { V.busy = false; if (btn) btn.disabled = false; if (V.again) { V.again = false; vRebuild(); } }
+};
+A.vPlay = async () => {
+  const b = $('#vPlayBtn'); if (V.player) { V.player.stop(); V.player = null; if (b) b.textContent = 'Play'; return; }
+  if (!V.plan?.shots.length) return; b.textContent = 'Preparing…';
+  const mix = await vMixAudio(V.plan, m => vNote(m)); vNote('');
+  const p = V.player = new VlogPlayer($('#vpv'), V.plan, V.cap, mix, { guides: V.guides }); b.textContent = 'Stop';
+  await p.play().catch(e => toast('Preview failed: ' + e.message));
+  if (V.player === p) { V.player = null; b.textContent = 'Play'; }
+};
+A.vExport = async () => {
+  if (V.busy || !V.plan?.shots.length) return; if (V.player) { V.player.stop(); V.player = null; }
+  const pre = VPRESET[V.opt.preset], btn = $('#vExpBtn'), bar = $('#vbar'); btn.disabled = true; V.busy = true; bar.hidden = false;
+  try {
+    const mix = await vMixAudio(V.plan, m => vNote(m)); vNote('Exporting… keep this tab open.');
+    const cv = canvasOf(pre.w, pre.h), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, {});
+    const blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
+    V.player = null; if (!blob || !blob.size) throw new Error('The recorder produced no video');
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}.${ext}`;
+    V.out = { blob, name, post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
+    vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`);
+  } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
+  finally { V.busy = false; btn.disabled = false; bar.hidden = true; }
+};
+function vPaintOut() {
+  const el = $('#vout'); if (!el || !V.out) return; const o = V.out;
+  el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${canShareFiles() ? `<button class="btn" data-act="vShare">Share to app…</button>` : ''}${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
+    <label class="vpost"><span class="small muted">Post caption and hashtags (made on your device)</span><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea></label><button class="btn sm" data-act="vCopy">Copy caption</button>`;
+}
+A.vSave = () => saveFile(V.out.blob, V.out.name);
+A.vShare = () => shareFiles([{ blob: V.out.blob, name: V.out.name }], V.opt.hook || 'My reel');
+A.vSrt = () => saveFile(new Blob([V.out.srt], { type: 'application/x-subrip' }), V.out.name.replace(/\.\w+$/, '.srt'));
+A.vCopy = async () => { const t = $('#vPostTxt').value; try { await navigator.clipboard.writeText(t); toast('Caption copied'); } catch (e) { $('#vPostTxt').select(); toast('Select and copy the text'); } };
+
+/* sample clips so anyone can try the studio: a "talking" clip with pauses and two B-roll shots, made on the device */
+A.vSample = async () => {
+  vNote('Making sample clips…');
+  try {
+    const mk = async (name, dur, draw, voice) => {
+      const W = 640, H = 360, c = canvasOf(W, H), x = c.getContext('2d'), stream = c.captureStream(30);
+      let ac = null; if (voice) { ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); voice(ac, dst); stream.addTrack(dst.stream.getAudioTracks()[0]); }
+      const mime = pickMime(!!voice), rec = new MediaRecorder(stream, { mimeType: mime }), ch = []; rec.ondataavailable = e => e.data.size && ch.push(e.data);
+      rec.start(250); const t0 = performance.now();
+      await new Promise(r => { const f = () => { const t = (performance.now() - t0) / 1000; draw(x, W, H, t); if (t < dur) requestAnimationFrame(f); else r(); }; f(); });
+      await new Promise(r => { rec.onstop = r; rec.stop(); }); ac?.close();
+      const type = mime.split(';')[0]; return new File([new Blob(ch, { type })], name + (type.includes('mp4') ? '.mp4' : '.webm'), { type, lastModified: Date.now() });
+    };
+    const speak = (ac, dst) => { // syllable-like bursts with real pauses between phrases
+      const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 140; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; o.connect(f); f.connect(g); g.connect(dst); g.gain.value = 0;
+      const now = ac.currentTime + 0.1; let t = now + 0.6;
+      for (const n of [5, 7, 4, 6]) { for (let i = 0; i < n; i++) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.04); g.gain.linearRampToValueAtTime(0.25, t + 0.14); g.gain.linearRampToValueAtTime(0, t + 0.2); o.frequency.setValueAtTime(120 + Math.random() * 60, t); t += 0.24; } t += 1.3; }
+      o.start(now);
+    };
+    vNote('Recording a sample talking clip (8 s)…');
+    const a = await mk('talking-sample', 8.2, (x, W, H, t) => { x.fillStyle = '#d9c7a7'; x.fillRect(0, 0, W, H); x.fillStyle = '#7a4b2a'; x.beginPath(); x.ellipse(W / 2, H * 0.42, 52, 64, 0, 0, 7); x.fill(); x.fillStyle = '#2f62b5'; x.fillRect(W / 2 - 90, H * 0.62, 180, H); x.fillStyle = '#000'; x.fillRect(W / 2 - 14, H * 0.5, 28, 6 + 8 * Math.abs(Math.sin(t * 12))); }, speak);
+    vNote('Recording sample B-roll…');
+    const b = await mk('broll-street', 4, (x, W, H, t) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ff9a4d'); g.addColorStop(1, '#5a2a6b'); x.fillStyle = g; x.fillRect(0, 0, W, H); for (let i = 0; i < 9; i++) { x.fillStyle = `hsl(${i * 40},70%,55%)`; x.fillRect(((i * 90 + t * 120) % (W + 80)) - 80, H * 0.55 + (i % 3) * 30, 70, 40); } });
+    const c2 = await mk('broll-chai', 4, (x, W, H, t) => { x.fillStyle = '#1c3d2e'; x.fillRect(0, 0, W, H); x.fillStyle = '#f2e6d0'; x.beginPath(); x.ellipse(W / 2, H / 2, 70 + 6 * Math.sin(t * 3), 50, 0, 0, 7); x.fill(); x.fillStyle = '#b5652b'; x.beginPath(); x.ellipse(W / 2, H / 2 - 6, 56, 30, 0, 0, 7); x.fill(); for (let i = 0; i < 3; i++) { x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 4; x.beginPath(); x.moveTo(W / 2 - 20 + i * 20, H / 2 - 50); x.quadraticCurveTo(W / 2 - 30 + i * 20 + 10 * Math.sin(t * 4 + i), H / 2 - 90, W / 2 - 20 + i * 20, H / 2 - 130); x.stroke(); } });
+    await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
+  } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
+};
+Object.assign(window.TripEdit, { V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing

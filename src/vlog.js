@@ -1,0 +1,391 @@
+/* ---------- Reel Studio: raw vlog clips -> a post-ready reel (jump cuts, smart B-roll, captions, beat-synced music). All on the device. ---------- */
+const V = { clips: [], plan: null, mix: null, mixKey: '', busy: false, out: null, player: null, words: new Map(), subs: new Map(), edits: {}, music: null, asr: null };
+
+/* creator templates: each one is a starting set of choices the creator can still change */
+const VSTYLE = {
+  vlog: { name: 'Day-in-my-life vlog', desc: 'Jump cuts, B-roll cutaways, pop captions', pace: 'normal', cap: 'pop', music: 'sunny', look: 'natural', cut: true, punch: true, intro: true, hook: 'A day in my life ✨' },
+  talk: { name: 'Talking / gyaan', desc: 'Tight cuts, bold one-word captions', pace: 'fast', cap: 'bold', music: 'gentle', look: 'natural', cut: false, punch: true, intro: false, hook: 'Watch this before you…' },
+  travel: { name: 'Travel reel', desc: 'Beat-synced montage, voice if any', pace: 'normal', cap: 'clean', music: 'adventure', look: 'vivid', cut: true, punch: false, intro: true, hook: 'Travel diary ✈️', montage: [2, 2, 1, 1, 2, 4] },
+  food: { name: 'Food / review', desc: 'Warm look, close-up cutaways', pace: 'normal', cap: 'pop', music: 'desi', look: 'warm', cut: true, punch: true, intro: true, hook: 'Is it worth the hype? 😋' },
+  cine: { name: 'Cinematic montage', desc: 'Slow 4-beat cuts, no captions', pace: 'relaxed', cap: 'off', music: 'gentle', look: 'cine', cut: true, punch: false, intro: false, hook: '', montage: [4, 4, 2, 4, 8] },
+};
+const VPACE = { relaxed: { gap: 0.6, pre: 0.18, post: 0.25, name: 'Relaxed' }, normal: { gap: 0.38, pre: 0.1, post: 0.16, name: 'Natural' }, fast: { gap: 0.22, pre: 0.06, post: 0.1, name: 'Fast' } };
+const VLOOK = { natural: ['Natural', 'contrast(1.05) saturate(1.08)'], warm: ['Warm desi', 'sepia(.12) saturate(1.22) contrast(1.06) brightness(1.03)'], vivid: ['Vivid', 'saturate(1.35) contrast(1.1)'], cine: ['Cinematic', 'contrast(1.12) saturate(.82) brightness(.96)'], mono: ['Black & white', 'grayscale(1) contrast(1.15)'], none: ['Original', 'none'] };
+const VPRESET = {
+  reels: { name: 'Instagram Reels', w: 1080, h: 1920, max: 180, tags: ['#reels', '#reelsinstagram', '#instareels'] },
+  shorts: { name: 'YouTube Shorts', w: 1080, h: 1920, max: 180, tags: ['#shorts', '#youtubeshorts'] },
+  status: { name: 'WhatsApp Status', w: 1080, h: 1920, max: 60, tags: [] },
+  youtube: { name: 'YouTube video (16:9)', w: 1920, h: 1080, max: 0, tags: ['#vlog'] },
+};
+/* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
+const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
+const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };
+const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base' });
+function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
+V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
+if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
+const vSaveOpt = () => { try { const { hook, seed, ...keep } = V.opt; localStorage.setItem('tripedit:studio', JSON.stringify(keep)); } catch (e) { } };
+
+/* ---------- import and analysis ---------- */
+async function vAddFiles(files) {
+  for (const f of files) {
+    if (!isMediaFile(f)) continue;
+    const kind = isVideoFile(f) ? 'video' : 'photo';
+    const c = { id: uid(), file: f, name: f.name, kind, url: URL.createObjectURL(f), time: f.lastModified || Date.now(), status: 'new', role: kind === 'photo' ? 'broll' : null };
+    V.clips.push(c);
+  }
+  V.clips.sort((a, b) => a.time - b.time);
+}
+async function vAnalyze(c) {
+  if (c.status === 'done' || c.status === 'error') return;
+  try {
+    if (c.kind === 'photo') {
+      const im = await decodeImage(c.file); c.w = srcW(im); c.h = srcH(im); c.dur = 0;
+      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); c.still = scaled(im, 2200); if (im.close) im.close();
+      c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
+    }
+    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time;
+    await vVisual(c);
+    c.pcm = await vDecodePcm(c.file).catch(() => null);
+    c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
+    if (!c.role) c.role = c.speech.talk ? 'talk' : 'broll';
+    c.status = 'done';
+  } catch (e) { c.status = 'error'; c.error = e.message || 'Could not read this file'; }
+}
+/* samples frames for sharpness, exposure and motion, then ranks short windows for B-roll */
+async function vVisual(c) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = c.url;
+  await once(v, 'loadedmetadata', 15000);
+  if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
+  c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
+  const K = clamp(Math.round(c.dur / 0.8), 3, 28), sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
+  const S2 = []; let prev = null;
+  for (let k = 0; k < K; k++) {
+    const t = (k + 0.5) / K * c.dur; v.currentTime = t; await once(v, 'seeked', 8000);
+    sx.drawImage(v, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data, w = sm.width, h = sm.height;
+    const g = new Float32Array(w * h); let mean = 0; for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean += g[i]; } mean /= g.length;
+    let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
+    let mot = 0; if (prev) { for (let i = 0; i < g.length; i++) mot += Math.abs(g[i] - prev[i]); mot /= g.length * 255; }
+    prev = g; S2.push({ t, mean, sharp: Math.sqrt(lap), mot });
+    if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); }
+  }
+  const mx = Math.max(1, ...S2.map(s => s.sharp));
+  S2.forEach(s => { s.score = 0.55 * s.sharp / mx + 0.3 * (1 - Math.abs(s.mean - 125) / 125) + 0.25 * Math.min(1, s.mot * 10) - (s.mot > 0.2 ? 0.35 : 0) - (s.mean < 35 ? 0.4 : 0); });
+  c.wins = S2.map(s => ({ t: s.t, score: s.score })).sort((a, b) => b.score - a.score);
+  c.exposure = clamp(Math.sqrt(120 / Math.max(25, S2.reduce((a, s) => a + s.mean, 0) / S2.length)), 0.9, 1.2);
+  v.removeAttribute('src'); v.load();
+}
+/* 16 kHz mono PCM: used for speech detection and for on-device captions */
+async function vDecodePcm(file) {
+  if (file.size > 700e6) throw new Error('too big');
+  const buf = await file.arrayBuffer(), oc = new OfflineAudioContext(1, 16000, 16000);
+  const ab = await oc.decodeAudioData(buf);
+  const n = ab.length, out = new Float32Array(n);
+  for (let ch = 0; ch < ab.numberOfChannels; ch++) { const a = ab.getChannelData(ch); for (let i = 0; i < n; i++) out[i] += a[i] / ab.numberOfChannels; }
+  return out;
+}
+/* energy-based voice activity with an adaptive floor; returns speech ranges in seconds */
+function vFindSpeech(pcm, sr, pace = 'normal') {
+  const hop = Math.round(sr * 0.02), n = Math.floor(pcm.length / hop), db = new Float32Array(n);
+  let p = 0; for (let i = 0; i < n; i++) { let e = 0; for (let k = i * hop; k < (i + 1) * hop; k++) { const y = pcm[k] - 0.95 * p; p = pcm[k]; e += y * y; } db[i] = 10 * Math.log10(e / hop + 1e-10); }
+  const srt = [...db].sort((a, b) => a - b), q = f => srt[Math.floor(f * (srt.length - 1))] ?? -100;
+  const floor = q(0.1), peak = q(0.95), range = peak - floor, thr = floor + Math.max(6, 0.38 * range);
+  const P = VPACE[pace] || VPACE.normal, on = [];
+  let s = -1; for (let i = 0; i <= n; i++) { const v = i < n && db[i] > thr; if (v && s < 0) s = i; if (!v && s >= 0) { on.push([s * 0.02, i * 0.02]); s = -1; } }
+  const merged = []; for (const r of on) { const l = merged[merged.length - 1]; if (l && r[0] - l[1] < P.gap) l[1] = r[1]; else merged.push([...r]); }
+  const dur = pcm.length / sr, ranges = merged.filter(r => r[1] - r[0] >= 0.22).map(r => [Math.max(0, r[0] - P.pre), Math.min(dur, r[1] + P.post)]);
+  for (let i = ranges.length - 1; i > 0; i--) if (ranges[i][0] <= ranges[i - 1][1]) { ranges[i - 1][1] = ranges[i][1]; ranges.splice(i, 1); }
+  const frac = ranges.reduce((a, r) => a + r[1] - r[0], 0) / Math.max(dur, 0.01);
+  const pauses = Math.max(0, ranges.length - 1) + (ranges.length && ranges[0][0] > 0.4 ? 1 : 0);
+  const talk = range >= 14 && frac >= 0.25 && frac <= 0.97 && (pauses >= 1 || dur < 6) && peak > -50;
+  return { ranges, frac, talk, range, floor, peak, dur };
+}
+
+/* ---------- captions: Whisper on the device (transformers.js, WebGPU or WASM). Audio never leaves the device. ---------- */
+const VMODEL = { base: ['Fast', 'onnx-community/whisper-base_timestamped', '≈ 100 MB'], small: ['Accurate', 'onnx-community/whisper-small_timestamped', '≈ 300 MB'] };
+const ASR_WORKER = `
+let pipe = null, key = '';
+self.onmessage = async e => {
+  const { id, model, audio, language, task, words } = e.data;
+  try {
+    const T = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    T.env.allowLocalModels = false;
+    const gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
+    if (!pipe || key !== model) {
+      const prog = p => self.postMessage({ id, prog: p });
+      const tries = gpu ? [{ device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' } }, { device: 'wasm', dtype: 'q8' }] : [{ device: 'wasm', dtype: 'q8' }, { device: 'wasm' }];
+      let err = null; for (const o of tries) { try { pipe = await T.pipeline('automatic-speech-recognition', model, { ...o, progress_callback: prog }); err = null; break; } catch (x) { err = x; } }
+      if (err) throw err; key = model;
+    }
+    const out = await pipe(audio, { language, task: task || 'transcribe', return_timestamps: words ? 'word' : true, chunk_length_s: 30, stride_length_s: 5 });
+    self.postMessage({ id, out });
+  } catch (err) { self.postMessage({ id, error: String(err && err.message || err) }); }
+};`;
+let asrWorker = null, asrSeq = 0;
+function vTranscribe(pcm, language, task, words, onProg) {
+  if (V.asr) return V.asr(pcm, language, task, words); // tests plug in a fake recogniser here
+  if (!asrWorker) asrWorker = new Worker(URL.createObjectURL(new Blob([ASR_WORKER], { type: 'text/javascript' })), { type: 'module' });
+  const id = ++asrSeq, model = VMODEL[V.opt.model]?.[1] || VMODEL.base[1];
+  return new Promise((res, rej) => {
+    const h = e => { if (e.data.id !== id) return; if (e.data.prog) return onProg && onProg(e.data.prog); asrWorker.removeEventListener('message', h); e.data.error ? rej(new Error(e.data.error)) : res(e.data.out); };
+    asrWorker.addEventListener('message', h); asrWorker.onerror = e => rej(new Error(e.message || 'Captions engine failed to start'));
+    const copy = pcm.slice(); asrWorker.postMessage({ id, model, audio: copy, language, task, words }, [copy.buffer]);
+  });
+}
+/* words for one clip, in clip time: [{t0, t1, text}] */
+async function vWordsFor(c, onProg) {
+  const lang = VLANG[V.opt.lang]?.[1] || 'hi', key = c.id + ':' + lang + ':' + V.opt.model;
+  if (V.words.has(key)) return V.words.get(key);
+  if (!c.pcm) return [];
+  const out = await vTranscribe(c.pcm, lang, 'transcribe', true, onProg);
+  const words = (out?.chunks || []).map(w => ({ t0: +w.timestamp[0], t1: +(w.timestamp[1] ?? w.timestamp[0] + 0.3), text: String(w.text).trim() })).filter(w => w.text && isFinite(w.t0));
+  V.words.set(key, words); return words;
+}
+async function vSubsFor(c, onProg) { // English line for bilingual captions (Whisper translate, sentence timing)
+  const lang = VLANG[V.opt.lang]?.[1] || 'hi', key = c.id + ':' + lang + ':' + V.opt.model;
+  if (lang === 'en' || !c.pcm) return [];
+  if (V.subs.has(key)) return V.subs.get(key);
+  const out = await vTranscribe(c.pcm, lang, 'translate', false, onProg);
+  const subs = (out?.chunks || []).map(w => ({ t0: +w.timestamp[0], t1: +(w.timestamp[1] ?? w.timestamp[0] + 2), text: String(w.text).trim() })).filter(w => w.text);
+  V.subs.set(key, subs); return subs;
+}
+const FILLER = /^(u+m+|u+h+|h+m+|e+r+m*|a+h+|a{2,}|m{2,}|अ+|अं+|उ+म+|हम्म+|आ+|ஆ+|అ+|ম+)$/i;
+const cleanWord = w => w.toLowerCase().replace(/[.,!?।'"“”‘’…\-]/g, '');
+
+/* Devanagari -> casual Roman ("Hinglish") with schwa deletion, plus common English loanwords */
+const DV = (() => {
+  const C = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'ळ': 'l', 'क़': 'q', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f', 'य़': 'y' };
+  const NUK = { 'क': 'q', 'ख': 'kh', 'ग': 'g', 'ज': 'z', 'ड': 'd', 'ढ': 'dh', 'फ': 'f', 'य': 'y' };
+  const IV = { 'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ऍ': 'e' };
+  const M = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e' };
+  const EN = { 'अच्छा': 'accha', 'अच्छी': 'acchi', 'अच्छे': 'acche', 'ट्राई': 'try', 'चाय': 'chai', 'पाव': 'pav', 'हम': 'hum', 'तुम': 'tum', 'मैं': 'main', 'यहाँ': 'yahan', 'वहाँ': 'wahan', 'कहाँ': 'kahan', 'क्या': 'kya', 'है': 'hai', 'हैं': 'hain', 'नहीं': 'nahi', 'ठीक': 'theek', 'लेकिन': 'lekin', 'इसलिए': 'isliye', 'वाला': 'wala', 'वाली': 'wali', 'वाले': 'wale', 'क्योंकि': 'kyunki', 'वीडियो': 'video', 'व्लॉग': 'vlog', 'रील': 'reel', 'रील्स': 'reels', 'फ़ोन': 'phone', 'फोन': 'phone', 'ओके': 'okay', 'थैंक': 'thank', 'यू': 'you', 'गाइज़': 'guys', 'गाइज': 'guys', 'सब्सक्राइब': 'subscribe', 'लाइक': 'like', 'चैनल': 'channel', 'कमेंट': 'comment', 'कमेंट्स': 'comments', 'शेयर': 'share', 'होटल': 'hotel', 'ट्रिप': 'trip', 'फ्रेंड्स': 'friends', 'फ्रेंड': 'friend', 'प्लान': 'plan', 'लाइफ': 'life', 'फैमिली': 'family', 'ब्यूटीफुल': 'beautiful', 'सॉरी': 'sorry', 'प्लीज़': 'please', 'प्लीज': 'please', 'टाइम': 'time', 'मॉर्निंग': 'morning', 'नाइट': 'night', 'डे': 'day', 'वाओ': 'wow', 'लव': 'love', 'बेस्ट': 'best', 'ऑसम': 'awesome', 'एक्चुअली': 'actually', 'बेसिकली': 'basically', 'सो': 'so', 'बट': 'but', 'एंड': 'and', 'फूड': 'food', 'टेस्ट': 'taste', 'रिव्यू': 'review', 'प्राइस': 'price', 'मार्केट': 'market', 'बीच': 'beach', 'ऑफिस': 'office', 'कॉलेज': 'college', 'स्कूल': 'school', 'कैमरा': 'camera', 'लिंक': 'link', 'बायो': 'bio', 'फॉलो': 'follow' };
+  const isC = ch => ch in C;
+  function word(w) {
+    if (EN[w]) return EN[w];
+    const u = []; // units: {c:consonant roman, v:vowel roman|null(inherent)|'' (virama)}
+    const ch = [...w];
+    for (let i = 0; i < ch.length; i++) {
+      const x = ch[i];
+      if (isC(x)) { let r = C[x]; if (ch[i + 1] === '़') { r = NUK[x] || r; i++; } u.push({ c: r, v: null }); }
+      else if (M[x] && u.length && u[u.length - 1].c && u[u.length - 1].v === null) u[u.length - 1].v = M[x];
+      else if (x === '्' && u.length) u[u.length - 1].v = '';
+      else if (x === 'ं' || x === 'ँ') { const l = u[u.length - 1]; if (l) { if (l.v === null) l.v = 'a'; l.n = 1; } }
+      else if (x === 'ः') u.push({ c: 'h', v: '' });
+      else if (IV[x]) u.push({ c: '', v: IV[x] });
+      else if (/[०-९]/.test(x)) u.push({ c: String('०१२३४५६७८९'.indexOf(x)), v: '' });
+      else if (x === '।') u.push({ c: '.', v: '' });
+      else u.push({ c: x, v: '' });
+    }
+    // final inherent vowel drops; medial schwa drops in V C a C V
+    const hasV = k => k >= 0 && k < u.length && (u[k].v === null || !!u[k].v);
+    for (let k = u.length - 1; k >= 0; k--) {
+      if (u[k].v !== null || !u[k].c || u[k].n) continue;
+      if (k === u.length - 1) { if (u.length > 1) u[k].v = ''; continue; }
+      if (k > 0 && hasV(k - 1) && u[k + 1].c && hasV(k + 1) && u[k + 1].v !== null && k + 1 < u.length) u[k].v = '';
+    }
+    let s = ''; u.forEach((x, k) => {
+      let v = x.v === null ? 'a' : x.v;
+      if (v === 'aa' && x.c && k === u.length - 1) v = 'a';
+      if (v === 'ee' && k === u.length - 1) v = 'i';
+      if (v === 'oo' && k === u.length - 1 && x.c) v = 'u';
+      s += x.c + v + (x.n ? (u[k + 1] && /^(p|b|m|bh|ph)/.test(u[k + 1].c) ? 'm' : 'n') : '');
+    });
+    return s;
+  }
+  return t => t.replace(/[ऀ-ॿ]+/g, word);
+})();
+const vScriptText = t => V.opt.lang === 'hinglish' ? DV(t) : t;
+
+/* ---------- music: built-in original tracks (beat grid known) or the creator's own track (beat detected) ---------- */
+function vBeatGrid() {
+  if (V.opt.music === 'own' && V.music?.bpm) { const b = 60 / V.music.bpm; return { beat: b, off: ((V.music.phase - V.opt.songAt) % b + b) % b }; }
+  const st = STYLES[V.opt.music] || STYLES.sunny; return { beat: 60 / st.bpm, off: 0 };
+}
+function vDetectBeat(ab) {
+  const sr = ab.sampleRate, hop = Math.round(sr / 100), a = ab.getChannelData(0), n = Math.floor(a.length / hop), env = new Float32Array(n);
+  let prev = 0; for (let i = 0; i < n; i++) { let e = 0; for (let k = i * hop; k < (i + 1) * hop; k += 2) e += a[k] * a[k]; const l = Math.log(e + 1e-6); env[i] = Math.max(0, l - prev); prev = l; }
+  let best = 0, lag = 50; const N = Math.min(n, 6000);
+  for (let L = 37; L <= 86; L++) { let s = 0; for (let i = L; i < N; i++) s += env[i] * env[i - L]; const bpm = 6000 / L; s *= 1 - 0.25 * Math.abs(Math.log2(bpm / 115)); if (s > best) { best = s; lag = L; } }
+  // refine the period to a fraction of a frame together with the phase, so cuts stay on the beat for the whole song
+  let ph = 0, per = lag, pb = -1;
+  for (let P = lag - 1; P <= lag + 1; P += 0.05) for (let o = 0; o < P; o++) { let s = 0; for (let x = o; x < N; x += P) s += env[Math.round(x)] || 0; if (s > pb) { pb = s; ph = o; per = P; } }
+  return { bpm: 6000 / per, phase: ph / 100 };
+}
+async function vLoadSong(file) {
+  const oc = new OfflineAudioContext(2, 48000, 48000), ab = await oc.decodeAudioData(await file.arrayBuffer());
+  V.music = { name: file.name, buf: ab, ...vDetectBeat(ab) }; V.mixKey = '';
+}
+
+/* ---------- the auto-edit: talk ranges + fillers out, punch-ins, smart B-roll, beat-snapped cuts ---------- */
+function vPlan() {
+  const o = V.opt, st = VSTYLE[o.style] || VSTYLE.vlog, ok = V.clips.filter(c => c.status === 'done');
+  const talk = ok.filter(c => c.role === 'talk' && c.kind === 'video'), roll = ok.filter(c => c.role !== 'talk');
+  const { beat, off } = vBeatGrid(), rnd = mulberry32(o.seed * 7919 + 17), pre = VPRESET[o.preset];
+  const used = new Map(); // clip id -> [[a,b]] windows already shown
+  const overlaps = (id, a, b) => (used.get(id) || []).some(r => a < r[1] + 0.3 && b > r[0] - 0.3);
+  function takeRoll(dur, near, avoid) {
+    let best = null, bs = -1e9;
+    for (const c of roll) {
+      if (c.id === avoid) continue;
+      for (const w of c.wins || []) {
+        const a = c.kind === 'photo' ? 0 : clamp(w.t - dur / 2, 0, Math.max(0, c.dur - dur)), b = a + dur;
+        if (c.kind === 'video' && c.dur < dur - 0.05) continue;
+        if (overlaps(c.id, a, b)) continue;
+        const nearP = near ? Math.min(1, Math.abs(c.time - near) / 36e5) * 0.5 : 0; // same scene first (shot within the hour)
+        const s = w.score - nearP - (used.get(c.id)?.length || 0) * 0.25 + rnd() * 0.15;
+        if (s > bs) { bs = s; best = { clip: c.id, in: a, dur: Math.min(dur, c.kind === 'photo' ? dur : c.dur - a), still: c.kind === 'photo' }; }
+      }
+    }
+    if (best) { const l = used.get(best.clip) || []; l.push([best.in, best.in + best.dur]); used.set(best.clip, l); }
+    return best;
+  }
+  const segs = []; let t = 0; const notes = [];
+  const montage = !talk.length || (st.montage && !talk.length);
+  // 1) optional cold open: quick beat-cut B-roll before the first line
+  if (talk.length && o.intro && roll.length) {
+    const n = 2; let tt = 0; for (let i = 0; i < n; i++) { const d = beat * 2; const r = takeRoll(d, talk[0].time); if (!r) break; segs.push({ kind: 'roll', ...r, dur: d, start: tt }); tt += d; } t = tt;
+  }
+  if (!montage) {
+    let lastClip = null, z = 0;
+    for (const c of talk) {
+      let ranges = vRangesFor(c);
+      for (const [a, b] of ranges) {
+        const d = b - a; if (d < 0.15) continue;
+        if (c.id === lastClip) z = o.punch ? 1 - z : 0; else z = 0; lastClip = c.id;
+        segs.push({ kind: 'talk', clip: c.id, in: a, dur: d, start: t, zoom: z ? 1.14 : 1, cuts: [] }); t += d;
+      }
+    }
+    // B-roll cutaways over longer lines, snapped to the beat grid
+    if (o.cut && roll.length) for (const s of segs) {
+      if (s.kind !== 'talk' || s.dur < 3.6) continue;
+      let a = s.start + 1.1; a = off + Math.ceil((a - off) / beat) * beat; let b = Math.min(s.start + s.dur - 0.9, a + Math.max(2 * beat, Math.min(2.6, 4 * beat)));
+      b = off + Math.floor((b - off) / beat) * beat; if (b - a < 1.2) continue;
+      const r = takeRoll(b - a, itemTime(s.clip), null); if (r) s.cuts.push({ ...r, start: a, dur: b - a });
+    }
+  } else {
+    if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
+    const target = pre.max ? Math.min(o.len, pre.max) : o.len, pat = st.montage || [2, 2, 1, 1, 2, 4]; let k = 0; t = off > 0.05 ? off : 0;
+    if (t) segs.push({ kind: 'roll', ...(takeRoll(t, null) || {}), dur: t, start: 0 });
+    let fails = 0;
+    while (t < target - beat * 0.5 && fails < 3) {
+      const d = pat[k++ % pat.length] * beat * (o.pace === 'fast' ? 0.5 : o.pace === 'relaxed' ? 2 : 1);
+      const want = Math.min(d, target - t); let r = null;
+      for (const f of [1, 0.5, 0.25]) { if (want * f < 0.3) break; r = takeRoll(want * f, null, segs[segs.length - 1]?.clip); if (r) break; }
+      if (!r) { used.clear(); fails++; continue; } fails = 0;
+      segs.push({ kind: 'roll', ...r, dur: Math.min(d, r.dur), start: t }); t += Math.min(d, r.dur);
+    }
+  }
+  let total = t;
+  if (pre.max && total > pre.max) { notes.push(`Trimmed to ${fmtDur(pre.max)}, the ${pre.name} limit.`); total = pre.max; for (let i = segs.length - 1; i >= 0; i--) { const s = segs[i]; if (s.start >= total) segs.splice(i, 1); else if (s.start + s.dur > total) s.dur = total - s.start; } }
+  // flatten into visual shots
+  const shots = [];
+  for (const s of segs) {
+    if (s.kind === 'roll') { if (s.clip) shots.push({ clip: s.clip, in: s.in || 0, start: s.start, dur: s.dur, zoom: 1, still: s.still, roll: 1 }); continue; }
+    let cur = s.start; for (const c of s.cuts || []) { if (c.start > cur) shots.push({ clip: s.clip, in: s.in + (cur - s.start), start: cur, dur: c.start - cur, zoom: s.zoom }); const e = Math.min(c.start + c.dur, total); shots.push({ clip: c.clip, in: c.in, start: c.start, dur: e - c.start, zoom: 1, still: c.still, roll: 1 }); cur = e; }
+    const end = Math.min(s.start + s.dur, total); if (end > cur) shots.push({ clip: s.clip, in: s.in + (cur - s.start), start: cur, dur: end - cur, zoom: s.zoom });
+  }
+  const raw = talk.reduce((a, c) => a + c.dur, 0);
+  return { segs, shots: shots.filter(x => x.dur > 0.04), total, notes, raw, montage, beat, off };
+}
+function itemTime(id) { return V.clips.find(c => c.id === id)?.time; }
+function vClip(id) { return V.clips.find(c => c.id === id); }
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+/* speech ranges for a clip, with filler sounds cut when we have words */
+function vRangesFor(c) {
+  const sp = c.pcm ? vFindSpeech(c.pcm, 16000, V.opt.pace) : { ranges: [[0, c.dur]] };
+  let ranges = sp.ranges.length ? sp.ranges.map(r => [...r]) : [[0, c.dur]];
+  const lang = VLANG[V.opt.lang]?.[1] || 'hi', words = V.words.get(c.id + ':' + lang + ':' + V.opt.model);
+  if (V.opt.fillers && words) {
+    for (const w of words) {
+      if (!FILLER.test(cleanWord(w.text))) continue;
+      const a = w.t0 + 0.02, b = w.t1 - 0.02; if (b <= a) continue;
+      ranges = ranges.flatMap(([x, y]) => (b <= x || a >= y) ? [[x, y]] : [[x, a], [b, y]].filter(r => r[1] - r[0] > 0.3));
+    }
+  }
+  return ranges;
+}
+/* captions on the reel's timeline */
+function vCaptionTrack(plan) {
+  const lang = VLANG[V.opt.lang]?.[1] || 'hi', out = [], subs = [];
+  for (const s of plan.segs) {
+    if (s.kind !== 'talk') continue;
+    const k = s.clip + ':' + lang + ':' + V.opt.model, words = V.words.get(k) || [], tr = V.subs.get(k) || [];
+    for (const w of words) { const m = (w.t0 + w.t1) / 2; if (m < s.in || m >= s.in + s.dur || FILLER.test(cleanWord(w.text)) && V.opt.fillers) continue; out.push({ t0: s.start + Math.max(0, w.t0 - s.in), t1: s.start + Math.min(s.dur, w.t1 - s.in), text: vScriptText(w.text), key: k + ':' + w.t0 }); }
+    for (const w of tr) { const a = Math.max(w.t0, s.in), b = Math.min(w.t1, s.in + s.dur); if (b - a < 0.25) continue; const prev = subs[subs.length - 1]; if (prev && prev.text === w.text && Math.abs(prev.t1 - (s.start + a - s.in)) < 0.3) { prev.t1 = s.start + b - s.in; continue; } subs.push({ t0: s.start + a - s.in, t1: s.start + b - s.in, text: w.text }); }
+  }
+  out.sort((a, b) => a.t0 - b.t0);
+  // group into lines: pop = short punchy lines, clean = sentences, bold = one word
+  const max = V.opt.cap === 'bold' ? 1 : V.opt.cap === 'pop' ? 3 : 7, maxCh = V.opt.cap === 'pop' ? 18 : 34, lines = [];
+  let cur = null;
+  for (const w of out) {
+    if (!w.text) continue;
+    const brk = !cur || cur.words.length >= max || w.t0 - cur.t1 > 0.6 || (cur.text + ' ' + w.text).length > maxCh || /[.!?।]$/.test(cur.words[cur.words.length - 1].text);
+    if (brk) { cur = { t0: w.t0, t1: w.t1, words: [w], text: w.text }; lines.push(cur); } else { cur.words.push(w); cur.t1 = w.t1; cur.text += ' ' + w.text; }
+  }
+  lines.forEach((l, i) => {
+    const n = lines[i + 1]; l.t1 = Math.max(l.t1, Math.min(l.t0 + 0.5, n ? n.t0 : l.t1 + 0.4)); l.key = l.words[0].key;
+    const ed = V.edits[l.key]; if (ed == null) return; // the creator retyped this line: spread the new words over its time
+    const ws = ed.split(/\s+/).filter(Boolean), span = (l.words[l.words.length - 1].t1 - l.t0) || 0.5;
+    l.text = ed; l.words = ws.map((t, k) => ({ t0: l.t0 + span * k / ws.length, t1: l.t0 + span * (k + 1) / ws.length, text: t }));
+  });
+  return { lines, words: out, subs };
+}
+
+/* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
+async function vMixAudio(plan, onProg) {
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start]), V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+  if (V.mixKey === key && V.mix) return V.mix;
+  const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
+  const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
+  const pres = oc.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.gain.value = 2.5; pres.Q.value = 0.8;
+  const comp = oc.createDynamicsCompressor(); comp.threshold.value = -26; comp.ratio.value = 4; comp.knee.value = 8; comp.attack.value = 0.004; comp.release.value = 0.18;
+  const vg = oc.createGain(); vg.gain.value = 1.6; hp.connect(pres); pres.connect(comp); comp.connect(vg); vg.connect(oc.destination);
+  const talkSegs = plan.segs.filter(s => s.kind === 'talk'), clips = [...new Set(talkSegs.map(s => s.clip))];
+  let k = 0;
+  for (const id of clips) {
+    const c = vClip(id); onProg && onProg(`Cleaning up the voice (${++k} of ${clips.length})…`);
+    let ab; try { ab = await new OfflineAudioContext(1, sr, sr).decodeAudioData(await c.file.arrayBuffer()); } catch (e) { continue; }
+    for (const s of talkSegs.filter(x => x.clip === id)) {
+      const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = ab; src.connect(g); g.connect(hp);
+      const f = 0.008, a = s.start, b = s.start + s.dur;
+      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + f); g.gain.setValueAtTime(1, Math.max(a + f, b - f)); g.gain.linearRampToValueAtTime(0, b);
+      src.start(a, s.in, s.dur);
+    }
+  }
+  if (V.opt.music !== 'none') {
+    onProg && onProg('Laying the music on the beat…');
+    let mb = null, at = 0;
+    if (V.opt.music === 'own' && V.music) { mb = V.music.buf; at = V.opt.songAt; } else if (V.opt.music !== 'own') mb = await renderMusic(V.opt.music, plan.total + 0.5);
+    if (mb) {
+      const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = mb; src.connect(g); g.connect(oc.destination);
+      const full = V.opt.mvol, low = V.opt.mvol * V.opt.duck; g.gain.setValueAtTime(talkSegs.length && talkSegs[0].start < 0.3 ? low : full, 0);
+      // duck under each run of speech; come back up only for gaps longer than a second
+      const runs = []; for (const s of talkSegs) { const l = runs[runs.length - 1]; if (l && s.start - l[1] < 1.0) l[1] = s.start + s.dur; else runs.push([s.start, s.start + s.dur]); }
+      for (const [a, b] of runs) { if (a > 0.3) { g.gain.setValueAtTime(full, Math.max(0, a - 0.25)); g.gain.linearRampToValueAtTime(low, a); } g.gain.setValueAtTime(low, b); g.gain.linearRampToValueAtTime(full, Math.min(plan.total, b + 0.35)); }
+      const end = plan.total, fadeAt = Math.max(0, end - 1.2), speaking = runs.some(([a, b]) => fadeAt >= a - 0.25 && fadeAt <= b + 0.35);
+      g.gain.setValueAtTime(speaking ? low : full, fadeAt); g.gain.linearRampToValueAtTime(0.0001, end);
+      src.start(0, Math.min(at, Math.max(0, mb.duration - 1)));
+    }
+  }
+  const buf = await oc.startRendering();
+  let peak = 0; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } }
+  const g = peak > 0 ? Math.min(4, 0.93 / peak) : 1; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
+  V.mix = buf; V.mixKey = key; return buf;
+}
+
+/* ---------- post copy: a caption and a few hashtags, made from the transcript on the device ---------- */
+const STOP = new Set('the a an and or but to of in on at for with is are was were be this that it i you we they he she my your our me so just very really like okay ok hai hain ka ki ke ko se me mein main hum tum aap ye yeh wo woh to toh bhi kya nahi na ho tha thi the ek aur par pe jo jab tab ab kar karo raha rahe rahi wala wali vale'.split(' '));
+function vPostCopy(plan, cap) {
+  const pre = VPRESET[V.opt.preset], st = VSTYLE[V.opt.style];
+  const text = (cap?.lines || []).map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
+  let first = text.split(/(?<=[.!?।])\s/)[0] || ''; if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
+  const freq = new Map(); for (const w of text.toLowerCase().split(/[^a-z0-9ऀ-ൿ]+/)) { if (w.length < 4 || STOP.has(w) || /^\d+$/.test(w)) continue; freq.set(w, (freq.get(w) || 0) + 1); }
+  const kw = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => '#' + w);
+  const base = { vlog: ['#dayinmylife', '#vlog', '#minivlog'], talk: ['#tips', '#learnoninstagram'], travel: ['#travel', '#incredibleindia', '#travelreels'], food: ['#foodie', '#foodreview', '#indianfood'], cine: ['#cinematic', '#travel'] }[V.opt.style] || [];
+  const tags = [...new Set([...kw, ...base, ...pre.tags])].slice(0, 8);
+  return [V.opt.hook || st.hook, first && first !== V.opt.hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+}
+function vSrt(cap) {
+  const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, x = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+  return cap.lines.map((l, i) => `${i + 1}\n${ts(l.t0)} --> ${ts(l.t1)}\n${l.text}\n`).join('\n');
+}

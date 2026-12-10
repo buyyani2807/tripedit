@@ -7,6 +7,18 @@ Turns a family trip's photos and videos into a curated album and a 30–60 secon
 
 Without the backend (opened as a file, or as the claude.ai preview) the app runs in **test mode**: "Start Premium" unlocks for free on that device.
 
+## Reel Studio (for creators)
+
+Open from the home page or `/#studio`. Raw vlog clips in, a post-ready reel out, all in the browser (`src/vlog.js`, `src/vlog-ui.js`):
+
+- **Auto-edit**: speech is found from the audio (adaptive voice activity), pauses are cut at the chosen pace, filler sounds ("umm", "uh") are cut using word timings, consecutive jump cuts alternate a 1.14× punch-in.
+- **Smart B-roll**: every B-roll clip is scored for sharpness, exposure and motion; cutaways go over lines longer than ~3.5 s, preferring B-roll shot near the same time, with cut points snapped to the music's beat. A quick B-roll cold open is optional. With no talking clips it builds a beat-synced montage.
+- **Captions**: Whisper (`onnx-community/whisper-{base,small}_timestamped`) runs on the device through transformers.js 4.3.2 (WebGPU, else WASM), loaded from jsDelivr with the model from Hugging Face the first time, after consent. 12 languages; Hinglish = Hindi speech written in Roman letters by an on-device transliterator. Optional English subtitle line (Whisper translate). Styles: pop (word-by-word highlight), bold (one word), clean (sentence box). Lines are editable; `.srt` export.
+- **Sound**: the whole soundtrack is mixed offline (voice high-pass, presence, compression; music ducked under speech) and the renderer runs on the audio clock, so cuts stay in sync. Music: original on-device tracks (incl. "Desi groove"), the creator's own song with beat detection, or none (add a licensed trending sound inside Instagram/YouTube).
+- **Export presets**: Instagram Reels and YouTube Shorts (1080×1920, up to 3:00), WhatsApp Status (1:00), YouTube 16:9. Post caption and hashtags are drafted from the transcript.
+
+Test: `test/make_clips.sh` makes clips, then serve `public/` on :8091 and run `node test/e2e-studio.cjs` (uses a stand-in for Whisper).
+
 ## Build and test
 
 ```sh
@@ -74,3 +86,5 @@ On-device features (background, tap-to-select, expand) use MediaPipe models in `
 
 - No accounts yet: Premium is tied to the browser that paid. Moving to a new device needs a "restore purchase by email" flow (next step).
 - Rendering the reel takes as long as it plays; Chrome can't decode HEIC.
+- Reel Studio keeps clips in memory only: a reload starts over. Clips over 700 MB are not analysed for speech (treated as B-roll).
+- Captions need the jsDelivr and Hugging Face downloads to be reachable the first time; the real Whisper path has not been run in CI (the e2e test uses a stand-in).
