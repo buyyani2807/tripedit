@@ -92,6 +92,7 @@ class VlogPlayer {
     if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt);
   }
   layer(L, t) {
+    if (L.kind === 'pip') return this.pip(L, t);
     const { ctx, W, H } = this, u = Math.min(W, H), lt = t - L.t0, inp = clamp(lt / 0.35, 0, 1), outp = clamp((L.t1 - t) / 0.25, 0, 1), ez = 1 - (1 - inp) ** 3;
     let a = Math.min(1, outp), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
     switch (L.anim) {
@@ -127,6 +128,27 @@ class VlogPlayer {
     const bw = (wMax + fs * 0.8) * sc, bh = (hh + fs * 0.6) * sc; this.lboxes.push({ id: L.id, x: (L.x * W - bw / 2) / W, y: (L.y * H - bh / 2) / H, w: bw / W, h: bh / H });
     if (!this.playing && V.lsel === L.id) { ctx.setLineDash([fs * 0.15, fs * 0.12]); ctx.lineWidth = Math.max(2, fs * 0.03); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.globalAlpha = 1; ctx.strokeRect(-wMax / 2 - fs * 0.4, -hh / 2 - fs * 0.3, wMax + fs * 0.8, hh + fs * 0.6); }
     ctx.restore();
+  }
+  /* picture in picture: a second clip in a small frame, kept in sync with the reel's clock */
+  pip(L, t) {
+    const { ctx, W, H } = this, m = V.pipSrc.get(L.src); if (!m) return; this.pips = this.pips || new Map();
+    let el = m.kind === 'photo' ? m.img : this.pips.get(L.id);
+    if (!el) { el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = m.url; this.pips.set(L.id, el); }
+    const lt = t - L.t0, inp = clamp(lt / 0.3, 0, 1), ez = 1 - (1 - inp) ** 3;
+    if (m.kind !== 'photo') {
+      const exp = clamp((L.pin || 0) + lt, 0, Math.max(0, m.dur - 0.05));
+      if (this.playing) { if (Math.abs(el.currentTime - exp) > 0.3 && !el.seeking) el.currentTime = exp; if (el.paused && el.readyState >= 2) el.play().catch(() => { }); }
+      else if (Math.abs(el.currentTime - exp) > 0.05 && !el.seeking) { el.currentTime = exp; el.addEventListener('seeked', () => { if (!this.playing && this === V.poster) this.frame(V.tlT || 0, false); }, { once: true }); }
+      if (el.readyState < 2) return;
+    }
+    const sw = srcW(el), sh = srcH(el); if (!sw) return;
+    const w = W * 0.38 * (L.size || 1) * (L.anim === 'pop' || L.anim === 'zoom' ? 0.6 + 0.4 * ez : 1), shape = L.shape || 'round', h = shape === 'circle' ? w : w * Math.min(1.78, sh / sw), cx = L.x * W, cy = L.y * H;
+    ctx.save(); ctx.globalAlpha = L.anim === 'fade' || L.anim === 'slide' ? inp : Math.min(1, inp * 2); ctx.translate(cx, cy + (L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0)); ctx.rotate((L.rot || 0) * Math.PI / 180);
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = w * 0.08; ctx.beginPath(); if (shape === 'circle') ctx.arc(0, 0, w / 2, 0, 7); else rrect(ctx, -w / 2, -h / 2, w, h, shape === 'rect' ? 0 : w * 0.08); ctx.fillStyle = '#000'; ctx.fill(); ctx.shadowBlur = 0; ctx.clip();
+    const q = cropRect(sw, sh, w / h, {}); ctx.drawImage(el, q.x, q.y, q.w, q.h, -w / 2, -h / 2, w, h); ctx.restore();
+    if (L.border !== false) { ctx.save(); ctx.translate(cx, cy + (L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0)); ctx.rotate((L.rot || 0) * Math.PI / 180); ctx.globalAlpha = inp; ctx.lineWidth = Math.max(2, w * 0.02); ctx.strokeStyle = '#fff'; ctx.beginPath(); if (shape === 'circle') ctx.arc(0, 0, w / 2, 0, 7); else rrect(ctx, -w / 2, -h / 2, w, h, shape === 'rect' ? 0 : w * 0.08); ctx.stroke(); ctx.restore(); }
+    this.lboxes.push({ id: L.id, x: (cx - w / 2) / W, y: (cy - h / 2) / H, w: w / W, h: h / H });
+    if (!this.playing && V.lsel === L.id) { ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeRect(cx - w / 2 - 6, cy - h / 2 - 6, w + 12, h + 12); ctx.restore(); }
   }
   effect(fx, t, lt) {
     const { ctx, W, H } = this; ctx.save();
@@ -208,11 +230,11 @@ class VlogPlayer {
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 ${W * 0.03}px ${VFONT}`; ctx.fillText('App buttons cover this area', W * 0.04, H * 0.83); ctx.restore();
   }
   async poster() { if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
-  async play({ record = false, onTick, mirror } = {}) {
+  async play({ record = false, onTick, mirror, from = 0, mute = false } = {}) {
     const ac = this.ac = new AudioContext({ sampleRate: this.mix.sampleRate }); await ac.resume().catch(() => { });
     const src = this.src = ac.createBufferSource(); src.buffer = this.mix; let dest = null;
-    if (record) { dest = ac.createMediaStreamDestination(); src.connect(dest); } else src.connect(ac.destination);
-    await Promise.all([0, 1, 2].map(i => this.load(i)));
+    if (record) { dest = ac.createMediaStreamDestination(); src.connect(dest); } else if (!mute) src.connect(ac.destination); else { const g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
+    this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
     let rec = null, chunks = [], mime = '';
     if (record) {
       const stream = this.c.captureStream(30); stream.addTrack(dest.stream.getAudioTracks()[0]);
@@ -222,11 +244,11 @@ class VlogPlayer {
     const total = this.plan.total, mx = mirror?.getContext('2d');
     const vis = () => { if (document.hidden && ac.state === 'running') { this.hold = true; ac.suspend(); } };
     document.addEventListener('visibilitychange', vis);
-    this.frame(0, false); const t0 = ac.currentTime + 0.06; src.start(t0); this.playing = true; this.hold = false;
+    this.frame(from, false); const t0 = ac.currentTime + 0.06 - from; src.start(t0 + from, from); this.playing = true; this.hold = false; this.onStart?.();
     await new Promise(resolve => {
       const step = () => {
         if (!this.playing) return resolve();
-        const t = clamp(ac.currentTime - t0, 0, total);
+        const t = clamp(ac.currentTime - t0, 0, total); this.t = t;
         const ok = this.frame(Math.min(t, total - 0.001), true);
         if (!ok && ac.state === 'running') { this.hold = true; ac.suspend(); const r = this.ready.get(this.i); r?.v?.pause(); }
         else if (ok && this.hold && ac.state === 'suspended' && !document.hidden) { this.hold = false; ac.resume(); }
@@ -242,8 +264,9 @@ class VlogPlayer {
     if (rec) { await sleep(200); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: mime.split(';')[0] }); }
     this.cleanup(); return blob;
   }
+  stopPips() { this.pips?.forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); this.pips?.clear(); }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { this.stopPips(); try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 const cap_i = (line, w) => line.words.indexOf(w);
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -321,11 +344,14 @@ function vPaintTL() {
   const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${g.fx && g.fx !== 'none' ? '<b>✦</b>' : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
   el.innerHTML = `<div class="tlwrap"><div class="tlhead"><span id="tlT">0:00.0</span><span class="muted">${fmtDur(P.total)}</span>${V.manual ? `<button class="btn sm ghost" data-act="vAuto">Auto-edit again</button>` : ''}<button class="btn sm ghost" data-act="vUndo" ${V.hist?.length ? '' : 'disabled'} aria-label="Undo">↶ Undo</button></div>
-    <div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}</button>`).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
+    <div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = V.abuf.get(a.id)?.duration || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
     <div class="tlbar" role="toolbar" aria-label="Clip tools">
       <button data-act="vAddText">${TLI.text}Text</button>
       <button data-act="vTool" data-t="stk" aria-pressed="${V.tool === 'stk'}">${TLI.stk}Sticker</button>
       <button data-act="vTool" data-t="canvas" aria-pressed="${V.tool === 'canvas'}">${TLI.canvas}Canvas</button>
+      <button data-act="vTool" data-t="voice" aria-pressed="${V.tool === 'voice'}">${TLI.mic}Voiceover</button>
+      <button data-act="vTool" data-t="sfx" aria-pressed="${V.tool === 'sfx'}">${TLI.sfx}Sound FX</button>
+      <button data-act="vAddPip">${TLI.pip}PiP</button>
       <button data-act="vSplit" ${s ? '' : 'disabled'}>${ico('cut')}Split</button>
       <button data-act="vTool" data-t="trim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'trim'}">${TLI.trim}Trim</button>
       <button data-act="vTool" data-t="speed" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'speed'}">${TLI.speed}Speed</button>
@@ -339,7 +365,10 @@ function vPaintTL() {
       <button data-act="vMove" data-d="1" ${s && sel < P.segs.length - 1 ? '' : 'disabled'}>${TLI.right}Right</button>
       <button data-act="vDelSeg" ${s && P.segs.length > 1 ? '' : 'disabled'}>${TLI.del}Delete</button>
     </div>
-    ${V.lsel && vLayer(V.lsel) ? vLayerPanel(vLayer(V.lsel))
+    ${V.asel && vAud(V.asel) ? vAudPanel(vAud(V.asel))
+      : V.tool === 'voice' ? `<div class="tlopt"><div class="row"><button class="btn ${V.recording ? 'danger' : 'primary'}" data-act="vRec">${V.recording ? '■ Stop recording' : '● Record from white line'}</button><button class="btn" data-act="vAudFile">Add audio file</button></div><p class="small muted">The reel plays silently while you talk. Your voice is cleaned up like the rest, and the music dips under it.</p></div>`
+      : V.tool === 'sfx' ? `<div class="tlopt"><div class="chips">${Object.entries(VSFX).map(([k, l]) => `<button data-act="vAddSfx" data-v="${k}">${l}</button>`).join('')}</div><p class="small muted">Tap to add at the white line. Made on your phone, free to use anywhere.</p></div>`
+      : V.lsel && vLayer(V.lsel) ? vLayerPanel(vLayer(V.lsel))
       : V.tool === 'stk' ? `<div class="tlopt">${Object.entries(VSTK).map(([g, l]) => `<p class="small muted" style="margin:2px 0">${g}</p><div class="chips stk2">${l.map(e => `<button data-act="vAddStk" data-v="${e}" aria-label="Add ${e}">${e}</button>`).join('')}</div>`).join('')}<p class="small muted" style="margin:2px 0">Badges</p><div class="chips">${VBADGE.map(b => `<button data-act="vAddBadge" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${[['reels', '9:16'], ['feed', '4:5'], ['square', '1:1'], ['youtube', '16:9']].map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
@@ -352,23 +381,25 @@ function vPaintTL() {
   let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { V.tlT = clamp(sc.scrollLeft / PPS, 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); }); };
 }
 function vLanes() { const ends = []; for (const L of [...V.layers].sort((a, b) => a.t0 - b.t0)) { let k = ends.findIndex(e => e <= L.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = L.t1; L._lane = k; } return Math.max(1, ends.length); }
+function vALanes() { const ends = []; for (const a of [...V.audio].sort((x, y) => x.t0 - y.t0)) { const e = a.t0 + (V.abuf.get(a.id)?.duration || 1); let k = ends.findIndex(x => x <= a.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = e; a._lane = k; } return Math.max(1, ends.length); }
 function vXAt(t) { let x = 0; for (const g of V.plan.segs) { const w = Math.max(18, g.dur * PPS); if (t < g.start + g.dur) return x + (t - g.start) / g.dur * w; x += w + 2; } return x; }
 const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const TLI = Object.fromEntries(Object.entries({
   trim: '<path d="M7 4v16M17 4v16M7 8h10M7 16h10"/>', speed: '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/>', rev: '<path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/>',
   tr: '<path d="M4 5h7v14H4zM13 5h7v14h-7z"/><path d="M9 12h6"/>', look: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>', fx: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', kf: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', sfx: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', pip: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/>',
   dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
-function vPushHist() { (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers })); if (V.hist.length > 40) V.hist.shift(); }
+function vPushHist() { (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio })); if (V.hist.length > 40) V.hist.shift(); }
 function vEdit(fn) {
   const P = V.plan; vPushHist();
   fn(P); V.manual = true; vFlatten(P); V.cap = vCaptionTrack(P); V.out = null; V.mix = null; V.mixKey = '';
   if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight();
 }
 const vSegAt = t => { const P = V.plan; let i = P.segs.findIndex(s => t >= s.start && t < s.start + s.dur); return i < 0 ? P.segs.length - 1 : i; };
-A.vSel = d => { V.lsel = null; const i = +d.i; V.sel = V.sel === i ? -1 : i; if (V.sel >= 0) { const s = V.plan.segs[i]; if (V.tlT < s.start || V.tlT >= s.start + s.dur) V.tlT = s.start + Math.min(0.3, s.dur / 2); } else V.tool = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
-A.vTool = d => { V.lsel = null; V.tool = V.tool === d.t ? null : d.t; vPaintTL(); };
+A.vSel = d => { V.lsel = null; V.asel = null; const i = +d.i; V.sel = V.sel === i ? -1 : i; if (V.sel >= 0) { const s = V.plan.segs[i]; if (V.tlT < s.start || V.tlT >= s.start + s.dur) V.tlT = s.start + Math.min(0.3, s.dur / 2); } else V.tool = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
+A.vTool = d => { V.lsel = null; V.asel = null; V.tool = V.tool === d.t ? null : d.t; vPaintTL(); };
 A.vSplit = () => {
   const t = V.tlT || 0, i = vSegAt(t), s = V.plan.segs[i], lt = t - s.start; if (lt < 0.15 || s.dur - lt < 0.15) return toast('Move the white line inside a clip, away from its edges');
   vEdit(P => {
@@ -384,7 +415,8 @@ const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
   const P = V.plan, len = L.t1 - L.t0, chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
   return `<div class="tlopt lpanel">${L.kind === 'text' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">` : ''}
-    <span class="small muted">Animation</span>${chips('anim', VTA, L.anim)}
+    ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', { round: 'Rounded', rect: 'Square corners', circle: 'Circle' }, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
+    <span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
     <label class="sld"><span>Size <b>${Math.round((L.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${L.size || 1}" data-chg="vLNum" data-k="size"></label>
     <label class="sld"><span>Tilt <b>${L.rot || 0}°</b></span><input type="range" min="-30" max="30" step="1" value="${L.rot || 0}" data-chg="vLNum" data-k="rot"></label>
@@ -395,12 +427,56 @@ function vLayerPanel(L) {
 function lEdit(fn) { vPushHist(); fn(vLayer(V.lsel)); V.out = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); }
 function vNewLayer(L) {
   vPushHist(); const t0 = Math.min(V.tlT || 0, Math.max(0, V.plan.total - 0.6)); L = { id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t0, t1: Math.min(V.plan.total, t0 + 3), x: 0.5, y: 0.4, size: 1, rot: 0, anim: 'pop', ...L };
-  V.layers.push(L); V.lsel = L.id; V.sel = -1; V.tool = null; V.out = null; if (V.tlT < t0 + 0.1) V.tlT = t0 + 0.4; vPaintTL(); V.poster?.frame(V.tlT, false);
+  V.layers.push(L); V.lsel = L.id; V.asel = null; V.sel = -1; V.tool = null; V.out = null; if (V.tlT < t0 + 0.1) V.tlT = t0 + 0.4; vPaintTL(); V.poster?.frame(V.tlT, false);
 }
 A.vAddText = async () => { const t = await askText('Add text', ''); if (!t) return; vNewLayer({ kind: 'text', text: t, style: 'box', font: 'sans', color: '#ffffff' }); };
 A.vAddStk = d => vNewLayer({ kind: 'sticker', text: d.v, anim: 'bounce', x: 0.7, y: 0.3 });
 A.vAddBadge = d => vNewLayer({ kind: 'text', text: d.v, style: 'tag', font: 'sans', color: '#ff4f7b', anim: 'pop', y: 0.62, size: 0.8 });
-A.vLSel = d => { V.lsel = d.id || null; if (V.lsel) { V.sel = -1; V.tool = null; const L = vLayer(V.lsel); if (L && (V.tlT < L.t0 || V.tlT >= L.t1)) V.tlT = Math.min(L.t1 - 0.05, L.t0 + 0.5); } vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
+A.vLSel = d => { V.asel = null; V.lsel = d.id || null; if (V.lsel) { V.sel = -1; V.tool = null; const L = vLayer(V.lsel); if (L && (V.tlT < L.t0 || V.tlT >= L.t1)) V.tlT = Math.min(L.t1 - 0.05, L.t0 + 0.5); } vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
+A.vLBorder = (d, el) => lEdit(L => { L.border = el.checked; });
+const vAud = id => V.audio.find(a => a.id === id);
+function vAudPanel(a) {
+  const d = V.abuf.get(a.id)?.duration || 0;
+  return `<div class="tlopt"><p class="small"><b>${esc(a.name)}</b> · ${d.toFixed(1)}s at ${fmtT(a.t0)}</p><label class="sld"><span>Volume <b>${Math.round((a.vol ?? 1) * 100)}%</b></span><input type="range" min="0" max="2" step="0.05" value="${a.vol ?? 1}" data-chg="vAVol"></label>
+    <div class="row"><button class="btn sm" data-act="vAHear">▶ Hear it</button><button class="btn sm" data-act="vAStart">Start at white line</button><button class="btn sm danger" data-act="vADel">Delete</button><button class="btn sm ghost" data-act="vASel" data-id="">Done</button></div></div>`;
+}
+function aEdit(fn) { vPushHist(); fn(vAud(V.asel)); V.out = null; V.mix = null; V.mixKey = ''; vPaintTL(); }
+function vNewAudio(kind, name, buf, t0 = V.tlT || 0) {
+  vPushHist(); const id = 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); V.abuf.set(id, buf);
+  V.audio.push({ id, kind, name, t0: Math.min(t0, Math.max(0, V.plan.total - 0.2)), vol: kind === 'sfx' ? 0.8 : 1 }); V.asel = id; V.lsel = null; V.sel = -1; V.out = null; V.mix = null; V.mixKey = ''; vPaintTL();
+}
+A.vASel = d => { V.asel = d.id || null; if (V.asel) { V.lsel = null; V.sel = -1; } vPaintTL(); };
+A.vAVol = (d, el) => aEdit(a => { a.vol = +el.value; });
+A.vAStart = () => aEdit(a => { a.t0 = Math.min(V.tlT || 0, V.plan.total - 0.2); });
+A.vADel = () => { vPushHist(); V.audio = V.audio.filter(a => a.id !== V.asel); V.asel = null; V.out = null; V.mix = null; V.mixKey = ''; vPaintTL(); };
+A.vAHear = async () => { const a = vAud(V.asel), b = a && V.abuf.get(a.id); if (!b) return; const ac = new AudioContext(), s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = a.vol ?? 1; s.buffer = b; s.connect(g); g.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
+A.vAddSfx = async d => { const b = await vSfx(d.v); vNewAudio('sfx', VSFX[d.v], b); const ac = new AudioContext(), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
+function vFilePick(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
+A.vAudFile = async () => { const f = await vFilePick('audio/*,video/*'); if (!f) return; try { const b = await new AudioContext().decodeAudioData(await f.arrayBuffer()); vNewAudio('file', f.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); } };
+A.vRec = async () => {
+  if (V.recording) { V.recording.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) return toast('This browser can’t record audio');
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return toast('Microphone permission is needed for voiceover'); }
+  const from = Math.min(V.tlT || 0, V.plan.total - 0.5), mix = await vMixAudio(V.plan), chunks = [], mr = new MediaRecorder(stream); let started = 0;
+  mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const p = new VlogPlayer($('#vpv'), V.plan, V.cap, mix, { guides: V.guides }); V.player = p;
+  V.recording = { stop: () => { p.playing = false; } }; vPaintTL();
+  p.onStart = () => { mr.start(); started = p.ac.currentTime; };
+  await p.play({ from, mute: true }).catch(e => toast('Recording failed: ' + e.message));
+  if (mr.state !== 'inactive') { const done = new Promise(r => mr.onstop = r); mr.stop(); await done; }
+  stream.getTracks().forEach(t => t.stop()); V.player = null; V.recording = null;
+  if (!chunks.length) return vPaintTL();
+  try { const b = await new AudioContext().decodeAudioData(await new Blob(chunks, { type: mr.mimeType }).arrayBuffer()); vNewAudio('voice', 'Voiceover', b, from); toast('Voiceover added'); } catch (e) { toast('Couldn’t read the recording'); vPaintTL(); }
+  if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster();
+};
+A.vAddPip = async () => {
+  const f = await vFilePick('video/*,image/*'); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
+  try {
+    if (m.kind === 'photo') { m.img = new Image(); m.img.src = url; await m.img.decode(); }
+    else { const v = document.createElement('video'); v.preload = 'metadata'; v.src = url; await once(v, 'loadedmetadata', 10000); m.dur = v.duration || 4; }
+  } catch (e) { return toast('Couldn’t open that file'); }
+  V.pipSrc.set(id, m); vNewLayer({ kind: 'pip', src: id, text: '▣ ' + f.name.slice(0, 18), x: 0.72, y: 0.3, size: 1, shape: 'round', anim: 'pop', t1: Math.min(V.plan.total, (V.tlT || 0) + Math.min(m.dur, 8)) });
+};
 A.vLSet = d => lEdit(L => { L[d.k] = d.v; });
 A.vLText = (d, el) => lEdit(L => { L.text = el.value.trim() || L.text; });
 A.vLNum = (d, el) => lEdit(L => { const v = +el.value; if (d.k === 'len') L.t1 = Math.min(V.plan.total, L.t0 + v); else L[d.k] = v; });
@@ -416,7 +492,7 @@ A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
 A.vDelSeg = () => vEdit(P => { P.segs.splice(V.sel, 1); V.sel = -1; V.tool = null; });
-A.vUndo = () => { const h = V.hist?.pop(); if (!h) return; const o = JSON.parse(h); V.plan.segs = o.segs; V.layers = o.layers; if (!vLayer(V.lsel)) V.lsel = null; V.sel = -1; V.tool = null; vFlatten(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
+A.vUndo = () => { const h = V.hist?.pop(); if (!h) return; const o = JSON.parse(h); V.plan.segs = o.segs; V.layers = o.layers; V.audio = o.audio || []; V.mix = null; V.mixKey = ''; if (!vAud(V.asel)) V.asel = null; if (!vLayer(V.lsel)) V.lsel = null; V.sel = -1; V.tool = null; vFlatten(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
 A.vAuto = () => { V.manual = false; V.hist = []; V.sel = -1; V.tool = null; A.vMake({ quiet: 1 }); };
 let vTrimT = 0;
 A.vTrim = (d, el) => {
@@ -454,7 +530,7 @@ function vBindHookDrag(c) {
 }
 A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
 A.vPick = () => $('#vpick').click();
-A.vClear = () => { V.layers = []; V.lsel = null; V.manual = false; V.hist = []; V.sel = -1; V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.plan = null; V.cap = null; V.mix = null; V.out = null; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
+A.vClear = () => { V.layers = []; V.lsel = null; V.audio = []; V.asel = null; V.abuf.clear(); V.manual = false; V.hist = []; V.sel = -1; V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.plan = null; V.cap = null; V.mix = null; V.out = null; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
 A.vStyle = d => { V.opt.style = d.s; Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };

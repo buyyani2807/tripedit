@@ -1,5 +1,5 @@
 /* ---------- Reel Studio: raw vlog clips -> a post-ready reel (jump cuts, smart B-roll, captions, beat-synced music). All on the device. ---------- */
-const V = { layers: [], clips: [], plan: null, mix: null, mixKey: '', busy: false, out: null, player: null, words: new Map(), subs: new Map(), edits: {}, music: null, asr: null };
+const V = { layers: [], audio: [], abuf: new Map(), pipSrc: new Map(), clips: [], plan: null, mix: null, mixKey: '', busy: false, out: null, player: null, words: new Map(), subs: new Map(), edits: {}, music: null, asr: null };
 
 /* creator templates: each one is a starting set of choices the creator can still change */
 const VSTYLE = {
@@ -360,6 +360,28 @@ function vCaptionTrack(plan) {
   return { lines, words: out, subs };
 }
 
+/* sound effects, made on the device (no sample files) */
+const VSFX = { whoosh: 'Whoosh', pop: 'Pop', ding: 'Ding', boom: 'Boom', shutter: 'Camera', riser: 'Riser', glitch: 'Glitch', bell: 'Temple bell', drum: 'Drum hit', swipe: 'Swipe' };
+async function vSfx(k) {
+  const sr = 48000, len = { riser: 2.2, bell: 2.4, boom: 1.6, whoosh: 0.9 }[k] || 0.7, oc = new OfflineAudioContext(1, Math.ceil(sr * len), sr), out = oc.createGain(); out.connect(oc.destination);
+  const noise = d => { const b = oc.createBuffer(1, Math.ceil(sr * d), sr), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; const s = oc.createBufferSource(); s.buffer = b; return s; };
+  const env = (g, a, peak, d) => { g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(peak, a + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, a + d); };
+  const osc = (type, f0, f1, t, d, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05); };
+  const nz = (f0, f1, t, d, v, q = 1.2, type = 'bandpass') => { const s = noise(d + 0.05), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f); f.connect(g); g.connect(out); s.start(t); };
+  switch (k) {
+    case 'whoosh': nz(300, 4000, 0, 0.8, 0.9, 0.9); break;
+    case 'swipe': nz(1200, 6000, 0, 0.3, 0.7, 1.5); break;
+    case 'pop': osc('sine', 900, 180, 0, 0.12, 0.9); break;
+    case 'ding': osc('sine', 1760, 0, 0, 0.6, 0.5); osc('sine', 2637, 0, 0, 0.4, 0.2); break;
+    case 'bell': for (const [f, v] of [[523, 0.45], [1046, 0.2], [1568, 0.12], [2093, 0.08], [2795, 0.05]]) osc('sine', f, 0, 0, 2.3, v); break;
+    case 'boom': osc('sine', 120, 35, 0, 1.4, 1); nz(800, 80, 0, 0.6, 0.6, 0.7, 'lowpass'); break;
+    case 'drum': osc('sine', 180, 60, 0, 0.35, 1); nz(3000, 1500, 0, 0.08, 0.4, 0.8, 'highpass'); break;
+    case 'shutter': nz(5000, 3000, 0, 0.04, 0.9, 1, 'highpass'); nz(4000, 2500, 0.09, 0.05, 0.7, 1, 'highpass'); osc('square', 1200, 600, 0, 0.02, 0.2); break;
+    case 'riser': nz(200, 8000, 0, 2.1, 0.7, 2); osc('sawtooth', 110, 880, 0, 2.1, 0.12); break;
+    case 'glitch': for (let i = 0; i < 6; i++) osc('square', 200 + Math.random() * 1600, 0, i * 0.07, 0.05, 0.25); nz(2000, 500, 0, 0.45, 0.3, 3); break;
+  }
+  return oc.startRendering();
+}
 function vReverseBuf(ab, from, len) {
   const sr = ab.sampleRate, a = Math.floor(from * sr), n = Math.max(1, Math.min(ab.length - a, Math.ceil(len * sr))), out = new AudioBuffer({ length: n, numberOfChannels: ab.numberOfChannels, sampleRate: sr });
   for (let ch = 0; ch < ab.numberOfChannels; ch++) { const i = ab.getChannelData(ch), o = out.getChannelData(ch); for (let k = 0; k < n; k++) o[k] = i[a + n - 1 - k]; }
@@ -367,7 +389,7 @@ function vReverseBuf(ab, from, len) {
 }
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
 async function vMixAudio(plan, onProg, level = 1) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev]), V.audio.map(a => [a.id, a.t0, a.vol]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
@@ -389,15 +411,22 @@ async function vMixAudio(plan, onProg, level = 1) {
       src.start(a, off, (b - a) * sp);
     }
   }
+  // voiceover through the same voice clean-up; sound effects as they are
+  for (const a of V.audio) {
+    const buf = V.abuf.get(a.id); if (!buf || a.t0 >= plan.total) continue;
+    const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = buf; g.gain.value = a.vol ?? 1; src.connect(g); g.connect(a.kind === 'voice' ? hp : oc.destination);
+    src.start(a.t0, 0, Math.max(0.01, Math.min(buf.duration, plan.total - a.t0)));
+  }
+  const ducks = [...talkSegs.map(s => ({ start: s.start, dur: s.dur })), ...V.audio.filter(a => a.kind === 'voice' && V.abuf.get(a.id)).map(a => ({ start: a.t0, dur: V.abuf.get(a.id).duration }))].sort((a, b) => a.start - b.start);
   if (V.opt.music !== 'none' && level > 0) {
     onProg && onProg('Laying the music on the beat…');
     let mb = null, at = 0;
     if (V.opt.music === 'own' && V.music) { mb = V.music.buf; at = V.opt.songAt; } else if (V.opt.music !== 'own') mb = await renderMusic(V.opt.music, plan.total + 0.5);
     if (mb) {
       const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = mb; src.connect(g); g.connect(oc.destination);
-      const full = V.opt.mvol * level, low = V.opt.mvol * V.opt.duck * level; g.gain.setValueAtTime(talkSegs.length && talkSegs[0].start < 0.3 ? low : full, 0);
+      const full = V.opt.mvol * level, low = V.opt.mvol * V.opt.duck * level; g.gain.setValueAtTime(ducks.length && ducks[0].start < 0.3 ? low : full, 0);
       // duck under each run of speech; come back up only for gaps longer than a second
-      const runs = []; for (const s of talkSegs) { const l = runs[runs.length - 1]; if (l && s.start - l[1] < 1.0) l[1] = s.start + s.dur; else runs.push([s.start, s.start + s.dur]); }
+      const runs = []; for (const s of ducks) { const l = runs[runs.length - 1]; if (l && s.start - l[1] < 1.0) l[1] = s.start + s.dur; else runs.push([s.start, s.start + s.dur]); }
       for (const [a, b] of runs) { if (a > 0.3) { g.gain.setValueAtTime(full, Math.max(0, a - 0.25)); g.gain.linearRampToValueAtTime(low, a); } g.gain.setValueAtTime(low, b); g.gain.linearRampToValueAtTime(full, Math.min(plan.total, b + 0.35)); }
       const end = plan.total, fadeAt = Math.max(0, end - 1.2), speaking = runs.some(([a, b]) => fadeAt >= a - 0.25 && fadeAt <= b + 0.35);
       g.gain.setValueAtTime(speaking ? low : full, fadeAt); g.gain.linearRampToValueAtTime(0.0001, end);
@@ -407,7 +436,7 @@ async function vMixAudio(plan, onProg, level = 1) {
   const buf = await oc.startRendering();
   let peak = 0; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } }
   // a quiet-music export with no voice stays quiet instead of being turned back up
-  const g = (peak > 0 ? Math.min(4, 0.93 / peak) : 1) * (level < 1 && !talkSegs.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
+  const g = (peak > 0 ? Math.min(4, 0.93 / peak) : 1) * (level < 1 && !ducks.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
   V.mix = buf; V.mixKey = key; return buf;
 }
 
