@@ -88,6 +88,8 @@ button.chip{cursor:pointer;min-height:32px}
 .seg3{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg3 button{flex:1;min-height:44px;border:0;background:var(--bg);cursor:pointer;font-weight:600}
 .seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg3.mus button{font-size:13px;min-height:40px;padding:0 6px}
+.songtip{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}.songtip summary{cursor:pointer;font-weight:600}.songtip ol{margin:8px 0;padding-left:20px;line-height:1.55}
 .titleIn{font-size:clamp(26px,4.5vw,40px);font-weight:800;border:0;border-bottom:2px dashed var(--line);background:none;width:100%;padding:4px 0;letter-spacing:-.01em}
 .titleIn:focus{outline:none;border-bottom-color:var(--teal)}
 .cover{position:relative;border-radius:18px;overflow:hidden;background:var(--card);margin:12px 0}
@@ -1556,7 +1558,7 @@ class ReelPlayer {
       if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
       this.cur = i; for (let k = 1; k <= 3; k++) this.seg(i + k);
       if (r.v) { r.v.currentTime = seg.in || 0; r.v.play().catch(() => { }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
-      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime(r.v ? 0.3 : 1, this.ac.currentTime, 0.15);
+      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime((r.v ? 0.3 : 1) * (this.opt.musicLevel ?? 1), this.ac.currentTime, 0.15);
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (!r.err) this.drawSeg(r, seg, lt, i);
@@ -1569,12 +1571,14 @@ class ReelPlayer {
     return true;
   }
   async play({ record = false, onTick, onSeg } = {}) {
-    const P = this.P, mode = P.settings.sound; this.cur = null;
+    // musicLevel: 1 = as chosen, 0.3 = quiet under the clip sound, 0 = no music (the creator adds a song in Instagram)
+    const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = P.settings.sound; this.cur = null;
+    if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? 'none' : mode;
     this.opt.clipAudio = mode === 'clip' || mode === 'mix'; this.opt.duck = mode === 'mix';
     if (mode !== 'none') {
       this.ac = new AudioContext(); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
-      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
+      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = lvl; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
     let rec = null, chunks = [], mime = '';
@@ -1974,9 +1978,25 @@ function cropEditor(id, aspect) {
 A.cropAsp = d => { S.cropAspect = +d.a; cropEditor(d.id, +d.a); };
 A.cropReset = d => { delete itemById(d.id).crop; saveProject(); cropEditor(d.id, S.cropAspect ?? 4 / 5); };
 
+/* ---------- songs: Instagram's own music library can't be put inside a file made outside the app, so we export without it and show how to add one there ---------- */
+const MUSLVL = { full: 1, quiet: 0.3, none: 0 };
+function musChoice(act, cur, voice) {
+  const L = [['full', 'With music'], ['quiet', voice ? 'Quiet under voice' : 'Quiet music'], ['none', 'No music']];
+  return `<p class="small muted" style="margin:10px 0 4px">Music in the video</p><div class="seg3 mus" role="group" aria-label="Music in the video">${L.map(([k, l]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>${cur !== 'full' ? `<p class="small muted">${cur === 'none' ? 'Your voice and clip sound stay. Add a trending song in Instagram after you upload.' : 'Our music stays very low, so a song you add in Instagram sits on top.'}</p>` : ''}`;
+}
+function songTip(open) {
+  return `<details class="songtip" ${open ? 'open' : ''}><summary>How to add a trending song in Instagram</summary><ol class="small">
+    <li>Open Instagram, tap <b>+</b>, then <b>Reel</b>, and pick this video.</li>
+    <li>Tap <b>Audio</b> (the music note) and search a song, or pick one from <b>Trending</b>.</li>
+    <li>Slide to the part of the song you want, then tap <b>Done</b>.</li>
+    <li>To keep your voice clear, tap <b>Audio</b> again and lower the song or raise the original audio.</li>
+    <li>Paste the caption from TripEdit and post.</li></ol>
+    <p class="small muted">YouTube Shorts: after you choose the video, tap <b>Add sound</b> at the top. Business accounts on Instagram only get songs from the royalty-free library.</p></details>`;
+}
 /* ---------- share ---------- */
 function viewShare() {
   const P = S.project; if (!P._picks) curate(P); const o = S.out, st = P.settings;
+  const withMus = st.sound === 'music' || st.sound === 'mix', mus = withMus ? S.reelMus || 'full' : 'none';
   const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
   const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [0, 'Original']];
@@ -1984,9 +2004,9 @@ function viewShare() {
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    <div class="card"><h2>Highlight reel</h2>
-     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${{ music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
-     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>`
-      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div><button class="btn primary big" data-act="makeReel" id="mkReel">Create video</button>`}
+     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
+      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photos</h2>
      <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
@@ -2010,6 +2030,7 @@ function paintCrops(ids, aspect) {
     const it = itemById(c.dataset.id), im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy }); c.width = 220; c.height = Math.round(220 * r.h / r.w); c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id);
   }
 }
+A.reelMus = d => { S.reelMus = d.v; if (S.out.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; } refresh(); };
 A.scope = d => { S.scope = d.v; S.out.photos = null; refresh(); };
 A.aspect = d => { S.aspect = +d.v; S.out.photos = null; refresh(); };
 A.cropFromShare = d => { S.cropAspect = S.aspect ?? 4 / 5; cropEditor(d.id, S.cropAspect); S.out.photos = null; $('#sheet').onclickclose = true; };
@@ -2024,10 +2045,10 @@ A.makeReel = async () => {
   const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
-    const pl = new ReelPlayer($('#rc'), P, { strip });
+    const pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'] });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel.${ext}` };
+    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
     toast('Video ready');
   } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
   finally { try { lock?.release(); } catch (e) { } }
@@ -2099,7 +2120,7 @@ const VPRESET = {
 /* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
 const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
 const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };
-const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6 });
+const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full' });
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
@@ -2410,8 +2431,8 @@ function vCaptionTrack(plan) {
 }
 
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
-async function vMixAudio(plan, onProg) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start]), V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+async function vMixAudio(plan, onProg, level = 1) {
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
@@ -2430,13 +2451,13 @@ async function vMixAudio(plan, onProg) {
       src.start(a, s.in, s.dur);
     }
   }
-  if (V.opt.music !== 'none') {
+  if (V.opt.music !== 'none' && level > 0) {
     onProg && onProg('Laying the music on the beat…');
     let mb = null, at = 0;
     if (V.opt.music === 'own' && V.music) { mb = V.music.buf; at = V.opt.songAt; } else if (V.opt.music !== 'own') mb = await renderMusic(V.opt.music, plan.total + 0.5);
     if (mb) {
       const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = mb; src.connect(g); g.connect(oc.destination);
-      const full = V.opt.mvol, low = V.opt.mvol * V.opt.duck; g.gain.setValueAtTime(talkSegs.length && talkSegs[0].start < 0.3 ? low : full, 0);
+      const full = V.opt.mvol * level, low = V.opt.mvol * V.opt.duck * level; g.gain.setValueAtTime(talkSegs.length && talkSegs[0].start < 0.3 ? low : full, 0);
       // duck under each run of speech; come back up only for gaps longer than a second
       const runs = []; for (const s of talkSegs) { const l = runs[runs.length - 1]; if (l && s.start - l[1] < 1.0) l[1] = s.start + s.dur; else runs.push([s.start, s.start + s.dur]); }
       for (const [a, b] of runs) { if (a > 0.3) { g.gain.setValueAtTime(full, Math.max(0, a - 0.25)); g.gain.linearRampToValueAtTime(low, a); } g.gain.setValueAtTime(low, b); g.gain.linearRampToValueAtTime(full, Math.min(plan.total, b + 0.35)); }
@@ -2447,7 +2468,8 @@ async function vMixAudio(plan, onProg) {
   }
   const buf = await oc.startRendering();
   let peak = 0; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } }
-  const g = peak > 0 ? Math.min(4, 0.93 / peak) : 1; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
+  // a quiet-music export with no voice stays quiet instead of being turned back up
+  const g = (peak > 0 ? Math.min(4, 0.93 / peak) : 1) * (level < 1 && !talkSegs.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
   V.mix = buf; V.mixKey = key; return buf;
 }
 
@@ -2718,7 +2740,8 @@ function vPaintRight() {
   el.innerHTML = `<div class="player ${wide ? 'wide' : ''}"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas>${P ? `<button class="btn sm pp" data-act="vPlay" id="vPlayBtn">Play</button>` : ''}</div>
     ${P ? `${stats}<div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp"><h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
-      <button class="btn primary" data-act="vExport" id="vExpBtn">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
+      ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
+      <button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
     ${V.cap?.lines.length ? `<details class="vcaps"><summary>Edit captions (${V.cap.lines.length})</summary><p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}</details>` : ''}`
     : `<div class="note small">Your reel appears here. Tip: shoot talking clips facing the camera and a few seconds of B-roll at each place. TripEdit sorts out the rest.</div>`}`;
   vPoster();
@@ -2815,12 +2838,13 @@ A.vExport = async () => {
   if (V.busy || !V.plan?.shots.length) return; if (V.player) { V.player.stop(); V.player = null; }
   const pre = VPRESET[V.opt.preset], btn = $('#vExpBtn'), bar = $('#vbar'); btn.disabled = true; V.busy = true; bar.hidden = false;
   try {
-    const mix = await vMixAudio(V.plan, m => vNote(m)); vNote('Exporting… keep this tab open.');
+    const lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
+    const mix = await vMixAudio(V.plan, m => vNote(m), lvl); vNote('Exporting… keep this tab open.');
     const cv = canvasOf(pre.w, pre.h), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, {});
     const blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
     V.player = null; if (!blob || !blob.size) throw new Error('The recorder produced no video');
-    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}.${ext}`;
-    V.out = { blob, name, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
+    V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
     vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`);
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; }
@@ -2830,8 +2854,9 @@ function vPaintOut() {
   el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
     <p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${Object.entries(VSHARE).map(([k, v]) => `<button class="btn sm" data-act="vTo" data-p="${k}" style="--c:${v.c}"><i aria-hidden="true"></i>${v.n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="vShare">More…</button>` : ''}</div>
     <p class="small muted">${vMobile() ? 'Opens your phone’s share list with the video. The caption is copied, so paste it in the app.' : 'Saves the video, copies the caption and opens the upload page. On a phone it goes straight to the app.'}</p>
-    <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>`;
+    <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>${songTip(o.lvl < 1)}`;
 }
+A.vExpMus = d => { V.opt.expMus = d.v; vSaveOpt(); vPaintRight(); vPaintOut(); };
 A.vSave = () => saveFile(V.out.blob, V.out.name);
 /* Browsers can't post into these apps directly. On phones the system share list hands the video to the app; on computers we save it and open the upload page. */
 const VSHARE = { whatsapp: { n: 'WhatsApp', c: '#25d366', url: 'https://web.whatsapp.com/' }, instagram: { n: 'Instagram', c: '#e1306c', url: 'https://www.instagram.com/' }, facebook: { n: 'Facebook', c: '#1877f2', url: 'https://www.facebook.com/reels/create' }, youtube: { n: 'YouTube', c: '#ff0000', url: 'https://www.youtube.com/upload' } };
@@ -2882,7 +2907,7 @@ A.vSample = async () => {
     await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
   } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
 };
-Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
+Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, vMixAudio, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
 /* ---------- editor screen ---------- */
 const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';

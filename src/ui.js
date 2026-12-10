@@ -357,9 +357,25 @@ function cropEditor(id, aspect) {
 A.cropAsp = d => { S.cropAspect = +d.a; cropEditor(d.id, +d.a); };
 A.cropReset = d => { delete itemById(d.id).crop; saveProject(); cropEditor(d.id, S.cropAspect ?? 4 / 5); };
 
+/* ---------- songs: Instagram's own music library can't be put inside a file made outside the app, so we export without it and show how to add one there ---------- */
+const MUSLVL = { full: 1, quiet: 0.3, none: 0 };
+function musChoice(act, cur, voice) {
+  const L = [['full', 'With music'], ['quiet', voice ? 'Quiet under voice' : 'Quiet music'], ['none', 'No music']];
+  return `<p class="small muted" style="margin:10px 0 4px">Music in the video</p><div class="seg3 mus" role="group" aria-label="Music in the video">${L.map(([k, l]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>${cur !== 'full' ? `<p class="small muted">${cur === 'none' ? 'Your voice and clip sound stay. Add a trending song in Instagram after you upload.' : 'Our music stays very low, so a song you add in Instagram sits on top.'}</p>` : ''}`;
+}
+function songTip(open) {
+  return `<details class="songtip" ${open ? 'open' : ''}><summary>How to add a trending song in Instagram</summary><ol class="small">
+    <li>Open Instagram, tap <b>+</b>, then <b>Reel</b>, and pick this video.</li>
+    <li>Tap <b>Audio</b> (the music note) and search a song, or pick one from <b>Trending</b>.</li>
+    <li>Slide to the part of the song you want, then tap <b>Done</b>.</li>
+    <li>To keep your voice clear, tap <b>Audio</b> again and lower the song or raise the original audio.</li>
+    <li>Paste the caption from TripEdit and post.</li></ol>
+    <p class="small muted">YouTube Shorts: after you choose the video, tap <b>Add sound</b> at the top. Business accounts on Instagram only get songs from the royalty-free library.</p></details>`;
+}
 /* ---------- share ---------- */
 function viewShare() {
   const P = S.project; if (!P._picks) curate(P); const o = S.out, st = P.settings;
+  const withMus = st.sound === 'music' || st.sound === 'mix', mus = withMus ? S.reelMus || 'full' : 'none';
   const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
   const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [0, 'Original']];
@@ -367,9 +383,9 @@ function viewShare() {
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    <div class="card"><h2>Highlight reel</h2>
-     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${{ music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
-     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>`
-      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div><button class="btn primary big" data-act="makeReel" id="mkReel">Create video</button>`}
+     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
+      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photos</h2>
      <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
@@ -393,6 +409,7 @@ function paintCrops(ids, aspect) {
     const it = itemById(c.dataset.id), im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy }); c.width = 220; c.height = Math.round(220 * r.h / r.w); c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id);
   }
 }
+A.reelMus = d => { S.reelMus = d.v; if (S.out.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; } refresh(); };
 A.scope = d => { S.scope = d.v; S.out.photos = null; refresh(); };
 A.aspect = d => { S.aspect = +d.v; S.out.photos = null; refresh(); };
 A.cropFromShare = d => { S.cropAspect = S.aspect ?? 4 / 5; cropEditor(d.id, S.cropAspect); S.out.photos = null; $('#sheet').onclickclose = true; };
@@ -407,10 +424,10 @@ A.makeReel = async () => {
   const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
-    const pl = new ReelPlayer($('#rc'), P, { strip });
+    const pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'] });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel.${ext}` };
+    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
     toast('Video ready');
   } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
   finally { try { lock?.release(); } catch (e) { } }
