@@ -407,6 +407,7 @@ input[type=range]{accent-color:var(--coral)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
 .chips button[aria-pressed=true]{border-color:transparent;background:linear-gradient(var(--card2),var(--card2)) padding-box,var(--grad) border-box;border:1.5px solid transparent}
+.colchips{flex-wrap:wrap;overflow:visible}
 .tlc .trm{position:absolute;left:-1px;top:50%;width:12px;height:12px;margin-top:-6px;transform:rotate(45deg);background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--coral)}
 /* AI section */
 .aisec{position:relative;overflow:hidden}
@@ -952,6 +953,62 @@ async function renderMusic(style, dur) {
   const k = peak > 0 ? st.vol * 0.85 / peak : 1; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i++) a[i] *= k; }
   musicCache.set(key, buf); return buf;
 }
+/* ---------- effects shared by Reel Studio (drawn every frame) and photos and collages (drawn once, "still") ---------- */
+const PFX = { none: 'None', grain: 'Film grain', dust: 'Dust & scratches', vhs: 'Retro VHS', date: 'Date stamp', glitch: 'Glitch', rgb: 'RGB split', leak: 'Light leak', prism: 'Prism', glow: 'Dreamy glow', vignette: 'Vignette' };
+let fxNoiseC = null;
+function fxNoise() { if (fxNoiseC) return fxNoiseC; const c = fxNoiseC = canvasOf(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; }
+function fxRand(seed) { let s = (seed >>> 0) || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
+function fxSeed(str) { let h = 2166136261; for (const ch of String(str || 'x')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+let fxTmpC = null;
+function fxCopy(src, W, H) { const c = fxTmpC && fxTmpC.width === W && fxTmpC.height === H ? fxTmpC : (fxTmpC = canvasOf(W, H)), x = c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0, W, H); x.globalCompositeOperation = 'source-over'; return c; }
+const fxDateText = v => { const d = new Date(Number.isFinite(+v) && +v > 0 ? +v : Date.now()); return `'${String(d.getFullYear()).slice(2)}  ${d.getMonth() + 1}  ${d.getDate()}`; };
+const FX_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+/* o: t (seconds), still (photo: fixed randomness), amt (0..1 strength), date (ms), seed, src (what to sample; the canvas itself by default) */
+function drawFx(ctx, W, H, fx, o = {}) {
+  if (!fx || fx === 'none') return;
+  const t = o.t || 0, amt = o.amt ?? 1, still = !!o.still, u = Math.min(W, H), k = Math.max(1, u / 900);
+  const rnd = still ? fxRand(o.seed || 7) : fxRand(fxSeed(fx) + Math.floor(t * 12) * 7919), R = still ? rnd : Math.random;
+  const noise = (a, op) => { ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = op; const p = ctx.createPattern(fxNoise(), 'repeat'); if (p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix().translate(R() * 256, R() * 256).scale(k)); ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); ctx.restore(); };
+  const shifted = (d, a) => { const tmp = fxCopy(o.src || ctx.canvas, W, H); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a; ctx.drawImage(tmp, d, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.fillStyle = `rgba(255,90,120,${(0.1 * amt).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return tmp; };
+  ctx.save();
+  if (fx === 'glitch' || fx === 'rgb') {
+    if (fx === 'rgb' || still || (t * 1.7 % 1) < 0.16) {
+      const tmp = shifted(u * (fx === 'rgb' ? 0.008 : 0.018) * (0.4 + 0.6 * amt), 0.55 * amt);
+      if (fx === 'glitch') for (let i = 0; i < 7; i++) { const y = rnd() * H, h = H * (0.01 + 0.045 * rnd()), dx = (rnd() - 0.5) * W * 0.12 * amt; ctx.drawImage(tmp, 0, y, W, h, dx, y, W, h); }
+    }
+  } else if (fx === 'vhs') {
+    shifted(u * 0.006, 0.3 * amt);
+    ctx.globalAlpha = 0.18 * amt; ctx.fillStyle = '#000'; const step = Math.max(3, Math.round(H / 270)); for (let y = 0; y < H; y += step) ctx.fillRect(0, y, W, step * 0.4);
+    noise(0.09 * amt, 'source-over');
+    const by = (still ? 0.72 : t * 0.25 % 1) * H; ctx.globalAlpha = 0.12 * amt; ctx.fillStyle = '#fff'; ctx.fillRect(0, by, W, H * 0.02);
+    const d = new Date(Number.isFinite(+o.date) && +o.date > 0 ? +o.date : Date.now());
+    ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(u * 0.045)}px ui-monospace,Menlo,Consolas,monospace`; ctx.shadowColor = '#000'; ctx.shadowBlur = u * 0.006;
+    ctx.fillText('▶ PLAY', W * 0.07, H * 0.1); ctx.fillText(`${FX_MON[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')} ${d.getFullYear()}`, W * 0.07, H * 0.94);
+  } else if (fx === 'date') {
+    const s = Math.round(u * 0.05); ctx.font = `700 ${s}px ui-monospace,Menlo,Consolas,monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ff9a2e'; ctx.shadowColor = 'rgba(255,110,20,.9)'; ctx.shadowBlur = s * 0.35; ctx.globalAlpha = 0.6 + 0.4 * amt; ctx.fillText(fxDateText(o.date), W - u * 0.06, H - u * 0.06); ctx.shadowBlur = 0; ctx.globalAlpha = 0.55 * amt; ctx.fillStyle = '#ffd9a8'; ctx.fillText(fxDateText(o.date), W - u * 0.06, H - u * 0.06);
+  } else if (fx === 'leak') {
+    ctx.globalCompositeOperation = 'screen'; const a = still ? 0.9 + rnd() * 0.6 : t * 0.6, cx = W * (0.5 + 0.55 * Math.sin(a)), cy = H * (0.3 + 0.3 * Math.cos(a * 0.7));
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7); g.addColorStop(0, `rgba(255,150,60,${(0.55 * amt).toFixed(3)})`); g.addColorStop(0.45, `rgba(255,60,90,${(0.22 * amt).toFixed(3)})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (fx === 'prism') {
+    ctx.globalCompositeOperation = 'screen'; const p = still ? 0.15 : (Math.sin(t * 0.8) + 1) / 2, x0 = W * (-0.2 + 0.4 * p), g = ctx.createLinearGradient(x0, 0, x0 + W * 0.55, H * 0.35);
+    [['rgba(255,60,60,0)', 0], ['rgba(255,80,80,.5)', 0.2], ['rgba(255,210,60,.5)', 0.35], ['rgba(80,255,140,.45)', 0.5], ['rgba(60,160,255,.5)', 0.65], ['rgba(170,90,255,.45)', 0.8], ['rgba(170,90,255,0)', 1]].forEach(([c, s]) => g.addColorStop(s, c));
+    ctx.globalAlpha = 0.55 * amt; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (fx === 'glow') {
+    const sw = Math.max(8, Math.round(W / 14)), sh = Math.max(8, Math.round(H / 14)), sm = canvasOf(sw, sh), sx = sm.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(o.src || ctx.canvas, 0, 0, sw, sh);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.42 * amt; ctx.drawImage(sm, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.06 * amt; ctx.fillStyle = '#ffe3f0'; ctx.fillRect(0, 0, W, H);
+  } else if (fx === 'grain') noise(0.13 * amt * (still ? 1.25 : 1), 'overlay');
+  else if (fx === 'dust') {
+    noise(0.07 * amt, 'overlay');
+    const n = Math.round(26 * amt * (still ? 1.4 : 1));
+    for (let i = 0; i < n; i++) { const x = rnd() * W, y = rnd() * H, r = u * (0.0008 + rnd() * 0.0028), w = rnd() > 0.5; ctx.globalAlpha = (0.25 + rnd() * 0.45) * amt; ctx.fillStyle = w ? '#fff' : '#1a120a'; ctx.beginPath(); if (rnd() > 0.7) { ctx.ellipse(x, y, r * 4, r * 0.7, rnd() * Math.PI, 0, Math.PI * 2); } else ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    const lines = 1 + Math.floor(rnd() * 3); ctx.lineWidth = Math.max(1, u * 0.0012);
+    for (let i = 0; i < lines; i++) { const x = rnd() * W; ctx.globalAlpha = (0.15 + rnd() * 0.25) * amt; ctx.strokeStyle = rnd() > 0.5 ? '#fff' : '#2a1c10'; ctx.beginPath(); ctx.moveTo(x, rnd() * H * 0.3); ctx.lineTo(x + (rnd() - 0.5) * u * 0.02, H * (0.6 + rnd() * 0.4)); ctx.stroke(); }
+    ctx.globalAlpha = 0.08 * amt; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#f2d9b0'; ctx.fillRect(0, 0, W, H);
+  } else if (fx === 'vignette') { const g = ctx.createRadialGradient(W / 2, H / 2, u * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${(0.7 * amt).toFixed(3)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+}
 /* ---------- app state ---------- */
 const S = { project: null, thumbs: new Map(), orig: new Map(), edit: null, files: new Map(), view: 'home', running: false, out: { reel: null, photos: null }, player: null, persist: false };
 const isVideoFile = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
@@ -1246,9 +1303,20 @@ const STYLES_P = {
   matte: { name: 'Matte', fade: 0.16, sat: -0.05, con: -0.08 },
   pop: { name: 'Pop', sat: 0.35, con: 0.18, vignette: 0.2 },
   noir: { name: 'Noir', mono: 1, con: 0.35, vignette: 0.45, grain: 0.04 },
+  teal: { name: 'Teal & orange', con: 0.12, sat: 0.12, ts: [-14, 6, 22], th: [20, 6, -16] },
+  gold: { name: 'Gold film', temp: 0.14, sat: 0.12, fade: 0.06, grain: 0.05, th: [14, 8, -10] },
+  green: { name: 'Green film', fade: 0.09, sat: -0.08, ts: [-6, 12, 4], th: [6, 4, -6], grain: 0.05 },
+  instant: { name: 'Instant', fade: 0.18, con: -0.06, sat: -0.06, ts: [-4, 8, 16], th: [14, 8, -4], vignette: 0.18 },
+  y2k: { name: 'Y2K digicam', con: 0.2, sat: 0.18, temp: -0.08, th: [6, 6, 12] },
+  moody: { name: 'Moody', con: 0.12, sat: -0.28, ts: [-10, 2, 10], fade: 0.05, vignette: 0.3 },
+  sunset: { name: 'Sunset', sat: 0.2, temp: 0.12, ts: [10, -6, 18], th: [22, 6, -6] },
+  bolly: { name: 'Bollywood', sat: 0.38, con: 0.14, temp: 0.08, th: [10, 4, -6] },
+  neon: { name: 'Neon night', sat: 0.3, con: 0.2, ts: [14, -10, 30], th: [-4, 10, 14] },
+  pastel: { name: 'Pastel', sat: -0.22, fade: 0.14, con: -0.1, th: [8, 2, 10] },
+  retro: { name: 'Retro 90s', sepia: 0.3, sat: 0.18, con: 0.08, grain: 0.05, th: [12, 4, -4] },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
 const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
@@ -1263,7 +1331,7 @@ function premiumUsed(e) {
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) u.push('bg');
   return u;
 }
-function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt }; }
+function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx }; }
 const isPremium = () => { if (payMode()) return !!S.ent?.premium; try { return localStorage.getItem('tripedit:plan') === 'premium'; } catch (e) { return S.premium === true; } };
 
 function blurCopy(c, radius) {
@@ -1531,7 +1599,8 @@ function reframeEdit(e, W, H, m) {
 function colorPass(c, adj, st, amt) {
   st = st || {}; const A = k => (st[k] || 0) * amt;
   const exp = adj.exp, con = adj.con + A('con'), sat = adj.sat + A('sat'), vib = adj.vib, temp = adj.temp + A('temp'), tint = adj.tint + A('tint'), fade = A('fade'), mono = A('mono'), sepia = A('sepia'), grain = A('grain'), hi = adj.hi, sh = adj.sh;
-  if (!exp && !con && !sat && !vib && !temp && !tint && !fade && !mono && !sepia && !grain && !hi && !sh) return;
+  const ts = st.ts && amt ? st.ts.map(v => v * amt) : null, th = st.th && amt ? st.th.map(v => v * amt) : null;
+  if (!exp && !con && !sat && !vib && !temp && !tint && !fade && !mono && !sepia && !grain && !hi && !sh && !ts && !th) { const vg0 = A('vignette'); if (!vg0) return; }
   const lut = new Float32Array(256), ef = 2 ** exp;
   for (let v = 0; v < 256; v++) { let y = v * ef; y = (y - 128) * (1 + con) + 128; y = fade * 255 * 0.14 + y * (1 - fade * 0.14); lut[v] = y; }
   const [x, im] = px(c), d = im.data;
@@ -1543,6 +1612,7 @@ function colorPass(c, adj, st, amt) {
     if (vib) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx > 0 ? (mx - mn) / mx : 0; let k = vib * (1 - s); if (isSkinPx(r, g, b)) k *= 0.3; r = m + (r - m) * (1 + k); g = m + (g - m) * (1 + k); b = m + (b - m) * (1 + k); }
     if (mono) { const l = 0.3 * r + 0.59 * g + 0.11 * b; r += (l - r) * mono; g += (l - g) * mono; b += (l - b) * mono; }
     if (sepia) { const sr = 0.393 * r + 0.769 * g + 0.189 * b, sg = 0.349 * r + 0.686 * g + 0.168 * b, sb = 0.272 * r + 0.534 * g + 0.131 * b; r += (sr - r) * sepia; g += (sg - g) * sepia; b += (sb - b) * sepia; }
+    if (ts || th) { const l = clamp((0.299 * r + 0.587 * g + 0.114 * b) / 255, 0, 1), a = (1 - l) * (1 - l), z = l * l; if (ts) { r += ts[0] * a; g += ts[1] * a; b += ts[2] * a; } if (th) { r += th[0] * z; g += th[1] * z; b += th[2] * z; } }
     if (grain) { const n = (Math.random() - 0.5) * grain * 255; r += n; g += n; b += n; }
     d[i] = r; d[i + 1] = g; d[i + 2] = b;
   }
@@ -1613,6 +1683,7 @@ function editPipeline(c, it, P, opt = {}) {
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) { const m = MASKS.get(maskKey(it)); if (m) bgPass(c, e.bg, m, opt.opaque); }
   if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
+  if (e.fx && e.fx.k && e.fx.k !== 'none') drawFx(c.getContext('2d'), c.width, c.height, e.fx.k, { still: true, amt: e.fx.amt ?? 1, date: it.time, seed: fxSeed(it.id) });
   drawOverlays(c, e.over, opt.boxes);
   return c;
 }
@@ -2409,9 +2480,12 @@ const VSTYLE = {
 };
 const VPACE = { relaxed: { gap: 0.6, pre: 0.18, post: 0.25, name: 'Relaxed' }, normal: { gap: 0.38, pre: 0.1, post: 0.16, name: 'Natural' }, fast: { gap: 0.22, pre: 0.06, post: 0.1, name: 'Fast' } };
 /* per-clip filters, transitions, effects and zoom moves (Reel Studio timeline) */
-const VFILT = { auto: ['Reel look', ''], natural: ['Natural', 'contrast(1.05) saturate(1.08)'], vivid: ['Vivid', 'saturate(1.4) contrast(1.12)'], warm: ['Warm desi', 'sepia(.12) saturate(1.22) contrast(1.06) brightness(1.03)'], golden: ['Golden hour', 'sepia(.28) saturate(1.3) brightness(1.05) hue-rotate(-8deg)'], cool: ['Cool', 'saturate(1.1) hue-rotate(12deg) brightness(1.02)'], teal: ['Teal & orange', 'contrast(1.15) saturate(1.25) hue-rotate(-6deg) sepia(.08)'], pastel: ['Pastel', 'saturate(.75) brightness(1.1) contrast(.9)'], fade: ['Faded film', 'contrast(.85) brightness(1.08) saturate(.8) sepia(.1)'], retro: ['Retro 90s', 'sepia(.35) contrast(1.1) saturate(1.3) hue-rotate(-12deg)'], dreamy: ['Dreamy', 'brightness(1.08) saturate(1.15) contrast(.92) blur(.4px)'], cine: ['Cinematic', 'contrast(1.12) saturate(.82) brightness(.96)'], noir: ['Noir', 'grayscale(1) contrast(1.45) brightness(.92)'], mono: ['Black & white', 'grayscale(1) contrast(1.15)'], none: ['Original', 'none'] };
+const VFILT = { auto: ['Reel look', ''], natural: ['Natural', 'contrast(1.05) saturate(1.08)'], vivid: ['Vivid', 'saturate(1.4) contrast(1.12)'], warm: ['Warm desi', 'sepia(.12) saturate(1.22) contrast(1.06) brightness(1.03)'], golden: ['Golden hour', 'sepia(.28) saturate(1.3) brightness(1.05) hue-rotate(-8deg)'], cool: ['Cool', 'saturate(1.1) hue-rotate(12deg) brightness(1.02)'], teal: ['Teal & orange', 'contrast(1.15) saturate(1.25) hue-rotate(-6deg) sepia(.08)'], pastel: ['Pastel', 'saturate(.75) brightness(1.1) contrast(.9)'], fade: ['Faded film', 'contrast(.85) brightness(1.08) saturate(.8) sepia(.1)'], retro: ['Retro 90s', 'sepia(.35) contrast(1.1) saturate(1.3) hue-rotate(-12deg)'], dreamy: ['Dreamy', 'brightness(1.08) saturate(1.15) contrast(.92) blur(.4px)'], cine: ['Cinematic', 'contrast(1.12) saturate(.82) brightness(.96)'], noir: ['Noir', 'grayscale(1) contrast(1.45) brightness(.92)'], mono: ['Black & white', 'grayscale(1) contrast(1.15)'],
+  gold: ['Gold film', 'sepia(.22) saturate(1.25) contrast(1.04) brightness(1.04)', ['#ffb347', 'soft-light', 0.28]], green: ['Green film', 'saturate(.9) contrast(1.05) brightness(1.02)', ['#3fa88a', 'soft-light', 0.3]], instant: ['Instant', 'contrast(.86) brightness(1.08) saturate(.92) sepia(.12)', ['#2fa5b8', 'soft-light', 0.22]], y2k: ['Y2K digicam', 'contrast(1.22) saturate(1.2) brightness(1.06) hue-rotate(6deg)', ['#7fb2ff', 'soft-light', 0.22]],
+  moody: ['Moody', 'saturate(.7) contrast(1.15) brightness(.88)', ['#1f4e5f', 'soft-light', 0.35]], sunset: ['Sunset', 'saturate(1.25) contrast(1.05) brightness(1.03)', ['#ff5e62', 'soft-light', 0.3]], bolly: ['Bollywood', 'saturate(1.5) contrast(1.14) brightness(1.04)', ['#ff9f1c', 'soft-light', 0.18]], neon: ['Neon night', 'saturate(1.45) contrast(1.2) brightness(.95)', ['#b14cff', 'soft-light', 0.32]],
+  none: ['Original', 'none'] };
 const VTR = { none: 'Cut', fade: 'Fade', flash: 'Flash', slide: 'Slide', zoom: 'Zoom', whip: 'Whip', spin: 'Spin', glitch: 'Glitch' };
-const VFX = { none: 'None', glitch: 'Glitch', vhs: 'Retro VHS', leak: 'Light leak', grain: 'Film grain', vignette: 'Vignette', shake: 'Shake', pulse: 'Beat pulse', rgb: 'RGB split', bw: 'Colour pop' };
+const VFX = { none: 'None', glitch: 'Glitch', vhs: 'Retro VHS', leak: 'Light leak', grain: 'Film grain', vignette: 'Vignette', shake: 'Shake', pulse: 'Beat pulse', rgb: 'RGB split', bw: 'Colour pop', dust: 'Dust & scratches', date: 'Date stamp', glow: 'Dreamy glow', prism: 'Prism', strobe: 'Beat strobe' };
 /* text and sticker layers drawn over the reel */
 const VTA = { pop: 'Pop', fade: 'Fade', slide: 'Slide up', type: 'Typewriter', bounce: 'Bounce', wave: 'Wave', zoom: 'Zoom', neon: 'Flicker', none: 'Still' };
 const VTS = { shadow: 'Clean', box: 'Box', outline: 'Outline', neon: 'Neon', grad: 'Gradient', tag: 'Tag' };
@@ -2895,8 +2969,6 @@ function vSrt(cap) {
 }
 /* ---------- Reel Studio renderer: audio-clock driven, so cuts land exactly on the soundtrack; same code for preview and export ---------- */
 const VFONT = FONT_DISPLAY;
-let vNoiseC = null;
-function vNoise() { if (vNoiseC) return vNoiseC; const c = vNoiseC = canvasOf(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; }
 /* reversed shots: browsers can't play video backwards, so grab the frames once (15 a second) and show them last to first */
 async function vRevFrames(v, sh, W, H) {
   const span = Math.min(sh.dur * (sh.sp || 1), 8), n = Math.max(2, Math.round(span / (sh.sp || 1) * 15)), k = Math.min(1, 640 / Math.max(W, H) * 1.5);
@@ -2954,7 +3026,7 @@ class VlogPlayer {
     const seg = this.plan.segs[sh.si] || {}, sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
     let z = sh.zoom || 1, fx = 0.5, fy = z > 1 ? 0.42 : 0.5; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     if (!sh.roll || sh.si == null || seg.clip === sh.clip) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = 0.65 - 0.3 * e; break; case 'right': z *= 1.18; fx = 0.35 + 0.3 * e; break; case 'up': z *= 1.18; fy = 0.65 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
-    const look = (seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look]?.[1] : VLOOK[V.opt.look]?.[1]) || 'none', ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
+    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const f = (look === 'none' ? '' : look) + ex || 'none';
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
@@ -2967,6 +3039,7 @@ class VlogPlayer {
       if ('filter' in ctx) ctx.filter = f; const q = cropRect(sw, shh, W / H, { z, fx, fy }); ctx.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H);
     }
     if ('filter' in ctx) ctx.filter = 'none';
+    if (tint) { ctx.save(); ctx.globalCompositeOperation = tint[1]; ctx.globalAlpha = tint[2]; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   }
   /* transition into a clip (first 0.4 s), then the clip's effect, on top of the drawn frame */
   compose(sh, t) {
@@ -2984,7 +3057,7 @@ class VlogPlayer {
     else if (tr === 'spin') { ctx.drawImage(this.snap, 0, 0); ctx.save(); ctx.globalAlpha = e; ctx.translate(W / 2, H / 2); ctx.rotate((1 - e) * Math.PI * 0.5); const k = 0.4 + 0.6 * e; ctx.scale(k, k); ctx.drawImage(base, -W / 2, -H / 2); ctx.restore(); }
     else if (tr === 'glitch') { const n = 14, hh = H / n; for (let k = 0; k < n; k++) { const r = Math.sin(k * 91.7 + Math.floor(t * 30) * 13.1), src = r * 0.5 + 0.5 < p ? base : this.snap, dx = r * W * 0.08 * (1 - p); ctx.drawImage(src, 0, k * hh, W, hh, dx, k * hh, W, hh); } }
     ctx.restore();
-    if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt);
+    if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt, seg);
   }
   layer(L, t) {
     if (L.kind === 'pip') return this.pip(L, t);
@@ -3045,30 +3118,11 @@ class VlogPlayer {
     this.lboxes.push({ id: L.id, x: (cx - w / 2) / W, y: (cy - h / 2) / H, w: w / W, h: h / H });
     if (!this.playing && V.lsel === L.id) { ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeRect(cx - w / 2 - 6, cy - h / 2 - 6, w + 12, h + 12); ctx.restore(); }
   }
-  effect(fx, t, lt) {
-    const { ctx, W, H } = this; ctx.save();
-    if (fx === 'glitch' || fx === 'rgb') {
-      const burst = fx === 'rgb' || (t * 1.7 % 1) < 0.16, f = Math.floor(t * 24);
-      if (burst) {
-        const tmp = this.tmp = this.tmp || canvasOf(W, H), x = tmp.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(this.c, 0, 0); x.globalCompositeOperation = 'source-over';
-        const d = W * (fx === 'rgb' ? 0.008 : 0.018); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.55;
-        ctx.drawImage(tmp, d, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(255,90,120,.10)'; ctx.fillRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'source-over';
-        if (fx === 'glitch') for (let k = 0; k < 6; k++) { const y = ((Math.sin(f * 12.9 + k * 78.2) * 43758.5) % 1 + 1) % 1 * H, h = H * (0.01 + 0.04 * (((Math.sin(f + k) * 9e3) % 1 + 1) % 1)), dx = Math.sin(f * 7 + k) * W * 0.06; ctx.drawImage(tmp, 0, y, W, h, dx, y, W, h); }
-      }
-    } else if (fx === 'vhs') {
-      ctx.globalAlpha = 0.18; ctx.fillStyle = '#000'; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.5);
-      ctx.globalAlpha = 0.09; ctx.drawImage(vNoise(), Math.random() * -256, Math.random() * -256, W + 256, H + 256);
-      const by = (t * 0.25 % 1) * H; ctx.globalAlpha = 0.12; ctx.fillStyle = '#fff'; ctx.fillRect(0, by, W, H * 0.02);
-      ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(Math.min(W, H) * 0.045)}px ui-monospace,monospace`; ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
-      ctx.fillText('▶ PLAY', W * 0.07, H * 0.1); const d = new Date(); ctx.fillText(`${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()]} ${String(d.getDate()).padStart(2, '0')} ${d.getFullYear()}`, W * 0.07, H * 0.94);
-    } else if (fx === 'leak') {
-      ctx.globalCompositeOperation = 'screen'; const a = t * 0.6, cx = W * (0.5 + 0.55 * Math.sin(a)), cy = H * (0.3 + 0.3 * Math.cos(a * 0.7));
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7); g.addColorStop(0, 'rgba(255,150,60,.55)'); g.addColorStop(0.45, 'rgba(255,60,90,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    } else if (fx === 'grain') { ctx.globalAlpha = 0.13; ctx.globalCompositeOperation = 'overlay'; ctx.drawImage(vNoise(), Math.random() * -256, Math.random() * -256, W + 256, H + 256); }
-    else if (fx === 'vignette') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    else if (fx === 'bw') { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(0,0,0,${clamp(1 - lt / 0.6, 0, 1).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
-    ctx.restore();
+  effect(fx, t, lt, seg) {
+    const { ctx, W, H } = this;
+    if (fx === 'bw') { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(0,0,0,${clamp(1 - lt / 0.6, 0, 1).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+    if (fx === 'strobe') { const b = this.plan.beat || 0.5, ph = ((t - (this.plan.off || 0)) % b + b) % b / b; ctx.save(); ctx.globalAlpha = 0.55 * Math.max(0, 1 - ph * 6); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+    drawFx(ctx, W, H, fx, { t, lt, date: seg && vClip(seg.clip)?.time });
   }
   overlays(t) {
     const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
@@ -3565,12 +3619,12 @@ A.vSample = async () => {
 };
 Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, vMixAudio, vFlatten, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
-  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg;
+  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx;
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
@@ -3592,6 +3646,7 @@ function toolPanel(it, e) {
     <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label>`;
   if (t === 'adjust') return `${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
     ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}`;
+  if (t === 'fx') return `<div class="styles">${Object.entries(PFX).map(([k, n]) => `<button data-act="eFx" data-f="${k}" aria-pressed="${(e.fx?.k || 'none') === k}"><canvas data-fx="${k}" width="120" height="120"></canvas><span>${n}</span></button>`).join('')}</div>${e.fx && e.fx.k !== 'none' ? sl('fx.amt', 'Strength', e.fx.amt ?? 1, 0.1, 1, 0.05) : '<p class="small muted">Film, retro and glitch effects on top of your filter. Free.</p>'}`;
   if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
   if (t === 'portrait') return `<p class="small muted">Works on skin-coloured areas, keeping eyes, hair and edges sharp.</p>${sl('retouch.smooth', 'Smooth skin', e.retouch.smooth, 0, 1, 0.05)}${sl('retouch.glow', 'Warm glow', e.retouch.glow, 0, 1, 0.05)}`;
   if (t === 'restore') return `<p>For scanned prints and old photos: removes dust and scratches, repairs faded colour and casts, and reduces grain.</p><label class="sw"><input type="checkbox" data-chg="eRestore" ${e.restore.on ? 'checked' : ''}> Restore this photo</label>${e.restore.on ? sl('restore.str', 'Strength', e.restore.str, 0.2, 1, 0.05) : ''}`;
@@ -3698,9 +3753,11 @@ function renderEdit() {
   });
 }
 function paintStyleThumbs(it) {
-  const ed = S.edit; for (const c of $$('canvas[data-style]')) { const x = c.getContext('2d'); const r = cropRect(ed.base.width, ed.base.height, 1, { fx: it.m.fx, fy: it.m.fy }); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); colorPass(c, defEdit().adj, STYLES_P[c.dataset.style], 1); }
+  const ed = S.edit, r = cropRect(ed.base.width, ed.base.height, 1, { fx: it.m.fx, fy: it.m.fy });
+  for (const c of $$('canvas[data-style]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); colorPass(c, defEdit().adj, STYLES_P[c.dataset.style], 1); }
+  for (const c of $$('canvas[data-fx]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); drawFx(x, 120, 120, c.dataset.fx, { still: true, amt: 1, date: it.time, seed: fxSeed(it.id) }); }
 }
-function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (S.edit.tool === 'style') paintStyleThumbs(it); } }
+function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (S.edit.tool === 'style' || S.edit.tool === 'fx') paintStyleThumbs(it); } }
 function pushUndo() { const it = itemById(S.edit.id); S.edit.undo.push(JSON.stringify(it.edit)); if (S.edit.undo.length > 40) S.edit.undo.shift(); }
 function editChanged(full) { saveProject(); if (full) viewEdit(); else renderEdit(); }
 A.tool = d => { S.edit.tool = d.t; S.edit.sel = -1; S.edit.stroke = null; S.edit.tapMode = false; viewEdit(); };
@@ -3743,6 +3800,7 @@ A.esl = (d, el) => {
   else { const [a, b] = d.k.split('.'); if (b) e[a][b] = v; else e[a] = v; }
   saveProject(); renderEdit();
 };
+A.eFx = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.fx = { k: d.f, amt: e.fx?.amt && e.fx.k !== 'none' ? e.fx.amt : 1 }; editChanged(true); };
 A.eStyle = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.style = d.s; e.styleAmt = 1; editChanged(true); };
 A.eRestore = (d, el) => { const e = itemById(S.edit.id).edit; pushUndo(); e.restore.on = el.checked; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
 A.eClearMask = () => { S.edit.stroke = null; paintMask(); refreshPanel(); };
@@ -3976,7 +4034,7 @@ A.photoDel = async d => {
 const COL_ASPECT = { '4:5': 4 / 5, '1:1': 1, '9:16': 9 / 16, '3:4': 3 / 4, '16:9': 16 / 9 };
 const COL_BG = { night: '#0b0d14', white: '#ffffff', cream: '#f4efe6', blush: '#ffd9d2', sky: '#dfe9f3', black: '#000000', sunset: 'g:#ff4f7b,#7a2bd6', ocean: 'g:#1e5fd6,#2fe0c2', mango: 'g:#ffb03a,#e2702a', blur: 'blur' };
 function collageState(P) {
-  if (!P.collage) P.collage = { ids: [], layout: 0, aspect: '4:5', gap: 0.012, radius: 0.02, margin: 0.025, bg: 'night', title: '', font: 'bold', tcolor: '#ffffff', tpos: 'bottom', cells: {} };
+  if (!P.collage) P.collage = { ids: [], layout: 0, aspect: '4:5', gap: 0.012, radius: 0.02, margin: 0.025, bg: 'night', title: '', font: 'bold', tcolor: '#ffffff', tpos: 'bottom', cells: {}, look: 'none', fx: 'none' };
   return P.collage;
 }
 /* layouts for n photos, as [x, y, w, h] in a unit square (stretched to the chosen shape) */
@@ -4010,27 +4068,34 @@ async function collageImage(P, it, side, strip) {
   await prepEdit(it); editPipeline(c, it, P, { opaque: true, strip });
   if (side <= 1600) COL_IMG.set(key, c); return c;
 }
+/* the collage's filter, on a copy of each photo */
+function collageLooked(c, im, look) {
+  if (!im || !look || look === 'none' || !STYLES_P[look]) return im;
+  const k = im._looks || (im._looks = {}); if (k[look]) return k[look];
+  const o = canvasOf(im.width, im.height); o.getContext('2d').drawImage(im, 0, 0); colorPass(o, defEdit().adj, STYLES_P[look], 1); return (k[look] = o);
+}
 function rrect(x, X, Y, W, H, r) { r = Math.min(r, W / 2, H / 2); x.beginPath(); if (x.roundRect) x.roundRect(X, Y, W, H, r); else x.rect(X, Y, W, H); }
 function collageCells(c, W, H) {
   const L = collageLayouts(c.ids.length), lay = L[c.layout % L.length], m = c.margin * Math.min(W, H), g = c.gap * Math.min(W, H);
   const tb = c.title ? Math.round(Math.min(W, H) * 0.11) : 0, top = c.title && c.tpos === 'top' ? tb : 0, IW = W - 2 * m, IH = H - 2 * m - tb;
   return lay.r.map(([x, y, w, h], i) => ({ id: c.ids[i], x: m + x * IW + g / 2, y: m + top + y * IH + g / 2, w: w * IW - g, h: h * IH - g }));
 }
-function drawCollage(cv, P, imgs, sel) {
+function drawCollage(cv, P, imgs, sel, opts = {}) {
   const c = collageState(P), W = cv.width, H = cv.height, x = cv.getContext('2d'), bg = COL_BG[c.bg] || c.bg;
   x.save(); x.clearRect(0, 0, W, H);
   if (bg === 'blur' && imgs[c.ids[0]]) { const im = imgs[c.ids[0]], r = cropRect(im.width, im.height, W / H, { fx: 0.5, fy: 0.5 }); x.filter = `blur(${Math.round(Math.min(W, H) / 30)}px) brightness(.7)`; x.drawImage(im, r.x, r.y, r.w, r.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); x.filter = 'none'; }
   else if (String(bg).startsWith('g:')) { const [a, b] = bg.slice(2).split(','), gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, a); gr.addColorStop(1, b); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
   else { x.fillStyle = bg === 'blur' ? '#0b0d14' : bg; x.fillRect(0, 0, W, H); }
-  const cells = collageCells(c, W, H), rad = c.radius * Math.min(W, H);
+  const cells = collageCells(c, W, H), rad = c.radius * Math.min(W, H), look = opts.strip && !FREE_STYLES.includes(c.look) ? 'none' : c.look;
   cells.forEach((cl, i) => {
-    const im = imgs[cl.id]; x.save(); rrect(x, cl.x, cl.y, cl.w, cl.h, rad); x.clip();
+    const im = collageLooked(c, imgs[cl.id], look); x.save(); rrect(x, cl.x, cl.y, cl.w, cl.h, rad); x.clip();
     if (im) { const st = c.cells[cl.id] || {}, z = st.z || 1, r = cropRect(im.width, im.height, cl.w / cl.h, { fx: st.fx ?? itemById(cl.id)?.m?.fx ?? 0.5, fy: st.fy ?? itemById(cl.id)?.m?.fy ?? 0.5 }), cw = r.w / z, ch = r.h / z, fx = st.fx ?? 0.5, fy = st.fy ?? 0.5;
       const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.imageSmoothingQuality = 'high'; x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
     else { x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(cl.x, cl.y, cl.w, cl.h); }
     x.restore();
-    if (sel === i) { x.save(); x.lineWidth = Math.max(3, W / 250); x.strokeStyle = '#ff6a4d'; rrect(x, cl.x + 1, cl.y + 1, cl.w - 2, cl.h - 2, rad); x.stroke(); x.restore(); }
   });
+  if (c.fx && c.fx !== 'none') drawFx(x, W, H, c.fx, { still: true, amt: 0.85, seed: fxSeed(P.id), date: itemById(c.ids[0])?.time });
+  if (sel >= 0 && cells[sel]) { const cl = cells[sel]; x.save(); x.lineWidth = Math.max(3, W / 250); x.strokeStyle = '#ff6a4d'; rrect(x, cl.x + 1, cl.y + 1, cl.w - 2, cl.h - 2, rad); x.stroke(); x.restore(); }
   if (c.title) {
     const tb = Math.round(Math.min(W, H) * 0.11), m = c.margin * Math.min(W, H), cy = c.tpos === 'top' ? m + tb / 2 : H - m - tb / 2;
     let s = tb * 0.62; x.font = FONTS[c.font || 'bold'].replace('{s}', s.toFixed(1)); const tw = x.measureText(c.title).width, maxW = W - 2 * m - tb * 0.4; if (tw > maxW) { s *= maxW / tw; x.font = FONTS[c.font || 'bold'].replace('{s}', s.toFixed(1)); }
@@ -4056,6 +4121,8 @@ function viewCollage() {
      <h3 class="ch">Shape</h3><div class="seg3 seg5">${Object.keys(COL_ASPECT).map(k => pill('colAspect', 'v', k, k, c.aspect === k)).join('')}</div>
      ${sl2('colGap', 'Spacing', c.gap, 0, 0.05, 0.002)}${sl2('colMargin', 'Border', c.margin, 0, 0.08, 0.002)}${sl2('colRadius', 'Rounded corners', c.radius, 0, 0.08, 0.002)}
      <h3 class="ch">Background</h3><div class="row colbg">${Object.entries(COL_BG).map(([k, v]) => `<button class="sw8" data-act="colBg" data-v="${k}" aria-pressed="${c.bg === k}" aria-label="${k}" style="background:${v === 'blur' ? 'linear-gradient(135deg,#556,#99a)' : v.startsWith('g:') ? `linear-gradient(135deg,${v.slice(2)})` : v}">${v === 'blur' ? '<i>blur</i>' : ''}</button>`).join('')}</div>
+     <h3 class="ch">Filter</h3><div class="chips colchips">${Object.entries(STYLES_P).map(([k, v]) => pill('colLook', 'v', k, v.name + (!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''), (c.look || 'none') === k)).join('')}</div>
+     <h3 class="ch">Effect</h3><div class="chips colchips">${Object.entries(PFX).map(([k, v]) => pill('colFx', 'v', k, v, (c.fx || 'none') === k)).join('')}</div>
      <h3 class="ch">Title</h3><div class="row"><input type="text" id="colTitle" placeholder="e.g. Goa 2026" value="${esc(c.title)}" style="flex:1"><button class="btn" data-act="colTitleSet">Set</button></div>
      <div class="seg3" style="margin:8px 0">${Object.keys(FONTS).map(f => pill('colFont', 'f', f, { bold: 'Bold', serif: 'Classic', script: 'Script' }[f], c.font === f)).join('')}</div>
      <div class="row" style="flex-wrap:wrap;gap:8px">${['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'].map(col => `<button class="sw8" data-act="colTColor" data-c="${col}" aria-pressed="${c.tcolor === col}" style="background:${col}" aria-label="Text colour ${col}"></button>`).join('')}</div>
@@ -4087,6 +4154,8 @@ A.colToggle = d => { const c = collageState(S.project), i = c.ids.indexOf(d.id);
 A.colLayout = d => { collageState(S.project).layout = +d.k; viewCollage(); };
 A.colAspect = d => { collageState(S.project).aspect = d.v; viewCollage(); };
 A.colBg = d => { collageState(S.project).bg = d.v; viewCollage(); };
+A.colLook = d => { collageState(S.project).look = d.v; viewCollage(); };
+A.colFx = d => { collageState(S.project).fx = d.v; viewCollage(); };
 A.colFont = d => { collageState(S.project).font = d.f; viewCollage(); };
 A.colTColor = d => { collageState(S.project).tcolor = d.c; viewCollage(); };
 A.colTPos = d => { collageState(S.project).tpos = d.v; viewCollage(); };
@@ -4102,16 +4171,17 @@ for (const k of ['colGap', 'colMargin', 'colRadius', 'colZoom']) A[k] = (d, el) 
 };
 async function collageRender() {
   const P = S.project, c = collageState(P), pw = needsPaywall(c.ids); let strip = false;
+  if (!isPremium() && c.look && !FREE_STYLES.includes(c.look)) pw.push({ id: 'collage', edit: { ...defEdit(), style: c.look } });
   if (pw.length) { const ch = await paywall(pw); if (!ch) return null; strip = ch === 'strip'; }
   const [W, H] = collageSize(c, 2400), cv = canvasOf(W, H), imgs = {}, cells = collageCells(c, W, H);
   for (const cl of cells) { const it = itemById(cl.id); if (it) imgs[cl.id] = await collageImage(P, it, Math.min(2400, Math.ceil(Math.max(cl.w, cl.h) * 1.6)), strip); }
-  drawCollage(cv, P, imgs, -1); return toBlob(cv, 'image/jpeg', 0.93);
+  drawCollage(cv, P, imgs, -1, { strip }); return toBlob(cv, 'image/jpeg', 0.93);
 }
 A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false; bz.textContent = 'Making your collage…'; } try { const b = await collageRender(); if (b) saveFile(b, `${slug(S.project.title)}-collage.jpg`); } catch (e) { console.error(e); toast('Saving failed: ' + e.message); } if (bz) { bz.hidden = true; bz.textContent = 'Working…'; } };
 A.collageShare = async () => { const b = await collageRender(); if (b) shareFiles([{ blob: b, name: `${slug(S.project.title)}-collage.jpg` }], S.project.title); };
 /* trips can make a collage from their album too */
 A.tripCollage = () => { const P = S.project, c = collageState(P); if (!c.ids.length) c.ids = (P._picks || []).slice(0, 6).map(i => i.id); go('collage'); };
-Object.assign(window.TripEdit, { renderPhoto, collageRender, collageLayouts }); // handy for testing
+Object.assign(window.TripEdit, { renderPhoto, collageRender, collageLayouts, STYLES_P, PFX, drawFx, colorPass, defEdit }); // handy for testing
 /* ---------- public landing page and the sample-trip demo ---------- */
 function landingHTML() {
   const feat = (title, body, pic) => `<div class="feat"><div class="fpic" aria-hidden="true">${pic}</div><h3>${title}</h3><p>${body}</p></div>`;
