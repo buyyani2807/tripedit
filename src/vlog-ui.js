@@ -53,10 +53,16 @@ class VlogPlayer {
     return true;
   }
   drawBase(r, sh, lt) {
-    const { bx: ctx, W, H } = this, src = r.frames ? r.frames[clamp(Math.floor(lt / sh.dur * r.frames.length), 0, r.frames.length - 1)] : r.v || r.img, sw = srcW(src), shh = srcH(src);
-    const seg = this.plan.segs[sh.si] || {}, sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
-    let z = sh.zoom || 1, fx = 0.5, fy = z > 1 ? 0.42 : 0.5; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
-    if (!sh.roll || sh.si == null || seg.clip === sh.clip) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = 0.65 - 0.3 * e; break; case 'right': z *= 1.18; fx = 0.35 + 0.3 * e; break; case 'up': z *= 1.18; fy = 0.65 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
+    const { bx: ctx, W, H } = this, seg = this.plan.segs[sh.si] || {}, own = !sh.roll || sh.si == null || seg.clip === sh.clip, cr = own && seg.crop ? seg.crop : null;
+    let src = r.frames ? r.frames[clamp(Math.floor(lt / sh.dur * r.frames.length), 0, r.frames.length - 1)] : r.v || r.img;
+    if (cr && (cr.r || cr.fh || cr.fv || cr.a)) { // turn, flip and straighten the clip first
+      const gm = geoMatrix({ r: cr.r || 0, fh: cr.fh, fv: cr.fv, a: cr.a || 0 }, srcW(src), srcH(src), true), k = Math.min(1, 1280 / Math.max(gm.OW, gm.OH)), tc = this.rotC = this.rotC || canvasOf(2, 2);
+      const w = Math.max(2, Math.round(gm.OW * k)), h = Math.max(2, Math.round(gm.OH * k)); if (tc.width !== w || tc.height !== h) { tc.width = w; tc.height = h; }
+      const tx = tc.getContext('2d'); tx.setTransform(new DOMMatrix().scale(w / gm.OW, h / gm.OH).multiply(gm.M)); tx.drawImage(src, 0, 0); tx.setTransform(1, 0, 0, 1, 0, 0); src = tc;
+    }
+    const sw = srcW(src), shh = srcH(src), sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
+    let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
+    if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
     const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const f = (look === 'none' ? '' : look) + ex || 'none';
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -341,6 +347,7 @@ function vPaintTL() {
       <button data-act="vTool" data-t="tr" ${s && sel > 0 ? '' : 'disabled'} aria-pressed="${V.tool === 'tr'}">${TLI.tr}Transition</button>
       <button data-act="vTool" data-t="look" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'look'}">${TLI.look}Filter</button>
       <button data-act="vTool" data-t="fx" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'fx'}">${TLI.fx}Effects</button>
+      <button data-act="vTool" data-t="crop" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'crop'}">${TLI.crop}Crop</button>
       <button data-act="vTool" data-t="kf" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'kf'}">${TLI.kf}Zoom</button>
       <button data-act="vDup" ${s ? '' : 'disabled'}>${TLI.dup}Copy</button>
       <button data-act="vMove" data-d="-1" ${s && sel > 0 ? '' : 'disabled'}>${TLI.left}Left</button>
@@ -355,6 +362,11 @@ function vPaintTL() {
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${[['reels', '9:16'], ['feed', '4:5'], ['square', '1:1'], ['youtube', '16:9']].map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
       : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt"><div class="chips">${Object.entries(L).map(([k, v]) => `<button data-act="vSet" data-k="${V.tool}" data-v="${k}" aria-pressed="${cur === k}">${Array.isArray(v) ? v[0] : v}</button>`).join('')}</div><div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button>${V.tool === 'tr' ? '<span class="small muted">Plays as this clip starts.</span>' : ''}</div></div>`; })()
+      : V.tool === 'crop' ? (() => { const cr = s.crop || {}; return `<div class="tlopt"><p class="small muted" style="margin:0">Drag the preview to move the framing. The reel's shape (9:16, 4:5…) is under Canvas.</p>
+        <label class="sld"><span>Zoom<b id="vcZ">${(cr.z || 1).toFixed(2)}×</b></span><input type="range" data-inp="vCropN" data-k="z" min="1" max="3" step="0.05" value="${cr.z || 1}"></label>
+        <label class="sld"><span>Straighten<b id="vcA">${(cr.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="vCropN" data-k="a" min="-15" max="15" step="0.5" value="${cr.a || 0}"></label>
+        <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="vCropTurn" data-d="-90">⟲ Rotate left</button><button class="btn sm" data-act="vCropTurn" data-d="90">⟳ Rotate right</button><button class="btn sm" data-act="vCropFlip" data-k="fh">⇋ Flip</button><button class="btn sm" data-act="vCropFlip" data-k="fv">⇵ Flip vertical</button></div>
+        <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="crop">Apply to all clips</button>${s.crop ? '<button class="btn sm ghost" data-act="vCropReset">Reset</button>' : ''}</div></div>`; })()
       : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}</div>`
       : V.tool === 'trim' ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
         : `<div class="tlopt"><label class="sld"><span>Start <b id="trA">${s.in.toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in}" data-chg="vTrim" data-k="a" id="trIa"></label><label class="sld"><span>End <b id="trB">${(s.in + s.dur * sp).toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in + s.dur * sp}" data-chg="vTrim" data-k="b" id="trIb"></label><p class="small muted">Clip is ${c.dur.toFixed(1)}s long. Trimmed part: ${(s.dur).toFixed(1)}s on the reel.</p></div>`)
@@ -371,7 +383,7 @@ const TLI = Object.fromEntries(Object.entries({
   tr: '<path d="M4 5h7v14H4zM13 5h7v14h-7z"/><path d="M9 12h6"/>', look: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>', fx: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', kf: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', sfx: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', pip: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/>',
-  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>', dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
 function vPushHist() { (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio })); if (V.hist.length > 40) V.hist.shift(); }
 function vEdit(fn) {
@@ -469,7 +481,16 @@ A.vLDel = () => { vPushHist(); V.layers = V.layers.filter(L => L.id !== V.lsel);
 A.vCanvas = d => { V.opt.preset = d.v; vSaveOpt(); V.out = null; vPaintOpts(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
 A.vBg = d => { V.opt.bg = d.v; vSaveOpt(); V.out = null; vPaintTL(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster(); };
 A.vSet = d => vEdit(P => { P.segs[V.sel][d.k] = d.v; });
-A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k]; vEdit(P => P.segs.forEach((g, i) => { if (d.k !== 'tr' || i > 0) g[d.k] = v; })); toast('Applied to all clips'); };
+/* clip crop: zoom, framing, turn, flip, straighten */
+A.vCropTurn = d => vEdit(P => { const s = P.segs[V.sel], c = s.crop = { ...(s.crop || {}) }; c.r = ((c.r || 0) + +d.d + 360) % 360; });
+A.vCropFlip = d => vEdit(P => { const s = P.segs[V.sel], c = s.crop = { ...(s.crop || {}) }; c[d.k] = !c[d.k]; });
+A.vCropReset = () => vEdit(P => { delete P.segs[V.sel].crop; });
+A.vCropN = (d, el) => {
+  const s = V.plan.segs[V.sel]; if (!s) return; if (!V.cropSlide) { vPushHist(); V.cropSlide = 1; el.addEventListener('change', () => { V.cropSlide = 0; V.out = null; V.manual = true; }, { once: true }); }
+  s.crop = { ...(s.crop || {}), [d.k]: +el.value }; const lab = $(d.k === 'z' ? '#vcZ' : '#vcA'); if (lab) lab.textContent = d.k === 'z' ? (+el.value).toFixed(2) + '×' : (+el.value).toFixed(1) + '°';
+  V.poster?.frame(V.tlT || 0, false);
+};
+A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k]; vEdit(P => P.segs.forEach((g, i) => { if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
 A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; });
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
@@ -498,6 +519,7 @@ function vBindHookDrag(c) {
   const pos = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   c.addEventListener('pointerdown', e => {
     if (V.player || !V.poster) return; const p = pos(e);
+    if (V.tool === 'crop' && V.sel >= 0 && V.plan.segs[V.sel]) { const s = V.plan.segs[V.sel]; vPushHist(); s.crop = { ...(s.crop || {}) }; drag = { crop: s, p, fx: s.crop.fx ?? 0.5, fy: s.crop.fy ?? 0.5 }; c.setPointerCapture(e.pointerId); return; }
     const lb = [...(V.poster.lboxes || [])].reverse().find(b => p.x >= b.x - 0.02 && p.x <= b.x + b.w + 0.02 && p.y >= b.y - 0.02 && p.y <= b.y + b.h + 0.02);
     if (lb) { const L = vLayer(lb.id); if (L) { if (V.lsel !== L.id) { V.lsel = L.id; V.sel = -1; V.tool = null; vPaintTL(); } vPushHist(); drag = { L, dx: L.x - p.x, dy: L.y - p.y }; c.setPointerCapture(e.pointerId); return; } }
     if (!(V.opt.hook || '').trim() || (V.tlT || 0) > (+V.opt.hookDur || 2.6) && +V.opt.hookDur < 999) return; const b = V.poster.hookBox || { x: 0, y: 0, w: 1, h: 1 };
@@ -505,9 +527,9 @@ function vBindHookDrag(c) {
     drag = { dx: (V.opt.hookX ?? 0.5) - p.x, dy: (V.opt.hookY ?? 0.22) - p.y, jump: !hit }; if (drag.jump) { drag.dx = 0; drag.dy = 0; }
     c.setPointerCapture(e.pointerId); move(e);
   });
-  const move = e => { if (!drag) return; const p = pos(e); if (drag.L) { drag.L.x = clamp(p.x + drag.dx, 0, 1); drag.L.y = clamp(p.y + drag.dy, 0, 1); V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
+  const move = e => { if (!drag) return; const p = pos(e); if (drag.crop) { const z = drag.crop.crop.z || 1; drag.crop.crop.fx = clamp(drag.fx - (p.x - drag.p.x) / z, 0, 1); drag.crop.crop.fy = clamp(drag.fy - (p.y - drag.p.y) / z, 0, 1); V.poster.frame(V.tlT || 0, false); return; } if (drag.L) { drag.L.x = clamp(p.x + drag.dx, 0, 1); drag.L.y = clamp(p.y + drag.dy, 0, 1); V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
   c.addEventListener('pointermove', move);
-  const up = () => { if (!drag) return; const wasL = drag.L; drag = null; if (!wasL) vSaveOpt(); };
+  const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 A.studio = () => { closeSheet(); S.project = null; go('vlog'); };

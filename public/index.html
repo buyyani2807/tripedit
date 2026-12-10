@@ -1316,7 +1316,7 @@ const STYLES_P = {
   retro: { name: 'Retro 90s', sepia: 0.3, sat: 0.18, con: 0.08, grain: 0.05, th: [12, 4, -4] },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, geo: { r: 0, fh: false, fv: false, a: 0, c: null, asp: 'free' }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
 const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
@@ -1331,7 +1331,7 @@ function premiumUsed(e) {
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) u.push('bg');
   return u;
 }
-function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx }; }
+function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx, geo: e.geo || f.geo }; }
 const isPremium = () => { if (payMode()) return !!S.ent?.premium; try { return localStorage.getItem('tripedit:plan') === 'premium'; } catch (e) { return S.premium === true; } };
 
 function blurCopy(c, radius) {
@@ -1587,6 +1587,39 @@ function expandMargins(W, H, target) {
   if (target > ar) { const W2 = Math.round(H * target), d = W2 - W; return { left: d >> 1, right: d - (d >> 1), up: 0, down: 0 }; }
   const H2 = Math.round(W / target), d = H2 - H; return { left: 0, right: 0, up: d >> 1, down: d - (d >> 1) };
 }
+/* ---------- crop and rotate: quarter turns, flips, straighten (auto-zoomed so no corners show), then the crop box ---------- */
+const GEO_ASP = { free: ['Free', 0], orig: ['Original', -1], '1:1': ['1:1', 1], '4:5': ['4:5', 4 / 5], '9:16': ['9:16', 9 / 16], '16:9': ['16:9', 16 / 9], '3:4': ['3:4', 3 / 4], '3:2': ['3:2', 3 / 2] };
+const geoIdle = g => !g || (!g.r && !g.fh && !g.fv && !g.a && !g.c);
+/* the frame after turning and straightening (before the crop box), in pixels */
+function geoFrame(g, W, H) { return (g?.r || 0) % 180 ? [H, W] : [W, H]; }
+function geoMatrix(g, W, H, noCrop) {
+  const [RW, RH] = geoFrame(g, W, H), th = Math.abs(g.a || 0) * Math.PI / 180, k = g.a ? Math.max(Math.cos(th) + RH / RW * Math.sin(th), RW / RH * Math.sin(th) + Math.cos(th)) : 1;
+  const c = !noCrop && g.c ? g.c : { x: 0, y: 0, w: 1, h: 1 }, OW = Math.max(1, c.w * RW), OH = Math.max(1, c.h * RH);
+  const M = new DOMMatrix().translate(-c.x * RW, -c.y * RH).translate(RW / 2, RH / 2).rotate(g.a || 0).scale(k).scale(g.fh ? -1 : 1, g.fv ? -1 : 1).rotate(g.r || 0).translate(-W / 2, -H / 2);
+  return { M, OW, OH, k, RW, RH };
+}
+/* applies the geometry to a canvas in place (its size changes) */
+function applyGeo(c, g, noCrop) {
+  if (geoIdle(g) || (noCrop && !g.r && !g.fh && !g.fv && !g.a)) return c;
+  const W = c.width, H = c.height, { M, OW, OH } = geoMatrix(g, W, H, noCrop), tmp = canvasOf(W, H); tmp.getContext('2d').drawImage(c, 0, 0);
+  c.width = Math.max(1, Math.round(OW)); c.height = Math.max(1, Math.round(OH)); const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.setTransform(new DOMMatrix().scale(c.width / OW, c.height / OH).multiply(M)); x.drawImage(tmp, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+  return c;
+}
+/* largest centred box of an aspect ratio inside the turned frame, as fractions */
+function geoBox(g, W, H, asp) {
+  const [RW, RH] = geoFrame(g, W, H); if (asp === -1) asp = RW / RH; if (!asp) return null;
+  let w = RW, h = w / asp; if (h > RH) { h = RH; w = h * asp; } return { x: (1 - w / RW) / 2, y: (1 - h / RH) / 2, w: w / RW, h: h / RH };
+}
+/* keeps brush strokes and text on the same spot of the photo when the crop or turn changes */
+function geoRemap(e, g0, g1, W, H) {
+  if (!e.heal?.length && !e.over?.length) return;
+  const a = geoMatrix(g0, W, H), b = geoMatrix(g1, W, H), inv = a.M.inverse();
+  const mv = ([u, v]) => { const p = b.M.transformPoint(inv.transformPoint(new DOMPoint(u * a.OW, v * a.OH))); return [p.x / b.OW, p.y / b.OH]; };
+  const sw = (b.k / a.k) * a.OW / b.OW, sm = (b.k / a.k) * Math.max(a.OW, a.OH) / Math.max(b.OW, b.OH);
+  e.heal = e.heal.map(st => ({ r: st.r * sm, pts: st.pts.map(mv) }));
+  e.over = e.over.map(o => { const [x, y] = mv([o.x, o.y]); return { ...o, x, y, s: o.s * sw }; });
+}
 /* after the frame grows, move brush strokes and overlays so they stay on the same spot of the photo */
 function reframeEdit(e, W, H, m) {
   const W2 = W + m.left + m.right, H2 = H + m.up + m.down, sr = Math.max(W, H) / Math.max(W2, H2);
@@ -1673,6 +1706,7 @@ function drawOverlays(c, over, boxes) {
 /* the whole recipe, applied to a copy; the original file is never touched */
 function editPipeline(c, it, P, opt = {}) {
   const e = opt.strip ? stripEdit(it.edit) : it.edit;
+  if (e?.geo) applyGeo(c, e.geo);
   const auto = (P.settings.enhance && !it.enhOff) || e?.auto;
   if (!e) { if (auto) applyEnh(c, enhParams(it.m)); return c; }
   if (e.restore.on) restorePass(c, e.restore.str);
@@ -3022,10 +3056,16 @@ class VlogPlayer {
     return true;
   }
   drawBase(r, sh, lt) {
-    const { bx: ctx, W, H } = this, src = r.frames ? r.frames[clamp(Math.floor(lt / sh.dur * r.frames.length), 0, r.frames.length - 1)] : r.v || r.img, sw = srcW(src), shh = srcH(src);
-    const seg = this.plan.segs[sh.si] || {}, sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
-    let z = sh.zoom || 1, fx = 0.5, fy = z > 1 ? 0.42 : 0.5; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
-    if (!sh.roll || sh.si == null || seg.clip === sh.clip) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = 0.65 - 0.3 * e; break; case 'right': z *= 1.18; fx = 0.35 + 0.3 * e; break; case 'up': z *= 1.18; fy = 0.65 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
+    const { bx: ctx, W, H } = this, seg = this.plan.segs[sh.si] || {}, own = !sh.roll || sh.si == null || seg.clip === sh.clip, cr = own && seg.crop ? seg.crop : null;
+    let src = r.frames ? r.frames[clamp(Math.floor(lt / sh.dur * r.frames.length), 0, r.frames.length - 1)] : r.v || r.img;
+    if (cr && (cr.r || cr.fh || cr.fv || cr.a)) { // turn, flip and straighten the clip first
+      const gm = geoMatrix({ r: cr.r || 0, fh: cr.fh, fv: cr.fv, a: cr.a || 0 }, srcW(src), srcH(src), true), k = Math.min(1, 1280 / Math.max(gm.OW, gm.OH)), tc = this.rotC = this.rotC || canvasOf(2, 2);
+      const w = Math.max(2, Math.round(gm.OW * k)), h = Math.max(2, Math.round(gm.OH * k)); if (tc.width !== w || tc.height !== h) { tc.width = w; tc.height = h; }
+      const tx = tc.getContext('2d'); tx.setTransform(new DOMMatrix().scale(w / gm.OW, h / gm.OH).multiply(gm.M)); tx.drawImage(src, 0, 0); tx.setTransform(1, 0, 0, 1, 0, 0); src = tc;
+    }
+    const sw = srcW(src), shh = srcH(src), sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
+    let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
+    if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
     const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const f = (look === 'none' ? '' : look) + ex || 'none';
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -3310,6 +3350,7 @@ function vPaintTL() {
       <button data-act="vTool" data-t="tr" ${s && sel > 0 ? '' : 'disabled'} aria-pressed="${V.tool === 'tr'}">${TLI.tr}Transition</button>
       <button data-act="vTool" data-t="look" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'look'}">${TLI.look}Filter</button>
       <button data-act="vTool" data-t="fx" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'fx'}">${TLI.fx}Effects</button>
+      <button data-act="vTool" data-t="crop" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'crop'}">${TLI.crop}Crop</button>
       <button data-act="vTool" data-t="kf" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'kf'}">${TLI.kf}Zoom</button>
       <button data-act="vDup" ${s ? '' : 'disabled'}>${TLI.dup}Copy</button>
       <button data-act="vMove" data-d="-1" ${s && sel > 0 ? '' : 'disabled'}>${TLI.left}Left</button>
@@ -3324,6 +3365,11 @@ function vPaintTL() {
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${[['reels', '9:16'], ['feed', '4:5'], ['square', '1:1'], ['youtube', '16:9']].map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
       : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt"><div class="chips">${Object.entries(L).map(([k, v]) => `<button data-act="vSet" data-k="${V.tool}" data-v="${k}" aria-pressed="${cur === k}">${Array.isArray(v) ? v[0] : v}</button>`).join('')}</div><div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button>${V.tool === 'tr' ? '<span class="small muted">Plays as this clip starts.</span>' : ''}</div></div>`; })()
+      : V.tool === 'crop' ? (() => { const cr = s.crop || {}; return `<div class="tlopt"><p class="small muted" style="margin:0">Drag the preview to move the framing. The reel's shape (9:16, 4:5…) is under Canvas.</p>
+        <label class="sld"><span>Zoom<b id="vcZ">${(cr.z || 1).toFixed(2)}×</b></span><input type="range" data-inp="vCropN" data-k="z" min="1" max="3" step="0.05" value="${cr.z || 1}"></label>
+        <label class="sld"><span>Straighten<b id="vcA">${(cr.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="vCropN" data-k="a" min="-15" max="15" step="0.5" value="${cr.a || 0}"></label>
+        <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="vCropTurn" data-d="-90">⟲ Rotate left</button><button class="btn sm" data-act="vCropTurn" data-d="90">⟳ Rotate right</button><button class="btn sm" data-act="vCropFlip" data-k="fh">⇋ Flip</button><button class="btn sm" data-act="vCropFlip" data-k="fv">⇵ Flip vertical</button></div>
+        <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="crop">Apply to all clips</button>${s.crop ? '<button class="btn sm ghost" data-act="vCropReset">Reset</button>' : ''}</div></div>`; })()
       : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}</div>`
       : V.tool === 'trim' ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
         : `<div class="tlopt"><label class="sld"><span>Start <b id="trA">${s.in.toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in}" data-chg="vTrim" data-k="a" id="trIa"></label><label class="sld"><span>End <b id="trB">${(s.in + s.dur * sp).toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in + s.dur * sp}" data-chg="vTrim" data-k="b" id="trIb"></label><p class="small muted">Clip is ${c.dur.toFixed(1)}s long. Trimmed part: ${(s.dur).toFixed(1)}s on the reel.</p></div>`)
@@ -3340,7 +3386,7 @@ const TLI = Object.fromEntries(Object.entries({
   tr: '<path d="M4 5h7v14H4zM13 5h7v14h-7z"/><path d="M9 12h6"/>', look: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>', fx: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', kf: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', sfx: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', pip: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/>',
-  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>', dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
 function vPushHist() { (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio })); if (V.hist.length > 40) V.hist.shift(); }
 function vEdit(fn) {
@@ -3438,7 +3484,16 @@ A.vLDel = () => { vPushHist(); V.layers = V.layers.filter(L => L.id !== V.lsel);
 A.vCanvas = d => { V.opt.preset = d.v; vSaveOpt(); V.out = null; vPaintOpts(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
 A.vBg = d => { V.opt.bg = d.v; vSaveOpt(); V.out = null; vPaintTL(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster(); };
 A.vSet = d => vEdit(P => { P.segs[V.sel][d.k] = d.v; });
-A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k]; vEdit(P => P.segs.forEach((g, i) => { if (d.k !== 'tr' || i > 0) g[d.k] = v; })); toast('Applied to all clips'); };
+/* clip crop: zoom, framing, turn, flip, straighten */
+A.vCropTurn = d => vEdit(P => { const s = P.segs[V.sel], c = s.crop = { ...(s.crop || {}) }; c.r = ((c.r || 0) + +d.d + 360) % 360; });
+A.vCropFlip = d => vEdit(P => { const s = P.segs[V.sel], c = s.crop = { ...(s.crop || {}) }; c[d.k] = !c[d.k]; });
+A.vCropReset = () => vEdit(P => { delete P.segs[V.sel].crop; });
+A.vCropN = (d, el) => {
+  const s = V.plan.segs[V.sel]; if (!s) return; if (!V.cropSlide) { vPushHist(); V.cropSlide = 1; el.addEventListener('change', () => { V.cropSlide = 0; V.out = null; V.manual = true; }, { once: true }); }
+  s.crop = { ...(s.crop || {}), [d.k]: +el.value }; const lab = $(d.k === 'z' ? '#vcZ' : '#vcA'); if (lab) lab.textContent = d.k === 'z' ? (+el.value).toFixed(2) + '×' : (+el.value).toFixed(1) + '°';
+  V.poster?.frame(V.tlT || 0, false);
+};
+A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k]; vEdit(P => P.segs.forEach((g, i) => { if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
 A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; });
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
@@ -3467,6 +3522,7 @@ function vBindHookDrag(c) {
   const pos = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   c.addEventListener('pointerdown', e => {
     if (V.player || !V.poster) return; const p = pos(e);
+    if (V.tool === 'crop' && V.sel >= 0 && V.plan.segs[V.sel]) { const s = V.plan.segs[V.sel]; vPushHist(); s.crop = { ...(s.crop || {}) }; drag = { crop: s, p, fx: s.crop.fx ?? 0.5, fy: s.crop.fy ?? 0.5 }; c.setPointerCapture(e.pointerId); return; }
     const lb = [...(V.poster.lboxes || [])].reverse().find(b => p.x >= b.x - 0.02 && p.x <= b.x + b.w + 0.02 && p.y >= b.y - 0.02 && p.y <= b.y + b.h + 0.02);
     if (lb) { const L = vLayer(lb.id); if (L) { if (V.lsel !== L.id) { V.lsel = L.id; V.sel = -1; V.tool = null; vPaintTL(); } vPushHist(); drag = { L, dx: L.x - p.x, dy: L.y - p.y }; c.setPointerCapture(e.pointerId); return; } }
     if (!(V.opt.hook || '').trim() || (V.tlT || 0) > (+V.opt.hookDur || 2.6) && +V.opt.hookDur < 999) return; const b = V.poster.hookBox || { x: 0, y: 0, w: 1, h: 1 };
@@ -3474,9 +3530,9 @@ function vBindHookDrag(c) {
     drag = { dx: (V.opt.hookX ?? 0.5) - p.x, dy: (V.opt.hookY ?? 0.22) - p.y, jump: !hit }; if (drag.jump) { drag.dx = 0; drag.dy = 0; }
     c.setPointerCapture(e.pointerId); move(e);
   });
-  const move = e => { if (!drag) return; const p = pos(e); if (drag.L) { drag.L.x = clamp(p.x + drag.dx, 0, 1); drag.L.y = clamp(p.y + drag.dy, 0, 1); V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
+  const move = e => { if (!drag) return; const p = pos(e); if (drag.crop) { const z = drag.crop.crop.z || 1; drag.crop.crop.fx = clamp(drag.fx - (p.x - drag.p.x) / z, 0, 1); drag.crop.crop.fy = clamp(drag.fy - (p.y - drag.p.y) / z, 0, 1); V.poster.frame(V.tlT || 0, false); return; } if (drag.L) { drag.L.x = clamp(p.x + drag.dx, 0, 1); drag.L.y = clamp(p.y + drag.dy, 0, 1); V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
   c.addEventListener('pointermove', move);
-  const up = () => { if (!drag) return; const wasL = drag.L; drag = null; if (!wasL) vSaveOpt(); };
+  const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
@@ -3619,12 +3675,12 @@ A.vSample = async () => {
 };
 Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, vMixAudio, vFlatten, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
-  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx;
+  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx; if (!it.edit.geo) it.edit.geo = defEdit().geo;
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
@@ -3646,6 +3702,12 @@ function toolPanel(it, e) {
     <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label>`;
   if (t === 'adjust') return `${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
     ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}`;
+  if (t === 'crop') { const g = e.geo || defEdit().geo, ib = (act, l, k) => `<button class="btn sm" data-act="${act}" ${k ? `data-k="${k}"` : ''}>${l}</button>`;
+    return `<p class="small muted">Drag the box or its corners on the photo. Pick a shape for Instagram, Reels or YouTube.</p>
+    <div class="chips colchips">${Object.entries(GEO_ASP).map(([k, [l]]) => `<button data-act="geoAsp" data-v="${k}" aria-pressed="${(g.asp || 'free') === k}">${l}</button>`).join('')}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:10px 0">${ib('geoTurn', '⟲ Rotate left', '-90')}${ib('geoTurn', '⟳ Rotate right', '90')}${ib('geoFlip', '⇋ Flip', 'h')}${ib('geoFlip', '⇵ Flip vertical', 'v')}</div>
+    <label class="sld"><span>Straighten<b id="geoAv">${(g.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="geoA" min="-15" max="15" step="0.5" value="${g.a || 0}"></label>
+    <div class="row">${geoIdle(g) ? '' : '<button class="btn sm ghost" data-act="geoReset">Reset crop and rotation</button>'}<button class="btn sm primary" data-act="tool" data-t="adjust">Done</button></div>`; }
   if (t === 'fx') return `<div class="styles">${Object.entries(PFX).map(([k, n]) => `<button data-act="eFx" data-f="${k}" aria-pressed="${(e.fx?.k || 'none') === k}"><canvas data-fx="${k}" width="120" height="120"></canvas><span>${n}</span></button>`).join('')}</div>${e.fx && e.fx.k !== 'none' ? sl('fx.amt', 'Strength', e.fx.amt ?? 1, 0.1, 1, 0.05) : '<p class="small muted">Film, retro and glitch effects on top of your filter. Free.</p>'}`;
   if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
   if (t === 'portrait') return `<p class="small muted">Works on skin-coloured areas, keeping eyes, hair and edges sharp.</p>${sl('retouch.smooth', 'Smooth skin', e.retouch.smooth, 0, 1, 0.05)}${sl('retouch.glow', 'Warm glow', e.retouch.glow, 0, 1, 0.05)}`;
@@ -3711,11 +3773,15 @@ async function setupStage(it) {
   await prepEdit(it).catch(e => console.warn(e));
   ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
   renderEdit(); paintStyleThumbs(it);
-  const cmp = $('#cmpBtn'); const showO = () => ec.getContext('2d').drawImage(ed.base, 0, 0); cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
+  const cmp = $('#cmpBtn'); const showO = () => { const o = canvasOf(ed.base.width, ed.base.height); o.getContext('2d').drawImage(ed.base, 0, 0); if (ed.tool !== 'crop') applyGeo(o, it.edit.geo); ec.getContext('2d').drawImage(o, 0, 0, ec.width, ec.height); }; cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
   let drag = null;
   const pos = e => { const b = em.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
   em.onpointerdown = e => {
     em.setPointerCapture(e.pointerId); const [u, v] = pos(e);
+    if (ed.tool === 'crop') { const g = it.edit.geo, b = g.c || { x: 0, y: 0, w: 1, h: 1 }, near = (a, z) => Math.abs(a - z) < 0.06; let corner = null;
+      for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (near(u, b.x + b.w * cx) && near(v, b.y + b.h * cy)) corner = [cx, cy];
+      if (!corner && !(u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h)) return;
+      pushUndo(); drag = { mode: 'crop', corner, u, v, b: { ...b }, g0: JSON.parse(JSON.stringify(g)) }; return; }
     if (ed.tool === 'bg' && ed.tapMode) { pushUndo(); it.edit.bg.taps.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]); A.bgFind(); return; }
     if (ed.tool === 'remove') { ed.stroke = ed.stroke || []; ed.stroke.push({ pts: [[u, v]], r: ed.brush ?? 0.03 }); drag = { mode: 'paint' }; paintMask(); return; }
     if (ed.tool === 'text' || ed.tool === 'stickers') {
@@ -3726,12 +3792,50 @@ async function setupStage(it) {
   };
   em.onpointermove = e => {
     if (!drag) return; const [u, v] = pos(e);
+    if (drag.mode === 'crop') { cropDrag(it, drag, u, v); return; }
     if (drag.mode === 'paint') { ed.stroke[ed.stroke.length - 1].pts.push([u, v]); paintMask(); }
     else { const o = it.edit.over[ed.sel]; o.x = clamp(drag.o.x + u - drag.u, 0, 1); o.y = clamp(drag.o.y + v - drag.v, 0, 1); renderEdit(); }
   };
-  em.onpointerup = () => { if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } drag = null; saveProject(); };
-  em.style.cursor = ed.tool === 'remove' || (ed.tool === 'bg' && ed.tapMode) ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
+  em.onpointerup = () => { if (drag?.mode === 'crop') geoDone(it, drag.g0); if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } drag = null; saveProject(); };
+  em.style.cursor = ed.tool === 'crop' ? 'move' : ed.tool === 'remove' || (ed.tool === 'bg' && ed.tapMode) ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
 }
+/* ---------- crop and rotate ---------- */
+function paintCrop() {
+  const em = $('#em'), it = itemById(S.edit.id); if (!em || !it) return; const x = em.getContext('2d'), W = em.width, H = em.height, b = it.edit.geo.c || { x: 0, y: 0, w: 1, h: 1 };
+  const X = b.x * W, Y = b.y * H, w = b.w * W, h = b.h * H, u = Math.min(W, H); x.clearRect(0, 0, W, H);
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 0, W, Y); x.fillRect(0, Y + h, W, H - Y - h); x.fillRect(0, Y, X, h); x.fillRect(X + w, Y, W - X - w, h);
+  x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = Math.max(1, u / 500); x.beginPath(); for (const k of [1, 2]) { x.moveTo(X + w * k / 3, Y); x.lineTo(X + w * k / 3, Y + h); x.moveTo(X, Y + h * k / 3); x.lineTo(X + w, Y + h * k / 3); } x.stroke();
+  x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, u / 300); x.strokeRect(X, Y, w, h);
+  const L = u * 0.06; x.lineWidth = Math.max(4, u / 110); x.beginPath(); for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const px = X + w * cx, py = Y + h * cy, sx = cx ? -1 : 1, sy = cy ? -1 : 1; x.moveTo(px + sx * L, py); x.lineTo(px, py); x.lineTo(px, py + sy * L); } x.stroke();
+}
+/* the crop box's aspect as a ratio of fractions (width share / height share) */
+function geoAspN(it) { const g = it.edit.geo, a = GEO_ASP[g.asp || 'free']?.[1]; if (!a) return 0; const ed = S.edit, [RW, RH] = geoFrame(g, ed.base.width, ed.base.height); return (a === -1 ? RW / RH : a) * RH / RW; }
+function cropDrag(it, d, u, v) {
+  const g = it.edit.geo, b = { ...d.b }, an = geoAspN(it), MIN = 0.08;
+  if (!d.corner) { b.x = clamp(d.b.x + u - d.u, 0, 1 - b.w); b.y = clamp(d.b.y + v - d.v, 0, 1 - b.h); }
+  else {
+    const [cx, cy] = d.corner, fx = cx ? d.b.x : d.b.x + d.b.w, fy = cy ? d.b.y : d.b.y + d.b.h; // the fixed corner
+    let w = clamp(cx ? u - fx : fx - u, MIN, cx ? 1 - fx : fx), h = clamp(cy ? v - fy : fy - v, MIN, cy ? 1 - fy : fy);
+    if (an) { if (w / h > an) w = h * an; else h = w / an; const mw = cx ? 1 - fx : fx, mh = cy ? 1 - fy : fy; if (w > mw) { w = mw; h = w / an; } if (h > mh) { h = mh; w = h * an; } }
+    b.w = w; b.h = h; b.x = cx ? fx : fx - w; b.y = cy ? fy : fy - h;
+  }
+  g.c = b.x < 0.001 && b.y < 0.001 && b.w > 0.999 && b.h > 0.999 ? null : b; paintCrop();
+}
+/* after any crop or turn: keep brush strokes and text in place; a background cut-out has to be found again */
+function geoDone(it, g0) {
+  const e = it.edit, ed = S.edit; geoRemap(e, g0, e.geo, ed.base.width, ed.base.height);
+  if (e.bg?.mask && JSON.stringify(g0) !== JSON.stringify(e.geo)) { e.bg = defEdit().bg; toast('Crop changed: tap Find the subject again for the background'); }
+  saveProject();
+}
+function geoChange(fn) { const it = itemById(S.edit.id), e = it.edit; pushUndo(); const g0 = JSON.parse(JSON.stringify(e.geo)); fn(e.geo); geoDone(it, g0); refreshPanel(); renderEdit(); }
+A.geoAsp = d => geoChange(g => { g.asp = d.v; const ed = S.edit; g.c = d.v === 'free' ? g.c : geoBox(g, ed.base.width, ed.base.height, GEO_ASP[d.v][1]); });
+A.geoTurn = d => geoChange(g => { g.r = ((g.r || 0) + +d.k + 360) % 360; const ed = S.edit, a = GEO_ASP[g.asp || 'free'][1]; g.c = a ? geoBox(g, ed.base.width, ed.base.height, a) : null; });
+A.geoFlip = d => geoChange(g => { if (d.k === 'h') g.fh = !g.fh; else g.fv = !g.fv; });
+A.geoReset = () => geoChange(g => Object.assign(g, defEdit().geo));
+A.geoA = (d, el) => {
+  const it = itemById(S.edit.id), e = it.edit, ed = S.edit; if (!ed.geoSlide) { pushUndo(); ed.geoSlide = JSON.parse(JSON.stringify(e.geo)); el.addEventListener('change', () => { const g0 = ed.geoSlide; ed.geoSlide = null; geoDone(it, g0); refreshPanel(); }, { once: true }); }
+  e.geo.a = +el.value; const lab = $('#geoAv'); if (lab) lab.textContent = (+el.value).toFixed(1) + '°'; renderEdit();
+};
 function paintMask() {
   const em = $('#em'), x = em.getContext('2d'), W = em.width, Hh = em.height, S0 = Math.max(W, Hh); x.clearRect(0, 0, W, Hh);
   x.strokeStyle = x.fillStyle = 'rgba(255,106,77,.55)'; x.lineCap = x.lineJoin = 'round';
@@ -3744,7 +3848,9 @@ function renderEdit() {
   cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(() => {
     const ed = S.edit, it = itemById(ed?.id), ec = $('#ec'); if (!it || !ec || !ed.base) return;
     const c = canvasOf(ed.base.width, ed.base.height); c.getContext('2d').drawImage(ed.base, 0, 0);
-    ed.boxes = []; editPipeline(c, it, S.project, { boxes: ed.boxes });
+    ed.boxes = []; if (ed.tool === 'crop') { const e = it.edit; applyGeo(c, e.geo, true); colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt); } else editPipeline(c, it, S.project, { boxes: ed.boxes });
+    const em = $('#em'); if (ec.width !== c.width || ec.height !== c.height) { ec.width = em.width = c.width; ec.height = em.height = c.height; }
+    if (ed.tool === 'crop') paintCrop(); else if (em && !(ed.stroke || []).length) em.getContext('2d').clearRect(0, 0, em.width, em.height);
     const x = ec.getContext('2d'); x.clearRect(0, 0, ec.width, ec.height);
     if (it.edit?.bg?.mode === 'remove' && it.edit.bg.mask) { const k = Math.max(12, Math.round(ec.width / 40)); for (let yy = 0; yy < ec.height; yy += k) for (let xx = 0; xx < ec.width; xx += k) { x.fillStyle = ((xx + yy) / k) % 2 ? '#d9d9d9' : '#f5f5f5'; x.fillRect(xx, yy, k, k); } } // see-through background
     x.drawImage(c, 0, 0);
@@ -3766,7 +3872,7 @@ A.bgFind = async () => {
   const it = itemById(S.edit.id), e = it.edit, bz = $('#busy'); if (e.bg.people === false && !e.bg.taps.length) return toast('Turn on People or tap an object first');
   bz.hidden = false; bz.textContent = MP ? 'Finding the subject…' : 'Loading the on-device model…';
   try {
-    const bmp = await decodeImage(await getSource(it)); const r = await buildSubjectMask(bmp, e.bg); if (bmp.close) bmp.close();
+    const bmp = await decodeImage(await getSource(it)), src = scaled(bmp, 2048); if (bmp.close) bmp.close(); applyGeo(src, e.geo); const r = await buildSubjectMask(src, e.bg);
     if (r.cover < 0.005) { toast(e.bg.taps.length ? 'Nothing found there. Try tapping the middle of the object.' : 'No people found. Tap “Tap to add an object” and tap what to keep.'); bz.hidden = true; bz.textContent = 'Working…'; if (!e.bg.taps.length) return; }
     await saveMask(it, r.canvas); e.bg.mask = Date.now(); if (e.bg.mode === 'none') e.bg.mode = 'blur'; saveProject();
   } catch (err) { console.error(err); toast(err.message || 'The subject finder failed'); }
