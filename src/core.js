@@ -313,6 +313,7 @@ async function makeZip(files) {
 const STYLES = {
   sunny: { name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
   gentle: { name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
+  desi: { name: 'Desi groove', bpm: 100, prog: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [60, 64, 67, 70]], arp: [0, 2, 1, 2, 0, 1, 2, 1], drums: 3, bass: [1, 0, 0, 1, 1, 0, 1, 0], vol: 0.82 },
   adventure: { name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
 };
 const musicCache = new Map();
@@ -329,12 +330,15 @@ async function renderMusic(style, dur) {
   const bass = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o.frequency.value = f; env(g, t, 0.01, 0.22, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
   const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.002, 0.5, 0.25); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); };
   const hat = (t, v) => { const s = oc.createBufferSource(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; env(g, t, 0.001, v, 0.05); s.connect(hp); hp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.08); };
+  // tabla-like strokes: the low bayan bends down in pitch, the high dayan rings briefly
+  const tabla = (t, low, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; if (low) { o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.25); env(g, t, 0.003, v, 0.35); } else { o.frequency.setValueAtTime(520, t); env(g, t, 0.001, v, 0.09); const o2 = oc.createOscillator(); o2.frequency.value = 1300; o2.connect(g); o2.start(t); o2.stop(t + 0.12); } o.connect(g); g.connect(bus); o.start(t); o.stop(t + (low ? 0.4 : 0.15)); };
   for (let b = 0; b * bar < dur; b++) {
     const ch = st.prog[b % st.prog.length], t0 = b * bar;
     ch.forEach(n => pad(mtof(n), t0, bar));
     st.bass.forEach((on, i) => { if (on && b > 0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
     for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + 12; pluck(mtof(n), t0 + i * beat / 2, i % 2 ? 0.05 : 0.08); }
-    if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
+    if (st.drums === 3 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) tabla(t, true, i === 0 ? 0.5 : 0.32); tabla(t, false, i % 2 ? 0.07 : 0.11); if (i === 5) tabla(t + beat / 4, false, 0.05); }
+    else if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
   }
   const buf = await oc.startRendering();
   let peak = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i += 3) peak = Math.max(peak, Math.abs(a[i])); }

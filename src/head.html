@@ -191,12 +191,42 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .foot{border-top:1px solid var(--line);color:var(--mute)}
 .empty{padding:40px 0;text-align:center;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Reel Studio */
+.kicker{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--coral);margin:0 0 4px}
+.studiocta{background:linear-gradient(120deg,#1a0f2e,#3b1d4f 55%,#ff6a4d);color:#fff}.studiocta .kicker{color:#ffd2c7}.studiocta p{opacity:.92}
+.studio-btn{border-color:var(--teal)}
+@media(max-width:480px){.studio-btn{padding:6px 8px;font-size:13px}}
+.shead{max-width:760px;margin-bottom:18px}.shead h1{margin-bottom:.3em}
+.sgrid{display:grid;gap:24px}
+.sgrid h2{margin-top:20px}
+@media(min-width:900px){.sgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.vright{position:sticky;top:72px;align-self:start;max-height:calc(100vh - 80px);overflow:auto}}
+.vright>*+*{margin-top:12px}
+.vclips{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.vclip{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.vclip.error{border-color:var(--warn)}
+.vth{flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:11px;color:var(--mute)}.vth img{width:100%;height:100%;object-fit:cover}
+.vmeta{flex:1;display:flex;flex-direction:column;line-height:1.3}.vmeta b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg2 button{border:0;background:none;padding:6px 10px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}.seg2 button[aria-pressed=true]{background:var(--teal);color:var(--bg)}
+@media(max-width:560px){.vclip{flex-wrap:wrap}.vmeta{flex-basis:calc(100% - 120px)}.seg2{margin-left:66px}}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center}
+.vstyles{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.vstyles button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;cursor:pointer;display:grid;gap:2px;min-height:64px}
+.vstyles button span{font-size:13px;color:var(--mute)}.vstyles button[aria-pressed=true]{border:2px solid var(--coral);padding:9px 11px}
+.vopts{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.vopts label{display:grid;gap:4px;font-size:14px;font-weight:600}.vopts label.wide{grid-column:1/-1}.vopts label .small{font-weight:400}
+.vopts input[type=range]{width:100%;min-height:44px}
+.vchecks{margin-top:10px}.ck{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:14px;margin-right:10px}.ck input{width:20px;height:20px}
+.player.wide{aspect-ratio:16/9;width:100%}
+.vexp .bar{margin-top:10px}
+.vpost{display:grid;gap:4px;margin:10px 0 6px}.vpost textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);width:100%}
+.vcaps label{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;margin:6px 0}.vcaps summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 </style>
 </head>
 <body>
 <header class="top">
   <button class="brand" data-act="home" aria-label="TripEdit home">Trip<b>Edit</b></button>
   <nav class="steps" id="steps" aria-label="Steps"></nav>
+  <button class="btn sm studio-btn" data-act="studio">Reel Studio</button>
   <button class="btn sm prem" data-act="plans">Premium</button>
 </header>
 <main id="main"><p class="band">Loading TripEdit…</p></main>

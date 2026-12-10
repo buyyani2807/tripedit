@@ -17,9 +17,9 @@ function refresh(partial) {
   if (partial && S.view === 'review' && !S.running) return;
   if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog })[S.view]();
 }
-function go(v) { if (S.player) { S.player.stop(); S.player = null; } S.view = v; refresh(); scrollTo(0, 0); if (S.project) { S.project.lastView = v; saveProject(); } }
+function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } S.view = v; refresh(); scrollTo(0, 0); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
 A.home = () => { closeSheet(); S.project = null; go('home'); };
 
@@ -48,6 +48,10 @@ async function viewHome() {
     <p class="small" style="margin-top:12px;opacity:.9">Free to use. Works in your browser. Your photos stay on your device.</p></div>
     <div class="mock" aria-hidden="true"><span></span><span class="reel"></span><span></span><span></span><span></span></div>
   </section>
+  <section class="band studiocta"><div class="wrap row" style="justify-content:space-between">
+    <div style="max-width:640px"><p class="kicker">New · Reel Studio for creators</p><h2>Shot a vlog? Post it in minutes, not hours.</h2>
+    <p>Drop raw clips. TripEdit cuts pauses and “umm”s, adds B-roll, captions in Hindi, Hinglish and 10 more Indian languages, music on the beat, and exports for Reels, Shorts and WhatsApp Status. All on your phone.</p></div>
+    <button class="btn primary big" data-act="studio">Open Reel Studio</button></div></section>
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your trips</h2>
@@ -413,6 +417,6 @@ document.addEventListener('input', e => { const el = e.target.closest('[data-inp
 window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
 (async () => {
   await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
-  if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (/studio/.test(location.hash)) go('vlog'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) localStorage.setItem('tripedit:last', S.project.id); else localStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);
