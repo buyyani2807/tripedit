@@ -66,10 +66,10 @@ class ReelPlayer {
     const { ctx, W, H } = this; const a = clamp(Math.min((lt - 0.15) / 0.4, (2.4 - lt) / 0.4), 0, 1); if (a <= 0) return;
     ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, H * 0.62, W, H * 0.38);
     ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = W * 0.02; ctx.textBaseline = 'alphabetic';
-    const fs = W * (big ? 0.085 : 0.065); ctx.font = `800 ${fs}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;
+    const fs = W * (big ? 0.085 : 0.065); ctx.font = `800 ${fs}px ${FONT_DISPLAY}`;
     const x = W * 0.07; let y = H * 0.86; const lines = wrapText(ctx, text, W * 0.86).slice(0, 2);
     lines.reverse().forEach(l => { ctx.fillText(l, x, y - (sub ? fs * 0.8 : 0)); y -= fs * 1.1; });
-    if (sub) { ctx.font = `600 ${W * 0.04}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`; ctx.fillText(sub, x, H * 0.86 + W * 0.01); }
+    if (sub) { ctx.font = `600 ${W * 0.04}px ${FONT_UI}`; ctx.fillText(sub, x, H * 0.86 + W * 0.01); }
     ctx.restore();
   }
   frameAt(t) {
@@ -93,6 +93,7 @@ class ReelPlayer {
     return true;
   }
   async play({ record = false, onTick, onSeg } = {}) {
+    await fontsFor(this.P.title || '');
     // musicLevel: 1 = as chosen, 0.3 = quiet under the clip sound, 0 = no music (the creator adds a song in Instagram)
     const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = P.settings.sound; this.cur = null;
     if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? 'none' : mode;

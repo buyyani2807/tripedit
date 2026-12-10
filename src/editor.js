@@ -347,7 +347,7 @@ const STICKERS = {
   plane: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z',
   wave: 'M2 14c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3v3c-2.5 0-2.5-3-5-3s-2.5 3-5 3-2.5-3-5-3-2.5 3-5 3z',
 };
-const FONTS = { bold: '800 {s}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif', serif: '700 {s}px Georgia,"Times New Roman",serif', script: 'italic 600 {s}px "Brush Script MT","Segoe Script","Snell Roundhand",cursive' };
+const FONTS = { bold: '800 {s}px ' + FONT_DISPLAY, serif: '700 {s}px Georgia,"Times New Roman",serif', script: 'italic 600 {s}px "Brush Script MT","Segoe Script","Snell Roundhand",cursive' };
 function drawOverlays(c, over, boxes) {
   if (!over?.length) return; const x = c.getContext('2d'), W = c.width, Hh = c.height;
   over.forEach((o, i) => {
