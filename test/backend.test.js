@@ -108,3 +108,14 @@ test('trends: built-in list, overridable from TRENDS_JSON', async () => {
   assert.deepEqual(b.always.instagram, ['#newtrend']); assert.equal(b.max.instagram, 5);
   const c = await (await trends.onRequestGet({ env: { TRENDS_JSON: 'not json' } })).json(); assert.equal(c.max.instagram, 5);
 });
+
+import { previewPage, PREVIEW_BOT } from '../worker/index.js';
+import { readFileSync } from 'node:fs';
+test('link-preview crawlers get a small page with absolute og tags', () => {
+  assert.ok(PREVIEW_BOT.test('WhatsApp/2.23.20.0 A')); assert.ok(PREVIEW_BOT.test('facebookexternalhit/1.1')); assert.ok(!PREVIEW_BOT.test('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1'));
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'), p = previewPage(html, 'https://example.app');
+  assert.ok(p.length < 6000, 'small: ' + p.length);
+  assert.match(p, /<meta property="og:title" content="TripEdit:/);
+  assert.match(p, /<meta property="og:image" content="https:\/\/example\.app\/og\/share\.jpg/);
+  assert.match(p, /<meta property="og:description"/); assert.ok(!p.includes('tripedit.workers.dev'));
+});
