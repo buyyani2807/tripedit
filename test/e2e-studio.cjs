@@ -55,6 +55,22 @@ const DIR = process.env.CLIPS || '/home/user/vtest', OUT = process.env.OUT || '/
     const f = OUT + '/' + blob64.name; fs.writeFileSync(f, Buffer.from(blob64.b64, 'base64'));
     console.log('exported', f, blob64.type, fs.statSync(f).size); console.log('POST\n' + blob64.post); console.log('SRT\n' + blob64.srt);
   }
+  // music level for export: with music, quiet under the voice, or none (a song gets added in Instagram)
+  const lv = await page.evaluate(async () => {
+    const T = TripEdit, rms = b => { const a = b.getChannelData(0); let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / a.length); };
+    const mus = T.V.opt.music, out = {}; T.V.opt.music = 'sunny';
+    const plan = T.V.plan, gaps = []; // music-only stretches: before the first talk segment and between talk runs
+    for (const l of [1, 0.3, 0]) { const b = await T.vMixAudio(plan, null, l); const sr = b.sampleRate, a = b.getChannelData(0); const t0 = plan.segs.find(s => s.kind === 'talk')?.start || 0; let s = 0, n = 0; for (let i = 0; i < Math.min(a.length, t0 * sr); i++) { s += a[i] * a[i]; n++; } out[l] = { all: +rms(b).toFixed(4), intro: n ? +Math.sqrt(s / n).toFixed(4) : null, t0 }; }
+    T.V.opt.music = mus; T.V.mix = null; T.V.mixKey = '';
+    T.V.opt.expMus = 'none'; T.A.vExpMus({ v: 'none' });
+    const btns = [...document.querySelectorAll('[data-act=vExpMus]')].map(b => [b.textContent, b.getAttribute('aria-pressed')]);
+    await T.A.vExport();
+    return { out, btns, name: T.V.out?.name, tipOpen: document.querySelector('#vout .songtip')?.open, tip: document.querySelector('#vout .songtip summary')?.textContent };
+  });
+  console.log('LEVELS', JSON.stringify(lv));
+  if (!(lv.out[1].intro > lv.out[0.3].intro && lv.out[0.3].intro > lv.out[0].intro)) fail('music levels not decreasing'); else console.log('ok: music levels');
+  if (lv.out[0].intro !== null && lv.out[0].intro > 0.002) fail('no-music export still has music in the intro');
+  if (!/-no-music\./.test(lv.name || '') || !lv.tipOpen) fail('no-music export name or tip missing'); else console.log('ok: no-music export', lv.name, '|', lv.tip);
   await page.screenshot({ path: OUT + '/studio-after.png', fullPage: true });
   console.log('ERRS', errs.slice(0, 10));
   await browser.close();

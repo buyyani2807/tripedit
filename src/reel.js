@@ -80,7 +80,7 @@ class ReelPlayer {
       if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
       this.cur = i; for (let k = 1; k <= 3; k++) this.seg(i + k);
       if (r.v) { r.v.currentTime = seg.in || 0; r.v.play().catch(() => { }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
-      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime(r.v ? 0.3 : 1, this.ac.currentTime, 0.15);
+      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime((r.v ? 0.3 : 1) * (this.opt.musicLevel ?? 1), this.ac.currentTime, 0.15);
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (!r.err) this.drawSeg(r, seg, lt, i);
@@ -93,12 +93,14 @@ class ReelPlayer {
     return true;
   }
   async play({ record = false, onTick, onSeg } = {}) {
-    const P = this.P, mode = P.settings.sound; this.cur = null;
+    // musicLevel: 1 = as chosen, 0.3 = quiet under the clip sound, 0 = no music (the creator adds a song in Instagram)
+    const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = P.settings.sound; this.cur = null;
+    if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? 'none' : mode;
     this.opt.clipAudio = mode === 'clip' || mode === 'mix'; this.opt.duck = mode === 'mix';
     if (mode !== 'none') {
       this.ac = new AudioContext(); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
-      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
+      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = lvl; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
     let rec = null, chunks = [], mime = '';

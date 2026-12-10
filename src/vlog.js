@@ -20,7 +20,7 @@ const VPRESET = {
 /* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
 const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
 const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };
-const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6 });
+const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full' });
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
@@ -331,8 +331,8 @@ function vCaptionTrack(plan) {
 }
 
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
-async function vMixAudio(plan, onProg) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start]), V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+async function vMixAudio(plan, onProg, level = 1) {
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
@@ -351,13 +351,13 @@ async function vMixAudio(plan, onProg) {
       src.start(a, s.in, s.dur);
     }
   }
-  if (V.opt.music !== 'none') {
+  if (V.opt.music !== 'none' && level > 0) {
     onProg && onProg('Laying the music on the beat…');
     let mb = null, at = 0;
     if (V.opt.music === 'own' && V.music) { mb = V.music.buf; at = V.opt.songAt; } else if (V.opt.music !== 'own') mb = await renderMusic(V.opt.music, plan.total + 0.5);
     if (mb) {
       const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = mb; src.connect(g); g.connect(oc.destination);
-      const full = V.opt.mvol, low = V.opt.mvol * V.opt.duck; g.gain.setValueAtTime(talkSegs.length && talkSegs[0].start < 0.3 ? low : full, 0);
+      const full = V.opt.mvol * level, low = V.opt.mvol * V.opt.duck * level; g.gain.setValueAtTime(talkSegs.length && talkSegs[0].start < 0.3 ? low : full, 0);
       // duck under each run of speech; come back up only for gaps longer than a second
       const runs = []; for (const s of talkSegs) { const l = runs[runs.length - 1]; if (l && s.start - l[1] < 1.0) l[1] = s.start + s.dur; else runs.push([s.start, s.start + s.dur]); }
       for (const [a, b] of runs) { if (a > 0.3) { g.gain.setValueAtTime(full, Math.max(0, a - 0.25)); g.gain.linearRampToValueAtTime(low, a); } g.gain.setValueAtTime(low, b); g.gain.linearRampToValueAtTime(full, Math.min(plan.total, b + 0.35)); }
@@ -368,7 +368,8 @@ async function vMixAudio(plan, onProg) {
   }
   const buf = await oc.startRendering();
   let peak = 0; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } }
-  const g = peak > 0 ? Math.min(4, 0.93 / peak) : 1; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
+  // a quiet-music export with no voice stays quiet instead of being turned back up
+  const g = (peak > 0 ? Math.min(4, 0.93 / peak) : 1) * (level < 1 && !talkSegs.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
   V.mix = buf; V.mixKey = key; return buf;
 }
 
