@@ -25,6 +25,14 @@ export default {
       try { return await fn({ request, env, ctx, waitUntil: p => ctx.waitUntil(p) }); }
       catch (e) { console.error(e); return json({ error: 'server error' }, 500); }
     }
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    // Link previews need absolute URLs, and the domain can change, so fill in this request's origin.
+    if ((res.headers.get('content-type') || '').includes('text/html')) {
+      const abs = { element(el) { const v = el.getAttribute('content'); if (v && v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
+      return new HTMLRewriter()
+        .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[name="twitter:image"]', abs)
+        .transform(res);
+    }
+    return res;
   },
 };
