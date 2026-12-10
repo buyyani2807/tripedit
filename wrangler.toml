@@ -3,6 +3,8 @@
 name = "tripedit"
 main = "worker/index.js"
 compatibility_date = "2026-12-01"
+# Keep variables set in the Cloudflare dashboard (AI_DAILY_CAP_USD, TRENDS_JSON...) when a new version deploys.
+keep_vars = true
 
 [assets]
 directory = "./public"
@@ -15,3 +17,13 @@ run_worker_first = ["/", "/index.html"]
 # [[kv_namespaces]]
 # binding = "ENTITLEMENTS"
 # id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Premium AI spending cap + usage log for the private /admin dashboard. Cloudflare creates this storage on deploy; nothing to set up.
+# It holds counts only (day, edit type, credits, estimated dollars, Stripe customer id). No photos, prompts or emails.
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "UsageMeter"
+
+[[migrations]]
+tag = "v1-usage-meter"
+new_sqlite_classes = ["UsageMeter"]

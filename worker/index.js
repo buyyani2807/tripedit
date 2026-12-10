@@ -8,11 +8,16 @@ import * as portal from '../functions/api/portal.js';
 import * as webhook from '../functions/api/webhook.js';
 import * as aiEdit from '../functions/api/ai/edit.js';
 import * as trends from '../functions/api/trends.js';
+import * as adminUsage from '../functions/api/admin/usage.js';
+import * as adminCap from '../functions/api/admin/cap.js';
+import { ADMIN_HTML } from './admin-page.js';
+export { UsageMeter } from '../functions/_lib/usage.js'; // Durable Object: AI spending cap + usage log
 import { json } from '../functions/_lib/util.js';
 
 const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/trends': trends,
+  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap,
 };
 
 const HOME = 'https://tripedit.tripedit.workers.dev';
@@ -23,6 +28,10 @@ export function previewPage(html, origin) {
   const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin));
   return `<!DOCTYPE html>\n<html lang="en"><head>\n${tags.join('\n')}\n</head><body><h1>TripEdit</h1><p>Turn your trip's photos and videos into a curated album and a ready-to-post reel in one tap.</p></body></html>\n`;
 }
+export const ADMIN_HEADERS = {
+  'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
+  'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+};
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '');
@@ -33,6 +42,8 @@ export default {
       try { return await fn({ request, env, ctx, waitUntil: p => ctx.waitUntil(p) }); }
       catch (e) { console.error(e); return json({ error: 'server error' }, 500); }
     }
+    // Owner-only usage dashboard: not linked anywhere, never indexed, and it shows nothing without the ADMIN_TOKEN password.
+    if (path === '/admin') return new Response(request.method === 'HEAD' ? null : ADMIN_HTML, { headers: ADMIN_HEADERS });
     const res = await env.ASSETS.fetch(request);
     // Link-preview crawlers (WhatsApp, Facebook, X, Telegram...) get a tiny page with just the tags: a full, fixed-length
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.

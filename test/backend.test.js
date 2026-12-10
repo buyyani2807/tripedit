@@ -119,3 +119,68 @@ test('link-preview crawlers get a small page with absolute og tags', () => {
   assert.match(p, /<meta property="og:image" content="https:\/\/example\.app\/og\/tripedit-share-2\.jpg">/);
   assert.match(p, /<meta property="og:description"/); assert.ok(!p.includes('tripedit.workers.dev'));
 });
+
+// --- AI spending cap + admin dashboard (Durable Object emulated with node:sqlite) ---
+import { DatabaseSync } from 'node:sqlite';
+import { UsageMeter, dayKey, AI_PRICE_USD, DEFAULT_DAILY_CAP_USD } from '../functions/_lib/usage.js';
+import * as adminUsage from '../functions/api/admin/usage.js';
+import * as adminCap from '../functions/api/admin/cap.js';
+import worker from '../worker/index.js';
+const fakeUsageNS = () => {
+  const db = new DatabaseSync(':memory:');
+  const sql = { exec: (q, ...b) => { const st = db.prepare(q); return /^\s*(SELECT)/i.test(q) ? st.all(...b) : (st.run(...b), []); } };
+  const obj = new UsageMeter({ storage: { sql } });
+  return { idFromName: n => n, get: () => ({ fetch: (u, init) => obj.fetch(new Request(u, init)) }) };
+};
+const aiReq = (op = 'remove', code = 'letmein') => { const f = new FormData(); f.set('code', code); f.set('op', op); f.set('image', new File([new Uint8Array(10)], 'i.jpg')); return new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }); };
+const admin = (path, tok, body) => new Request('https://x.example/api/admin/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+
+test('daily cap: counts spend, blocks with a friendly 429 when the cap is hit, failed calls are refunded', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), AI_DAILY_CAP_USD: '0.45', ADMIN_TOKEN: 'owner-secret-123' };
+  let fail = false; mockFetch(() => fail ? jres({ errors: ['boom'] }, 500) : new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200); // $0.40
+  fail = true; assert.equal((await ai.onRequestPost({ request: aiReq('upscale'), env })).status, 502); fail = false; // refunded
+  assert.equal((await ai.onRequestPost({ request: aiReq('upscale'), env })).status, 200); // $0.42
+  const blocked = await ai.onRequestPost({ request: aiReq('remove'), env }); // +0.05 would pass $0.45
+  assert.equal(blocked.status, 429); assert.match((await blocked.json()).error, /try again tomorrow/);
+  const s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
+  const today = s.daily.find(d => d.day === dayKey());
+  assert.equal(s.cap, 0.45); assert.equal(today.calls, 3); assert.equal(today.ok, 2); assert.equal(today.failed, 1); assert.equal(today.blocked, 1);
+  assert.equal(today.cost, Math.round((AI_PRICE_USD.restore + AI_PRICE_USD.upscale) * 100) / 100);
+  assert.equal(s.usersToday[0].user, 'tester'); assert.equal(s.ops.find(o => o.op === 'restore').calls, 1);
+  // owner raises the cap on the dashboard, then pauses AI, then goes back to the Worker variable
+  assert.equal((await (await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 2 }), env })).json()).cap, 2);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200);
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 0 }), env });
+  assert.equal((await ai.onRequestPost({ request: aiReq('upscale'), env })).status, 429);
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: null }), env });
+  assert.equal((await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json()).cap, 0.45);
+  assert.equal((await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: -1 }), env })).status, 400);
+});
+test('subscriber usage is logged per Stripe customer with credits', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123' };
+  mockFetch(() => jres({ id: 'cs_6', status: 'complete', payment_status: 'paid', customer: 'cus_66', subscription: 'sub_6', metadata: { plan: 'ai' } }));
+  const tok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_6' }), env })).json()).token;
+  mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  const f = new FormData(); f.set('token', tok); f.set('op', 'restore'); f.set('image', new File([new Uint8Array(10)], 'i.jpg'));
+  assert.equal((await ai.onRequestPost({ request: new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }), env })).status, 200);
+  const s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
+  assert.deepEqual([s.usersToday[0].user, s.usersToday[0].credits], ['cus_66', 8]); assert.equal(s.cap, DEFAULT_DAILY_CAP_USD);
+});
+test('admin API: hidden without ADMIN_TOKEN, refuses a wrong password; AI still works with no USAGE binding', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS() };
+  assert.equal((await adminUsage.onRequestGet({ request: admin('usage', 'x'), env })).status, 404);
+  env.ADMIN_TOKEN = 'owner-secret-123';
+  assert.equal((await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-12'), env })).status, 401);
+  assert.equal((await adminCap.onRequestPost({ request: admin('cap', 'nope', { cap: 100 }), env })).status, 401);
+  assert.equal((await adminUsage.onRequestGet({ request: new Request('https://x.example/api/admin/usage'), env })).status, 401);
+  delete env.USAGE; mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  assert.equal((await ai.onRequestPost({ request: aiReq(), env })).status, 200);
+  assert.equal((await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).status, 503);
+});
+test('/admin page is served by the Worker with noindex and holds no data', async () => {
+  const r = await worker.fetch(new Request('https://x.example/admin'), { ASSETS: { fetch: () => new Response('asset') } }, {});
+  assert.equal(r.status, 200); assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  const html = await r.text(); assert.match(html, /Admin password/); assert.ok(!/cus_|ADMIN_TOKEN=/.test(html));
+  assert.ok(!readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').includes('/admin'), 'the public app never links to /admin');
+});
