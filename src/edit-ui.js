@@ -1,10 +1,10 @@
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Styles', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [] }; go('edit'); };
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
-  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg;
+  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx;
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
@@ -26,6 +26,7 @@ function toolPanel(it, e) {
     <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label>`;
   if (t === 'adjust') return `${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
     ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}`;
+  if (t === 'fx') return `<div class="styles">${Object.entries(PFX).map(([k, n]) => `<button data-act="eFx" data-f="${k}" aria-pressed="${(e.fx?.k || 'none') === k}"><canvas data-fx="${k}" width="120" height="120"></canvas><span>${n}</span></button>`).join('')}</div>${e.fx && e.fx.k !== 'none' ? sl('fx.amt', 'Strength', e.fx.amt ?? 1, 0.1, 1, 0.05) : '<p class="small muted">Film, retro and glitch effects on top of your filter. Free.</p>'}`;
   if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
   if (t === 'portrait') return `<p class="small muted">Works on skin-coloured areas, keeping eyes, hair and edges sharp.</p>${sl('retouch.smooth', 'Smooth skin', e.retouch.smooth, 0, 1, 0.05)}${sl('retouch.glow', 'Warm glow', e.retouch.glow, 0, 1, 0.05)}`;
   if (t === 'restore') return `<p>For scanned prints and old photos: removes dust and scratches, repairs faded colour and casts, and reduces grain.</p><label class="sw"><input type="checkbox" data-chg="eRestore" ${e.restore.on ? 'checked' : ''}> Restore this photo</label>${e.restore.on ? sl('restore.str', 'Strength', e.restore.str, 0.2, 1, 0.05) : ''}`;
@@ -132,9 +133,11 @@ function renderEdit() {
   });
 }
 function paintStyleThumbs(it) {
-  const ed = S.edit; for (const c of $$('canvas[data-style]')) { const x = c.getContext('2d'); const r = cropRect(ed.base.width, ed.base.height, 1, { fx: it.m.fx, fy: it.m.fy }); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); colorPass(c, defEdit().adj, STYLES_P[c.dataset.style], 1); }
+  const ed = S.edit, r = cropRect(ed.base.width, ed.base.height, 1, { fx: it.m.fx, fy: it.m.fy });
+  for (const c of $$('canvas[data-style]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); colorPass(c, defEdit().adj, STYLES_P[c.dataset.style], 1); }
+  for (const c of $$('canvas[data-fx]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); drawFx(x, 120, 120, c.dataset.fx, { still: true, amt: 1, date: it.time, seed: fxSeed(it.id) }); }
 }
-function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (S.edit.tool === 'style') paintStyleThumbs(it); } }
+function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (S.edit.tool === 'style' || S.edit.tool === 'fx') paintStyleThumbs(it); } }
 function pushUndo() { const it = itemById(S.edit.id); S.edit.undo.push(JSON.stringify(it.edit)); if (S.edit.undo.length > 40) S.edit.undo.shift(); }
 function editChanged(full) { saveProject(); if (full) viewEdit(); else renderEdit(); }
 A.tool = d => { S.edit.tool = d.t; S.edit.sel = -1; S.edit.stroke = null; S.edit.tapMode = false; viewEdit(); };
@@ -177,6 +180,7 @@ A.esl = (d, el) => {
   else { const [a, b] = d.k.split('.'); if (b) e[a][b] = v; else e[a] = v; }
   saveProject(); renderEdit();
 };
+A.eFx = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.fx = { k: d.f, amt: e.fx?.amt && e.fx.k !== 'none' ? e.fx.amt : 1 }; editChanged(true); };
 A.eStyle = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.style = d.s; e.styleAmt = 1; editChanged(true); };
 A.eRestore = (d, el) => { const e = itemById(S.edit.id).edit; pushUndo(); e.restore.on = el.checked; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
 A.eClearMask = () => { S.edit.stroke = null; paintMask(); refreshPanel(); };

@@ -76,7 +76,7 @@ A.photoDel = async d => {
 const COL_ASPECT = { '4:5': 4 / 5, '1:1': 1, '9:16': 9 / 16, '3:4': 3 / 4, '16:9': 16 / 9 };
 const COL_BG = { night: '#0b0d14', white: '#ffffff', cream: '#f4efe6', blush: '#ffd9d2', sky: '#dfe9f3', black: '#000000', sunset: 'g:#ff4f7b,#7a2bd6', ocean: 'g:#1e5fd6,#2fe0c2', mango: 'g:#ffb03a,#e2702a', blur: 'blur' };
 function collageState(P) {
-  if (!P.collage) P.collage = { ids: [], layout: 0, aspect: '4:5', gap: 0.012, radius: 0.02, margin: 0.025, bg: 'night', title: '', font: 'bold', tcolor: '#ffffff', tpos: 'bottom', cells: {} };
+  if (!P.collage) P.collage = { ids: [], layout: 0, aspect: '4:5', gap: 0.012, radius: 0.02, margin: 0.025, bg: 'night', title: '', font: 'bold', tcolor: '#ffffff', tpos: 'bottom', cells: {}, look: 'none', fx: 'none' };
   return P.collage;
 }
 /* layouts for n photos, as [x, y, w, h] in a unit square (stretched to the chosen shape) */
@@ -110,27 +110,34 @@ async function collageImage(P, it, side, strip) {
   await prepEdit(it); editPipeline(c, it, P, { opaque: true, strip });
   if (side <= 1600) COL_IMG.set(key, c); return c;
 }
+/* the collage's filter, on a copy of each photo */
+function collageLooked(c, im, look) {
+  if (!im || !look || look === 'none' || !STYLES_P[look]) return im;
+  const k = im._looks || (im._looks = {}); if (k[look]) return k[look];
+  const o = canvasOf(im.width, im.height); o.getContext('2d').drawImage(im, 0, 0); colorPass(o, defEdit().adj, STYLES_P[look], 1); return (k[look] = o);
+}
 function rrect(x, X, Y, W, H, r) { r = Math.min(r, W / 2, H / 2); x.beginPath(); if (x.roundRect) x.roundRect(X, Y, W, H, r); else x.rect(X, Y, W, H); }
 function collageCells(c, W, H) {
   const L = collageLayouts(c.ids.length), lay = L[c.layout % L.length], m = c.margin * Math.min(W, H), g = c.gap * Math.min(W, H);
   const tb = c.title ? Math.round(Math.min(W, H) * 0.11) : 0, top = c.title && c.tpos === 'top' ? tb : 0, IW = W - 2 * m, IH = H - 2 * m - tb;
   return lay.r.map(([x, y, w, h], i) => ({ id: c.ids[i], x: m + x * IW + g / 2, y: m + top + y * IH + g / 2, w: w * IW - g, h: h * IH - g }));
 }
-function drawCollage(cv, P, imgs, sel) {
+function drawCollage(cv, P, imgs, sel, opts = {}) {
   const c = collageState(P), W = cv.width, H = cv.height, x = cv.getContext('2d'), bg = COL_BG[c.bg] || c.bg;
   x.save(); x.clearRect(0, 0, W, H);
   if (bg === 'blur' && imgs[c.ids[0]]) { const im = imgs[c.ids[0]], r = cropRect(im.width, im.height, W / H, { fx: 0.5, fy: 0.5 }); x.filter = `blur(${Math.round(Math.min(W, H) / 30)}px) brightness(.7)`; x.drawImage(im, r.x, r.y, r.w, r.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); x.filter = 'none'; }
   else if (String(bg).startsWith('g:')) { const [a, b] = bg.slice(2).split(','), gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, a); gr.addColorStop(1, b); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
   else { x.fillStyle = bg === 'blur' ? '#0b0d14' : bg; x.fillRect(0, 0, W, H); }
-  const cells = collageCells(c, W, H), rad = c.radius * Math.min(W, H);
+  const cells = collageCells(c, W, H), rad = c.radius * Math.min(W, H), look = opts.strip && !FREE_STYLES.includes(c.look) ? 'none' : c.look;
   cells.forEach((cl, i) => {
-    const im = imgs[cl.id]; x.save(); rrect(x, cl.x, cl.y, cl.w, cl.h, rad); x.clip();
+    const im = collageLooked(c, imgs[cl.id], look); x.save(); rrect(x, cl.x, cl.y, cl.w, cl.h, rad); x.clip();
     if (im) { const st = c.cells[cl.id] || {}, z = st.z || 1, r = cropRect(im.width, im.height, cl.w / cl.h, { fx: st.fx ?? itemById(cl.id)?.m?.fx ?? 0.5, fy: st.fy ?? itemById(cl.id)?.m?.fy ?? 0.5 }), cw = r.w / z, ch = r.h / z, fx = st.fx ?? 0.5, fy = st.fy ?? 0.5;
       const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.imageSmoothingQuality = 'high'; x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
     else { x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(cl.x, cl.y, cl.w, cl.h); }
     x.restore();
-    if (sel === i) { x.save(); x.lineWidth = Math.max(3, W / 250); x.strokeStyle = '#ff6a4d'; rrect(x, cl.x + 1, cl.y + 1, cl.w - 2, cl.h - 2, rad); x.stroke(); x.restore(); }
   });
+  if (c.fx && c.fx !== 'none') drawFx(x, W, H, c.fx, { still: true, amt: 0.85, seed: fxSeed(P.id), date: itemById(c.ids[0])?.time });
+  if (sel >= 0 && cells[sel]) { const cl = cells[sel]; x.save(); x.lineWidth = Math.max(3, W / 250); x.strokeStyle = '#ff6a4d'; rrect(x, cl.x + 1, cl.y + 1, cl.w - 2, cl.h - 2, rad); x.stroke(); x.restore(); }
   if (c.title) {
     const tb = Math.round(Math.min(W, H) * 0.11), m = c.margin * Math.min(W, H), cy = c.tpos === 'top' ? m + tb / 2 : H - m - tb / 2;
     let s = tb * 0.62; x.font = FONTS[c.font || 'bold'].replace('{s}', s.toFixed(1)); const tw = x.measureText(c.title).width, maxW = W - 2 * m - tb * 0.4; if (tw > maxW) { s *= maxW / tw; x.font = FONTS[c.font || 'bold'].replace('{s}', s.toFixed(1)); }
@@ -156,6 +163,8 @@ function viewCollage() {
      <h3 class="ch">Shape</h3><div class="seg3 seg5">${Object.keys(COL_ASPECT).map(k => pill('colAspect', 'v', k, k, c.aspect === k)).join('')}</div>
      ${sl2('colGap', 'Spacing', c.gap, 0, 0.05, 0.002)}${sl2('colMargin', 'Border', c.margin, 0, 0.08, 0.002)}${sl2('colRadius', 'Rounded corners', c.radius, 0, 0.08, 0.002)}
      <h3 class="ch">Background</h3><div class="row colbg">${Object.entries(COL_BG).map(([k, v]) => `<button class="sw8" data-act="colBg" data-v="${k}" aria-pressed="${c.bg === k}" aria-label="${k}" style="background:${v === 'blur' ? 'linear-gradient(135deg,#556,#99a)' : v.startsWith('g:') ? `linear-gradient(135deg,${v.slice(2)})` : v}">${v === 'blur' ? '<i>blur</i>' : ''}</button>`).join('')}</div>
+     <h3 class="ch">Filter</h3><div class="chips colchips">${Object.entries(STYLES_P).map(([k, v]) => pill('colLook', 'v', k, v.name + (!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''), (c.look || 'none') === k)).join('')}</div>
+     <h3 class="ch">Effect</h3><div class="chips colchips">${Object.entries(PFX).map(([k, v]) => pill('colFx', 'v', k, v, (c.fx || 'none') === k)).join('')}</div>
      <h3 class="ch">Title</h3><div class="row"><input type="text" id="colTitle" placeholder="e.g. Goa 2026" value="${esc(c.title)}" style="flex:1"><button class="btn" data-act="colTitleSet">Set</button></div>
      <div class="seg3" style="margin:8px 0">${Object.keys(FONTS).map(f => pill('colFont', 'f', f, { bold: 'Bold', serif: 'Classic', script: 'Script' }[f], c.font === f)).join('')}</div>
      <div class="row" style="flex-wrap:wrap;gap:8px">${['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'].map(col => `<button class="sw8" data-act="colTColor" data-c="${col}" aria-pressed="${c.tcolor === col}" style="background:${col}" aria-label="Text colour ${col}"></button>`).join('')}</div>
@@ -187,6 +196,8 @@ A.colToggle = d => { const c = collageState(S.project), i = c.ids.indexOf(d.id);
 A.colLayout = d => { collageState(S.project).layout = +d.k; viewCollage(); };
 A.colAspect = d => { collageState(S.project).aspect = d.v; viewCollage(); };
 A.colBg = d => { collageState(S.project).bg = d.v; viewCollage(); };
+A.colLook = d => { collageState(S.project).look = d.v; viewCollage(); };
+A.colFx = d => { collageState(S.project).fx = d.v; viewCollage(); };
 A.colFont = d => { collageState(S.project).font = d.f; viewCollage(); };
 A.colTColor = d => { collageState(S.project).tcolor = d.c; viewCollage(); };
 A.colTPos = d => { collageState(S.project).tpos = d.v; viewCollage(); };
@@ -202,13 +213,14 @@ for (const k of ['colGap', 'colMargin', 'colRadius', 'colZoom']) A[k] = (d, el) 
 };
 async function collageRender() {
   const P = S.project, c = collageState(P), pw = needsPaywall(c.ids); let strip = false;
+  if (!isPremium() && c.look && !FREE_STYLES.includes(c.look)) pw.push({ id: 'collage', edit: { ...defEdit(), style: c.look } });
   if (pw.length) { const ch = await paywall(pw); if (!ch) return null; strip = ch === 'strip'; }
   const [W, H] = collageSize(c, 2400), cv = canvasOf(W, H), imgs = {}, cells = collageCells(c, W, H);
   for (const cl of cells) { const it = itemById(cl.id); if (it) imgs[cl.id] = await collageImage(P, it, Math.min(2400, Math.ceil(Math.max(cl.w, cl.h) * 1.6)), strip); }
-  drawCollage(cv, P, imgs, -1); return toBlob(cv, 'image/jpeg', 0.93);
+  drawCollage(cv, P, imgs, -1, { strip }); return toBlob(cv, 'image/jpeg', 0.93);
 }
 A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false; bz.textContent = 'Making your collage…'; } try { const b = await collageRender(); if (b) saveFile(b, `${slug(S.project.title)}-collage.jpg`); } catch (e) { console.error(e); toast('Saving failed: ' + e.message); } if (bz) { bz.hidden = true; bz.textContent = 'Working…'; } };
 A.collageShare = async () => { const b = await collageRender(); if (b) shareFiles([{ blob: b, name: `${slug(S.project.title)}-collage.jpg` }], S.project.title); };
 /* trips can make a collage from their album too */
 A.tripCollage = () => { const P = S.project, c = collageState(P); if (!c.ids.length) c.ids = (P._picks || []).slice(0, 6).map(i => i.id); go('collage'); };
-Object.assign(window.TripEdit, { renderPhoto, collageRender, collageLayouts }); // handy for testing
+Object.assign(window.TripEdit, { renderPhoto, collageRender, collageLayouts, STYLES_P, PFX, drawFx, colorPass, defEdit }); // handy for testing

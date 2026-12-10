@@ -10,9 +10,20 @@ const STYLES_P = {
   matte: { name: 'Matte', fade: 0.16, sat: -0.05, con: -0.08 },
   pop: { name: 'Pop', sat: 0.35, con: 0.18, vignette: 0.2 },
   noir: { name: 'Noir', mono: 1, con: 0.35, vignette: 0.45, grain: 0.04 },
+  teal: { name: 'Teal & orange', con: 0.12, sat: 0.12, ts: [-14, 6, 22], th: [20, 6, -16] },
+  gold: { name: 'Gold film', temp: 0.14, sat: 0.12, fade: 0.06, grain: 0.05, th: [14, 8, -10] },
+  green: { name: 'Green film', fade: 0.09, sat: -0.08, ts: [-6, 12, 4], th: [6, 4, -6], grain: 0.05 },
+  instant: { name: 'Instant', fade: 0.18, con: -0.06, sat: -0.06, ts: [-4, 8, 16], th: [14, 8, -4], vignette: 0.18 },
+  y2k: { name: 'Y2K digicam', con: 0.2, sat: 0.18, temp: -0.08, th: [6, 6, 12] },
+  moody: { name: 'Moody', con: 0.12, sat: -0.28, ts: [-10, 2, 10], fade: 0.05, vignette: 0.3 },
+  sunset: { name: 'Sunset', sat: 0.2, temp: 0.12, ts: [10, -6, 18], th: [22, 6, -6] },
+  bolly: { name: 'Bollywood', sat: 0.38, con: 0.14, temp: 0.08, th: [10, 4, -6] },
+  neon: { name: 'Neon night', sat: 0.3, con: 0.2, ts: [14, -10, 30], th: [-4, 10, 14] },
+  pastel: { name: 'Pastel', sat: -0.22, fade: 0.14, con: -0.1, th: [8, 2, 10] },
+  retro: { name: 'Retro 90s', sepia: 0.3, sat: 0.18, con: 0.08, grain: 0.05, th: [12, 4, -4] },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
 const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
@@ -27,7 +38,7 @@ function premiumUsed(e) {
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) u.push('bg');
   return u;
 }
-function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt }; }
+function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx }; }
 const isPremium = () => { if (payMode()) return !!S.ent?.premium; try { return localStorage.getItem('tripedit:plan') === 'premium'; } catch (e) { return S.premium === true; } };
 
 function blurCopy(c, radius) {
@@ -295,7 +306,8 @@ function reframeEdit(e, W, H, m) {
 function colorPass(c, adj, st, amt) {
   st = st || {}; const A = k => (st[k] || 0) * amt;
   const exp = adj.exp, con = adj.con + A('con'), sat = adj.sat + A('sat'), vib = adj.vib, temp = adj.temp + A('temp'), tint = adj.tint + A('tint'), fade = A('fade'), mono = A('mono'), sepia = A('sepia'), grain = A('grain'), hi = adj.hi, sh = adj.sh;
-  if (!exp && !con && !sat && !vib && !temp && !tint && !fade && !mono && !sepia && !grain && !hi && !sh) return;
+  const ts = st.ts && amt ? st.ts.map(v => v * amt) : null, th = st.th && amt ? st.th.map(v => v * amt) : null;
+  if (!exp && !con && !sat && !vib && !temp && !tint && !fade && !mono && !sepia && !grain && !hi && !sh && !ts && !th) { const vg0 = A('vignette'); if (!vg0) return; }
   const lut = new Float32Array(256), ef = 2 ** exp;
   for (let v = 0; v < 256; v++) { let y = v * ef; y = (y - 128) * (1 + con) + 128; y = fade * 255 * 0.14 + y * (1 - fade * 0.14); lut[v] = y; }
   const [x, im] = px(c), d = im.data;
@@ -307,6 +319,7 @@ function colorPass(c, adj, st, amt) {
     if (vib) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx > 0 ? (mx - mn) / mx : 0; let k = vib * (1 - s); if (isSkinPx(r, g, b)) k *= 0.3; r = m + (r - m) * (1 + k); g = m + (g - m) * (1 + k); b = m + (b - m) * (1 + k); }
     if (mono) { const l = 0.3 * r + 0.59 * g + 0.11 * b; r += (l - r) * mono; g += (l - g) * mono; b += (l - b) * mono; }
     if (sepia) { const sr = 0.393 * r + 0.769 * g + 0.189 * b, sg = 0.349 * r + 0.686 * g + 0.168 * b, sb = 0.272 * r + 0.534 * g + 0.131 * b; r += (sr - r) * sepia; g += (sg - g) * sepia; b += (sb - b) * sepia; }
+    if (ts || th) { const l = clamp((0.299 * r + 0.587 * g + 0.114 * b) / 255, 0, 1), a = (1 - l) * (1 - l), z = l * l; if (ts) { r += ts[0] * a; g += ts[1] * a; b += ts[2] * a; } if (th) { r += th[0] * z; g += th[1] * z; b += th[2] * z; } }
     if (grain) { const n = (Math.random() - 0.5) * grain * 255; r += n; g += n; b += n; }
     d[i] = r; d[i + 1] = g; d[i + 2] = b;
   }
@@ -377,6 +390,7 @@ function editPipeline(c, it, P, opt = {}) {
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) { const m = MASKS.get(maskKey(it)); if (m) bgPass(c, e.bg, m, opt.opaque); }
   if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
+  if (e.fx && e.fx.k && e.fx.k !== 'none') drawFx(c.getContext('2d'), c.width, c.height, e.fx.k, { still: true, amt: e.fx.amt ?? 1, date: it.time, seed: fxSeed(it.id) });
   drawOverlays(c, e.over, opt.boxes);
   return c;
 }

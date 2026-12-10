@@ -1,7 +1,5 @@
 /* ---------- Reel Studio renderer: audio-clock driven, so cuts land exactly on the soundtrack; same code for preview and export ---------- */
 const VFONT = FONT_DISPLAY;
-let vNoiseC = null;
-function vNoise() { if (vNoiseC) return vNoiseC; const c = vNoiseC = canvasOf(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; }
 /* reversed shots: browsers can't play video backwards, so grab the frames once (15 a second) and show them last to first */
 async function vRevFrames(v, sh, W, H) {
   const span = Math.min(sh.dur * (sh.sp || 1), 8), n = Math.max(2, Math.round(span / (sh.sp || 1) * 15)), k = Math.min(1, 640 / Math.max(W, H) * 1.5);
@@ -59,7 +57,7 @@ class VlogPlayer {
     const seg = this.plan.segs[sh.si] || {}, sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
     let z = sh.zoom || 1, fx = 0.5, fy = z > 1 ? 0.42 : 0.5; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     if (!sh.roll || sh.si == null || seg.clip === sh.clip) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = 0.65 - 0.3 * e; break; case 'right': z *= 1.18; fx = 0.35 + 0.3 * e; break; case 'up': z *= 1.18; fy = 0.65 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
-    const look = (seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look]?.[1] : VLOOK[V.opt.look]?.[1]) || 'none', ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
+    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const f = (look === 'none' ? '' : look) + ex || 'none';
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
@@ -72,6 +70,7 @@ class VlogPlayer {
       if ('filter' in ctx) ctx.filter = f; const q = cropRect(sw, shh, W / H, { z, fx, fy }); ctx.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H);
     }
     if ('filter' in ctx) ctx.filter = 'none';
+    if (tint) { ctx.save(); ctx.globalCompositeOperation = tint[1]; ctx.globalAlpha = tint[2]; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   }
   /* transition into a clip (first 0.4 s), then the clip's effect, on top of the drawn frame */
   compose(sh, t) {
@@ -89,7 +88,7 @@ class VlogPlayer {
     else if (tr === 'spin') { ctx.drawImage(this.snap, 0, 0); ctx.save(); ctx.globalAlpha = e; ctx.translate(W / 2, H / 2); ctx.rotate((1 - e) * Math.PI * 0.5); const k = 0.4 + 0.6 * e; ctx.scale(k, k); ctx.drawImage(base, -W / 2, -H / 2); ctx.restore(); }
     else if (tr === 'glitch') { const n = 14, hh = H / n; for (let k = 0; k < n; k++) { const r = Math.sin(k * 91.7 + Math.floor(t * 30) * 13.1), src = r * 0.5 + 0.5 < p ? base : this.snap, dx = r * W * 0.08 * (1 - p); ctx.drawImage(src, 0, k * hh, W, hh, dx, k * hh, W, hh); } }
     ctx.restore();
-    if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt);
+    if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt, seg);
   }
   layer(L, t) {
     if (L.kind === 'pip') return this.pip(L, t);
@@ -150,30 +149,11 @@ class VlogPlayer {
     this.lboxes.push({ id: L.id, x: (cx - w / 2) / W, y: (cy - h / 2) / H, w: w / W, h: h / H });
     if (!this.playing && V.lsel === L.id) { ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeRect(cx - w / 2 - 6, cy - h / 2 - 6, w + 12, h + 12); ctx.restore(); }
   }
-  effect(fx, t, lt) {
-    const { ctx, W, H } = this; ctx.save();
-    if (fx === 'glitch' || fx === 'rgb') {
-      const burst = fx === 'rgb' || (t * 1.7 % 1) < 0.16, f = Math.floor(t * 24);
-      if (burst) {
-        const tmp = this.tmp = this.tmp || canvasOf(W, H), x = tmp.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(this.c, 0, 0); x.globalCompositeOperation = 'source-over';
-        const d = W * (fx === 'rgb' ? 0.008 : 0.018); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.55;
-        ctx.drawImage(tmp, d, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(255,90,120,.10)'; ctx.fillRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'source-over';
-        if (fx === 'glitch') for (let k = 0; k < 6; k++) { const y = ((Math.sin(f * 12.9 + k * 78.2) * 43758.5) % 1 + 1) % 1 * H, h = H * (0.01 + 0.04 * (((Math.sin(f + k) * 9e3) % 1 + 1) % 1)), dx = Math.sin(f * 7 + k) * W * 0.06; ctx.drawImage(tmp, 0, y, W, h, dx, y, W, h); }
-      }
-    } else if (fx === 'vhs') {
-      ctx.globalAlpha = 0.18; ctx.fillStyle = '#000'; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.5);
-      ctx.globalAlpha = 0.09; ctx.drawImage(vNoise(), Math.random() * -256, Math.random() * -256, W + 256, H + 256);
-      const by = (t * 0.25 % 1) * H; ctx.globalAlpha = 0.12; ctx.fillStyle = '#fff'; ctx.fillRect(0, by, W, H * 0.02);
-      ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(Math.min(W, H) * 0.045)}px ui-monospace,monospace`; ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
-      ctx.fillText('▶ PLAY', W * 0.07, H * 0.1); const d = new Date(); ctx.fillText(`${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()]} ${String(d.getDate()).padStart(2, '0')} ${d.getFullYear()}`, W * 0.07, H * 0.94);
-    } else if (fx === 'leak') {
-      ctx.globalCompositeOperation = 'screen'; const a = t * 0.6, cx = W * (0.5 + 0.55 * Math.sin(a)), cy = H * (0.3 + 0.3 * Math.cos(a * 0.7));
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7); g.addColorStop(0, 'rgba(255,150,60,.55)'); g.addColorStop(0.45, 'rgba(255,60,90,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    } else if (fx === 'grain') { ctx.globalAlpha = 0.13; ctx.globalCompositeOperation = 'overlay'; ctx.drawImage(vNoise(), Math.random() * -256, Math.random() * -256, W + 256, H + 256); }
-    else if (fx === 'vignette') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    else if (fx === 'bw') { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(0,0,0,${clamp(1 - lt / 0.6, 0, 1).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
-    ctx.restore();
+  effect(fx, t, lt, seg) {
+    const { ctx, W, H } = this;
+    if (fx === 'bw') { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(0,0,0,${clamp(1 - lt / 0.6, 0, 1).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+    if (fx === 'strobe') { const b = this.plan.beat || 0.5, ph = ((t - (this.plan.off || 0)) % b + b) % b / b; ctx.save(); ctx.globalAlpha = 0.55 * Math.max(0, 1 - ph * 6); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+    drawFx(ctx, W, H, fx, { t, lt, date: seg && vClip(seg.clip)?.time });
   }
   overlays(t) {
     const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
