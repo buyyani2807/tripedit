@@ -44,7 +44,7 @@ export default {
     if ((res.headers.get('content-type') || '').includes('text/html')) {
       const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
       return new HTMLRewriter()
-        .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs)
+        .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
         .transform(res);
     }
     return res;
