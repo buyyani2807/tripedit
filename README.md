@@ -15,6 +15,7 @@ Open from the home page or `/#studio`. Raw vlog clips in, a post-ready reel out,
 - **Smart B-roll**: every B-roll clip is scored for sharpness, exposure and motion; cutaways go over lines longer than ~3.5 s, preferring B-roll shot near the same time, with cut points snapped to the music's beat. A quick B-roll cold open is optional. With no talking clips it builds a beat-synced montage.
 - **Captions**: Whisper (`onnx-community/whisper-{base,small}_timestamped`) runs on the device through transformers.js 4.3.2 (WebGPU, else WASM), loaded from jsDelivr with the model from Hugging Face the first time, after consent. 12 languages; Hinglish = Hindi speech written in Roman letters by an on-device transliterator. Optional English subtitle line (Whisper translate). Styles: pop (word-by-word highlight), bold (one word), clean (sentence box). Lines are editable; `.srt` export.
 - **Sound**: the whole soundtrack is mixed offline (voice high-pass, presence, compression; music ducked under speech) and the renderer runs on the audio clock, so cuts stay in sync. Music: original on-device tracks (incl. "Desi groove"), the creator's own song with beat detection, or none (add a licensed trending sound inside Instagram/YouTube).
+- **Hashtags per app**: Instagram up to 5 (its limit since Dec 2025), Facebook 4, YouTube 3 (with #shorts for Shorts), none for WhatsApp. They are picked from the place (words heard or typed, or clip GPS), the topic, the style, the festival or season when the clips were shot, and the caption language. The list lives in `functions/_lib/trends.js`, is built into the app, and is served at `GET /api/trends`. To change trends without a release, set a `TRENDS_JSON` variable on the Worker; it replaces any top-level key, e.g. `{"always":{"instagram":["#newtrend","#reelitfeelit"]}}`. Festival dates that move each year are listed through 2027 and need a yearly update.
 - **Export presets**: Instagram Reels and YouTube Shorts (1080×1920, up to 3:00), WhatsApp Status (1:00), YouTube 16:9. Post caption and hashtags are drafted from the transcript.
 
 Test: `test/make_clips.sh` makes clips, then serve `public/` on :8091 and run `node test/e2e-studio.cjs` (uses a stand-in for Whisper).
@@ -81,6 +82,7 @@ On-device features (background, tap-to-select, expand) use MediaPipe models in `
 | `POST /api/portal` `{token}` | Stripe customer portal link |
 | `POST /api/webhook` | Stripe events (signature checked) |
 | `POST /api/ai/edit` (form: token, op, image, mask?, prompt?) | Premium AI proxy; spends 1 credit |
+| `GET /api/trends` | Hashtag data for Reel Studio (override with `TRENDS_JSON`) |
 
 ## Known gaps
 

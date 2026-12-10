@@ -7,11 +7,12 @@ import * as entitlement from '../functions/api/entitlement.js';
 import * as portal from '../functions/api/portal.js';
 import * as webhook from '../functions/api/webhook.js';
 import * as aiEdit from '../functions/api/ai/edit.js';
+import * as trends from '../functions/api/trends.js';
 import { json } from '../functions/_lib/util.js';
 
 const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
-  '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit,
+  '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/trends': trends,
 };
 
 export default {

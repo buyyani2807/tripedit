@@ -44,7 +44,7 @@ async function vAnalyze(c) {
       const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); c.still = scaled(im, 2200); if (im.close) im.close();
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
-    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time;
+    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time; if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
     await vVisual(c);
     c.pcm = await vDecodePcm(c.file).catch(() => null);
     c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
@@ -373,16 +373,55 @@ async function vMixAudio(plan, onProg) {
 }
 
 /* ---------- post copy: a caption and a few hashtags, made from the transcript on the device ---------- */
-const STOP = new Set('the a an and or but to of in on at for with is are was were be this that it i you we they he she my your our me so just very really like okay ok hai hain ka ki ke ko se me mein main hum tum aap ye yeh wo woh to toh bhi kya nahi na ho tha thi the ek aur par pe jo jab tab ab kar karo raha rahe rahi wala wali vale'.split(' '));
-function vPostCopy(plan, cap) {
-  const pre = VPRESET[V.opt.preset], st = VSTYLE[V.opt.style];
+/* ---------- post copy: caption + hashtags per app, from what the reel is about (words, place, date, language) ---------- */
+V.trends = TRENDS_BUILTIN;
+async function vLoadTrends() { // the Worker can serve a newer list (TRENDS_JSON) without an app release
+  if (V.trendsLoaded) return; V.trendsLoaded = true;
+  try { const r = await Promise.race([fetch('/api/trends'), sleep(3000).then(() => null)]); if (r?.ok) { const j = await r.json(); if (j?.max && j?.places) V.trends = j; } } catch (e) { }
+}
+const VPLAT = { reels: 'instagram', shorts: 'youtube', status: 'whatsapp', youtube: 'youtube' };
+const VPLAT_NAME = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', whatsapp: 'WhatsApp' };
+const hasWord = (text, k) => k.includes(' ') ? text.includes(k) : new RegExp(`(^|[^a-z])${k.replace(/[^a-z0-9]/g, '')}([^a-z]|$)`).test(text);
+function vWhen() { const ts = V.clips.filter(c => c.status === 'done' && c.time).map(c => c.time); return ts.length ? Math.max(...ts) : Date.now(); }
+function vEvent(T, ms) {
+  const d = new Date(ms), iso = d.toISOString().slice(0, 10), md = iso.slice(5);
+  for (const e of T.events || []) {
+    const on = e.from.length === 5 ? (e.from <= e.to ? md >= e.from && md <= e.to : md >= e.from || md <= e.to) : iso >= e.from && iso <= e.to;
+    if (on) return e;
+  }
+  const m = d.getUTCMonth() + 1, s = (T.seasons || []).find(x => x.months.includes(m)); return s ? { n: 'season', tags: s.tags } : null;
+}
+function vPlace(T, text) {
+  for (const p of T.places || []) if (p.k.some(k => hasWord(text, k))) return p;
+  const g = V.clips.find(c => c.lat != null && c.lon != null); if (!g) return null;
+  let best = null, bd = 60; for (const p of T.places || []) { const d = haversine(g.lat, g.lon, p.at[0], p.at[1]); if (d < bd) { bd = d; best = p; } } return best;
+}
+function vTags(platform, cap) {
+  const T = V.trends, max = T.max?.[platform] ?? 5; if (!max) return { tags: [], why: [] };
+  const text = [V.opt.hook, ...(cap?.lines || []).map(l => l.text), ...V.clips.map(c => c.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' '))].join(' ').toLowerCase();
+  const place = vPlace(T, text), ev = vEvent(T, vWhen()), topics = (T.topics || []).filter(t => t.k.some(k => hasWord(text, k)));
+  const topic = topics.flatMap(t => t.tags), st = T.style?.[V.opt.style] || [], lang = cap?.lines?.length ? (T.lang?.[V.opt.lang] || []) : [], alw = T.always?.[platform] || [];
+  const shorts = platform === 'youtube' && VPRESET[V.opt.preset].h > VPRESET[V.opt.preset].w;
+  const first = platform === 'youtube' ? [shorts ? alw[0] : null, place?.tags[0], topic[0] || st[0]]
+    : platform === 'facebook' ? [place?.tags[0], topic[0] || st[0], ev?.tags[0], alw[0]]
+    : [place?.tags[0], topic[0], st[0], ev?.tags[0], lang[0]];
+  const pool = [...first, ...topic.slice(1), ...st.slice(1), place?.tags[1], ev?.tags[1], ...alw, ...lang.slice(1)];
+  const tags = [...new Set(pool.filter(Boolean).map(t => '#' + String(t).replace(/^#/, '').toLowerCase().replace(/[^\p{L}\p{N}_]/gu, '')).filter(t => t.length > 2))].slice(0, max);
+  const why = [place && `place: ${place.n}`, ev && ev.n !== 'season' && ev.n, topics[0] && `topic: ${topics[0].k.find(k => hasWord(text, k))}`].filter(Boolean);
+  return { tags, why };
+}
+function vPostCopy(plan, cap, platform = VPLAT[V.opt.preset] || 'instagram') {
+  const st = VSTYLE[V.opt.style], hook = (V.opt.hook || st.hook || '').trim();
   const text = (cap?.lines || []).map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
   let first = text.split(/(?<=[.!?।])\s/)[0] || ''; if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
-  const freq = new Map(); for (const w of text.toLowerCase().split(/[^a-z0-9ऀ-ൿ]+/)) { if (w.length < 4 || STOP.has(w) || /^\d+$/.test(w)) continue; freq.set(w, (freq.get(w) || 0) + 1); }
-  const kw = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => '#' + w);
-  const base = { vlog: ['#dayinmylife', '#vlog', '#minivlog'], talk: ['#tips', '#learnoninstagram'], travel: ['#travel', '#incredibleindia', '#travelreels'], food: ['#foodie', '#foodreview', '#indianfood'], cine: ['#cinematic', '#travel'] }[V.opt.style] || [];
-  const tags = [...new Set([...kw, ...base, ...pre.tags])].slice(0, 8);
-  return [V.opt.hook || st.hook, first && first !== V.opt.hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+  const { tags } = vTags(platform, cap);
+  return [hook, first && first !== hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+}
+/* keep whatever the creator typed, swap only the hashtag line for another app */
+function vSwapTags(text, platform, cap) {
+  const lines = String(text).replace(/\s+$/, '').split('\n'); while (lines.length && /^(\s*#[\p{L}\p{N}_]+\s*)+$/u.test(lines[lines.length - 1])) lines.pop();
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const { tags } = vTags(platform, cap); return tags.length ? lines.join('\n') + '\n\n' + tags.join(' ') : lines.join('\n');
 }
 function vSrt(cap) {
   const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, x = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };

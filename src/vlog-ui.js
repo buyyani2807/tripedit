@@ -169,7 +169,7 @@ function viewVlog() {
     <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); };
   $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
-  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight();
+  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends();
 }
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
@@ -312,7 +312,7 @@ A.vExport = async () => {
     const blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
     V.player = null; if (!blob || !blob.size) throw new Error('The recorder produced no video');
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}.${ext}`;
-    V.out = { blob, name, post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
+    V.out = { blob, name, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
     vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`);
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; }
@@ -322,14 +322,17 @@ function vPaintOut() {
   el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
     <p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${Object.entries(VSHARE).map(([k, v]) => `<button class="btn sm" data-act="vTo" data-p="${k}" style="--c:${v.c}"><i aria-hidden="true"></i>${v.n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="vShare">More…</button>` : ''}</div>
     <p class="small muted">${vMobile() ? 'Opens your phone’s share list with the video. The caption is copied, so paste it in the app.' : 'Saves the video, copies the caption and opens the upload page. On a phone it goes straight to the app.'}</p>
-    <label class="vpost"><span class="small muted">Post caption and hashtags (made on your device)</span><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea></label><button class="btn sm" data-act="vCopy">Copy caption</button>`;
+    <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>`;
 }
 A.vSave = () => saveFile(V.out.blob, V.out.name);
 /* Browsers can't post into these apps directly. On phones the system share list hands the video to the app; on computers we save it and open the upload page. */
 const VSHARE = { whatsapp: { n: 'WhatsApp', c: '#25d366', url: 'https://web.whatsapp.com/' }, instagram: { n: 'Instagram', c: '#e1306c', url: 'https://www.instagram.com/' }, facebook: { n: 'Facebook', c: '#1877f2', url: 'https://www.facebook.com/reels/create' }, youtube: { n: 'YouTube', c: '#ff0000', url: 'https://www.youtube.com/upload' } };
 const vMobile = () => matchMedia('(pointer:coarse)').matches && canShareFiles();
+function vWhyLine(p) { const max = V.trends.max?.[p] ?? 5, { why } = vTags(p, V.cap); return max ? `${VPLAT_NAME[p]}: up to ${max} hashtags, picked from ${why.length ? why.join(' · ') + ', ' : ''}the style and current trends.` : 'WhatsApp: no hashtags.'; }
+function vSetPlat(p) { const o = V.out; if (!o) return; o.plat = p; const ta = $('#vPostTxt'); if (ta) ta.value = vSwapTags(ta.value, p, V.cap); const s = $('#vPlat'); if (s) s.value = p; const w = $('#vWhy'); if (w) w.textContent = vWhyLine(p); }
+A.vPlat = (d, el) => vSetPlat(el.value);
 A.vTo = async d => {
-  const o = V.out, sh = VSHARE[d.p]; if (!o || !sh) return; const text = $('#vPostTxt')?.value || o.post;
+  const o = V.out, sh = VSHARE[d.p]; if (!o || !sh) return; if (o.plat !== d.p) vSetPlat(d.p); const text = $('#vPostTxt')?.value || o.post;
   if (vMobile()) {
     try { await navigator.clipboard.writeText(text); } catch (e) { }
     toast(`Choose ${sh.n} in the list. Caption copied: paste it there.`);
@@ -371,4 +374,4 @@ A.vSample = async () => {
     await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
   } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
 };
-Object.assign(window.TripEdit, { V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
+Object.assign(window.TripEdit, { vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
