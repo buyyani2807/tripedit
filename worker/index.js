@@ -28,9 +28,10 @@ export default {
     const res = await env.ASSETS.fetch(request);
     // Link previews need absolute URLs, and the domain can change, so fill in this request's origin.
     if ((res.headers.get('content-type') || '').includes('text/html')) {
-      const abs = { element(el) { const v = el.getAttribute('content'); if (v && v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
+      const HOME = 'https://tripedit.tripedit.workers.dev';
+      const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
       return new HTMLRewriter()
-        .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[name="twitter:image"]', abs)
+        .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs)
         .transform(res);
     }
     return res;
