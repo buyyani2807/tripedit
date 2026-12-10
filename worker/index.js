@@ -15,6 +15,14 @@ const ROUTES = {
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/trends': trends,
 };
 
+const HOME = 'https://tripedit.tripedit.workers.dev';
+export const PREVIEW_BOT = /WhatsApp|facebookexternalhit|facebookcatalog|meta-externalagent|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterest|SkypeUriPreview|redditbot|Snapchat|Viber|Line\//i;
+/* the page's <meta>/<title>/<link> tags only, with absolute URLs on this origin */
+export function previewPage(html, origin) {
+  const head = html.slice(0, Math.max(0, html.indexOf('<style')) || html.indexOf('</head>'));
+  const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin));
+  return `<!DOCTYPE html>\n<html lang="en"><head>\n${tags.join('\n')}\n</head><body><h1>TripEdit</h1><p>Turn your trip's photos and videos into a curated album and a ready-to-post reel in one tap.</p></body></html>\n`;
+}
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '');
@@ -26,9 +34,14 @@ export default {
       catch (e) { console.error(e); return json({ error: 'server error' }, 500); }
     }
     const res = await env.ASSETS.fetch(request);
+    // Link-preview crawlers (WhatsApp, Facebook, X, Telegram...) get a tiny page with just the tags: a full, fixed-length
+    // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
+    if (PREVIEW_BOT.test(request.headers.get('user-agent') || '') && (res.headers.get('content-type') || '').includes('text/html')) {
+      const body = previewPage(await res.text(), url.origin);
+      return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' } });
+    }
     // Link previews need absolute URLs, and the domain can change, so fill in this request's origin.
     if ((res.headers.get('content-type') || '').includes('text/html')) {
-      const HOME = 'https://tripedit.tripedit.workers.dev';
       const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
       return new HTMLRewriter()
         .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs)
