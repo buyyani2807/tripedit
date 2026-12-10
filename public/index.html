@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TripEdit</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb03a'/%3E%3Cstop offset='.55' stop-color='%23ff4f7b'/%3E%3Cstop offset='1' stop-color='%23a35bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b0c12">
 <meta name="claude:search" content="TripEdit turns a whole vacation's photos and videos into a curated day-by-day album and a 30 to 60 second vertical highlight reel. You add the trip, tap Create my highlights, then review picks, swap shots, regenerate the reel and export MP4 and cropped JPEGs. Large photo previews on a clean white page with a teal and coral accent. A private, on-device photo curation and slideshow maker.">
 <style>
 /* VOICE: warm and calm; the family's photos do the talking, the tool stays quiet
@@ -12,11 +13,10 @@
    PICTURE: the trip's own photos, large, and the 9:16 reel player
    COLOUR and TYPE: white paper, deep lagoon ink, teal support, one coral accent; system sans
    LAYOUT: one column on phones; reel beside the album above 900px; sticky Upload / Review / Share bar */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1c22);--card:light-dark(#f3f7f7,#12262d);--line:light-dark(#dbe5e6,#23404a);--ink:light-dark(#0e2a33,#e6f1f2);--mute:light-dark(#53707a,#9db7bd);--teal:light-dark(#0f7474,#4fc2bd);--coral:#ff6a4d;--coralInk:#2a0d06;--ok:light-dark(#137a46,#5fd39a);--warn:light-dark(#a24b00,#ffb067)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#0b0c12;--bg2:#10121a;--card:#161925;--card2:#1d2130;--line:#2a2f42;--ink:#f3f4f8;--mute:#9aa1b8;--teal:#2fe0c2;--coral:#ff4f7b;--amber:#ffb03a;--coralInk:#1a0610;--ok:#5fd39a;--warn:#ffb067;--grad:linear-gradient(120deg,#ffb03a 0%,#ff4f7b 52%,#a35bff 100%);--glow:0 10px 30px -10px rgba(255,79,123,.55);--shadow:0 18px 40px -18px rgba(0,0,0,.8);--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI Variable","Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .4em}
 h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.02em}h2{font-size:22px}h3{font-size:17px}
 p{margin:0 0 .8em}
@@ -223,11 +223,125 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .vshare .btn i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .vpost{display:grid;gap:4px;margin:10px 0 6px}.vpost select{min-height:36px;width:auto;padding:4px 8px;font-size:14px;margin-left:4px}.vpost textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);width:100%}
 .vcaps label{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;margin:6px 0}.vcaps summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+
+/* ===== Premium skin: night studio. Deep ink surfaces, one warm saffron-to-rose-to-violet gradient, glass bars, soft motion ===== */
+body{background:radial-gradient(1200px 600px at 85% -10%,rgba(163,91,255,.13),transparent 60%),radial-gradient(900px 500px at -10% 10%,rgba(255,79,123,.10),transparent 60%),var(--bg);background-attachment:fixed;letter-spacing:-.003em}
+h1{font-weight:800;letter-spacing:-.035em}h2{font-weight:750;letter-spacing:-.02em}
+.grad-t{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top{background:rgba(11,12,18,.72);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-bottom:1px solid rgba(255,255,255,.06)}
+.brand{display:inline-flex;align-items:center;gap:8px;letter-spacing:-.03em}
+.brand::before{content:"";width:28px;height:28px;border-radius:9px;background:var(--grad);box-shadow:var(--glow);-webkit-mask:none;flex:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23fff'/%3E%3C/svg%3E"),var(--grad);background-size:100% 100%,100% 100%}
+.brand b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn{border-radius:14px;background:var(--card);border-color:var(--line);transition:transform .15s var(--ease),background .2s,border-color .2s,box-shadow .2s}
+.btn:hover{border-color:#4a5170;background:var(--card2)}.btn:active:not(:disabled){transform:scale(.96)}
+.btn.primary{background:var(--grad);border:0;color:#fff;box-shadow:var(--glow);text-shadow:0 1px 1px rgba(0,0,0,.18)}
+.btn.primary:hover{filter:brightness(1.08);background:var(--grad)}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:#04201b}
+.btn.teal:hover{background:#5cf0d6}
+.btn.big{border-radius:18px}
+.btn.ghost{background:transparent}
+.btn.danger{color:#ff7a8a;border-color:#5a2a35;background:transparent}
+.prem{border:0;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box;border:1.5px solid transparent;color:var(--ink)}
+.studio-btn{border-color:rgba(47,224,194,.45)}
+input[type=text],select,textarea{background:var(--bg2)!important;border-color:var(--line)!important;border-radius:12px!important;color:var(--ink)}
+input[type=text]:focus,select:focus,textarea:focus{border-color:var(--coral)!important;outline:none;box-shadow:0 0 0 3px rgba(255,79,123,.18)}
+:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+input[type=range]{accent-color:var(--coral)}
+.card,.feat{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01)),var(--card);border:1px solid rgba(255,255,255,.07);border-radius:22px;box-shadow:var(--shadow)}
+.alt{background:transparent}
+.band.alt{background:linear-gradient(180deg,transparent,rgba(255,255,255,.02) 20%,transparent)}
+.chip{background:var(--card2);border-color:var(--line)}
+.chip.lock,.seg button .lk{background:var(--grad);color:#fff;border:0}
+.note{background:var(--card2);border-left-color:var(--teal);border-radius:14px}
+.bar{background:#24283a;height:8px}.bar>span{background:var(--grad)}
+.bar.coral>span{background:var(--grad)}
+.seg3,.seg2{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:3px;gap:3px}
+.seg3 button,.seg2 button{background:transparent;border-radius:11px;color:var(--mute);transition:background .2s,color .2s}
+.seg3 button[aria-pressed=true],.seg2 button[aria-pressed=true]{background:var(--card2);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+.steps button[aria-current=step]{background:var(--card2)}
+.steps button.done i{background:var(--grad);border-color:transparent;color:#fff}
+.tools button[aria-selected=true]{border-bottom-color:var(--coral)}
+.vstyles button,.styles button{transition:transform .15s var(--ease),border-color .2s}
+.vstyles button:hover,.styles button:hover{transform:translateY(-2px)}
+.vstyles button[aria-pressed=true]{border:1.5px solid transparent;background:linear-gradient(var(--card2),var(--card2)) padding-box,var(--grad) border-box}
+.vclip,.day,.how li{background:var(--card);border-color:rgba(255,255,255,.07);border-radius:18px}
+.how li::before{background:var(--grad);color:#fff}
+.player,.stage,.cmp,video.out{border-radius:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)}
+.tile{border-radius:16px;transition:transform .2s var(--ease)}.tile:hover{transform:translateY(-2px)}
+.tile .tb button{background:rgba(11,12,18,.6);backdrop-filter:blur(8px)}
+.tile .tb button[aria-pressed=true]{background:var(--grad);color:#fff}
+.sheet,.dlg{background:rgba(3,4,8,.66);backdrop-filter:blur(6px)}
+.sheet .panel,.dlg .panel{background:var(--bg2);border:1px solid rgba(255,255,255,.07);box-shadow:var(--shadow)}
+.sheet .panel{animation:up .32s var(--ease)}.dlg .panel{animation:pop .22s var(--ease)}
+.toast{background:rgba(29,33,48,.92);backdrop-filter:blur(12px);color:var(--ink);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:10px 18px;box-shadow:var(--shadow)}
+#main>*{animation:fadeup .38s var(--ease) both}
+@keyframes fadeup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+/* home hero */
+.hero{background:none;color:var(--ink);grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);padding-top:clamp(28px,6vw,72px);position:relative;overflow:hidden}
+.hero h1{font-size:clamp(36px,6.4vw,68px);line-height:1.02}
+.hero p{color:var(--mute);font-size:clamp(16px,1.8vw,19px)}
+.hero .kicker{display:inline-flex;gap:6px;align-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:5px 12px;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:600}
+.hero .kicker i{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 12px var(--teal)}
+.onteal{background:rgba(255,255,255,.04);color:var(--ink);border-color:rgba(255,255,255,.14)}
+.devices{position:relative;height:clamp(360px,46vw,520px)}
+.ph{position:absolute;width:clamp(150px,17vw,220px);aspect-ratio:9/19;border-radius:30px;padding:8px;background:#05060a;box-shadow:0 40px 80px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.1)}
+.ph .scr{width:100%;height:100%;border-radius:23px;overflow:hidden;position:relative;background:#111}
+.ph.a{left:6%;top:8%;transform:rotate(-7deg);animation:float 7s ease-in-out infinite}
+.ph.b{left:42%;top:0;z-index:2;animation:float 6s ease-in-out -2s infinite}
+.ph .scr .sh{position:absolute;inset:0;background-size:cover;animation:kb 9s ease-in-out infinite alternate}
+.ph.a .sh{background:linear-gradient(170deg,#ffcf8a,#ff6f61 45%,#4b2a7a)}.ph.b .sh{background:linear-gradient(185deg,#7ad7f0,#2b7fb8 48%,#e9c98e 49%,#c79a5a)}
+.ph .cap{position:absolute;left:10%;right:10%;bottom:22%;text-align:center;font-weight:800;font-size:clamp(11px,1.2vw,15px);color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.ph .cap b{background:#ffd23a;color:#111;border-radius:4px;padding:0 4px}
+.ph .tl{position:absolute;left:8%;right:8%;bottom:7%;height:22px;border-radius:6px;display:flex;gap:2px;overflow:hidden}
+.ph .tl i{flex:1;background:rgba(255,255,255,.35)}.ph .tl i:nth-child(2n){background:rgba(255,255,255,.2)}
+.ph .tl::after{content:"";position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;left:0;animation:head 4s linear infinite}
+.ph .hook{position:absolute;top:14%;left:8%;right:8%;font-weight:900;font-size:clamp(13px,1.5vw,18px);line-height:1.05;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.chipf{position:absolute;z-index:3;background:rgba(22,25,37,.85);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:8px 12px;font-size:13px;font-weight:600;box-shadow:var(--shadow);display:flex;gap:8px;align-items:center;animation:float 5s ease-in-out infinite}
+.chipf i{width:22px;height:22px;border-radius:7px;background:var(--grad);display:grid;place-items:center;font-style:normal;color:#fff;font-size:12px}
+.chipf.c1{left:0;bottom:16%}.chipf.c2{right:0;top:18%;animation-delay:-1.5s}.chipf.c3{right:6%;bottom:6%;animation-delay:-3s}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -10px}}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.15) translate(-3%,2%)}}
+@keyframes head{from{left:0}to{left:100%}}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.devices{height:380px;max-width:420px}.ph.b{left:46%}}
+/* create tiles */
+.create{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.ctile{position:relative;text-align:left;border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:22px;min-height:200px;cursor:pointer;color:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;transition:transform .2s var(--ease),box-shadow .2s;box-shadow:var(--shadow)}
+.ctile:hover{transform:translateY(-3px);box-shadow:0 26px 50px -20px rgba(0,0,0,.9)}
+.ctile h3{font-size:22px;margin:0}.ctile p{margin:0;opacity:.85;font-size:14px}
+.ctile .ic{position:absolute;top:18px;left:20px;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);display:grid;place-items:center}
+.ctile .go{position:absolute;top:18px;right:18px;font-size:13px;font-weight:700;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:999px}
+.ctile.t1{background:radial-gradient(120% 90% at 100% 0,rgba(255,176,58,.55),transparent 60%),linear-gradient(140deg,#ff4f7b,#7a2bd6)}
+.ctile.t2{background:radial-gradient(120% 90% at 100% 0,rgba(47,224,194,.5),transparent 60%),linear-gradient(140deg,#1e5fd6,#14183a)}
+.ctile.t3{background:radial-gradient(120% 90% at 100% 0,rgba(255,210,58,.45),transparent 60%),linear-gradient(140deg,#e2702a,#3a1a3a)}
+.toolrow{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.toolrow::-webkit-scrollbar{display:none}
+.toolrow button{flex:none;display:grid;justify-items:center;gap:6px;width:84px;border:0;background:none;color:var(--ink);font-size:12px;font-weight:600;cursor:pointer}
+.toolrow button span{width:58px;height:58px;border-radius:18px;background:var(--card);border:1px solid rgba(255,255,255,.07);display:grid;place-items:center;transition:transform .15s var(--ease)}
+.toolrow button:hover span{transform:translateY(-2px);border-color:rgba(255,79,123,.5)}
+.toolrow svg{width:26px;height:26px}
+.studiocta{background:none}
+.foot{border-top:1px solid rgba(255,255,255,.06)}
+/* mobile bottom tab bar */
+.tabbar{display:none}
+@media(max-width:760px){
+  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:40;background:rgba(22,25,37,.82);backdrop-filter:saturate(1.6) blur(20px);-webkit-backdrop-filter:saturate(1.6) blur(20px);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:6px;box-shadow:0 20px 40px -10px rgba(0,0,0,.8)}
+  .tabbar button{border:0;background:none;color:var(--mute);display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;padding:6px 0;border-radius:16px;min-height:52px;cursor:pointer;transition:color .2s,background .2s}
+  .tabbar button svg{width:22px;height:22px}
+  .tabbar button[aria-current=page]{color:var(--ink);background:rgba(255,255,255,.06)}
+  .tabbar button[aria-current=page] svg{stroke:url(#tg)}
+  .tabbar .mid span{width:44px;height:30px;border-radius:12px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:var(--glow)}
+  .top .studio-btn,.top .prem{display:none}
+  body{padding-bottom:96px}
+  .cta{bottom:84px}
+  .toast{bottom:100px}
+}
 </style>
 </head>
 <body>
 <header class="top">
-  <button class="brand" data-act="home" aria-label="TripEdit home">Trip<b>Edit</b></button>
+  <button class="brand" data-act="home" aria-label="TripEdit home"><span>Trip<b>Edit</b></span></button>
   <nav class="steps" id="steps" aria-label="Steps"></nav>
   <button class="btn sm studio-btn" data-act="studio">Reel Studio</button>
   <button class="btn sm prem" data-act="plans">Premium</button>
@@ -236,6 +350,8 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 <div id="sheet" class="sheet" hidden></div>
 <div id="dlg" class="dlg" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb03a"/><stop offset=".55" stop-color="#ff4f7b"/><stop offset="1" stop-color="#a35bff"/></linearGradient></defs></svg>
 <input type="file" id="picker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
 <input type="file" id="repicker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
 <script>
@@ -1627,7 +1743,29 @@ const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}
 const thumb = id => S.thumbs.get(id) || '';
 const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  trip: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  studio: '<path d="M8 5.5v13l11-6.5z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  cc: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3"/>',
+  cut: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/>',
+  beat: '<path d="M3 12h3l2-6 4 12 3-9 2 3h4"/>',
+  tag: '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>',
+  album: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  wand: '<path d="M4 20L16 8M14 4v2M18 8h2M17 5l1.5-1.5M19 11l1 1M11 3l1 1"/>',
+  erase: '<path d="M7 21h12M5 15l8-8 6 6-6 6H9z"/>',
+  bg: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="11" r="3"/><path d="M6 20c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5"/>',
+};
+const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+function tabbar() {
+  const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? 'Trip' : 'New trip', 'trip', ['upload', 'review', 'share', 'edit'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
+  el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
+}
+A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
 function steps() {
+  tabbar();
   const P = S.project, el = $('#steps');
   if (!P || S.view === 'home') { el.innerHTML = ''; return; }
   const st = [['upload', 'Upload'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
@@ -1683,17 +1821,27 @@ function confirmDlg(title, body, yes) {
 async function viewHome() {
   const list = (await DB.all('projects')).sort((a, b) => b.created - a.created);
   main.innerHTML = `
-  <section class="band hero"><div class="wrap" style="max-width:640px;margin:0">
-    <h1>Your whole trip, turned into an album and a highlight reel</h1>
-    <p>Add every photo and video from the trip. TripEdit picks the best moments, builds a day-by-day album, and cuts a 30–60 second vertical reel. You review, tweak and share.</p>
-    <div class="row"><button class="btn primary big" data-act="newTrip">Start a new trip</button><button class="btn big onteal" data-act="demo">Try a sample trip</button></div>
-    <p class="small" style="margin-top:12px;opacity:.9">Free to use. Works in your browser. Your photos stay on your device.</p></div>
-    <div class="mock" aria-hidden="true"><span></span><span class="reel"></span><span></span><span></span><span></span></div>
+  <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
+    <p class="kicker"><i></i>On-device AI editor · made in India</p>
+    <h1>Shoot it. <span class="grad-t">We’ll edit it.</span></h1>
+    <p>Drop raw vlog clips or a whole trip. TripEdit cuts the pauses, writes captions in 12 Indian languages, syncs music to the beat and exports ready-to-post Reels, Shorts and Status in minutes.</p>
+    <div class="row"><button class="btn primary big" data-act="studio">${ico('studio', 20)} Make a reel</button><button class="btn big onteal" data-act="newTrip">Trip highlights</button></div>
+    <p class="small muted" style="margin-top:14px">Free · works in your browser · your videos stay on your phone</p></div>
+    <div class="devices" aria-hidden="true">
+      <div class="ph a"><div class="scr"><div class="sh"></div><div class="hook">3 cafés in Bandra under ₹300</div><div class="cap">yeh chai <b>best</b> hai</div><div class="tl"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+      <div class="ph b"><div class="scr"><div class="sh"></div><div class="hook">Goa in 30 seconds</div><div class="cap">day 1 · <b>Baga</b> beach</div><div class="tl"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+      <span class="chipf c1"><i>CC</i>Hinglish captions</span><span class="chipf c2"><i>✂</i>12 pauses cut</span><span class="chipf c3"><i>♪</i>On the beat</span>
+    </div>
   </section>
-  <section class="band studiocta"><div class="wrap row" style="justify-content:space-between">
-    <div style="max-width:640px"><p class="kicker">New · Reel Studio for creators</p><h2>Shot a vlog? Post it in minutes, not hours.</h2>
-    <p>Drop raw clips. TripEdit cuts pauses and “umm”s, adds B-roll, captions in Hindi, Hinglish and 10 more Indian languages, music on the beat, and exports for Reels, Shorts and WhatsApp Status. All on your phone.</p></div>
-    <button class="btn primary big" data-act="studio">Open Reel Studio</button></div></section>
+  <section class="band" style="padding-top:0"><div class="wrap">
+    <div class="create">
+      <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
+      <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>300 photos → a day-by-day album and a 30–60s reel.</p></button>
+      <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
+    </div>
+    <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
+    <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'newTrip'], ['erase', 'Remove object', 'newTrip'], ['bg', 'Background', 'newTrip']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+  </div></section>
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your trips</h2>
@@ -1831,7 +1979,7 @@ function reelPanel(P) {
 function bindPlayer() {
   const c = $('#pv'); if (!c) return; const P = S.project;
   const it = P.reel?.segs[0] && itemById(P.reel.segs[0].id);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#0e2a33'; ctx.fillRect(0, 0, c.width, c.height);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#141722'; ctx.fillRect(0, 0, c.width, c.height);
   if (it) { const im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, 9 / 16, { fx: it.m.fx, fy: it.m.fy }); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
 }
 A.playPv = async () => {
@@ -2023,7 +2171,7 @@ function viewShare() {
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
   </div></section>`;
   paintCrops(ids, aspect);
-  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
+  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
 }
 function paintCrops(ids, aspect) {
   for (const c of $$('#crops canvas')) {
@@ -2747,7 +2895,7 @@ function vPaintRight() {
   vPoster();
 }
 async function vPoster() {
-  const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, c.width, c.height);
+  const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height);
   if (!V.plan) { x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
   if (V.poster) V.poster.cleanup();
   const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); } catch (e) { }
