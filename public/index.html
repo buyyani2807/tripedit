@@ -885,41 +885,189 @@ function restorePass(c, str) {
   x2.putImageData(im2, 0, 0);
 }
 
-/* object and spot removal: multi-scale fill of the brushed area, with matched grain */
+/* object and spot removal: exemplar (PatchMatch) inpainting.
+   The brushed area is rebuilt from real patches of the surrounding photo, coarse to fine, so texture and lines
+   (walls, roads, foliage) carry through instead of a blurry smear. Runs on a working copy of at most ~340px per region,
+   then copies full-resolution pixels using the found offsets, so exports stay sharp. */
+const HEAL_CACHE = new Map();
+function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function dilateMask(m, w, h, r) {
+  if (r <= 0) return m.slice();
+  const t = new Uint8Array(w * h), o = new Uint8Array(w * h), ps = new Int32Array(Math.max(w, h) + 1);
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) ps[x + 1] = ps[x] + m[y * w + x]; for (let x = 0; x < w; x++) t[y * w + x] = ps[Math.min(w, x + r + 1)] - ps[Math.max(0, x - r)] > 0 ? 1 : 0; }
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) ps[y + 1] = ps[y] + t[y * w + x]; for (let y = 0; y < h; y++) o[y * w + x] = ps[Math.min(h, y + r + 1)] - ps[Math.max(0, y - r)] > 0 ? 1 : 0; }
+  return o;
+}
+function boxBlurMask(m, w, h, r) {
+  const t = new Float32Array(w * h), o = new Float32Array(w * h), ps = new Float64Array(Math.max(w, h) + 1), k = 2 * r + 1;
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) ps[x + 1] = ps[x] + m[y * w + x]; for (let x = 0; x < w; x++) t[y * w + x] = (ps[Math.min(w, x + r + 1)] - ps[Math.max(0, x - r)]) / k; }
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) ps[y + 1] = ps[y] + t[y * w + x]; for (let y = 0; y < h; y++) o[y * w + x] = (ps[Math.min(h, y + r + 1)] - ps[Math.max(0, y - r)]) / k; }
+  return o;
+}
+/* smooth multi-scale fill: used to seed the coarsest level, and as a fallback when there is almost no surrounding photo */
+function diffuseFill(img, known, w, h) {
+  if (Math.max(w, h) > 8) {
+    const cw = Math.ceil(w / 2), chh = Math.ceil(h / 2), ci = new Float32Array(cw * chh * 3), ck = new Uint8Array(cw * chh);
+    for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++) { let s0 = 0, s1 = 0, s2 = 0, k = 0; for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const X = x * 2 + dx, Y = y * 2 + dy; if (X < w && Y < h && known[Y * w + X]) { const j = (Y * w + X) * 3; s0 += img[j]; s1 += img[j + 1]; s2 += img[j + 2]; k++; } } const o = y * cw + x; if (k) { ci[o * 3] = s0 / k; ci[o * 3 + 1] = s1 / k; ci[o * 3 + 2] = s2 / k; ck[o] = 1; } }
+    diffuseFill(ci, ck, cw, chh);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (known[i]) continue; const o = (Math.min(chh - 1, y >> 1) * cw + Math.min(cw - 1, x >> 1)) * 3; img[i * 3] = ci[o]; img[i * 3 + 1] = ci[o + 1]; img[i * 3 + 2] = ci[o + 2]; }
+  } else {
+    const k2 = known.slice(); let left = k2.reduce((a, b) => a + (1 - b), 0), guard = 0;
+    while (left && guard++ < 200) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (k2[i]) continue; const s = [0, 0, 0]; let k = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && k2[Y * w + X]) { for (let ch = 0; ch < 3; ch++) s[ch] += img[(Y * w + X) * 3 + ch]; k++; } } if (k) { for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = s[ch] / k; k2[i] = 1; left--; } }
+  }
+  for (let it = 0; it < 6; it++) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (known[i]) continue; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = (img[(i - 1) * 3 + ch] + img[(i + 1) * 3 + ch] + img[(i - w) * 3 + ch] + img[(i + w) * 3 + ch]) / 4; }
+}
 function healPass(c, strokes) {
   const W = c.width, H = c.height, S0 = Math.max(W, H);
-  const m = canvasOf(W, H), mx = m.getContext('2d'); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round';
-  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  // one region per cluster of nearby strokes, so two small spots far apart don't become one huge, low-detail job
+  const groups = strokes.map(s => { const r = s.r * S0; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [u, v] of s.pts) { x0 = Math.min(x0, u * W - r); y0 = Math.min(y0, v * H - r); x1 = Math.max(x1, u * W + r); y1 = Math.max(y1, v * H + r); } return { x0, y0, x1, y1 }; });
+  const padOf = g => Math.max(g.x1 - g.x0, g.y1 - g.y0) * 0.6 + 12;
+  for (let merged = true; merged;) {
+    merged = false;
+    outer: for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+      const a = groups[i], b = groups[j], pa = padOf(a), pb = padOf(b);
+      if (a.x0 - pa < b.x1 + pb && b.x0 - pb < a.x1 + pa && a.y0 - pa < b.y1 + pb && b.y0 - pb < a.y1 + pa) { a.x0 = Math.min(a.x0, b.x0); a.y0 = Math.min(a.y0, b.y0); a.x1 = Math.max(a.x1, b.x1); a.y1 = Math.max(a.y1, b.y1); groups.splice(j, 1); merged = true; break outer; }
+    }
+  }
+  const key0 = JSON.stringify(strokes);
+  for (const g of groups) healRegion(c, g, strokes, key0);
+}
+function healRegion(c, g, strokes, key0) {
+  const W = c.width, H = c.height, S0 = Math.max(W, H);
+  const size = Math.max(g.x1 - g.x0, g.y1 - g.y0), pad = size * 1.25 + 16;
+  const bx = Math.max(0, Math.floor(g.x0 - pad)), by = Math.max(0, Math.floor(g.y0 - pad)), bw = Math.min(W, Math.ceil(g.x1 + pad)) - bx, bh = Math.min(H, Math.ceil(g.y1 + pad)) - by;
+  if (bw < 2 || bh < 2) return;
+  const ctx = c.getContext('2d', { willReadFrequently: true }), im = ctx.getImageData(bx, by, bw, bh), d = im.data, n = bw * bh;
+  // cache: the editor re-renders on every slider move; the same strokes on the same pixels give the same result
+  let hs = 0; const step = Math.max(4, (Math.floor(d.length / 3000) >> 2) << 2) + 1; for (let i = 0; i < d.length; i += step) hs = (Math.imul(hs, 31) + d[i]) | 0;
+  const key = [W, H, bx, by, bw, bh, hs, key0].join('|'), hit = HEAL_CACHE.get(key);
+  if (hit) { ctx.putImageData(hit, bx, by); return; }
+  // mask: every stroke (a neighbour's object must never be copied in), grown a little to swallow halos around the object
+  const mc = canvasOf(bw, bh), mx = mc.getContext('2d'); mx.translate(-bx, -by); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round';
   for (const s of strokes) {
-    const r = s.r * S0; mx.lineWidth = r * 2; mx.beginPath();
-    s.pts.forEach(([u, v], i) => { const X = u * W, Y = v * H; i ? mx.lineTo(X, Y) : mx.moveTo(X, Y); x0 = Math.min(x0, X - r); y0 = Math.min(y0, Y - r); x1 = Math.max(x1, X + r); y1 = Math.max(y1, Y + r); });
+    const r = s.r * S0 * 1.06 + 1.5; mx.lineWidth = r * 2; mx.beginPath();
+    s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * W, v * H) : mx.moveTo(u * W, v * H));
     if (s.pts.length === 1) { mx.arc(s.pts[0][0] * W, s.pts[0][1] * H, r, 0, 7); mx.fill(); } else mx.stroke();
   }
-  const pad = Math.max(x1 - x0, y1 - y0) * 0.6 + 8;
-  const bx = Math.max(0, Math.floor(x0 - pad)), by = Math.max(0, Math.floor(y0 - pad)), bw = Math.min(W, Math.ceil(x1 + pad)) - bx, bh = Math.min(H, Math.ceil(y1 + pad)) - by;
-  if (bw < 2 || bh < 2) return;
-  const ctx = c.getContext('2d', { willReadFrequently: true }), im = ctx.getImageData(bx, by, bw, bh), md = mx.getImageData(bx, by, bw, bh).data;
-  const n = bw * bh, img = new Float32Array(n * 3), known = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { known[i] = md[i * 4] < 128 ? 1 : 0; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = im.data[i * 4 + ch]; }
-  const fill = (img, known, w, h) => {
-    if (Math.max(w, h) > 8) {
-      const cw = Math.ceil(w / 2), chh = Math.ceil(h / 2), ci = new Float32Array(cw * chh * 3), ck = new Uint8Array(cw * chh);
-      for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++) { let s0 = 0, s1 = 0, s2 = 0, k = 0; for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const X = x * 2 + dx, Y = y * 2 + dy; if (X < w && Y < h && known[Y * w + X]) { const j = (Y * w + X) * 3; s0 += img[j]; s1 += img[j + 1]; s2 += img[j + 2]; k++; } } const o = y * cw + x; if (k) { ci[o * 3] = s0 / k; ci[o * 3 + 1] = s1 / k; ci[o * 3 + 2] = s2 / k; ck[o] = 1; } }
-      fill(ci, ck, cw, chh);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (known[i]) continue; const o = (Math.min(chh - 1, y >> 1) * cw + Math.min(cw - 1, x >> 1)) * 3; img[i * 3] = ci[o]; img[i * 3 + 1] = ci[o + 1]; img[i * 3 + 2] = ci[o + 2]; }
-    } else {
-      const k2 = known.slice(); let left = k2.reduce((a, b) => a + (1 - b), 0), guard = 0;
-      while (left && guard++ < 200) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (k2[i]) continue; let s = [0, 0, 0], k = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && k2[Y * w + X]) { for (let ch = 0; ch < 3; ch++) s[ch] += img[(Y * w + X) * 3 + ch]; k++; } } if (k) { for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = s[ch] / k; k2[i] = 1; left--; } }
-    }
-    for (let it = 0; it < 6; it++) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (known[i]) continue; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = (img[(i - 1) * 3 + ch] + img[(i + 1) * 3 + ch] + img[(i - w) * 3 + ch] + img[(i + w) * 3 + ch]) / 4; }
+  const md = mx.getImageData(0, 0, bw, bh).data, holeF = new Uint8Array(n);
+  let nHole = 0; for (let i = 0; i < n; i++) if (md[i * 4 + 3] > 10) { holeF[i] = 1; nHole++; }
+  if (!nHole) return;
+  // feathered edge: fully replaced inside the brush, blending out over a few pixels
+  const fr = Math.max(1, Math.round(size * 0.015)), bl = boxBlurMask(holeF, bw, bh, fr), alpha = new Float32Array(n);
+  for (let i = 0; i < n; i++) alpha[i] = holeF[i] ? 1 : Math.min(1, bl[i] * 2);
+  const rnd = rng32(hs ^ key0.length * 2654435761);
+  // working copy, small enough for an exhaustive patch search
+  const s = Math.min(1, 200 / Math.max(bw, bh)), w0 = Math.max(1, Math.round(bw * s)), h0 = Math.max(1, Math.round(bh * s));
+  const R = Math.max(3, Math.min(6, Math.round(Math.min(w0, h0) / 32))), P = 2 * R + 1; // bigger patches keep more context, fewer stray copies
+  const done = out => { // out: Float32 rgb at full res for the synthesis area
+    for (let i = 0; i < n; i++) { const a = alpha[i]; if (!a) continue; for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = d[i * 4 + ch] * (1 - a) + out[i * 3 + ch] * a; }
+    ctx.putImageData(im, bx, by); HEAL_CACHE.set(key, im); if (HEAL_CACHE.size > 8) HEAL_CACHE.delete(HEAL_CACHE.keys().next().value);
   };
-  // grain: match the noise level of the surroundings so the patch doesn't look smeared
-  let gs = 0, gn = 0; for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) { const i = y * bw + x; if (known[i] && known[i + 1]) { const dlt = img[i * 3 + 1] - img[(i + 1) * 3 + 1]; gs += dlt * dlt; gn++; } }
-  const sigma = gn ? Math.min(18, Math.sqrt(gs / gn / 2)) : 0;
-  fill(img, known, bw, bh);
-  const d = im.data;
-  for (let i = 0; i < n; i++) { if (known[i]) continue; const a = md[i * 4] / 255, g = (Math.random() + Math.random() + Math.random() - 1.5) * sigma * 1.4; for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = d[i * 4 + ch] * (1 - a) + (img[i * 3 + ch] + g) * a; }
-  ctx.putImageData(im, bx, by);
+  const fallback = () => { // almost no surrounding photo to copy from: smooth fill with matched grain
+    const img = new Float32Array(n * 3), known = new Uint8Array(n); let gs = 0, gn = 0;
+    for (let i = 0; i < n; i++) { known[i] = alpha[i] ? 0 : 1; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] = d[i * 4 + ch]; }
+    for (let i = 1; i < n; i++) if (known[i] && known[i - 1]) { const t = d[i * 4 + 1] - d[i * 4 - 3]; gs += t * t; gn++; }
+    diffuseFill(img, known, bw, bh); const sg = gn ? Math.min(18, Math.sqrt(gs / gn / 2)) : 0;
+    for (let i = 0; i < n; i++) if (!known[i]) { const gr = (rnd() + rnd() + rnd() - 1.5) * sg * 1.4; for (let ch = 0; ch < 3; ch++) img[i * 3 + ch] += gr; }
+    done(img);
+  };
+  if (Math.min(w0, h0) < P + 2) return fallback();
+  const wc = canvasOf(w0, h0), wx = wc.getContext('2d', { willReadFrequently: true }), rc = canvasOf(bw, bh); rc.getContext('2d').putImageData(im, 0, 0);
+  wx.imageSmoothingQuality = 'high'; wx.drawImage(rc, 0, 0, w0, h0); const wd = wx.getImageData(0, 0, w0, h0).data;
+  let hole = new Uint8Array(w0 * h0);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (alpha[y * bw + x]) hole[Math.min(h0 - 1, Math.floor(y * s)) * w0 + Math.min(w0 - 1, Math.floor(x * s))] = 1;
+  if (s < 1) hole = dilateMask(hole, w0, h0, 1); // downscaling bleeds the object into its neighbours
+  // exemplar inpainting (Criminisi): fill the edge of the hole patch by patch, most confident and most "line-like" spots
+  // first, each time copying the best-matching whole patch from the photo. Lines run into the hole and texture stays real.
+  // Run first on a tiny copy to get the overall layout (road here, wall there), then at working size guided by it,
+  // so a stray patch (a shoe, a bit of dress) can't take over the fill.
+  const exemplar = (I, hole, w, h, R, guide, gW, gB) => {
+    const N = w * h, Lum = new Float32Array(N); for (let i = 0; i < N; i++) Lum[i] = 0.3 * I[i * 3] + 0.59 * I[i * 3 + 1] + 0.11 * I[i * 3 + 2];
+    const holeD = dilateMask(hole, w, h, R), src = [];
+    for (let y = R; y < h - R; y++) for (let x = R; x < w - R; x++) if (!holeD[y * w + x]) src.push(y * w + x);
+    // colours seen right around the hole; source patches full of other colours are penalised
+    const ring = dilateMask(hole, w, h, 2 * R), seen = new Uint16Array(512), ok = new Uint8Array(512), bin = i => ((I[i * 3] >> 5) << 6) | ((I[i * 3 + 1] >> 5) << 3) | (I[i * 3 + 2] >> 5);
+    for (let i = 0; i < N; i++) if (ring[i] && !hole[i]) seen[bin(i)]++;
+    for (let b = 0; b < 512; b++) if (seen[b] > 1) { const r0 = b >> 6, g0 = (b >> 3) & 7, b0 = b & 7; for (let dr = -1; dr <= 1; dr++) for (let dg = -1; dg <= 1; dg++) for (let db = -1; db <= 1; db++) { const r1 = r0 + dr, g1 = g0 + dg, b1 = b0 + db; if (r1 >= 0 && g1 >= 0 && b1 >= 0 && r1 < 8 && g1 < 8 && b1 < 8) ok[(r1 << 6) | (g1 << 3) | b1] = 1; } }
+    const foreign = new Float32Array(N); for (let i = 0; i < N; i++) foreign[i] = ok[bin(i)] ? 0 : 1;
+    const ff = boxBlurMask(foreign, w, h, R), srcAll = src.splice(0); for (const t of srcAll) if (ff[t] < 0.35) src.push(t);
+    if (src.length < 30) src.push(...srcAll);
+    if (src.length < 30) return null;
+    let Ib = null; // the guide is blurry, so compare it with a blurred copy of each source (otherwise flat patches always win)
+    if (guide) { Ib = new Float32Array(N * 3); const one = new Float32Array(N), gr = Math.max(1, Math.round(gB)); for (let ch = 0; ch < 3; ch++) { for (let i = 0; i < N; i++) one[i] = I[i * 3 + ch]; const b = boxBlurMask(one, w, h, gr); for (let i = 0; i < N; i++) Ib[i * 3 + ch] = b[i]; } }
+    const loc = 0.12 * (200 / Math.max(w, h)) ** 2; // pull towards nearby sources, the same at every size
+    const K = new Uint8Array(N), conf = new Float32Array(N), off = new Int32Array(N); // off: where each pixel came from (relative)
+    for (let i = 0; i < N; i++) if (!hole[i]) { K[i] = 1; conf[i] = 1; }
+    let left = 0; for (let i = 0; i < N; i++) if (!K[i]) left++;
+    const isFront = i => { if (K[i]) return false; const x = i % w, y = (i / w) | 0; return (x > 0 && K[i - 1]) || (x < w - 1 && K[i + 1]) || (y > 0 && K[i - w]) || (y < h - 1 && K[i + w]); };
+    const front = new Set(); for (let i = 0; i < N; i++) if (isFront(i)) front.add(i);
+    const pat = []; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) pat.push([dx, dy]);
+    const priority = p => {
+      const x = p % w, y = (p / w) | 0; let cs = 0, cn = 0, gx = 0, gy = 0, gm = 0, nx = 0, ny = 0;
+      for (const [dx, dy] of pat) {
+        const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; cs += conf[j]; cn++;
+        if (K[j] && X > 0 && Y > 0 && X < w - 1 && Y < h - 1 && K[j - 1] && K[j + 1] && K[j - w] && K[j + w]) { const ix = (Lum[j + 1] - Lum[j - 1]) / 2, iy = (Lum[j + w] - Lum[j - w]) / 2, m = ix * ix + iy * iy; if (m > gm) { gm = m; gx = ix; gy = iy; } }
+      }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && K[Y * w + X]) { nx -= dx; ny -= dy; } }
+      const nl = Math.hypot(nx, ny) || 1, data = Math.abs(-gy * nx / nl + gx * ny / nl) / 255; // isophote (gradient turned 90°) against the fill-front normal
+      return (cs / cn) * (data + 0.02);
+    };
+    for (let step = 0; left > 0 && front.size && step < 20000; step++) {
+      let bp = -1, bpr = -1; for (const p of front) { const pr = priority(p); if (pr > bpr) { bpr = pr; bp = p; } }
+      const px = Math.min(w - 1 - R, Math.max(R, bp % w)), py = Math.min(h - 1 - R, Math.max(R, (bp / w) | 0)), c = py * w + px;
+      const kn = [], un = []; for (const [dx, dy] of pat) { const o = dy * w + dx; (K[c + o] ? kn : un).push(o); }
+      if (!un.length) { front.delete(bp); continue; }
+      let best = Infinity, bt = src[(rnd() * src.length) | 0];
+      if (kn.length || guide) {
+        for (const t of src) {
+          let e = ((t % w - px) ** 2 + (((t / w) | 0) - py) ** 2) * loc * kn.length + ff[t] * 6000 * kn.length; if (e >= best) continue;
+          for (const o of kn) { const a = (c + o) * 3, b = (t + o) * 3, e0 = I[a] - I[b], e1 = I[a + 1] - I[b + 1], e2 = I[a + 2] - I[b + 2]; e += e0 * e0 + e1 * e1 + e2 * e2; if (e >= best) break; }
+          if (guide && e < best) for (const o of un) { const a = (c + o) * 3, b = (t + o) * 3, e0 = guide[a] - Ib[b], e1 = guide[a + 1] - Ib[b + 1], e2 = guide[a + 2] - Ib[b + 2]; e += (e0 * e0 + e1 * e1 + e2 * e2) * gW; if (e >= best) break; }
+          if (e < best) { best = e; bt = t; }
+        }
+      }
+      const pc = conf[bp] || (() => { let cs = 0; for (const o of kn) cs += conf[c + o]; return cs / pat.length; })();
+      for (const o of un) { const q = c + o, t = bt + o; I[q * 3] = I[t * 3]; I[q * 3 + 1] = I[t * 3 + 1]; I[q * 3 + 2] = I[t * 3 + 2]; Lum[q] = Lum[t]; off[q] = bt - c; K[q] = 1; conf[q] = pc; left--; front.delete(q); }
+      for (const o of un) { const q = c + o, x = q % w, y = (q / w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && isFront(Y * w + X)) front.add(Y * w + X); } }
+    }
+    return off;
+  };
+  const w = w0, h = h0, N = w * h, I = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) for (let ch = 0; ch < 3; ch++) I[i * 3 + ch] = wd[i * 4 + ch];
+  let guide = null;
+  const s2 = 64 / Math.max(w, h);
+  if (s2 < 0.6) { // layout pass on a tiny copy
+    const w1 = Math.max(1, Math.round(w * s2)), h1 = Math.max(1, Math.round(h * s2)), tc = canvasOf(w1, h1), tx = tc.getContext('2d', { willReadFrequently: true });
+    tx.imageSmoothingQuality = 'high'; tx.drawImage(wc, 0, 0, w1, h1); const td = tx.getImageData(0, 0, w1, h1).data, I1 = new Float32Array(w1 * h1 * 3), hole1 = new Uint8Array(w1 * h1);
+    for (let i = 0; i < w1 * h1; i++) for (let ch = 0; ch < 3; ch++) I1[i * 3 + ch] = td[i * 4 + ch];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (hole[y * w + x]) hole1[Math.min(h1 - 1, Math.floor(y * s2)) * w1 + Math.min(w1 - 1, Math.floor(x * s2))] = 1;
+    if (Math.min(w1, h1) >= 12 && exemplar(I1, dilateMask(hole1, w1, h1, 1), w1, h1, 2, null, 0)) {
+      guide = new Float32Array(N * 3);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!hole[i]) continue; const fx = Math.min(w1 - 1, Math.max(0, (x + 0.5) * s2 - 0.5)), fy = Math.min(h1 - 1, Math.max(0, (y + 0.5) * s2 - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(w1 - 1, x0 + 1), y1 = Math.min(h1 - 1, y0 + 1), ax = fx - x0, ay = fy - y0;
+        for (let ch = 0; ch < 3; ch++) guide[i * 3 + ch] = (I1[(y0 * w1 + x0) * 3 + ch] * (1 - ax) + I1[(y0 * w1 + x1) * 3 + ch] * ax) * (1 - ay) + (I1[(y1 * w1 + x0) * 3 + ch] * (1 - ax) + I1[(y1 * w1 + x1) * 3 + ch] * ax) * ay;
+      }
+    }
+  }
+  const off = exemplar(I, hole, w, h, R, guide, 0.5, 0.5 / s2);
+  if (!off) return fallback();
+  // full resolution: copy original pixels through the offsets found above, so the fill is as sharp as the photo.
+  // Neighbouring offsets are blended, which only softens the seams between copied patches.
+  const out = new Float32Array(n * 3);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const i = y * bw + x; if (!alpha[i]) continue;
+    const fx = x * s - 0.5, fy = y * s - 0.5, p0x = Math.floor(fx), p0y = Math.floor(fy); let a0 = 0, a1 = 0, a2 = 0, ws = 0;
+    for (let dy = 0; dy <= 1; dy++) for (let dx = 0; dx <= 1; dx++) {
+      const qx = Math.min(w - 1, Math.max(0, p0x + dx)), qy = Math.min(h - 1, Math.max(0, p0y + dy)), q = qy * w + qx; if (!hole[q]) continue;
+      const ow = (dx ? fx - p0x : 1 - (fx - p0x)) * (dy ? fy - p0y : 1 - (fy - p0y)) + 1e-4;
+      const o = off[q], ox = ((o % w) + w + w / 2) % w - w / 2, oy = Math.round((o - ox) / w);
+      const sx = x + Math.round(ox / s), sy = y + Math.round(oy / s); if (sx < 0 || sy < 0 || sx >= bw || sy >= bh) continue; const j = sy * bw + sx; if (alpha[j] >= 1) continue;
+      a0 += d[j * 4] * ow; a1 += d[j * 4 + 1] * ow; a2 += d[j * 4 + 2] * ow; ws += ow;
+    }
+    if (ws > 0) { out[i * 3] = a0 / ws; out[i * 3 + 1] = a1 / ws; out[i * 3 + 2] = a2 / ws; }
+    else { const p = (Math.min(h - 1, Math.max(0, Math.round(fy))) * w + Math.min(w - 1, Math.max(0, Math.round(fx)))) * 3; out[i * 3] = I[p]; out[i * 3 + 1] = I[p + 1]; out[i * 3 + 2] = I[p + 2]; }
+  }
+  done(out);
 }
 
 /* colour: exposure, contrast, highlights, shadows, white balance, saturation, vibrance, plus the style */
@@ -1605,7 +1753,7 @@ function toolPanel(it, e) {
     ${sl('brush', 'Brush size', S.edit.brush ?? 0.03, 0.008, 0.12, 0.002)}
     <div class="row"><button class="btn primary" data-act="eHeal" ${S.edit.stroke?.length ? '' : 'disabled'} id="healBtn">Remove marked area</button><button class="btn" data-act="eClearMask">Clear brush</button></div>
     <p class="small muted">${plural(e.heal.length, 'removal')} applied.</p>
-    ${aiReady() ? `<button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'}>Remove with AI (cloud, 1 credit)</button>` : '<p class="small muted">Large objects or busy scenes need the AI version, part of Premium AI.</p>'}`;
+    ${aiReady() ? `<button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'}>Remove with AI (cloud, 1 credit)</button>` : '<p class="small muted">Removal on this device works best on small and medium objects. Large objects or busy scenes look best with Remove with AI, part of Premium AI.</p>'}`;
   if (t === 'text' || t === 'stickers') {
     const sel = e.over[S.edit.sel];
     const colors = ['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'];
@@ -1662,6 +1810,8 @@ function paintMask() {
   x.strokeStyle = x.fillStyle = 'rgba(255,106,77,.55)'; x.lineCap = x.lineJoin = 'round';
   for (const s of S.edit.stroke || []) { x.lineWidth = s.r * S0 * 2; x.beginPath(); s.pts.forEach(([u, v], i) => i ? x.lineTo(u * W, v * Hh) : x.moveTo(u * W, v * Hh)); if (s.pts.length === 1) { x.arc(s.pts[0][0] * W, s.pts[0][1] * Hh, s.r * S0, 0, 7); x.fill(); } else x.stroke(); }
 }
+/* rough share of the photo covered by brush strokes (bounding box of each stroke), to suggest the AI version for big areas */
+function markedShare(strokes) { let a = 0; for (const s of strokes) { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [u, v] of s.pts) { x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); } a += (x1 - x0 + 2 * s.r) * (y1 - y0 + 2 * s.r); } return a; }
 let edRaf = 0;
 function renderEdit() {
   cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(() => {
@@ -1692,7 +1842,7 @@ A.esl = (d, el) => {
 A.eStyle = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.style = d.s; e.styleAmt = 1; editChanged(true); };
 A.eRestore = (d, el) => { const e = itemById(S.edit.id).edit; pushUndo(); e.restore.on = el.checked; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
 A.eClearMask = () => { S.edit.stroke = null; paintMask(); refreshPanel(); };
-A.eHeal = () => { const e = itemById(S.edit.id).edit; if (!S.edit.stroke?.length) return; pushUndo(); e.heal.push(...S.edit.stroke.map(s => ({ r: s.r, pts: s.pts.filter((p, i) => i % 2 === 0 || i === s.pts.length - 1).map(([u, v]) => [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]) }))); S.edit.stroke = null; $('#busy').hidden = false; setTimeout(() => { paintMask(); editChanged(true); }, 30); };
+A.eHeal = () => { const e = itemById(S.edit.id).edit; if (!S.edit.stroke?.length) return; pushUndo(); const big = markedShare(S.edit.stroke) > 0.06; e.heal.push(...S.edit.stroke.map(s => ({ r: s.r, pts: s.pts.filter((p, i) => i % 2 === 0 || i === s.pts.length - 1).map(([u, v]) => [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]) }))); S.edit.stroke = null; $('#busy').hidden = false; setTimeout(() => { paintMask(); editChanged(true); if (big) toast(aiReady() ? 'Big area: if it doesn’t look right, undo and try Remove with AI' : 'Big areas and busy scenes look best with Remove with AI, part of Premium AI'); }, 30); };
 A.eAddText = () => {
   const e = itemById(S.edit.id).edit, t = $('#txIn').value.trim(); if (!t) return toast('Type some text first'); pushUndo();
   const sel = e.over[S.edit.sel]; if (sel?.type === 'text') sel.text = t; else { e.over.push({ type: 'text', text: t, x: 0.5, y: 0.82, s: 0.08, color: S.edit.color || '#ffffff', font: S.edit.font || 'bold', bg: false }); S.edit.sel = e.over.length - 1; }

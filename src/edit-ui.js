@@ -33,7 +33,7 @@ function toolPanel(it, e) {
     ${sl('brush', 'Brush size', S.edit.brush ?? 0.03, 0.008, 0.12, 0.002)}
     <div class="row"><button class="btn primary" data-act="eHeal" ${S.edit.stroke?.length ? '' : 'disabled'} id="healBtn">Remove marked area</button><button class="btn" data-act="eClearMask">Clear brush</button></div>
     <p class="small muted">${plural(e.heal.length, 'removal')} applied.</p>
-    ${aiReady() ? `<button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'}>Remove with AI (cloud, 1 credit)</button>` : '<p class="small muted">Large objects or busy scenes need the AI version, part of Premium AI.</p>'}`;
+    ${aiReady() ? `<button class="btn teal" data-act="aiRemove" ${S.edit.stroke?.length ? '' : 'disabled'}>Remove with AI (cloud, 1 credit)</button>` : '<p class="small muted">Removal on this device works best on small and medium objects. Large objects or busy scenes look best with Remove with AI, part of Premium AI.</p>'}`;
   if (t === 'text' || t === 'stickers') {
     const sel = e.over[S.edit.sel];
     const colors = ['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'];
@@ -90,6 +90,8 @@ function paintMask() {
   x.strokeStyle = x.fillStyle = 'rgba(255,106,77,.55)'; x.lineCap = x.lineJoin = 'round';
   for (const s of S.edit.stroke || []) { x.lineWidth = s.r * S0 * 2; x.beginPath(); s.pts.forEach(([u, v], i) => i ? x.lineTo(u * W, v * Hh) : x.moveTo(u * W, v * Hh)); if (s.pts.length === 1) { x.arc(s.pts[0][0] * W, s.pts[0][1] * Hh, s.r * S0, 0, 7); x.fill(); } else x.stroke(); }
 }
+/* rough share of the photo covered by brush strokes (bounding box of each stroke), to suggest the AI version for big areas */
+function markedShare(strokes) { let a = 0; for (const s of strokes) { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [u, v] of s.pts) { x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); } a += (x1 - x0 + 2 * s.r) * (y1 - y0 + 2 * s.r); } return a; }
 let edRaf = 0;
 function renderEdit() {
   cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(() => {
@@ -120,7 +122,7 @@ A.esl = (d, el) => {
 A.eStyle = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.style = d.s; e.styleAmt = 1; editChanged(true); };
 A.eRestore = (d, el) => { const e = itemById(S.edit.id).edit; pushUndo(); e.restore.on = el.checked; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
 A.eClearMask = () => { S.edit.stroke = null; paintMask(); refreshPanel(); };
-A.eHeal = () => { const e = itemById(S.edit.id).edit; if (!S.edit.stroke?.length) return; pushUndo(); e.heal.push(...S.edit.stroke.map(s => ({ r: s.r, pts: s.pts.filter((p, i) => i % 2 === 0 || i === s.pts.length - 1).map(([u, v]) => [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]) }))); S.edit.stroke = null; $('#busy').hidden = false; setTimeout(() => { paintMask(); editChanged(true); }, 30); };
+A.eHeal = () => { const e = itemById(S.edit.id).edit; if (!S.edit.stroke?.length) return; pushUndo(); const big = markedShare(S.edit.stroke) > 0.06; e.heal.push(...S.edit.stroke.map(s => ({ r: s.r, pts: s.pts.filter((p, i) => i % 2 === 0 || i === s.pts.length - 1).map(([u, v]) => [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]) }))); S.edit.stroke = null; $('#busy').hidden = false; setTimeout(() => { paintMask(); editChanged(true); if (big) toast(aiReady() ? 'Big area: if it doesn’t look right, undo and try Remove with AI' : 'Big areas and busy scenes look best with Remove with AI, part of Premium AI'); }, 30); };
 A.eAddText = () => {
   const e = itemById(S.edit.id).edit, t = $('#txIn').value.trim(); if (!t) return toast('Type some text first'); pushUndo();
   const sel = e.over[S.edit.sel]; if (sel?.type === 'text') sel.text = t; else { e.over.push({ type: 'text', text: t, x: 0.5, y: 0.82, s: 0.08, color: S.edit.color || '#ffffff', font: S.edit.font || 'bold', bg: false }); S.edit.sel = e.over.length - 1; }
