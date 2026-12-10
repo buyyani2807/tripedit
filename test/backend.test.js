@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hmacHex, signToken, readToken, verifyStripeSignature } from '../functions/_lib/util.js';
+import * as checkout from '../functions/api/checkout.js';
+import * as verify from '../functions/api/verify.js';
+import * as entitlement from '../functions/api/entitlement.js';
+import * as webhook from '../functions/api/webhook.js';
+import * as config from '../functions/api/config.js';
+import * as ai from '../functions/api/ai/edit.js';
+
+const kv = () => { const m = new Map(); return { get: async k => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, m }; };
+const baseEnv = () => ({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', TOKEN_SECRET: 'tok_secret', ENTITLEMENTS: kv(), PRICE_PREMIUM_MONTH: 'price_m', PRICE_PREMIUM_YEAR: 'price_y', PRICE_PREMIUM_TRIP: 'price_t', PRICE_PREMIUM_AI: 'price_ai' });
+const post = (path, body, headers = {}) => new Request('https://tripedit.example' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+let stripeCalls = [];
+const mockFetch = handler => { globalThis.fetch = async (url, init) => { stripeCalls.push({ url: String(url), init }); return handler(String(url), init); }; };
+const jres = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+
+test('stripe signature: valid, tampered, stale', async () => {
+  const body = '{"a":1}', t = Math.floor(Date.now() / 1000);
+  const sig = await hmacHex('whsec_x', `${t}.${body}`);
+  assert.equal(await verifyStripeSignature('whsec_x', `t=${t},v1=${sig}`, body), true);
+  assert.equal(await verifyStripeSignature('whsec_x', `t=${t},v1=${sig}`, body + ' '), false);
+  assert.equal(await verifyStripeSignature('whsec_x', `t=${t - 1000},v1=${await hmacHex('whsec_x', `${t - 1000}.${body}`)}`, body), false);
+});
+test('entitlement token: round trip and tamper', async () => {
+  const tok = await signToken('s', { cid: 'cus_1' });
+  assert.equal((await readToken('s', tok)).cid, 'cus_1');
+  assert.equal(await readToken('other', tok), null);
+  assert.equal(await readToken('s', tok.replace(/^./, c => c === 'e' ? 'f' : 'e')), null);
+});
+test('config reports payments only when configured', async () => {
+  assert.equal((await (await config.onRequestGet({ env: {} })).json()).payments, false);
+  const c = await (await config.onRequestGet({ env: baseEnv() })).json();
+  assert.equal(c.payments, true); assert.equal(c.ai, false);
+});
+test('checkout creates a subscription session for the monthly plan', async () => {
+  stripeCalls = []; mockFetch(() => jres({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }));
+  const r = await checkout.onRequestPost({ request: post('/api/checkout', { plan: 'month' }), env: baseEnv() });
+  assert.equal((await r.json()).url, 'https://checkout.stripe.com/c/pay/cs_test_1');
+  const p = new URLSearchParams(stripeCalls[0].init.body);
+  assert.equal(p.get('mode'), 'subscription'); assert.equal(p.get('line_items[0][price]'), 'price_m'); assert.equal(p.get('metadata[plan]'), 'month');
+  assert.equal((await checkout.onRequestPost({ request: post('/api/checkout', { plan: 'gold' }), env: baseEnv() })).status, 400);
+});
+test('verify -> token -> entitlement; webhook cancellation ends Premium', async () => {
+  const env = baseEnv();
+  mockFetch(() => jres({ id: 'cs_1', status: 'complete', payment_status: 'paid', customer: 'cus_9', subscription: 'sub_9', metadata: { plan: 'year' } }));
+  const v = await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_1' }), env })).json();
+  assert.equal(v.premium, true); assert.ok(v.token);
+  let e = await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: v.token }), env })).json();
+  assert.equal(e.premium, true);
+  const ev = JSON.stringify({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_9', customer: 'cus_9', status: 'canceled' } } });
+  const t = Math.floor(Date.now() / 1000);
+  const wr = await webhook.onRequestPost({ request: post('/api/webhook', ev, { 'stripe-signature': `t=${t},v1=${await hmacHex('whsec_x', `${t}.${ev}`)}` }), env });
+  assert.equal(wr.status, 200);
+  e = await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: v.token }), env })).json();
+  assert.equal(e.premium, false);
+  const bad = await webhook.onRequestPost({ request: post('/api/webhook', ev, { 'stripe-signature': `t=${t},v1=deadbeef` }), env });
+  assert.equal(bad.status, 400);
+});
+test('unpaid session is refused; trip pass lasts 30 days', async () => {
+  const env = baseEnv();
+  mockFetch(() => jres({ id: 'cs_2', status: 'open', payment_status: 'unpaid', customer: 'cus_2', metadata: { plan: 'trip' } }));
+  assert.equal((await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_2' }), env })).status, 402);
+  mockFetch(() => jres({ id: 'cs_3', status: 'complete', payment_status: 'paid', customer: 'cus_3', metadata: { plan: 'trip' } }));
+  const v = await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_3' }), env })).json();
+  assert.equal(v.premium, true); const days = (v.until - Date.now()) / 864e5; assert.ok(days > 29.9 && days <= 30);
+});
+test('Premium AI: refuses without plan, 501 until provider set, spends a credit when it works', async () => {
+  const env = baseEnv();
+  mockFetch(() => jres({ id: 'cs_4', status: 'complete', payment_status: 'paid', customer: 'cus_4', subscription: 'sub_4', metadata: { plan: 'month' } }));
+  const prem = await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_4' }), env })).json();
+  const form = tok => { const f = new FormData(); f.set('token', tok); f.set('op', 'remove'); f.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' })); return new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f }); };
+  assert.equal((await ai.onRequestPost({ request: form(prem.token), env })).status, 402);
+  mockFetch(() => jres({ id: 'cs_5', status: 'complete', payment_status: 'paid', customer: 'cus_5', subscription: 'sub_5', metadata: { plan: 'ai' } }));
+  const aiTok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_5' }), env })).json()).token;
+  assert.equal((await ai.onRequestPost({ request: form(aiTok), env })).status, 501);
+  env.AI_ENDPOINT = 'https://ai.example/edit'; env.AI_KEY = 'k';
+  mockFetch(() => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } }));
+  const r = await ai.onRequestPost({ request: form(aiTok), env });
+  assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), '99');
+});

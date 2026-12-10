@@ -1,0 +1,415 @@
+/* ---------- UI ---------- */
+const A = {}; const main = $('#main');
+const LOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}<span>Private by default. Photos and videos are analysed and edited in this browser and stored only on this device. Nothing is uploaded to a server and there is no cloud processing. Originals are never changed; every edit is applied to a copy when you export.</span></p>`;
+const thumb = id => S.thumbs.get(id) || '';
+const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+
+function steps() {
+  const P = S.project, el = $('#steps');
+  if (!P || S.view === 'home') { el.innerHTML = ''; return; }
+  const st = [['upload', 'Upload'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
+  el.innerHTML = st.map(([v, l], i) => `<button data-act="go" data-v="${v}" ${i === cur ? 'aria-current="step"' : ''} class="${i < cur ? 'done' : ''}" ${i > 0 && !P.highlights ? 'disabled' : ''}><i>${i < cur ? '✓' : i + 1}</i>${l}</button>`).join('');
+}
+function refresh(partial) {
+  if (partial && S.view === 'upload' && $('#prog')) { paintProgress(); return; }
+  if (partial && S.view === 'review' && !S.running) return;
+  if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
+  if (partial) return;
+  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans })[S.view]();
+}
+function go(v) { if (S.player) { S.player.stop(); S.player = null; } S.view = v; refresh(); scrollTo(0, 0); if (S.project) { S.project.lastView = v; saveProject(); } }
+A.go = d => go(d.v);
+A.home = () => { closeSheet(); S.project = null; go('home'); };
+
+/* ---------- dialogs (built in, since system prompts may be blocked) ---------- */
+function dialog(html) { const d = $('#dlg'); d.innerHTML = `<div class="panel" role="dialog" aria-modal="true">${html}</div>`; d.hidden = false; return d; }
+function askText(title, value) {
+  return new Promise(res => {
+    const d = dialog(`<h3>${esc(title)}</h3><input type="text" id="dlgIn" value="${esc(value)}"><div class="row"><button class="btn teal" id="dlgOk">Save</button><button class="btn" id="dlgNo">Cancel</button></div>`);
+    const inp = $('#dlgIn'); inp.focus(); inp.select();
+    const end = v => { d.hidden = true; res(v); };
+    $('#dlgOk').onclick = () => end(inp.value.trim()); $('#dlgNo').onclick = () => end(null); inp.onkeydown = e => { if (e.key === 'Enter') end(inp.value.trim()); if (e.key === 'Escape') end(null); };
+  });
+}
+function confirmDlg(title, body, yes) {
+  return new Promise(res => { const d = dialog(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row"><button class="btn danger" id="dlgOk">${esc(yes)}</button><button class="btn" id="dlgNo">Cancel</button></div>`); const end = v => { d.hidden = true; res(v); }; $('#dlgOk').onclick = () => end(true); $('#dlgNo').onclick = () => end(false); $('#dlgNo').focus(); });
+}
+
+/* ---------- home ---------- */
+async function viewHome() {
+  const list = (await DB.all('projects')).sort((a, b) => b.created - a.created);
+  main.innerHTML = `
+  <section class="band hero"><div class="wrap" style="max-width:640px;margin:0">
+    <h1>Your whole trip, turned into an album and a highlight reel</h1>
+    <p>Add every photo and video from the trip. TripEdit picks the best moments, builds a day-by-day album, and cuts a 30–60 second vertical reel. You review, tweak and share.</p>
+    <button class="btn primary big" data-act="newTrip">Start a new trip</button></div>
+    <div class="mock" aria-hidden="true"><span></span><span class="reel"></span><span></span><span></span><span></span></div>
+  </section>
+  <section class="band"><div class="wrap">
+    <h2>Your trips</h2>
+    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${plural(p.items.filter(i => i.type === 'photo').length, 'photo')} · ${plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
+    ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
+    ${PRIV}</div></section>`;
+}
+A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
+A.open = async d => openProject(d.id);
+async function openProject(id, view) {
+  const P = await DB.get('projects', id); if (!P) return toast('Trip not found');
+  S.project = P; S.files.clear(); S.out = { reel: null, photos: null };
+  for (const u of S.thumbs.values()) URL.revokeObjectURL(u); S.thumbs.clear();
+  for (const u of S.orig.values()) URL.revokeObjectURL(u); S.orig.clear();
+  const ents = await DB.entries('thumbs', P.id + ':');
+  for (const [k, b] of ents) if (!k.endsWith(':e')) S.thumbs.set(k.slice(P.id.length + 1), URL.createObjectURL(b));
+  for (const [k, b] of ents) if (k.endsWith(':e')) { const id = k.slice(P.id.length + 1, -2); if (S.thumbs.has(id)) S.orig.set(id, S.thumbs.get(id)); S.thumbs.set(id, URL.createObjectURL(b)); }
+  for (const it of P.items) if (it.status === 'working' || it.status === 'queued') { it.status = it.stored ? 'queued' : 'error'; if (!it.stored) { it.needsFile = true; it.error = 'Import was interrupted before this file was saved. Add it again to retry.'; } }
+  if (P.highlights) curate(P); else regroup(P);
+  go(view || P.lastView || (P.highlights ? 'review' : 'upload'));
+  if (P.items.some(i => i.status === 'queued')) runQueue();
+}
+A.delProject = async d => {
+  const P = await DB.get('projects', d.id); if (!P) return;
+  if (!await confirmDlg('Delete this trip?', `“${P.title}” and its ${P.items.length} imported files, edits and exports will be removed from this device. Files in your photo library aren’t affected.`, 'Delete trip')) return;
+  await DB.delPrefix('blobs', d.id + ':'); await DB.delPrefix('thumbs', d.id + ':'); await DB.del('projects', d.id);
+  if (S.project?.id === d.id) { S.project = null; S.files.clear(); }
+  toast('Trip deleted from this device'); go('home');
+};
+async function requestPersist() { try { if (navigator.storage?.persist) S.persist = await navigator.storage.persist(); } catch (e) { } }
+
+/* ---------- upload ---------- */
+function counts(P) {
+  const c = { total: P.items.length, done: 0, err: 0, queued: 0, photos: 0, videos: 0 };
+  for (const i of P.items) { if (i.status === 'done') { c.done++; i.type === 'photo' ? c.photos++ : c.videos++; } else if (i.status === 'error') c.err++; else c.queued++; }
+  return c;
+}
+function viewUpload() {
+  const P = S.project;
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">
+    <h1>Add your trip</h1>
+    <p class="muted">Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.</p>
+    <div class="drop" id="drop">
+      <button class="btn primary big" data-act="pick">Choose photos and videos</button>
+      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>
+    </div>
+    <div class="prog" id="prog" aria-live="polite"></div>
+    <div id="days"></div>
+    <div class="cta"><button class="btn primary big" data-act="create" id="createBtn">Create my highlights</button><span class="muted small" id="ctaNote"></span></div>
+    ${PRIV}</div></section>`;
+  const dz = $('#drop');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+  paintProgress();
+}
+function paintProgress() {
+  const P = S.project, c = counts(P), pct = c.total ? Math.round((c.done + c.err) / c.total * 100) : 0;
+  const fails = P.items.filter(i => i.status === 'error');
+  $('#prog').innerHTML = c.total ? `
+    <div class="row" style="justify-content:space-between"><strong>${c.queued ? `Importing ${c.done + c.err + 1} of ${c.total}…` : `${plural(c.done, 'file')} ready`}</strong><span class="muted small">${plural(c.photos, 'photo')} · ${plural(c.videos, 'video')}${c.err ? ` · <span style="color:var(--warn)">${c.err} need attention</span>` : ''}</span></div>
+    <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    ${c.queued ? '<p class="muted small">You can leave this page; progress is saved on this device and picks up when you come back.</p>' : ''}
+    ${fails.length ? `<div class="fails">${fails.slice(0, 30).map(i => `<div class="fail"><span><strong>${esc(i.name)}</strong><br><span class="small muted">${esc(i.error)}</span></span>${i.needsFile ? `<button class="btn sm" data-act="repick">Add again</button>` : `<button class="btn sm" data-act="retry" data-id="${i.id}">Retry</button>`}</div>`).join('')}${fails.length > 1 ? `<div class="row"><button class="btn sm" data-act="retryAll">Retry all</button><button class="btn sm ghost" data-act="dropFailed">Remove failed files</button></div>` : ''}</div>` : ''}` : '';
+  const btn = $('#createBtn'); btn.disabled = !c.done; $('#ctaNote').textContent = c.queued && c.done ? 'You can start now; the rest join as they finish.' : '';
+  if (c.done) { regroup(P); paintDays(); } else $('#days').innerHTML = '';
+}
+function paintDays() {
+  const P = S.project, est = ready(P).filter(i => i.timeSrc === 'file' || i.timeSrc === 'neighbor').length;
+  $('#days').innerHTML = `<h2 style="margin-top:12px">${plural(P._days.length, 'day')}${P._dests.length ? ` · ${plural(P._dests.length, 'place')}` : ''}</h2>
+  ${est ? `<p class="note warn">${plural(est, 'file')} had no capture time, so TripEdit estimated it from neighbouring files or the file date. Check the days below and move any strays in Review.</p>` : ''}
+  ${P._dests.length ? `<p class="small muted">Places are found from location data in the files. Tap a place to name it (no online lookup is used).</p><div class="row" style="margin-bottom:10px">${P._dests.map(d => `<button class="chip" data-act="renameDest" data-id="${d.id}">${esc(d.name)} · ${d.n}</button>`).join('')}</div>` : '<p class="small muted">No location data found, so the album is organised by day.</p>'}
+  <div class="days">${P._days.map(d => `<div class="day"><div><strong>${esc(dayLabel(P, d.key))}</strong><br><span class="small muted">${fmtDay(d.key)}</span></div><div class="strip">${d.items.slice(0, 8).map(i => img(i.id)).join('')}</div><div class="small muted" style="text-align:right">${plural(d.items.length, 'file')}<br>${esc(destLine(P, d))}</div></div>`).join('')}</div>`;
+}
+A.pick = () => $('#picker').click(); A.repick = () => $('#repicker').click();
+$('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
+A.retryAll = () => { S.project.items.forEach(i => { if (i.status === 'error' && !i.needsFile) { i.status = 'queued'; i.error = null; } }); runQueue(); refresh(); };
+A.dropFailed = () => { const P = S.project; const gone = P.items.filter(i => i.status === 'error'); P.items = P.items.filter(i => i.status !== 'error'); gone.forEach(i => { DB.del('blobs', P.id + ':' + i.id); }); saveProject(); refresh(); };
+A.renameDest = async d => { const P = S.project, cur = P._destName.get(d.id); const v = await askText('Name this place', cur); if (v) { P.names.dest[d.id] = v; saveProject(); if (P.highlights) curate(P); else regroup(P); refresh(); } };
+A.create = () => {
+  const P = S.project; P.highlights = true; curate(P); P.reel = planReel(P, 1); P.reelStale = false; saveProject(true); go('review');
+  toast(`Picked ${P._picks.length} photos${P._picks.length ? ` and planned a ${Math.round(reelLength(P))}s reel` : ''}`);
+};
+
+/* ---------- review: album and reel together ---------- */
+function bgProgress() { const c = counts(S.project); return c.queued ? `<div class="note">Still importing ${c.queued} more files… picks update when they finish. <div class="bar" style="margin-top:6px"><span style="width:${Math.round(c.done / c.total * 100)}%"></span></div></div>` : ''; }
+function viewReview() {
+  const P = S.project; if (!P._picks) curate(P);
+  const ph = ready(P).filter(i => i.type === 'photo').length, vd = ready(P).filter(i => i.type === 'video').length;
+  const secs = albumSections(P), skipped = ready(P).filter(i => i.type === 'photo' && !i._pick);
+  main.innerHTML = `<section class="band"><div class="wrap">
+    <div id="bgprog">${bgProgress()}</div>
+    <input class="titleIn" data-inp="title" value="${esc(P.title)}" aria-label="Album title">
+    <p class="muted">${tripRange(P)} · ${plural(P._picks.length, 'photo')} picked from ${ph}${vd ? `, ${plural(vd, 'clip')}` : ''} · ${plural(P._days.length, 'day')}${P._dests.length ? `, ${plural(P._dests.length, 'place')}` : ''}. Tap any photo to swap, lock, enhance or crop it.</p>
+    <div class="review">
+      <div class="reelcol">${reelPanel(P)}</div>
+      <div>
+        <div class="cover">${P._cover ? `<button class="open" data-act="sheet" data-id="${P._cover}" style="border:0;padding:0;width:100%;cursor:pointer;background:none">${img(P._cover, 'Album cover')}</button><span class="chip lbl">Cover · tap a photo and choose “Make cover” to change</span>` : '<p class="empty">No photos picked yet.</p>'}</div>
+        <h2>Carousel <span class="muted small">(${P._carousel.length} for social posts)</span></h2>
+        <div class="carousel">${P._carousel.map(id => `<button data-act="sheet" data-id="${id}">${img(id)}</button>`).join('')}</div>
+        ${secs.map(s => `<section class="sec"><div class="sechead"><input data-chg="dayName" data-key="${s.day.key}" value="${esc(dayLabel(P, s.day.key))}" aria-label="Section name"><span class="small muted">${fmtDay(s.day.key)}${s.day.dests.length ? ' · ' : ''}${s.day.dests.map(id => `<button class="chip" data-act="renameDest" data-id="${id}">${esc(P._destName.get(id))}</button>`).join(' ')} · ${plural(s.items.length, 'pick')} of ${s.day.items.filter(i => i.type === 'photo').length}</span></div>
+          <div class="grid">${s.items.map(i => tile(i)).join('')}</div></section>`).join('')}
+        <details class="skipped"><summary>Skipped photos (${skipped.length}) — tap one to restore it</summary>
+          <div class="grid" style="margin-top:10px">${skipped.sort((a, b) => a.time - b.time).map(i => tile(i, true)).join('')}</div></details>
+      </div>
+    </div>
+    <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
+  </div></section>`;
+  bindPlayer();
+}
+function tile(i, dim) {
+  return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
+  <span class="why">${esc(dim ? i._skip : i._why)}</span>
+  ${i.timeSrc === 'file' || i.timeSrc === 'neighbor' ? '<span class="chip warn est">Time estimated</span>' : ''}
+  <span class="tb">${dim ? `<button data-act="restore" data-id="${i.id}" aria-label="Restore" title="Restore">↺</button>` : `<button data-act="lock" data-id="${i.id}" aria-pressed="${!!i.locked}" aria-label="Must include" title="Must include">${STAR}</button>`}</span></div>`;
+}
+function reelPanel(P) {
+  const segs = P.reel?.segs || [], len = reelLength(P), st = P.settings;
+  const opt = (k, v, l) => `<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${l}</button>`;
+  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${P.reel?.photoOnly ? ' · slideshow' : ''}</span></h2>
+  ${P.reelStale ? '<p class="note">Your picks changed. Regenerate to update the reel; locked picks are kept.</p>' : ''}
+  <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
+  <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
+  <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
+  <div class="opts">
+    <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
+    <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
+    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (original, royalty-free, made on this device)<select data-chg="style">${Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${st.style === k ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>` : ''}
+    <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> Show trip, day and place titles</label>
+    <button class="btn teal" data-act="regen">Regenerate reel</button>
+  </div>`;
+}
+function bindPlayer() {
+  const c = $('#pv'); if (!c) return; const P = S.project;
+  const it = P.reel?.segs[0] && itemById(P.reel.segs[0].id);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#0e2a33'; ctx.fillRect(0, 0, c.width, c.height);
+  if (it) { const im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, 9 / 16, { fx: it.m.fx, fy: it.m.fy }); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
+}
+A.playPv = async () => {
+  const b = $('#ppBtn'); if (S.player) { S.player.stop(); S.player = null; b.textContent = 'Play preview'; return; }
+  const P = S.project; if (!P.reel?.segs.length) return toast('Nothing to play yet');
+  const pl = S.player = new ReelPlayer($('#pv'), P); b.textContent = 'Stop';
+  const segBtns = $$('#segs button');
+  await pl.play({ onSeg: i => segBtns.forEach((x, k) => x.classList.toggle('on', k === i)) }).catch(e => toast('Preview failed: ' + e.message));
+  if (S.player === pl) { S.player = null; b.textContent = 'Play preview'; }
+};
+A.set = d => { const P = S.project; P.settings[d.k] = isNaN(+d.v) ? d.v : +d.v; if (d.k === 'reelLen') { P.reel = planReel(P, P.reel?.seed || 1); P.reelStale = false; } saveProject(); refresh(); };
+A.sound = (d, el) => { S.project.settings.sound = el.value; saveProject(); refresh(); };
+A.style = (d, el) => { S.project.settings.style = el.value; saveProject(); };
+A.titles = (d, el) => { S.project.settings.titles = el.checked; saveProject(); };
+A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true; saveProject(); };
+A.dayName = (d, el) => { const P = S.project; const v = el.value.trim(); if (v) P.names.day[d.key] = v; else delete P.names.day[d.key]; saveProject(); };
+A.regen = () => { const P = S.project; P.reel = planReel(P, (P.reel?.seed || 1) + 1); P.reelStale = false; saveProject(); refresh(); toast('New reel generated · locked picks kept'); };
+function changed(msg) { const P = S.project; curate(P); P.reelStale = true; saveProject(); if (msg) toast(msg); }
+A.lock = d => { const it = itemById(d.id); it.locked = !it.locked; if (it.locked) it.excluded = false; changed(it.locked ? 'Marked must-include' : 'No longer must-include'); refreshKeep(); };
+A.restore = d => { const it = itemById(d.id); it.excluded = false; it.locked = true; it.restored = true; changed('Restored and marked must-include'); refreshKeep(); };
+A.skip = d => { const it = itemById(d.id); it.excluded = true; it.locked = false; it.restored = false; changed('Skipped'); refreshKeep(); closeSheet(); };
+A.swap = d => {
+  const P = S.project, cur = itemById(d.id), alt = itemById(d.alt);
+  alt.locked = true; alt.excluded = false; alt.restored = !!cur.restored; cur.excluded = true; cur.locked = false; cur.restored = false;
+  const swapId = a => a === cur.id ? alt.id : a;
+  P.albumOrder = P.albumOrder.map(swapId); if (P.coverId === cur.id) P.coverId = alt.id; if (P.carouselIds) P.carouselIds = P.carouselIds.map(swapId);
+  if (P.reel) P.reel.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; });
+  changed('Swapped · your choice is locked in'); closeSheet(); refreshKeep();
+};
+A.cover = d => { S.project.coverId = d.id; curate(S.project); saveProject(); toast('Cover updated'); closeSheet(); refreshKeep(); };
+A.carousel = d => { const P = S.project; const l = [...P._carousel]; const i = l.indexOf(d.id); if (i >= 0) l.splice(i, 1); else l.push(d.id); P.carouselIds = l; curate(P); saveProject(); openSheet(d.id); refreshKeep(); };
+A.move = d => {
+  const P = S.project; const sec = albumSections(P).find(s => s.items.some(i => i.id === d.id)); if (!sec) return;
+  const ids = sec.items.map(i => i.id), i = ids.indexOf(d.id), j = i + (+d.dir); if (j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  const all = albumSections(P).flatMap(s => s.day.key === sec.day.key ? ids : s.items.map(x => x.id)); P.albumOrder = all; saveProject(); openSheet(d.id); refreshKeep();
+};
+A.moveDay = (d, el) => { const it = itemById(d.id); it.dayOverride = el.value || null; changed('Moved to ' + (el.value ? dayLabel(S.project, el.value) : 'its original day')); openSheet(d.id); refreshKeep(); };
+A.enh = (d, el) => { const it = itemById(d.id); it.enhOff = !el.checked; saveProject(); };
+A.cc = (d, el) => { const it = itemById(d.id); it.ccOff = !el.checked; saveProject(); };
+A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
+A.segDel = d => { const P = S.project; P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
+A.segAdd = d => { const P = S.project, it = itemById(d.id); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
+A.trim = (d, el) => {
+  const P = S.project, it = itemById(d.id); const tin = +$('#trIn').value, tl = +$('#trLen').value;
+  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl };
+  P.reel?.segs.forEach(s => { if (s.id === it.id) { s.in = it.trim.in; s.dur = it.trim.len; } });
+  $('#trTxt').textContent = `${it.trim.in.toFixed(1)}s – ${(it.trim.in + it.trim.len).toFixed(1)}s`; const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
+};
+function refreshKeep() { const y = scrollY; const open = $('details.skipped')?.open; refresh(); if (open && $('details.skipped')) $('details.skipped').open = true; scrollTo(0, y); }
+
+/* ---------- item sheet ---------- */
+function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
+A.closeSheet = closeSheet;
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('#dlg').hidden = true; } });
+A.sheet = d => openSheet(d.id, d.seg);
+function openSheet(id, seg) {
+  const P = S.project, it = itemById(id); if (!it) return; const s = $('#sheet');
+  const alts = it._cl ? ready(P).filter(x => x._cl === it._cl && x.id !== it.id) : [];
+  const inReel = (P.reel?.segs || []).findIndex(g => g.id === id); const sk = seg != null ? +seg : inReel;
+  const dayOpts = P._days.map(d => `<option value="${d.key}" ${d.key === it._day ? 'selected' : ''}>${esc(dayLabel(P, d.key))} · ${fmtDay(d.key)}</option>`).join('');
+  const est = it.timeSrc === 'file' || it.timeSrc === 'neighbor';
+  const status = it._pick ? `<span class="chip">${it.type === 'video' ? 'In reel pool' : 'Picked'}</span> ${esc(it._why)}` : `<span class="chip warn">Skipped</span> ${esc(it._skip)}`;
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Photo details">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><strong>${esc(dayLabel(P, it._day))} · ${fmtTime(it.time)}${est ? ' <span class="chip warn">time estimated</span>' : ''}</strong><button class="btn ghost sm" data-act="closeSheet" aria-label="Close">Close</button></div>
+    ${it.type === 'photo' ? `<div class="cmp" id="cmp"><img id="cmpA" src="${S.orig.get(id) || thumb(id)}" alt=""><canvas class="after" id="cmpB"></canvas><span class="split" id="cmpS"></span><span class="tag" style="left:8px">Original</span><span class="tag" style="right:8px">${it.edit ? 'Edited' : 'Enhanced'}</span></div>
+      <input type="range" min="0" max="100" value="50" id="cmpR" aria-label="Compare original and enhanced">` : `<video id="sheetVid" class="out" controls playsinline muted preload="metadata"></video>`}
+    <p style="margin-top:10px">${status}</p>
+    ${alts.length ? `<h3>Similar shots (${alts.length})</h3><p class="small muted">Prefer another one? Tap it to swap. Your choice is locked in when the reel regenerates.</p><div class="alts">${alts.sort((a, b) => a.time - b.time).map(a => `<button data-act="swap" data-id="${id}" data-alt="${a.id}" aria-label="Use this shot instead">${img(a.id)}</button>`).join('')}</div>` : ''}
+    <div class="acts">
+      ${it._pick || it.locked ? `<button class="btn ${it.locked ? 'primary' : ''}" data-act="lockS" data-id="${id}" aria-pressed="${!!it.locked}">${STAR} ${it.locked ? 'Must-include (on)' : 'Must include'}</button>` : `<button class="btn primary" data-act="restoreS" data-id="${id}">↺ Restore this ${it.type}</button>`}
+      ${it._pick ? `<button class="btn" data-act="skip" data-id="${id}">Skip ${it.type === 'video' ? 'clip' : 'photo'}</button>` : ''}
+      ${it.type === 'photo' && it._pick ? `<button class="btn" data-act="cover" data-id="${id}">Make cover</button><button class="btn" data-act="carousel" data-id="${id}">${P._carousel.includes(id) ? 'Remove from carousel' : 'Add to carousel'}</button><button class="btn" data-act="move" data-id="${id}" data-dir="-1">Move earlier</button><button class="btn" data-act="move" data-id="${id}" data-dir="1">Move later</button>` : ''}
+      ${it.type === 'photo' ? `<button class="btn teal" data-act="edit" data-id="${id}">Edit photo${premiumUsed(it.edit).length && !isPremium() ? ' ★' : ''}</button><button class="btn" data-act="cropEdit" data-id="${id}">Adjust crop</button>` : ''}
+      ${sk >= 0 ? `<button class="btn" data-act="segMove" data-seg="${sk}" data-dir="-1">Earlier in reel</button><button class="btn" data-act="segMove" data-seg="${sk}" data-dir="1">Later in reel</button><button class="btn" data-act="segDel" data-seg="${sk}">Remove from reel</button>` : (it._pick || it.locked) && P.reel ? `<button class="btn" data-act="segAdd" data-id="${id}">Add to reel</button>` : ''}
+    </div>
+    ${it.type === 'photo' ? `<label class="sw"><input type="checkbox" data-chg="enh" data-id="${id}" ${it.enhOff ? '' : 'checked'}> One-tap enhance (exposure, white balance, colour; skin tones protected)</label>` :
+      `<h3>Trim</h3><p class="small muted" id="trTxt">${(it.trim?.in ?? it.seg.in).toFixed(1)}s – ${((it.trim?.in ?? it.seg.in) + (it.trim?.len ?? it.seg.len)).toFixed(1)}s of ${it.dur.toFixed(1)}s</p>
+       <label class="small muted">Start<input type="range" id="trIn" min="0" max="${Math.max(0, it.dur - 1).toFixed(2)}" step="0.1" value="${it.trim?.in ?? it.seg.in}" data-inp="trim" data-id="${id}"></label>
+       <label class="small muted">Length<input type="range" id="trLen" min="1.2" max="${Math.min(8, it.dur).toFixed(2)}" step="0.1" value="${it.trim?.len ?? it.seg.len}" data-inp="trim" data-id="${id}"></label>
+       <label class="sw"><input type="checkbox" data-chg="cc" data-id="${id}" ${it.ccOff ? '' : 'checked'}> Light colour correction</label>
+       <p class="small muted">Stabilisation isn’t available in this version; shaky clips are scored lower instead.</p>`}
+    <label class="small muted">Day<select data-chg="moveDay" data-id="${id}">${dayOpts}<option value="">Use capture time</option></select></label>
+    <p class="small muted" style="margin-top:8px">${esc(it.name)} · ${it.w}×${it.h}${it.lat != null ? ' · has location' : ''}</p>
+  </div>`;
+  s.hidden = false;
+  if (it.type === 'photo') {
+    const a = $('#cmpA'); const draw = () => { const b = $('#cmpB'); if (!b) return; b.width = a.naturalWidth; b.height = a.naturalHeight; b.getContext('2d').drawImage(a, 0, 0); editPipeline(b, it, P); setSplit(); };
+    const setSplit = () => { const v = +$('#cmpR').value; $('#cmpB').style.clipPath = `inset(0 0 0 ${v}%)`; $('#cmpS').style.left = v + '%'; };
+    if (a.complete && a.naturalWidth) draw(); else a.onload = draw; $('#cmpR').oninput = setSplit;
+  } else getBlob(it).then(b => { const v = $('#sheetVid'); if (!v || !b) return; const u = URL.createObjectURL(b); v.src = u; v.onloadedmetadata = () => { v.currentTime = it.trim?.in ?? it.seg.in; }; });
+}
+A.lockS = d => { A.lock(d); openSheet(d.id); };
+A.restoreS = d => { A.restore(d); openSheet(d.id); };
+
+/* ---------- crop editor ---------- */
+A.cropEdit = d => cropEditor(d.id, S.cropAspect || 4 / 5);
+function cropEditor(id, aspect) {
+  const it = itemById(id); const s = $('#sheet');
+  const asp = [[4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16 reel'], [0, 'Original']];
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Adjust crop"><div class="row" style="justify-content:space-between"><h3>Adjust crop</h3><button class="btn ghost sm" data-act="sheet" data-id="${id}">Done</button></div>
+    <p class="small muted">Drag the photo to move the frame. The same focus point is used for every shape.</p>
+    <div class="seg3" role="group" style="margin-bottom:10px">${asp.map(([a, l]) => `<button data-act="cropAsp" data-id="${id}" data-a="${a}" aria-pressed="${a === aspect}">${l}</button>`).join('')}</div>
+    <div class="cropper"><canvas id="crc"></canvas></div>
+    <label class="small muted">Zoom<input type="range" id="crz" min="1" max="2.5" step="0.05" value="${it.crop?.z || 1}"></label>
+    <button class="btn sm" data-act="cropReset" data-id="${id}">Reset to suggested crop</button></div>`;
+  s.hidden = false;
+  const c = $('#crc'), im = new Image(); im.src = thumb(id);
+  const cr = () => it.crop || { fx: it.m.fx, fy: it.m.fy, z: 1 };
+  const draw = () => {
+    const W = im.naturalWidth, Hh = im.naturalHeight; c.width = W; c.height = Hh; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    if (!aspect) return; const r = cropRect(W, Hh, aspect, cr());
+    x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.rect(0, 0, W, Hh); x.rect(r.x, r.y + r.h, r.w, -r.h); x.fill('evenodd');
+    x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(r.x, r.y, r.w, r.h);
+    x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 1; for (let k = 1; k < 3; k++) { x.beginPath(); x.moveTo(r.x + r.w * k / 3, r.y); x.lineTo(r.x + r.w * k / 3, r.y + r.h); x.moveTo(r.x, r.y + r.h * k / 3); x.lineTo(r.x + r.w, r.y + r.h * k / 3); x.stroke(); }
+  };
+  im.onload = draw;
+  let drag = null;
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, c: { ...cr() } }; };
+  c.onpointermove = e => { if (!drag) return; const b = c.getBoundingClientRect(); it.crop = { ...drag.c, fx: clamp(drag.c.fx + (e.clientX - drag.x) / b.width, 0, 1), fy: clamp(drag.c.fy + (e.clientY - drag.y) / b.height, 0, 1) }; draw(); };
+  c.onpointerup = () => { drag = null; saveProject(); };
+  $('#crz').oninput = e => { it.crop = { ...cr(), z: +e.target.value }; draw(); saveProject(); };
+}
+A.cropAsp = d => { S.cropAspect = +d.a; cropEditor(d.id, +d.a); };
+A.cropReset = d => { delete itemById(d.id).crop; saveProject(); cropEditor(d.id, S.cropAspect ?? 4 / 5); };
+
+/* ---------- share ---------- */
+function viewShare() {
+  const P = S.project; if (!P._picks) curate(P); const o = S.out, st = P.settings;
+  const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
+  const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
+  const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [0, 'Original']];
+  main.innerHTML = `<section class="band"><div class="wrap">
+  <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
+  <div class="share">
+   <div class="card"><h2>Highlight reel</h2>
+     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${{ music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>`
+      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div><button class="btn primary big" data-act="makeReel" id="mkReel">Create video</button>`}
+   </div>
+   <div class="card"><h2>Photos</h2>
+     <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
+     <div class="seg3" role="group" aria-label="Shape" style="margin-bottom:8px">${asp.map(([a, l]) => `<button data-act="aspect" data-v="${a}" aria-pressed="${aspect === a}">${l}</button>`).join('')}</div>
+     <p class="small muted">Crop preview — tap any photo to adjust its crop.</p>
+     <div class="crops" id="crops">${ids.map(id => `<button data-act="cropFromShare" data-id="${id}" aria-label="Adjust crop"><canvas data-id="${id}"></canvas></button>`).join('')}</div>
+     <label class="sw"><input type="checkbox" data-chg="enhAll" ${st.enhance ? 'checked' : ''}> Apply one-tap enhancements (you can turn them off per photo)</label>
+     <label class="sw"><input type="checkbox" data-chg="gps" ${st.gps ? 'checked' : ''}> Keep location (GPS) in exported photos</label>
+     <p class="small muted">${st.gps ? 'Location will be included where the original had it.' : 'Location is removed from exports. Capture date is kept so galleries sort correctly.'}</p>
+     ${o.photos ? `<p><strong>${plural(o.photos.files.length, 'photo')} ready</strong> · ${(o.photos.files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1)} MB</p><div class="row"><button class="btn primary" data-act="savePhotos">${o.photos.files.length > 1 ? 'Save all as ZIP' : 'Save photo'}</button>${canShareFiles() ? '<button class="btn teal" data-act="sharePhotos">Share…</button>' : ''}<button class="btn" data-act="makePhotos">Create again</button></div>`
+      : `<div class="prog"><div class="bar"><span id="pbar" style="width:0%"></span></div></div><button class="btn primary big" data-act="makePhotos" ${ids.length ? '' : 'disabled'}>Create ${plural(ids.length, 'photo')}</button>`}
+   </div>
+  </div>
+  <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
+  </div></section>`;
+  paintCrops(ids, aspect);
+  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#0e2a33'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px system-ui'; x.fillText('Ready to render', 90, 960); }
+}
+function paintCrops(ids, aspect) {
+  for (const c of $$('#crops canvas')) {
+    const it = itemById(c.dataset.id), im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy }); c.width = 220; c.height = Math.round(220 * r.h / r.w); c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id);
+  }
+}
+A.scope = d => { S.scope = d.v; S.out.photos = null; refresh(); };
+A.aspect = d => { S.aspect = +d.v; S.out.photos = null; refresh(); };
+A.cropFromShare = d => { S.cropAspect = S.aspect ?? 4 / 5; cropEditor(d.id, S.cropAspect); S.out.photos = null; $('#sheet').onclickclose = true; };
+A.enhAll = (d, el) => { S.project.settings.enhance = el.checked; S.out.photos = null; saveProject(); refresh(); };
+A.gps = (d, el) => { S.project.settings.gps = el.checked; S.out.photos = null; saveProject(); refresh(); };
+const slug = s => (s || 'trip').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
+A.makeReel = async () => {
+  const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty');
+  if (S.out.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; refresh(); }
+  const pw = needsPaywall(P.reel.segs.map(s => s.id)); let strip = false;
+  if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
+  const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
+  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  try {
+    const pl = new ReelPlayer($('#rc'), P, { strip });
+    const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel.${ext}` };
+    toast('Video ready');
+  } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
+  finally { try { lock?.release(); } catch (e) { } }
+  refresh();
+};
+A.makePhotos = async () => {
+  const P = S.project, scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
+  const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover] : albumSections(P).flatMap(s => s.items.map(i => i.id));
+  S.out.photos = null; refresh(); const pw = needsPaywall(ids); let strip = false;
+  if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
+  const files = []; const tag = aspect === 1 ? '1x1' : aspect ? '4x5' : 'original';
+  for (let k = 0; k < ids.length; k++) {
+    const it = itemById(ids[k]); try {
+      const bmp = await decodeImage(await getSource(it)); const e = strip ? stripEdit(it.edit) : it.edit, up = e?.up?.scale || 1;
+      const full = scaled(bmp, up > 1 ? Math.max(srcW(bmp), srcH(bmp)) : 4096); if (bmp.close) bmp.close();
+      editPipeline(full, it, P, { strip, sharpen: up === 1 });
+      const r = cropRect(full.width, full.height, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy });
+      let c = canvasOf(r.w, r.h); c.getContext('2d').drawImage(full, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+      if (up > 1) { const k2 = Math.min(up, Math.sqrt(16e6 / (r.w * r.h))); if (k2 > 1.05) { const big = upscaleCanvas(c, Math.pow(2, Math.ceil(Math.log2(k2)))); c = canvasOf(r.w * k2, r.h * k2); const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(big, 0, 0, c.width, c.height); } sharpenPass(c, Math.max(e.up.sharp, 0.35)); }
+      else if (Math.max(c.width, c.height) > 4096) { const sc = 4096 / Math.max(c.width, c.height); const c2 = canvasOf(c.width * sc, c.height * sc); c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
+      let b = await toBlob(c, 'image/jpeg', 0.92); b = await withExif(b, it.time, P.settings.gps && it.lat != null ? { lat: it.lat, lon: it.lon } : null);
+      files.push({ name: `${slug(P.title)}-${String(k + 1).padStart(3, '0')}-${slug(dayLabel(P, it._day))}-${tag}.jpg`, blob: b });
+    } catch (e) { console.warn(e); }
+    const pb = $('#pbar'); if (pb) pb.style.width = Math.round((k + 1) / ids.length * 100) + '%';
+  }
+  S.out.photos = { files, tag, scope }; refresh(); toast(`${plural(files.length, 'photo')} ready to save`);
+};
+const canShareFiles = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { return false; } };
+let dl = null; (async () => { try { if (window.claude?.use) dl = await window.claude.use('downloads'); } catch (e) { } })();
+async function saveFile(blob, name) {
+  if (dl) { try { await dl.save({ filename: name, data: blob }); toast('Saved'); return; } catch (e) { if (e?.code === 'declined') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+}
+async function shareFiles(files, title) { try { await navigator.share({ files: files.map(f => new File([f.blob], f.name, { type: f.blob.type })), title }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing isn’t available for these files here. Use Save instead.'); } }
+A.saveReel = () => saveFile(S.out.reel.blob, S.out.reel.name);
+A.shareReel = () => shareFiles([{ blob: S.out.reel.blob, name: S.out.reel.name }], S.project.title);
+A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) return saveFile(f[0].blob, f[0].name); toast('Packing ZIP…'); saveFile(await makeZip(f), `${slug(S.project.title)}-${S.out.photos.scope}-${S.out.photos.tag}.zip`); };
+A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
+
+/* ---------- event wiring ---------- */
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
+document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
+document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
+window.TripEdit = { S, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
+(async () => {
+  await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
+  if (last && await DB.get('projects', last)) openProject(last); else go('home');
+})();
+setInterval(() => { try { if (S.project) localStorage.setItem('tripedit:last', S.project.id); else localStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);

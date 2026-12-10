@@ -1,0 +1,138 @@
+/* ---------- reel renderer: draws the plan onto a 9:16 canvas, for preview and for MP4 export ---------- */
+const FADE = 0.4;
+class ReelPlayer {
+  constructor(canvas, P, opt = {}) {
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height; this.P = P; this.opt = opt;
+    this.prep = new Map(); this.done = new Map(); this.raf = 0; this.playing = false;
+    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, start: t }; t += s.dur; return o; }); this.total = t;
+    this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
+  }
+  seg(i) {
+    if (i < 0 || i >= this.tl.length) return Promise.resolve(null);
+    if (!this.prep.has(i)) { const p = this._prep(this.tl[i]).then(r => { this.done.set(i, r); return r; }, e => { const r = { err: e }; this.done.set(i, r); return r; }); this.prep.set(i, p); }
+    return this.prep.get(i);
+  }
+  drop(i) { const r = this.done.get(i); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); URL.revokeObjectURL(r.url); } this.done.delete(i); this.prep.delete(i); }
+  async _prep(seg) {
+    const it = itemById(seg.id), blob = it.type === 'photo' ? await getSource(it) : await getBlob(it), W = this.W, H = this.H;
+    if (!blob) throw new Error('missing');
+    if (it.type === 'photo') {
+      const raw = await decodeImage(blob); const bmp = scaled(raw, Math.max(this.W, this.H) * 1.25); if (raw.close) raw.close();
+      editPipeline(bmp, it, this.P, { strip: !!this.opt.strip });
+      const iw = srcW(bmp), ih = srcH(bmp), ar = iw / ih;
+      const fit = ar > 1.15 && !(it.reelFill); // wide photos sit on a soft blurred backdrop instead of losing the sides (guess)
+      const fx = it.crop?.fx ?? it.m.fx, fy = it.crop?.fy ?? it.m.fy;
+      let fg, bg = null;
+      if (fit) {
+        fg = canvasOf(W * 1.08, W * 1.08 / ar); fg.getContext('2d').drawImage(bmp, 0, 0, fg.width, fg.height);
+        const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(iw, ih, 9 / 16, { fx, fy }); sx.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height);
+        bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none';
+      } else {
+        const r = cropRect(iw, ih, 9 / 16, { fx, fy, z: 1 }); const k = 1.12;
+        fg = canvasOf(W * k, H * k); fg.getContext('2d').drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, fg.width, fg.height);
+      }
+      return { kind: 'photo', fg, bg, fit, fx, fy };
+    }
+    const v = document.createElement('video'), url = URL.createObjectURL(blob); v.src = url; v.playsInline = true; v.preload = 'auto';
+    v.muted = !this.opt.clipAudio; await once(v, 'loadeddata', 15000);
+    v.currentTime = seg.in || 0; await once(v, 'seeked', 8000);
+    const fit = v.videoWidth / v.videoHeight > 1.15;
+    let bg = null; if (fit) { const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(v.videoWidth, v.videoHeight, 9 / 16, {}); sx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height); bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none'; }
+    let gain = null; if (this.opt.clipAudio && this.ac) { try { const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; src.connect(gain); gain.connect(this.out); } catch (e) { } }
+    return { kind: 'video', v, url, bg, fit, gain, filter: it.ccOff ? 'none' : videoFilter(it.m) };
+  }
+  drawSeg(r, seg, lt, idx) {
+    const { ctx, W, H } = this, p = clamp(lt / seg.dur, 0, 1), e = p * p * (3 - 2 * p);
+    if (r.kind === 'photo') {
+      if (r.fit) { ctx.drawImage(r.bg, 0, 0); const z = 1 + 0.05 * e, w = r.fg.width / 1.08 * z, h = r.fg.height / 1.08 * z; ctx.drawImage(r.fg, (W - w) / 2, H * 0.46 - h / 2, w, h); }
+      else {
+        const zin = idx % 2 === 0, z = zin ? 1 + 0.1 * e : 1.1 - 0.1 * e; // gentle Ken Burns, alternating in and out
+        const fw = r.fg.width, fh = r.fg.height, ww = fw / z, wh = fh / z;
+        const cx = clamp(fw / 2 + (r.fx - 0.5) * fw * 0.1, ww / 2, fw - ww / 2), cy = clamp(fh / 2 + (r.fy - 0.5) * fh * 0.1, wh / 2, fh - wh / 2);
+        ctx.drawImage(r.fg, cx - ww / 2, cy - wh / 2, ww, wh, 0, 0, W, H);
+      }
+    } else {
+      const v = r.v, vw = v.videoWidth, vh = v.videoHeight;
+      if ('filter' in ctx) ctx.filter = r.filter;
+      if (r.fit) { ctx.filter = 'none'; ctx.drawImage(r.bg, 0, 0); if ('filter' in ctx) ctx.filter = r.filter; const w = W, h = W * vh / vw; ctx.drawImage(v, 0, H * 0.46 - h / 2, w, h); }
+      else { const q = cropRect(vw, vh, W / H, {}); ctx.drawImage(v, q.x, q.y, q.w, q.h, 0, 0, W, H); }
+      if ('filter' in ctx) ctx.filter = 'none';
+    }
+  }
+  drawTitle(text, sub, lt, big) {
+    const { ctx, W, H } = this; const a = clamp(Math.min((lt - 0.15) / 0.4, (2.4 - lt) / 0.4), 0, 1); if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a; const g = ctx.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, H * 0.62, W, H * 0.38);
+    ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = W * 0.02; ctx.textBaseline = 'alphabetic';
+    const fs = W * (big ? 0.085 : 0.065); ctx.font = `800 ${fs}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`;
+    const x = W * 0.07; let y = H * 0.86; const lines = wrapText(ctx, text, W * 0.86).slice(0, 2);
+    lines.reverse().forEach(l => { ctx.fillText(l, x, y - (sub ? fs * 0.8 : 0)); y -= fs * 1.1; });
+    if (sub) { ctx.font = `600 ${W * 0.04}px system-ui,-apple-system,Segoe UI,Roboto,sans-serif`; ctx.fillText(sub, x, H * 0.86 + W * 0.01); }
+    ctx.restore();
+  }
+  frameAt(t) {
+    const { ctx, W, H, tl } = this; let i = tl.findIndex(s => t < s.start + s.dur); if (i < 0) i = tl.length - 1;
+    const seg = tl[i], r = this.done.get(i), lt = t - seg.start;
+    if (!r) return false;
+    if (i !== this.cur) {
+      if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
+      this.cur = i; for (let k = 1; k <= 3; k++) this.seg(i + k);
+      if (r.v) { r.v.currentTime = seg.in || 0; r.v.play().catch(() => { }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
+      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime(r.v ? 0.3 : 1, this.ac.currentTime, 0.15);
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (!r.err) this.drawSeg(r, seg, lt, i);
+    if (i > 0 && lt < FADE) { ctx.globalAlpha = 1 - lt / FADE; ctx.drawImage(this.snap, 0, 0); ctx.globalAlpha = 1; }
+    if (this.P.settings.titles) {
+      if (i === 0) this.drawTitle(this.P.title, tripRange(this.P), lt, true);
+      else if (seg.title) { const it = itemById(seg.id); const d = this.P._dayOf.get(it._day); this.drawTitle(dayLabel(this.P, it._day), d ? [fmtDay(d.key), destLine(this.P, d)].filter(Boolean).join(' · ') : '', lt, false); }
+    }
+    const fin = Math.min(t / 0.5, (this.total - t) / 0.7); if (fin < 1) { ctx.globalAlpha = 1 - clamp(fin, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    return true;
+  }
+  async play({ record = false, onTick, onSeg } = {}) {
+    const P = this.P, mode = P.settings.sound; this.cur = null;
+    this.opt.clipAudio = mode === 'clip' || mode === 'mix'; this.opt.duck = mode === 'mix';
+    if (mode !== 'none') {
+      this.ac = new AudioContext(); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
+      if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
+      if (mode === 'music' || mode === 'mix') { const buf = await renderMusic(P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.music.connect(this.musicGain); this.musicGain.connect(this.out); }
+    }
+    await Promise.all([0, 1, 2].map(i => this.seg(i)));
+    let rec = null, chunks = [], mime = '';
+    if (record) {
+      const stream = this.c.captureStream(30); if (this.dest) stream.addTrack(this.dest.stream.getAudioTracks()[0]);
+      mime = pickMime(!!this.dest); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6, audioBitsPerSecond: 160e3 });
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
+    }
+    if (this.music) this.music.start(this.ac.currentTime + 0.02);
+    this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
+    await new Promise(resolve => {
+      const step = now => {
+        if (!this.playing) return resolve();
+        const dt = Math.min(0.1, (now - last) / 1000); last = now;
+        const okk = this.frameAt(Math.min(t, this.total - 0.001));
+        if (okk) t += dt; // waits (without skipping) if the next shot isn't decoded yet
+        if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur); }
+        onTick && onTick(t / this.total);
+        if (t >= this.total) { this.playing = false; return resolve(); }
+        this.raf = requestAnimationFrame(step);
+      };
+      this.raf = requestAnimationFrame(step);
+    });
+    let blob = null;
+    if (rec) { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: mime.split(';')[0] }); }
+    this.cleanup(); return blob;
+  }
+  stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
+  cleanup() { try { this.music?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+}
+function wrapText(ctx, text, maxW) { const words = String(text).split(/\s+/), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; }
+function tripRange(P) { const d = P._days; if (!d?.length) return ''; const a = fmtDay(d[0].key), b = fmtDay(d[d.length - 1].key); return d.length > 1 ? `${a} – ${b}` : a; }
+function pickMime(audio) {
+  // H.264 video first (plays everywhere); AAC audio where the browser has an encoder, otherwise Opus
+  const list = audio ? ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  return list.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+const canRecordMp4 = () => !!window.MediaRecorder && pickMime(true).startsWith('video/mp4');
+const recordsH264 = () => /avc1/.test(pickMime(true));

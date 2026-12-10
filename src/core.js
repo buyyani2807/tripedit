@@ -1,0 +1,343 @@
+'use strict';
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
+const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+const H = 3600e3, MIN = 60e3;
+/* Times are kept as "wall clock written as UTC" so a photo taken at 14:30 local time shows 14:30 anywhere. */
+const dayKeyOf = ms => new Date(ms - 3 * H).toISOString().slice(0, 10); // a photo at 1am still belongs to the evening before (guess)
+const fmtDay = key => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+const fmtTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+const fmtMonth = ms => new Date(ms).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const utcToWall = ms => ms - new Date(ms).getTimezoneOffset() * MIN; // guess: the device's time zone
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function haversine(a, b, c, d) { const R = 6371, r = Math.PI / 180; const x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function once(el, ev, ms = 8000) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { cleanup(); rej(new Error('timeout ' + ev)); }, ms);
+    const ok = () => { cleanup(); res(); }, bad = () => { cleanup(); rej(new Error('This video format cannot be played in this browser.')); };
+    const cleanup = () => { clearTimeout(t); el.removeEventListener(ev, ok); el.removeEventListener('error', bad); };
+    el.addEventListener(ev, ok); el.addEventListener('error', bad);
+  });
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- storage: IndexedDB with an in-memory fallback ---------- */
+const DB = (() => {
+  const mem = { projects: new Map(), blobs: new Map(), thumbs: new Map() };
+  let dbp = null, ok = true;
+  function open() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open('tripedit', 1);
+        r.onupgradeneeded = () => { const d = r.result; for (const s of ['projects', 'blobs', 'thumbs']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); };
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    }).catch(e => { ok = false; return null; });
+    return dbp;
+  }
+  async function run(store, mode, fn) {
+    const d = await open();
+    if (!d) return fn(null, mem[store]);
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode); const s = t.objectStore(store); let out;
+      const r = fn(s); if (r && 'onsuccess' in r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
+    });
+  }
+  const range = p => IDBKeyRange.bound(p, p + '￿');
+  return {
+    get ok() { return ok; },
+    open,
+    get: (st, k) => run(st, 'readonly', (s, m) => s ? s.get(k) : m.get(k)),
+    put: (st, k, v) => run(st, 'readwrite', (s, m) => { if (s) return s.put(v, k); m.set(k, v); }),
+    del: (st, k) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(k); m.delete(k); }),
+    delPrefix: (st, p) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(range(p)); for (const k of [...m.keys()]) if (k.startsWith(p)) m.delete(k); }),
+    all: st => run(st, 'readonly', (s, m) => s ? s.getAll() : [...m.values()]),
+    entries: async (st, p) => {
+      const d = await open();
+      if (!d) return [...mem[st]].filter(([k]) => k.startsWith(p));
+      return new Promise((res, rej) => {
+        const out = []; const t = d.transaction(st, 'readonly'); const c = t.objectStore(st).openCursor(range(p));
+        c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } };
+        t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+      });
+    },
+  };
+})();
+
+/* ---------- metadata ---------- */
+function parseExifDate(s) {
+  const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(s || ''); if (!m) return null;
+  const [y, mo, d, h, mi, se] = m.slice(1).map(Number); if (y < 1990 || mo < 1 || mo > 12 || d < 1) return null;
+  return Date.UTC(y, mo - 1, d, h, mi, se);
+}
+function dateFromName(name) {
+  const m = /(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})[ _T-]{0,3}(?:at )?(\d{2})[.:_-]?(\d{2})[.:_-]?(\d{2})/.exec(name); if (!m) return null;
+  const [y, mo, d, h, mi, se] = m.slice(1).map(Number);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return null;
+  return Date.UTC(y, mo - 1, d, h, mi, se);
+}
+async function readJpegMeta(file) {
+  const buf = await file.slice(0, 256 * 1024).arrayBuffer(); const v = new DataView(buf); const out = {};
+  try {
+    if (v.getUint16(0) !== 0xFFD8) return out;
+    let off = 2;
+    while (off + 4 < v.byteLength) {
+      const mk = v.getUint16(off); if ((mk & 0xFF00) !== 0xFF00) break;
+      const len = v.getUint16(off + 2);
+      if (mk === 0xFFE1 && v.getUint32(off + 4) === 0x45786966) return parseTiff(v, off + 10);
+      if (mk === 0xFFDA) break; off += 2 + len;
+    }
+  } catch (e) { }
+  return out;
+}
+function parseTiff(v, t) {
+  const out = {};
+  try {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+    const ifd = o => { const n = u16(o), tags = {}; for (let i = 0; i < n; i++) { const e = o + 2 + i * 12; tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), vo: e + 8 }; } return tags; };
+    const val = tag => {
+      if (!tag) return; const { type, count, vo } = tag; const sz = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 }[type] || 1;
+      const p = sz * count > 4 ? u32(vo) : vo;
+      if (type === 2) { let s = ''; for (let i = 0; i < count - 1; i++) { const c = v.getUint8(t + p + i); if (!c) break; s += String.fromCharCode(c); } return s; }
+      if (type === 3) return u16(p); if (type === 4) return u32(p);
+      if (type === 5) { const a = []; for (let i = 0; i < count; i++) a.push(u32(p + i * 8) / (u32(p + i * 8 + 4) || 1)); return a; }
+      return v.getUint8(t + p);
+    };
+    const i0 = ifd(u32(4));
+    out.orientation = val(i0[0x112]);
+    let dt = val(i0[0x132]);
+    if (i0[0x8769]) { const ex = ifd(val(i0[0x8769])); dt = val(ex[0x9003]) || val(ex[0x9004]) || dt; }
+    if (dt) { const ms = parseExifDate(dt); if (ms) out.time = ms; }
+    if (i0[0x8825]) {
+      const g = ifd(val(i0[0x8825])); const la = val(g[2]), lo = val(g[4]);
+      if (la && lo) { const f = a => a[0] + a[1] / 60 + a[2] / 3600; let lat = f(la), lon = f(lo); if (val(g[1]) === 'S') lat = -lat; if (val(g[3]) === 'W') lon = -lon; if (isFinite(lat) && isFinite(lon) && (lat || lon)) { out.lat = lat; out.lon = lon; } }
+    }
+  } catch (e) { }
+  return out;
+}
+async function readMovMeta(file) {
+  const out = {}; let off = 0;
+  try {
+    for (let k = 0; k < 64 && off + 8 <= file.size; k++) {
+      const h = new DataView(await file.slice(off, off + 16).arrayBuffer());
+      let len = h.getUint32(0); const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+      if (len === 1) len = Number(h.getBigUint64(8)); else if (len === 0) len = file.size - off;
+      if (type === 'moov') { parseMoov(new Uint8Array(await file.slice(off, off + Math.min(len, 6e6)).arrayBuffer()), out); break; }
+      if (len < 8) break; off += len;
+    }
+  } catch (e) { }
+  return out;
+}
+function parseMoov(b, out) {
+  const txt = new TextDecoder('latin1').decode(b);
+  const cd = /creationdate[\s\S]{0,80}?(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(txt); // Apple: local time with offset
+  if (cd) { const [y, mo, d, hh, mi, s] = cd.slice(1).map(Number); out.time = Date.UTC(y, mo - 1, d, hh, mi, s); out.src = 'video'; }
+  const i = txt.indexOf('mvhd');
+  if (!out.time && i > 0) {
+    const dv = new DataView(b.buffer, b.byteOffset + i + 4); const ver = dv.getUint8(0);
+    const secs = ver === 1 ? Number(dv.getBigUint64(4)) : dv.getUint32(4);
+    const ms = (secs - 2082844800) * 1000; if (ms > 946684800000) { out.time = utcToWall(ms); out.src = 'video'; }
+  }
+  const li = Math.max(txt.indexOf('\xa9xyz'), txt.indexOf('ISO6709'));
+  if (li > 0) { const m = /([+-]\d{1,2}\.\d+)([+-]\d{1,3}\.\d+)/.exec(txt.slice(li, li + 300)); if (m) { out.lat = +m[1]; out.lon = +m[2]; } }
+}
+
+/* ---------- decoding ---------- */
+async function decodeImage(blob) {
+  try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) { }
+  try { return await createImageBitmap(blob); } catch (e) { }
+  const url = URL.createObjectURL(blob);
+  try { const im = new Image(); im.src = url; await im.decode(); return im; }
+  catch (e) { throw new Error(/heic|heif/i.test(blob.type || '') ? 'This browser can’t read HEIC photos. Open TripEdit in Safari, or export as JPEG.' : 'This file couldn’t be read as a photo.'); }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+const srcW = s => s.videoWidth || s.naturalWidth || s.width, srcH = s => s.videoHeight || s.naturalHeight || s.height;
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function scaled(src, maxSide) { const w = srcW(src), h = srcH(src), k = Math.min(1, maxSide / Math.max(w, h)); const c = canvasOf(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
+const toBlob = (c, type = 'image/jpeg', q = 0.85) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, q));
+
+/* ---------- image analysis (all local) ---------- */
+function analyzeCanvas(c) {
+  const w = c.width, h = c.height; const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const n = w * h, L = new Float32Array(n), hist = new Uint32Array(256);
+  let sum = 0, hi = 0, lo = 0, skin = 0, sx = 0, sy = 0, rgS = 0, ybS = 0, rgQ = 0, ybQ = 0, wr = 0, wg = 0, wb = 0, wn = 0, sumSq = 0;
+  const sig = new Float32Array(27), sigN = new Float32Array(9);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * b; L[i] = l; sum += l; sumSq += l * l; hist[l | 0]++;
+    if (l > 248) hi++; if (l < 8) lo++;
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    const isSkin = cb >= 77 && cb <= 127 && cr >= 138 && cr <= 173 && r > g && g > b * 0.9 && l > 45 && l < 235 && (r - b) > 15;
+    if (isSkin) { skin++; sx += x; sy += y; }
+    else if (l > 35 && l < 225) { wr += r; wg += g; wb += b; wn++; }
+    const rg = r - g, yb = 0.5 * (r + g) - b; rgS += rg; ybS += yb; rgQ += rg * rg; ybQ += yb * yb;
+    const cell = Math.min(2, (y * 3 / h) | 0) * 3 + Math.min(2, (x * 3 / w) | 0);
+    sig[cell * 3] += r; sig[cell * 3 + 1] += g; sig[cell * 3 + 2] += b; sigN[cell]++;
+  }
+  const mean = sum / n;
+  // sharpness: variance of the Laplacian in a 4x4 grid of tiles; the subject only needs to be sharp somewhere
+  const T = 4, tv = new Float64Array(T * T), tm = new Float64Array(T * T), tn = new Float64Array(T * T);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; const lap = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w];
+    const t = Math.min(T - 1, (y * T / h) | 0) * T + Math.min(T - 1, (x * T / w) | 0);
+    tv[t] += lap * lap; tm[t] += lap; tn[t]++;
+  }
+  const tvar = [...tv].map((v, i) => tn[i] ? v / tn[i] - (tm[i] / tn[i]) ** 2 : 0);
+  const sortedT = [...tvar].sort((a, b) => b - a);
+  const sharp = (sortedT[0] + sortedT[1] + sortedT[2]) / 3;
+  const center = [5, 6, 9, 10].map(i => tvar[i]), edge = [0, 1, 2, 3, 4, 7, 8, 11, 12, 13, 14, 15].map(i => tvar[i]);
+  const sharpC = center.reduce((a, b) => a + b) / 4, sharpE = edge.reduce((a, b) => a + b) / 12;
+  let best = 0; tvar.forEach((v, i) => { if (v > tvar[best]) best = i; });
+  // percentiles
+  let acc = 0, p1 = 0, p99 = 255; for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc < n * 0.01) p1 = i; if (acc <= n * 0.99) p99 = i; }
+  // colourfulness (Hasler & Suesstrunk)
+  const rgM = rgS / n, ybM = ybS / n; const color = Math.sqrt(Math.max(0, rgQ / n - rgM * rgM) + Math.max(0, ybQ / n - ybM * ybM)) + 0.3 * Math.sqrt(rgM * rgM + ybM * ybM);
+  // perceptual hash (dHash 9x8)
+  const g9 = new Float32Array(72), g9n = new Float32Array(72);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = Math.min(7, (y * 8 / h) | 0) * 9 + Math.min(8, (x * 9 / w) | 0); g9[k] += L[y * w + x]; g9n[k]++; }
+  let h1 = 0, h2 = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const bit = g9[y * 9 + x] / g9n[y * 9 + x] > g9[y * 9 + x + 1] / g9n[y * 9 + x + 1] ? 1 : 0; const k = y * 8 + x; if (k < 32) h1 = (h1 | (bit << k)) >>> 0; else h2 = (h2 | (bit << (k - 32))) >>> 0; }
+  const sf = skin / n;
+  const fx = sf > 0.01 ? sx / skin / w : ((best % T) + 0.5) / T * 0.5 + 0.25, fy = sf > 0.01 ? Math.max(0, sy / skin / h - 0.08) : (((best / T) | 0) + 0.5) / T * 0.5 + 0.25;
+  const r2 = v => Math.round(v * 1000) / 1000;
+  return {
+    mean: r2(mean), hi: r2(hi / n), lo: r2(lo / n), p1, p99, contrast: r2(Math.sqrt(Math.max(0, sumSq / n - mean * mean))),
+    sharp: r2(sharp), sharpC: r2(sharpC), sharpE: r2(sharpE), color: r2(color), skin: r2(sf), faces: 0,
+    fx: r2(clamp(fx, 0.05, 0.95)), fy: r2(clamp(fy, 0.05, 0.95)),
+    wb: wn ? [r2(wr / wn), r2(wg / wn), r2(wb / wn)] : [128, 128, 128],
+    h1, h2, sig: [...sig].map((v, i) => Math.round(v / sigN[(i / 3) | 0])),
+  };
+}
+const pop = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0xF0F0F0F) * 0x1010101) >>> 24; };
+const ham = (a, b) => pop(a.m.h1 ^ b.m.h1) + pop(a.m.h2 ^ b.m.h2);
+const sigDist = (a, b) => { let s = 0; for (let i = 0; i < 27; i++) s += Math.abs(a.m.sig[i] - b.m.sig[i]); return s / 27 / 255; };
+async function detectFaces(c) {
+  if (!('FaceDetector' in window)) return 0;
+  try { const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 10 }); return (await fd.detect(c)).length; } catch (e) { return 0; }
+}
+
+/* ---------- one-tap enhancement: exposure, white balance, colour (skin-aware) ---------- */
+function enhParams(m) {
+  const lo = Math.min(m.p1, 18), hi = Math.max(m.p99, 238);
+  const mean = clamp((m.mean - lo) / (hi - lo), 0.05, 0.95);
+  const gamma = Math.abs(mean - 0.47) < 0.04 ? 1 : clamp(Math.log(0.47) / Math.log(mean), 0.72, 1.35);
+  const [r, g, b] = m.wb; const avg = (r + g + b) / 3;
+  const k = 0.55 * (1 - Math.min(0.7, m.skin * 6)); // less correction when lots of skin, to keep skin tones natural
+  const gain = [r, g, b].map(c => clamp(1 + (avg / Math.max(c, 1) - 1) * k, 0.92, 1.08));
+  return { lo, hi, gamma: Math.round(gamma * 1000) / 1000, gain, vib: 0.16 };
+}
+function applyEnh(c, p) {
+  const ctx = c.getContext('2d', { willReadFrequently: true }); const im = ctx.getImageData(0, 0, c.width, c.height); const d = im.data;
+  const lut = [0, 1, 2].map(ch => { const a = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) { let x = (v * p.gain[ch] - p.lo) / (p.hi - p.lo); x = clamp(x, 0, 1) ** p.gamma; a[v] = x * 255; } return a; });
+  const vib = p.vib;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = lut[0][d[i]], g = lut[1][d[i + 1]], b = lut[2][d[i + 2]];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); const sat = mx ? (mx - mn) / mx : 0;
+    let amt = vib * (1 - sat);
+    if (r > g && g > b && r - b > 20 && r - b < 120) amt *= 0.25; // protect skin hues
+    const avg = (r + g + b) / 3; d[i] = r + (r - avg) * amt; d[i + 1] = g + (g - avg) * amt; d[i + 2] = b + (b - avg) * amt;
+  }
+  ctx.putImageData(im, 0, 0); return c;
+}
+function videoFilter(m) { const b = clamp(Math.sqrt(118 / Math.max(m.mean, 20)), 0.88, 1.22); return `brightness(${b.toFixed(3)}) contrast(1.06) saturate(1.1)`; }
+
+/* ---------- crop maths ---------- */
+function cropRect(W, Hh, aspect, crop) {
+  if (!aspect) return { x: 0, y: 0, w: W, h: Hh };
+  const z = crop?.z || 1, fx = crop?.fx ?? 0.5, fy = crop?.fy ?? 0.5;
+  let w, h; if (W / Hh > aspect) { h = Hh / z; w = h * aspect; } else { w = W / z; h = w / aspect; }
+  return { x: clamp(fx * W - w / 2, 0, W - w), y: clamp(fy * Hh - h / 2, 0, Hh - h), w, h };
+}
+
+/* ---------- EXIF writer for exports: capture time always, GPS only when the user opts in ---------- */
+function exifSegment(time, gps) {
+  const ascii = s => { const a = new Uint8Array(s.length + 1); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+  const rat = vals => { const a = new Uint8Array(vals.length * 8), dv = new DataView(a.buffer); vals.forEach(([n, d], i) => { dv.setUint32(i * 8, n); dv.setUint32(i * 8 + 4, d); }); return a; };
+  const long = v => { const a = new Uint8Array(4); new DataView(a.buffer).setUint32(0, v); return a; };
+  const ifd = (entries, start) => {
+    const n = entries.length, head = 2 + n * 12 + 4; const extra = entries.reduce((s, e) => s + (e.data.length > 4 ? e.data.length + (e.data.length & 1) : 0), 0);
+    const buf = new Uint8Array(head + extra), dv = new DataView(buf.buffer); dv.setUint16(0, n); let off = head;
+    entries.forEach((e, i) => { const p = 2 + i * 12; dv.setUint16(p, e.tag); dv.setUint16(p + 2, e.type); dv.setUint32(p + 4, e.count); if (e.data.length <= 4) buf.set(e.data, p + 8); else { dv.setUint32(p + 8, start + off); buf.set(e.data, off); off += e.data.length + (e.data.length & 1); } });
+    return buf;
+  };
+  const dt = new Date(time).toISOString().replace(/-/g, ':').replace('T', ' ').slice(0, 19);
+  const i0n = gps ? 2 : 1, i0size = 2 + i0n * 12 + 4, exStart = 8 + i0size;
+  const exif = ifd([{ tag: 0x9003, type: 2, count: 20, data: ascii(dt) }], exStart);
+  let gpsB = null; const gpsStart = exStart + exif.length;
+  if (gps) {
+    const dms = v => { v = Math.abs(v); const d = Math.floor(v), m = Math.floor((v - d) * 60), s = Math.round(((v - d) * 60 - m) * 60 * 1000); return [[d, 1], [m, 1], [s, 1000]]; };
+    gpsB = ifd([
+      { tag: 0, type: 1, count: 4, data: new Uint8Array([2, 3, 0, 0]) },
+      { tag: 1, type: 2, count: 2, data: ascii(gps.lat >= 0 ? 'N' : 'S') }, { tag: 2, type: 5, count: 3, data: rat(dms(gps.lat)) },
+      { tag: 3, type: 2, count: 2, data: ascii(gps.lon >= 0 ? 'E' : 'W') }, { tag: 4, type: 5, count: 3, data: rat(dms(gps.lon)) },
+    ], gpsStart);
+  }
+  const i0 = ifd([{ tag: 0x8769, type: 4, count: 1, data: long(exStart) }].concat(gps ? [{ tag: 0x8825, type: 4, count: 1, data: long(gpsStart) }] : []), 8);
+  const tiffLen = 8 + i0.length + exif.length + (gpsB ? gpsB.length : 0);
+  const seg = new Uint8Array(10 + tiffLen), dv = new DataView(seg.buffer);
+  dv.setUint16(0, 0xFFE1); dv.setUint16(2, 8 + tiffLen); seg.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4);
+  seg.set([0x4D, 0x4D, 0, 42, 0, 0, 0, 8], 10); seg.set(i0, 18); seg.set(exif, 18 + i0.length); if (gpsB) seg.set(gpsB, 18 + i0.length + exif.length);
+  return seg;
+}
+async function withExif(jpeg, time, gps) { const b = new Uint8Array(await jpeg.arrayBuffer()); return new Blob([b.slice(0, 2), exifSegment(time, gps), b.slice(2)], { type: 'image/jpeg' }); }
+
+/* ---------- tiny ZIP writer (stored, no compression; JPEG/MP4 are already compressed) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(files) {
+  const parts = [], central = []; let off = 0; const enc = new TextEncoder(); const now = new Date();
+  const dtime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), ddate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, dtime, true); lh.setUint16(12, ddate, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, dtime, true); ch.setUint16(14, ddate, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(ch.buffer, name); off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+
+/* ---------- original, royalty-free music generated on the device ---------- */
+const STYLES = {
+  sunny: { name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
+  gentle: { name: 'Gentle memories', bpm: 76, prog: [[53, 57, 60, 64], [52, 55, 60, 64], [50, 53, 57, 60], [46, 50, 53, 57]], arp: [0, 2, 3, 2, 1, 2, 3, 2], drums: 0, bass: [1, 0, 0, 0, 1, 0, 0, 0], vol: 0.85 },
+  adventure: { name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+};
+const musicCache = new Map();
+async function renderMusic(style, dur) {
+  const key = style + ':' + Math.ceil(dur); if (musicCache.has(key)) return musicCache.get(key);
+  const st = STYLES[style] || STYLES.sunny, sr = 44100, oc = new OfflineAudioContext(2, Math.ceil((dur + 0.5) * sr), sr);
+  const beat = 60 / st.bpm, bar = beat * 4, mtof = m => 440 * 2 ** ((m - 69) / 12);
+  const bus = oc.createGain(); bus.gain.setValueAtTime(0, 0); bus.gain.linearRampToValueAtTime(1, 0.8); bus.gain.setValueAtTime(1, Math.max(0.9, dur - 2)); bus.gain.linearRampToValueAtTime(0, dur);
+  const comp = oc.createDynamicsCompressor(); bus.connect(comp); comp.connect(oc.destination);
+  const noise = oc.createBuffer(1, sr, sr); { const c = noise.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  const pad = (f, t, len) => { const g = oc.createGain(), lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.35); g.gain.setValueAtTime(0.035, t + len - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.2); lp.connect(g); g.connect(bus); for (const det of [-7, 7]) { const o = oc.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + 0.3); } };
+  const pluck = (f, t, v) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, t, 0.005, v, 0.4); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.5); };
+  const bass = (f, t, len) => { const o = oc.createOscillator(), g = oc.createGain(); o.type = 'sine'; o.frequency.value = f; env(g, t, 0.01, 0.22, len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); };
+  const kick = t => { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.002, 0.5, 0.25); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.3); };
+  const hat = (t, v) => { const s = oc.createBufferSource(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; env(g, t, 0.001, v, 0.05); s.connect(hp); hp.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + 0.08); };
+  for (let b = 0; b * bar < dur; b++) {
+    const ch = st.prog[b % st.prog.length], t0 = b * bar;
+    ch.forEach(n => pad(mtof(n), t0, bar));
+    st.bass.forEach((on, i) => { if (on && b > 0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
+    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + 12; pluck(mtof(n), t0 + i * beat / 2, i % 2 ? 0.05 : 0.08); }
+    if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
+  }
+  const buf = await oc.startRendering();
+  let peak = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i += 3) peak = Math.max(peak, Math.abs(a[i])); }
+  const k = peak > 0 ? st.vol * 0.85 / peak : 1; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i++) a[i] *= k; }
+  musicCache.set(key, buf); return buf;
+}

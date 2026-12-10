@@ -1,0 +1,48 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/prof', { executablePath: '/usr/bin/google-chrome', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, acceptDownloads: true });
+  const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push('pageerror ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto('http://localhost:8080/index.html');
+  await page.evaluate(() => localStorage.removeItem('tripedit:plan'));
+  await page.waitForTimeout(1500); if (await page.$('[data-act=open]')) await page.click('[data-act=open]');
+  await page.waitForFunction(() => TripEdit.S.project && TripEdit.S.project._picks, null, { timeout: 20000 });
+  if (!await page.$('.review')) await page.click('[data-act=go][data-v=review]');
+  const id = await page.evaluate(() => TripEdit.S.project._picks.filter(p => p.w > p.h).sort((a, b) => b.m.skin - a.m.skin)[0].id);
+  await page.click(`.sec [data-act=sheet][data-id="${id}"]`); await page.waitForTimeout(400);
+  await page.click('#sheet [data-act=cover]'); await page.waitForTimeout(300);
+  await page.click(`.cover [data-act=sheet]`); await page.waitForTimeout(400);
+  await page.click('#sheet [data-act=edit]'); await page.waitForSelector('#ec'); await page.waitForTimeout(1500);
+  const shot = async n => { await page.waitForTimeout(700); await page.screenshot({ path: `ed_${n}.png` }); };
+  await shot('0open');
+  await page.click('[data-act=eAuto]'); await shot('1auto');
+  await page.click('[data-act=tool][data-t=adjust]'); await page.locator('[data-k="adj.temp"]').fill('0.3'); await page.locator('[data-k="adj.sh"]').fill('0.4'); await shot('2adjust');
+  await page.click('[data-act=tool][data-t=style]'); await page.click('[data-act=eStyle][data-s=film]'); await shot('3style');
+  await page.click('[data-act=tool][data-t=portrait]'); await page.locator('[data-k="retouch.smooth"]').fill('0.7'); await page.locator('[data-k="retouch.glow"]').fill('0.4'); await shot('4portrait');
+  await page.click('[data-act=tool][data-t=restore]'); await page.check('[data-chg=eRestore]'); await page.waitForTimeout(1500); await shot('5restore');
+  await page.click('[data-act=tool][data-t=remove]');
+  await page.evaluate(() => scrollTo(0, 0)); let b = await page.locator('#em').boundingBox();
+  // brush across the face of the right-most person
+  await page.mouse.move(b.x + b.width * 0.72, b.y + b.height * 0.40); await page.mouse.down();
+  for (let k = 0; k <= 10; k++) await page.mouse.move(b.x + b.width * (0.72 + k * 0.012), b.y + b.height * (0.40 + k * 0.012));
+  await page.mouse.up(); await shot('6mask');
+  await page.click('#healBtn'); await page.waitForTimeout(1500); await shot('7removed');
+  await page.click('[data-act=tool][data-t=text]'); await page.fill('#txIn', 'Big Sur, day 1'); await page.click('[data-act=eFont][data-f=script]'); await page.click('[data-act=eAddText]'); await shot('8text');
+  await page.click('[data-act=tool][data-t=stickers]'); await page.click('[data-act=eSticker][data-k=heart]'); await page.click('[data-act=eColor][data-c="#ffd23f"]'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); b = await page.locator('#em').boundingBox();
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.2, { steps: 5 }); await page.mouse.up(); await shot('9sticker');
+  await page.click('[data-act=tool][data-t=size]'); await page.click('[data-act=eScale][data-s="2"]'); await page.locator('[data-k="up.sharp"]').fill('0.5'); await shot('10size');
+  const editJson = await page.evaluate(id => JSON.stringify(TripEdit.itemById(id).edit), id); console.log('EDIT', editJson.slice(0, 400));
+  await page.click('[data-act=editDone]'); await page.waitForTimeout(1000); await shot('11sheet');
+  await page.click('#sheet [data-act=closeSheet]');
+  // export without premium (strip) then with premium
+  await page.click('[data-act=go][data-v=share]'); await page.click('[data-act=scope][data-v=cover]'); await page.click('[data-act=aspect][data-v="0"]');
+  await page.click('[data-act=makePhotos]'); await page.waitForSelector('#pwFree'); await shot('12paywall'); await page.click('#pwFree');
+  await page.waitForSelector('[data-act=savePhotos]', { timeout: 120000 });
+  let dl = page.waitForEvent('download'); await page.click('[data-act=savePhotos]'); let d = await dl; await d.saveAs('/home/user/test/out/cover_free.jpg');
+  await page.click('[data-act=makePhotos]'); await page.waitForSelector('#pwBuy'); await page.waitForTimeout(100); await page.click('#pwBuy');
+  const t0 = Date.now(); await page.waitForSelector('[data-act=savePhotos]', { timeout: 120000 }); console.log('premium export secs', (Date.now() - t0) / 1000);
+  dl = page.waitForEvent('download'); await page.click('[data-act=savePhotos]'); d = await dl; await d.saveAs('/home/user/test/out/cover_prem.jpg');
+  await page.click('[data-act=plans]'); await page.waitForTimeout(500); await page.screenshot({ path: 'plans.png', fullPage: true });
+  console.log('src size', await page.evaluate(id => [TripEdit.itemById(id).w, TripEdit.itemById(id).h], id));
+  console.log('ERRS', errs.slice(0, 10)); await ctx.close();
+})();

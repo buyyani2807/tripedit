@@ -1,0 +1,77 @@
+// Shared helpers for the TripEdit Cloudflare Pages Functions.
+// No photo is ever written to storage here: KV holds only purchase records keyed by Stripe customer id.
+
+export const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
+
+const enc = new TextEncoder();
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+
+async function hmacKey(secret) {
+  return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+export async function hmacHex(secret, data) {
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(data));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function safeEqual(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+
+/* Entitlement token: base64url(payload).base64url(HMAC-SHA256). Holds the Stripe customer id, never an email. */
+export async function signToken(secret, payload) {
+  const body = b64url(enc.encode(JSON.stringify(payload)));
+  const sig = b64url(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(body)));
+  return `${body}.${sig}`;
+}
+export async function readToken(secret, token) {
+  if (typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), fromB64url(sig), enc.encode(body));
+  if (!ok) return null;
+  try { return JSON.parse(new TextDecoder().decode(fromB64url(body))); } catch { return null; }
+}
+
+/* Stripe webhook signature check (Stripe-Signature: t=...,v1=...), 5 minute tolerance. */
+export async function verifyStripeSignature(secret, header, rawBody, now = Date.now()) {
+  if (!header) return false;
+  const parts = Object.fromEntries(header.split(',').map(p => p.split('=')).filter(p => p.length === 2).map(([k, v]) => [k.trim(), v.trim()]));
+  const sigs = header.split(',').filter(p => p.trim().startsWith('v1=')).map(p => p.trim().slice(3));
+  const t = Number(parts.t); if (!t || !sigs.length) return false;
+  if (Math.abs(now / 1000 - t) > 300) return false;
+  const expected = await hmacHex(secret, `${t}.${rawBody}`);
+  return sigs.some(s => safeEqual(s, expected));
+}
+
+export async function stripe(env, path, params, method = 'POST') {
+  const url = `https://api.stripe.com/v1/${path}` + (method === 'GET' && params ? `?${new URLSearchParams(params)}` : '');
+  const res = await fetch(url, {
+    method,
+    headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'content-type': 'application/x-www-form-urlencoded' },
+    body: method === 'GET' ? undefined : new URLSearchParams(params),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message || `Stripe ${res.status}`);
+  return data;
+}
+
+/* Plans: three Premium prices plus the Premium AI subscription. Price ids come from Stripe, set as env vars. */
+export const PLANS = {
+  month: { env: 'PRICE_PREMIUM_MONTH', mode: 'subscription', tier: 'premium' },
+  year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' },
+  trip: { env: 'PRICE_PREMIUM_TRIP', mode: 'payment', tier: 'premium', days: 30 }, // one trip = 30 days of Premium (assumption)
+  ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 100 }, // placeholder until provider cost is known
+};
+export const AI_CREDITS = 100;
+
+export async function getRecord(env, cid) { const r = await env.ENTITLEMENTS.get(`cust:${cid}`); return r ? JSON.parse(r) : null; }
+export async function putRecord(env, cid, rec) { await env.ENTITLEMENTS.put(`cust:${cid}`, JSON.stringify(rec)); }
+
+/* What a record allows right now. */
+export function status(rec, now = Date.now()) {
+  if (!rec) return { premium: false, ai: false, credits: 0 };
+  const active = rec.status === 'active' && (!rec.until || rec.until > now);
+  const ai = active && rec.tier === 'ai';
+  let credits = rec.credits || 0;
+  if (ai && rec.creditsReset && rec.creditsReset < now) credits = AI_CREDITS;
+  return { premium: active, ai, credits: ai ? credits : 0, plan: rec.plan, until: rec.until || null };
+}

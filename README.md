@@ -1,2 +1,60 @@
-# tripedit
-AI Photo editing app
+# TripEdit
+
+Turns a family trip's photos and videos into a curated album and a 30–60 second highlight reel, with an on-device photo editor and paid Premium plans.
+
+- **App** (`src/` → `public/index.html`): one self-contained page. Import, picking, album, reel rendering and every Free/Premium edit run in the browser. Photos stay on the device.
+- **Backend** (`functions/`): Cloudflare Pages Functions for Stripe payments and the Premium AI proxy. It stores purchase records only, never photos.
+
+Without the backend (opened as a file, or as the claude.ai preview) the app runs in **test mode**: "Start Premium" unlocks for free on that device.
+
+## Build and test
+
+```sh
+./build.sh                 # concatenates src/*.js and src/head.html into public/index.html
+npm test                   # backend unit tests (node:test, no dependencies)
+node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to click through checkout
+```
+
+`test/e2e-*.cjs` are Playwright end-to-end tests. `test/make_trip.py` generates a synthetic 7-day trip (292 photos, 20 clips).
+
+## Plans
+
+| Plan | Price | Stripe price env var |
+| --- | --- | --- |
+| Premium monthly | $2.99/month | `PRICE_PREMIUM_MONTH` (recurring) |
+| Premium yearly | $19.99/year | `PRICE_PREMIUM_YEAR` (recurring) |
+| Premium, one trip | $4.99 once = 30 days | `PRICE_PREMIUM_TRIP` (one-time) |
+| Premium AI | $5.99/month, 100 AI credits | `PRICE_PREMIUM_AI` (recurring) |
+
+## Deploy to Cloudflare Pages
+
+1. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.
+2. In Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo. Build command `./build.sh`, output directory `public`.
+3. Create a KV namespace (e.g. `tripedit-entitlements`) and bind it to the project as `ENTITLEMENTS`.
+4. Add these as encrypted environment variables:
+   - `STRIPE_SECRET_KEY`: Stripe secret key
+   - `TOKEN_SECRET`: a long random string (`openssl rand -hex 32`)
+   - `STRIPE_WEBHOOK_SECRET`: from step 5
+   - `PRICE_PREMIUM_MONTH`, `PRICE_PREMIUM_YEAR`, `PRICE_PREMIUM_TRIP`, `PRICE_PREMIUM_AI`
+   - `AI_ENDPOINT`, `AI_KEY`: leave unset until the AI provider is chosen. Premium AI answers "not switched on yet" until then.
+5. In Stripe → Developers → Webhooks, add `https://<your-domain>/api/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+6. Enable the Stripe customer portal (Settings → Billing → Customer portal) so buyers can manage or cancel.
+7. Add your custom domain in the Pages project.
+
+## API
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/config` | What this deployment supports (payments, AI) |
+| `POST /api/checkout` `{plan}` | Starts Stripe Checkout |
+| `POST /api/verify` `{session_id}` | Confirms payment after Checkout, returns an entitlement token |
+| `POST /api/entitlement` `{token}` | Current plan, AI credits |
+| `POST /api/portal` `{token}` | Stripe customer portal link |
+| `POST /api/webhook` | Stripe events (signature checked) |
+| `POST /api/ai/edit` (form: token, op, image, mask?, prompt?) | Premium AI proxy; spends 1 credit |
+
+## Known gaps
+
+- No accounts yet: Premium is tied to the browser that paid. Moving to a new device needs a "restore purchase by email" flow (next step).
+- The AI provider adapter in `functions/api/ai/edit.js` is generic until a provider is picked.
+- Rendering the reel takes as long as it plays; Chrome can't decode HEIC.

@@ -1,0 +1,30 @@
+const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+(async () => {
+  require('fs').rmSync('/tmp/prof',{recursive:true,force:true});
+  const ctx = await chromium.launchPersistentContext('/tmp/prof',{ executablePath: '/usr/bin/google-chrome', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, acceptDownloads: true });
+  const browser = ctx; const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', e => errs.push('pageerror ' + e.message)); page.on('console', m => { if (m.type() === 'error' || m.type()==='warning') errs.push(m.type()+' '+m.text()); });
+  await page.goto('http://localhost:8080/index.html');
+  await page.click('text=Start a new trip');
+  const dir = '/home/user/trip'; const files = fs.readdirSync(dir).map(f => path.join(dir, f));
+  const t0 = Date.now();
+  await page.setInputFiles('#picker', files);
+  // reload mid-import to test resume
+  await page.waitForFunction(() => TripEdit.S.project.items.filter(i => i.status === 'done').length >= 40, null, { timeout: 120000 });
+  await page.reload();
+  await page.waitForFunction(() => TripEdit.S.project && TripEdit.S.project.items.length > 300, null, { timeout: 20000 });
+  await page.waitForFunction(() => !TripEdit.S.running && TripEdit.S.project.items.every(i => i.status === 'done' || i.status === 'error'), null, { timeout: 600000, polling: 2000 });
+  console.log('import secs', (Date.now() - t0) / 1000);
+  const st = await page.evaluate(() => { const P = TripEdit.S.project; return { n: P.items.length, err: P.items.filter(i => i.status === 'error').map(i => i.name + ': ' + i.error), src: P.items.reduce((m, i) => (m[i.src0 || 'none'] = (m[i.src0 || 'none'] || 0) + 1, m), {}), geo: P.items.filter(i => i.lat != null).length, vids: P.items.filter(i => i.type === 'video').map(i => [i.name, i.dur, i.time0 && new Date(i.time0).toISOString(), i.lat && i.lat.toFixed(2)]) }; });
+  console.log(JSON.stringify(st.err));
+  await page.screenshot({ path: '/home/user/test/upload.png', fullPage: false });
+  await page.click('#createBtn');
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => { const P = TripEdit.S.project; return { title: P.title, days: P._days.map(d => [d.key, d.items.length, P._picks.filter(p => p._day === d.key).length, d.dests]), dests: P._dests.map(d => d.name + ':' + d.n), picks: P._picks.length, cover: P._cover, carousel: P._carousel.length, reel: P.reel.segs.length, reelLen: TripEdit.reelLength(P), reelVids: P.reel.segs.filter(s => TripEdit.itemById(s.id).type === 'video').length, why: P._picks.slice(0, 60).map(p => p._why), skip: [...new Set(P.items.filter(i => i._skip).map(i => i._skip.replace(/Day \d/, 'Day N')))], est: P.items.filter(i => ['file', 'neighbor', 'name'].includes(i.timeSrc)).map(i => i.name + ' ' + i.timeSrc + ' ' + i._day) }; });
+  console.log(JSON.stringify(r));
+  await page.screenshot({ path: '/home/user/test/review.png' });
+  await page.screenshot({ path: '/home/user/test/review_full.png', fullPage: true });
+  console.log('ERRS', errs.filter(e=>!e.includes('willReadFrequently')).slice(0, 20));
+  await browser.close();
+})();

@@ -1,0 +1,10 @@
+{
+  "name": "tripedit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "./build.sh",
+    "test": "node --test test/backend.test.js",
+    "dev": "./build.sh && npx wrangler pages dev public"
+  }
+}
