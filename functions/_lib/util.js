@@ -1,5 +1,5 @@
 // Shared helpers for the TripEdit Cloudflare Pages Functions.
-// No photo is ever written to storage here: KV holds only purchase records keyed by Stripe customer id.
+// No photo is ever written to storage here: KV holds only purchase records keyed by Stripe customer id or Razorpay subscription/payment id.
 
 export const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -78,5 +78,5 @@ export function status(rec, now = Date.now()) {
   const ai = active && rec.tier === 'ai';
   let credits = rec.credits || 0;
   if (ai && rec.creditsReset && rec.creditsReset < now) credits = AI_CREDITS;
-  return { premium: active, ai, credits: ai ? credits : 0, plan: rec.plan, until: rec.until || null };
+  return { premium: active, ai, credits: ai ? credits : 0, plan: rec.plan, until: rec.until || null, provider: rec.provider || 'stripe', cancelAt: rec.cancelAt || null };
 }

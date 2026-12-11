@@ -13,7 +13,7 @@ binding = "ASSETS"
 run_worker_first = ["/", "/index.html"]
 
 # Turn on when payments are set up: create a KV namespace, paste its id here, and uncomment.
-# It holds purchase records only (Stripe customer id -> plan, status, AI credits). No photos are ever stored.
+# It holds purchase records only (Stripe customer or Razorpay subscription/payment id -> plan, status, AI credits). No photos are ever stored.
 # [[kv_namespaces]]
 # binding = "ENTITLEMENTS"
 # id = "REPLACE_WITH_KV_NAMESPACE_ID"

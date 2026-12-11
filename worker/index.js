@@ -6,6 +6,10 @@ import * as verify from '../functions/api/verify.js';
 import * as entitlement from '../functions/api/entitlement.js';
 import * as portal from '../functions/api/portal.js';
 import * as webhook from '../functions/api/webhook.js';
+import * as rzpCheckout from '../functions/api/rzp/checkout.js';
+import * as rzpVerify from '../functions/api/rzp/verify.js';
+import * as rzpWebhook from '../functions/api/rzp/webhook.js';
+import * as rzpCancel from '../functions/api/rzp/cancel.js';
 import * as aiEdit from '../functions/api/ai/edit.js';
 import * as trends from '../functions/api/trends.js';
 import * as ref from '../functions/api/ref.js';
@@ -19,6 +23,7 @@ import { json } from '../functions/_lib/util.js';
 const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/trends': trends, '/api/ref': ref,
+  '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
   '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap,
 };
 

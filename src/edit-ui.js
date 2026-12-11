@@ -76,7 +76,7 @@ function toolPanel(it, e) {
   if (t === 'ai') {
     if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: new backgrounds, removing or replacing large objects, expanding into new scenery, restoring faces and AI upscaling. Every use asks you first, and only that one photo is sent, resized and with location removed.</p>
       ${S.cfg?.aiTest ? '<div class="row"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn" data-act="aiCode">Use code</button></div>' : ''}
-      ${payMode() && S.pay.plans?.ai ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : '<p class="note small">Premium AI is coming soon.</p>'}${inviteNudge()}`;
+      ${payMode() && planOn('ai') ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : '<p class="note small">Premium AI is coming soon.</p>'}${inviteNudge()}`;
     return `<p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.</p>
       <div class="aibox"><b>Restore faces and damage</b><p class="small muted">Sharpens faces and cleans up old, blurry, low-light or damaged photos, keeping them true to life. A sharp, recent photo changes only a little.</p><button class="btn teal" data-act="aiRestore">Restore · ${aiCostLabel('restore')}</button></div>
       <div class="aibox"><b>AI upscale 4×</b><p class="small muted">Makes small photos (under 4 megapixels, like old phone pictures, screenshots or saved images) 4× bigger with new detail. You see it when you zoom in or print.</p>${it.w * it.h > AI_UPSCALE_MAX_PX ? `<p class="small">This photo is already ${it.w} × ${it.h}, so it doesn’t need it.</p>` : `<button class="btn teal" data-act="aiUpscale">Upscale · ${aiCostLabel('upscale')}</button>`}</div>
@@ -262,7 +262,16 @@ A.editDone = async () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026; Premium AI includes 60 AI credits a month
+const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
+const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900 }; // paise; the live list comes from /api/config (functions/_lib/razorpay.js)
+const inUsd = () => !!S.pay?.stripe && (!S.pay?.upi || S.payUsd); // rupees unless only Stripe is set up, or the buyer picked dollars
+const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
+const price0 = () => inUsd() ? '$0' : '₹0';
+const planOn = k => !!(inUsd() ? S.pay?.stripePlans?.[k] : S.pay?.upi ? S.pay.inr?.[k] : S.pay?.plans?.[k]);
+const payNote = () => inUsd() ? `Secure checkout by Stripe, in US dollars. One trip = 30 days of Premium.${S.pay?.upi ? ' <button class="btn ghost sm" data-act="payCur" data-v="inr">Pay in rupees with UPI</button>' : ''}`
+  : `Pay with any UPI app (Google Pay, PhonePe, Paytm, BHIM), RuPay or other cards, or netbanking, through Razorpay. Monthly and yearly plans renew by UPI Autopay; cancel any time in TripEdit. One trip = 30 days of Premium.${S.pay?.stripe ? ' <button class="btn ghost sm" data-act="payCur" data-v="usd">Outside India? Pay in US dollars</button>' : ''}`;
+A.payCur = d => { S.payUsd = d.v === 'usd'; refresh(); };
 A.plans = () => { closeSheet(); $('#dlg').hidden = true; S.backTo = S.view === 'plans' ? S.backTo : S.view; go('plans'); };
 function viewPlans() {
   const prem = isPremium();
@@ -273,11 +282,11 @@ function viewPlans() {
    <h1 style="margin-top:12px">TripEdit Premium</h1>
    <p class="muted">Everything in Free and Premium runs on your device, so your photos stay private. ${prem ? '<strong>Premium is active on this device.</strong>' : ''}</p>
    <div class="plans">
-    <div class="card"><h2>Free</h2><p class="price">$0</p><p class="small muted">Album, carousel and highlight reel, one-tap enhance, basic adjustments, 4 styles, crops and MP4/JPEG export.</p></div>
-    <div class="card hl"><h2>Premium</h2><p class="price">${PRICE.month}<small>/month</small></p><p class="small">or ${PRICE.year}/year · or ${PRICE.trip} for a single trip</p><p class="small muted">Adds pro colour, all styles, portrait retouch, restoration, object and spot removal, text and stickers, upscale and sharpen.</p>
-     ${payMode() ? (prem ? '<button class="btn" data-act="portal">Manage or cancel your plan</button>' : `<div class="row">${S.pay.plans.month ? `<button class="btn primary" data-act="buy" data-plan="month">${PRICE.month}/month</button>` : ''}${S.pay.plans.year ? `<button class="btn primary" data-act="buy" data-plan="year">${PRICE.year}/year</button>` : ''}${S.pay.plans.trip ? `<button class="btn" data-act="buy" data-plan="trip">${PRICE.trip} one trip</button>` : ''}</div><p class="small muted">Secure checkout by Stripe. One trip = 30 days of Premium.</p>`)
+    <div class="card"><h2>Free</h2><p class="price">${price0()}</p><p class="small muted">Album, carousel and highlight reel, one-tap enhance, basic adjustments, 4 styles, crops and MP4/JPEG export.</p></div>
+    <div class="card hl"><h2>Premium</h2><p class="price">${price('month')}<small>/month</small></p><p class="small">or ${price('year')}/year · or ${price('trip')} for a single trip</p><p class="small muted">Adds pro colour, all styles, portrait retouch, restoration, object and spot removal, text and stickers, upscale and sharpen.</p>
+     ${payMode() ? (prem ? '<button class="btn" data-act="portal">Manage or cancel your plan</button>' : `<div class="row">${planOn('month') ? `<button class="btn primary" data-act="buy" data-plan="month">${price('month')}/month</button>` : ''}${planOn('year') ? `<button class="btn primary" data-act="buy" data-plan="year">${price('year')}/year</button>` : ''}${planOn('trip') ? `<button class="btn" data-act="buy" data-plan="trip">${price('trip')} one trip</button>` : ''}</div><p class="small muted">${payNote()}</p>`)
       : prem ? '<button class="btn" data-act="unsub">Turn off Premium on this device</button>' : '<button class="btn primary big" data-act="unlock">Start Premium</button><p class="small muted">Test mode: payments aren’t connected here, so this unlocks Premium on this device for free.</p>'}</div>
-    <div class="card"><h2>Premium AI</h2><p class="price">${payMode() && S.pay.plans?.ai ? `${PRICE.ai}<small>/month</small>` : 'Coming soon'}</p>${payMode() && S.pay.plans?.ai ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">Cloud generative editing with monthly credits: replace or remove large objects, swap backgrounds, expand the frame, restore damaged faces, generative upscale. Each use asks before a photo leaves your device.</p></div>
+    <div class="card"><h2>Premium AI</h2><p class="price">${payMode() && planOn('ai') ? `${price('ai')}<small>/month</small>` : 'Coming soon'}</p>${payMode() && planOn('ai') ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">Cloud generative editing with monthly credits: replace or remove large objects, swap backgrounds, expand the frame, restore damaged faces, generative upscale. Each use asks before a photo leaves your device.</p></div>
    </div>
    <div class="scroll"><table class="cmpT"><thead><tr><th>Feature</th><th>Free</th><th>Premium</th><th>Premium AI</th></tr></thead><tbody>
     ${row('Curated album, carousel, highlight reel', y, y, y)}${row('One-click AI enhancer', y, y, y)}${row('Exposure, contrast, saturation', y, y, y)}${row('Highlights, shadows, white balance, vibrance', n, y, y)}
