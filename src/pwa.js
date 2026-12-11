@@ -1,0 +1,23 @@
+/* ---------- Installable app: offline cache (sw.js), "Install app" button, and the iPhone "Add to Home Screen" guide ---------- */
+const PWA = { prompt: null, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/\bnosw\b/.test(location.search)) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
+}
+function installButton() {
+  const b = $('#instBtn'); if (!b) return;
+  // Android/desktop Chrome and Edge give us a real install prompt; iPhone Safari needs the Share menu, so we show how.
+  b.hidden = PWA.standalone || !(PWA.prompt || (isIOS && /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent)));
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); PWA.prompt = e; installButton(); });
+addEventListener('appinstalled', () => { PWA.prompt = null; PWA.standalone = true; installButton(); toast('TripEdit is on your home screen'); });
+A.install = async () => {
+  if (PWA.prompt) { const p = PWA.prompt; PWA.prompt = null; p.prompt(); try { await p.userChoice; } catch (e) { } installButton(); return; }
+  const d = $('#langDlg'); if (!d) return;
+  d.innerHTML = `<div class="ldlg-card" role="dialog" aria-modal="true" aria-labelledby="instT"><h3 id="instT">Add TripEdit to your Home Screen</h3>
+    <ol class="ios-steps"><li>Tap the Share button <span class="ios-share" aria-hidden="true">⬆︎</span> at the bottom of Safari.</li><li>Scroll down and tap “Add to Home Screen”.</li><li>Tap “Add”. TripEdit opens full screen, like an app.</li></ol>
+    <button class="btn primary" data-act="langClose">Got it</button></div>`;
+  d.hidden = false;
+};
+installButton();
+setLang(langPick(), false);

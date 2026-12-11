@@ -23,12 +23,19 @@ Test: `test/make_clips.sh` makes clips, then serve `public/` on :8091 and run `n
 ## Build and test
 
 ```sh
-./build.sh                 # concatenates src/*.js and src/head.html into public/index.html
+npm install                # once: esbuild, so the build is minified (without it the build still works, unminified)
+./build.sh                 # concatenates src/*.js and src/head.html into public/index.html, writes public/sw.js and public/lang/
 npm test                   # backend unit tests (node:test, no dependencies)
 node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to click through checkout
 ```
 
 `test/e2e-*.cjs` are Playwright end-to-end tests. `test/make_trip.py` generates a synthetic 7-day trip (292 photos, 20 clips).
+
+## Installable app, offline and languages
+
+- **Install**: `public/manifest.webmanifest` + `src/sw.js` (copied to `public/sw.js` with a per-build version). Android Chrome/Edge show an **Install app** button in the header; iPhone Safari shows how to "Add to Home Screen".
+- **Offline and data saving**: the service worker keeps the page, fonts and icons on the phone, so a repeat visit opens with no download and works offline. On-device AI models in `vendor/` are kept after their first use. It never touches `/api/*` or `/admin`, and never stores photos. A new deploy is picked up in the background and used from the next launch. Add `?nosw` to a URL to skip it while developing. If a file in `fonts/`, `icons/`, `vendor/` or `og/` changes, give it a new name (or bump `STATIC` in `src/sw.js`).
+- **Menu languages**: `src/i18n.js` swaps on-screen English for the phrase list in `src/lang/<code>.json` (Hindi now), loaded only when chosen and kept on the phone. A missing phrase stays in English. The globe button in the header switches language; a phone set to Hindi starts in Hindi. To add a language, write `src/lang/<code>.json` and add it to `LANGS` in `src/i18n.js`. Mark text that must never be translated (brand, user content) with `data-noi18n`.
 
 ## Plans
 
