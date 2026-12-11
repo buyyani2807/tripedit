@@ -169,7 +169,7 @@ function viewCollage() {
      <div class="seg3" style="margin:8px 0">${Object.keys(FONTS).map(f => pill('colFont', 'f', f, { bold: 'Bold', serif: 'Classic', script: 'Script' }[f], c.font === f)).join('')}</div>
      <div class="row" style="flex-wrap:wrap;gap:8px">${['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'].map(col => `<button class="sw8" data-act="colTColor" data-c="${col}" aria-pressed="${c.tcolor === col}" style="background:${col}" aria-label="Text colour ${col}"></button>`).join('')}</div>
      <div class="seg3" style="margin-top:8px">${pill('colTPos', 'v', 'top', 'Title on top', c.tpos === 'top')}${pill('colTPos', 'v', 'bottom', 'Title at the bottom', c.tpos !== 'top')}</div>
-     <div class="row" style="margin-top:16px"><button class="btn primary" data-act="collageSave">${ico('down', 18)} Save collage</button>${canShareFiles() ? '<button class="btn" data-act="collageShare">Share</button>' : ''}</div>
+     <div class="row" style="margin-top:16px"><button class="btn primary" data-act="collageSave">${ico('down', 18)} Save collage</button></div>${postRow('collage')}${markToggle()}
      <p class="small muted">Saved as a high-quality JPEG (${collageSize(c, 2400).join(' × ')} px).</p>
     </div></div></div></section>`;
   saveProject(); collageStage();
@@ -217,9 +217,9 @@ async function collageRender() {
   if (pw.length) { const ch = await paywall(pw); if (!ch) return null; strip = ch === 'strip'; }
   const [W, H] = collageSize(c, 2400), cv = canvasOf(W, H), imgs = {}, cells = collageCells(c, W, H);
   for (const cl of cells) { const it = itemById(cl.id); if (it) imgs[cl.id] = await collageImage(P, it, Math.min(2400, Math.ceil(Math.max(cl.w, cl.h) * 1.6)), strip); }
-  drawCollage(cv, P, imgs, -1, { strip }); return toBlob(cv, 'image/jpeg', 0.93);
+  drawCollage(cv, P, imgs, -1, { strip }); if (markOn()) drawMark(cv.getContext('2d'), W, H); return toBlob(cv, 'image/jpeg', 0.93);
 }
-A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false; bz.textContent = 'Making your collage…'; } try { const b = await collageRender(); if (b) saveFile(b, `${slug(S.project.title)}-collage.jpg`); } catch (e) { console.error(e); toast('Saving failed: ' + e.message); } if (bz) { bz.hidden = true; bz.textContent = 'Working…'; } };
+A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false; bz.textContent = 'Making your collage…'; } try { const b = await collageRender(); if (b) { await saveFile(b, `${slug(S.project.title)}-collage.jpg`); growAfterExport(); } } catch (e) { console.error(e); toast('Saving failed: ' + e.message); } if (bz) { bz.hidden = true; bz.textContent = 'Working…'; } };
 A.collageShare = async () => { const b = await collageRender(); if (b) shareFiles([{ blob: b, name: `${slug(S.project.title)}-collage.jpg` }], S.project.title); };
 /* trips can make a collage from their album too */
 A.tripCollage = () => { const P = S.project, c = collageState(P); if (!c.ids.length) c.ids = (P._picks || []).slice(0, 6).map(i => i.id); go('collage'); };

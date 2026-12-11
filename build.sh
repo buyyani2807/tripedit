@@ -8,7 +8,7 @@ mkdir -p public/lang
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 cp src/lang/*.json public/lang/
 LANGHASH=$(cat src/lang/*.json | sha1sum | cut -c1-10)
-( cd src; echo '{'; sed 's/^export const TRENDS =/const TRENDS_BUILTIN =/' ../functions/_lib/trends.js; cat core.js fx.js curate.js editor.js seg.js reel.js ui.js vlog.js vlog-ui.js edit-ui.js pay.js photos.js landing.js i18n.js pwa.js; echo '}' ) | sed "s/__LANGHASH__/$LANGHASH/" > "$TMP/app.js"
+( cd src; echo '{'; sed 's/^export const TRENDS =/const TRENDS_BUILTIN =/' ../functions/_lib/trends.js; cat core.js fx.js curate.js editor.js seg.js reel.js ui.js vlog.js vlog-ui.js edit-ui.js pay.js grow.js photos.js landing.js i18n.js pwa.js; echo '}' ) | sed "s/__LANGHASH__/$LANGHASH/" > "$TMP/app.js"
 # split head.html into what comes before <style>, the CSS, and the rest of the page
 awk '/<style>/{exit} {print}' src/head.html > "$TMP/pre.html"
 awk '/<style>/{f=1;next} /<\/style>/{f=0} f' src/head.html > "$TMP/app.css"

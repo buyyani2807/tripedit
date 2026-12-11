@@ -237,7 +237,7 @@ class VlogPlayer {
       const step = () => {
         if (!this.playing) return resolve();
         const t = clamp(ac.currentTime - t0, 0, total); this.t = t;
-        const ok = this.frame(Math.min(t, total - 0.001), true), now = performance.now();
+        const ok = this.frame(Math.min(t, total - 0.001), true), now = performance.now(); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
         // a clip that isn't ready yet: keep the sound going and hold the last picture; pause the sound only for a real stall
         if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450 && ac.state === 'running') { this.hold = true; ac.suspend(); const r = this.ready.get(this.i); r?.v?.pause(); } }
         else { this.miss = 0; if (this.hold && ac.state === 'suspended' && !document.hidden) { this.hold = false; ac.resume(); } }
@@ -321,7 +321,7 @@ function vPaintRight() {
     ${P ? `${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp"><h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
       ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
-      <button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
+      ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
     ${V.cap?.lines.length ? `<details class="vcaps"><summary>Edit captions (${V.cap.lines.length})</summary><p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}</details>` : ''}`
     : `<div class="note small">Your reel appears here. Tip: shoot talking clips facing the camera and a few seconds of B-roll at each place. TripEdit sorts out the rest.</div>`}`;
   vPoster(); vPaintTL();
@@ -604,12 +604,12 @@ A.vExport = async () => {
   try {
     const lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
     const mix = await vMixAudio(V.plan, m => vNote(m), lvl); vNote('Exporting… keep this tab open.');
-    const cv = canvasOf(pre.w, pre.h), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, {});
+    const cv = canvasOf(pre.w, pre.h), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn() });
     const blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
     V.player = null; if (!blob || !blob.size) throw new Error('The recorder produced no video');
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
     V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
-    vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`);
+    vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; }
 };
@@ -618,7 +618,7 @@ function vPaintOut() {
   el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
     <p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${Object.entries(VSHARE).map(([k, v]) => `<button class="btn sm" data-act="vTo" data-p="${k}" style="--c:${v.c}"><i aria-hidden="true"></i>${v.n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="vShare">More…</button>` : ''}</div>
     <p class="small muted">${vMobile() ? 'Opens your phone’s share list with the video. The caption is copied, so paste it in the app.' : 'Saves the video, copies the caption and opens the upload page. On a phone it goes straight to the app.'}</p>
-    <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>${songTip(o.lvl < 1)}`;
+    <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>${songTip(o.lvl < 1)}${inviteCard()}`;
 }
 A.vExpMus = d => { V.opt.expMus = d.v; vSaveOpt(); vPaintRight(); vPaintOut(); };
 A.vSave = () => saveFile(V.out.blob, V.out.name);

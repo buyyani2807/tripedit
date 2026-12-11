@@ -2,7 +2,7 @@
 const A = {}; const main = $('#main');
 const LOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
-const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}<span>Private by default. Photos and videos are edited in this browser and stored only on this device. The one exception is Premium AI: when you choose an AI edit and agree, just that photo is sent to a cloud AI model, without its location. Originals are never changed.</span></p>`;
+const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}<span>Private by default. Photos and videos are edited in this browser and stored only on this device. The one exception is Premium AI: when you choose an AI edit and agree, just that photo is sent to a cloud AI model, without its location. Originals are never changed. Invite links carry only an anonymous code.</span></p>`;
 const thumb = id => S.thumbs.get(id) || '';
 const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
@@ -445,28 +445,29 @@ function viewShare() {
   const withMus = st.sound === 'music' || st.sound === 'mix', mus = withMus ? S.reelMus || 'full' : 'none';
   const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
-  const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [0, 'Original']];
+  const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [STORY, 'Story 9:16'], [0, 'Original']];
   main.innerHTML = `<section class="band"><div class="wrap">
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    <div class="card"><h2>Highlight reel</h2>
      <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
-     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${canShareFiles() ? '<button class="btn teal" data-act="shareReel">Share…</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
-      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
+     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
+      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
    <div class="card"><h2>Photos</h2>
      <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
      <div class="seg3" role="group" aria-label="Shape" style="margin-bottom:8px">${asp.map(([a, l]) => `<button data-act="aspect" data-v="${a}" aria-pressed="${aspect === a}">${l}</button>`).join('')}</div>
-     <p class="small muted">Crop preview — tap any photo to adjust its crop.</p>
+     <p class="small muted">${aspect === STORY ? 'Story and Status shape: the whole photo on a soft backdrop, 1080 × 1920.' : 'Crop preview — tap any photo to adjust its crop.'}</p>${aspect === STORY ? markToggle() : ''}
      <div class="crops" id="crops">${ids.map(id => `<button data-act="cropFromShare" data-id="${id}" aria-label="Adjust crop"><canvas data-id="${id}"></canvas></button>`).join('')}</div>
      <label class="sw"><input type="checkbox" data-chg="enhAll" ${st.enhance ? 'checked' : ''}> Apply one-tap enhancements (you can turn them off per photo)</label>
      <label class="sw"><input type="checkbox" data-chg="gps" ${st.gps ? 'checked' : ''}> Keep location (GPS) in exported photos</label>
      <p class="small muted">${st.gps ? 'Location will be included where the original had it.' : 'Location is removed from exports. Capture date is kept so galleries sort correctly.'}</p>
-     ${o.photos ? `<p><strong>${plural(o.photos.files.length, 'photo')} ready</strong> · ${(o.photos.files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1)} MB</p><div class="row"><button class="btn primary" data-act="savePhotos">${o.photos.files.length > 1 ? 'Save all as ZIP' : 'Save photo'}</button>${canShareFiles() ? '<button class="btn teal" data-act="sharePhotos">Share…</button>' : ''}<button class="btn" data-act="makePhotos">Create again</button></div>`
+     ${o.photos ? `<p><strong>${plural(o.photos.files.length, 'photo')} ready</strong> · ${(o.photos.files.reduce((s, f) => s + f.blob.size, 0) / 1048576).toFixed(1)} MB</p><div class="row"><button class="btn primary" data-act="savePhotos">${o.photos.files.length > 1 ? 'Save all as ZIP' : 'Save photo'}</button><button class="btn" data-act="makePhotos">Create again</button></div>${postRow('photos')}`
       : `<div class="prog"><div class="bar"><span id="pbar" style="width:0%"></span></div></div><button class="btn primary big" data-act="makePhotos" ${ids.length ? '' : 'disabled'}>Create ${plural(ids.length, 'photo')}</button>`}
    </div>
   </div>
+  ${inviteCard()}
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
   </div></section>`;
   paintCrops(ids, aspect);
@@ -474,7 +475,7 @@ function viewShare() {
 }
 function paintCrops(ids, aspect) {
   for (const c of $$('#crops canvas')) {
-    const it = itemById(c.dataset.id), im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy }); c.width = 220; c.height = Math.round(220 * r.h / r.w); c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id);
+    const it = itemById(c.dataset.id), im = new Image(); im.onload = () => { if (aspect === STORY) { const s = storyCanvas(im, 220, 391); c.width = 220; c.height = 391; c.getContext('2d').drawImage(s, 0, 0); if (markOn()) drawMark(c.getContext('2d'), 220, 391); return; } const r = cropRect(im.naturalWidth, im.naturalHeight, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy }); c.width = 220; c.height = Math.round(220 * r.h / r.w); c.getContext('2d').drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id);
   }
 }
 A.reelMus = d => { S.reelMus = d.v; if (S.out.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; } refresh(); };
@@ -492,11 +493,11 @@ A.makeReel = async () => {
   const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
-    const pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'] });
+    const pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn() });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
-    toast('Video ready');
+    toast('Video ready'); growAfterExport();
   } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
   finally { try { lock?.release(); } catch (e) { } }
   refresh();
@@ -506,22 +507,23 @@ A.makePhotos = async () => {
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover] : albumSections(P).flatMap(s => s.items.map(i => i.id));
   S.out.photos = null; refresh(); const pw = needsPaywall(ids); let strip = false;
   if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
-  const files = []; const tag = aspect === 1 ? '1x1' : aspect ? '4x5' : 'original';
+  const files = []; const tag = aspect === STORY ? '9x16' : aspect === 1 ? '1x1' : aspect ? '4x5' : 'original', story = aspect === STORY;
   for (let k = 0; k < ids.length; k++) {
     const it = itemById(ids[k]); try {
       const bmp = await decodeImage(await getSource(it)); const e = strip ? stripEdit(it.edit) : it.edit, up = e?.up?.scale || 1;
       const full = scaled(bmp, up > 1 ? Math.max(srcW(bmp), srcH(bmp)) : 4096); if (bmp.close) bmp.close();
       await prepEdit(it); editPipeline(full, it, P, { strip, sharpen: up === 1 }); const png = !strip && e?.bg?.mode === 'remove' && e.bg.mask;
-      const r = cropRect(full.width, full.height, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy });
+      const r = story ? { x: 0, y: 0, w: full.width, h: full.height } : cropRect(full.width, full.height, aspect || 0, it.crop || { fx: it.m.fx, fy: it.m.fy });
       let c = canvasOf(r.w, r.h); c.getContext('2d').drawImage(full, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
       if (up > 1) { const k2 = Math.min(up, Math.sqrt(16e6 / (r.w * r.h))); if (k2 > 1.05) { const big = upscaleCanvas(c, Math.pow(2, Math.ceil(Math.log2(k2)))); c = canvasOf(r.w * k2, r.h * k2); const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(big, 0, 0, c.width, c.height); } sharpenPass(c, Math.max(e.up.sharp, 0.35)); }
       else if (Math.max(c.width, c.height) > 4096) { const sc = 4096 / Math.max(c.width, c.height); const c2 = canvasOf(c.width * sc, c.height * sc); c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
-      let b; if (png) b = await toBlob(c, 'image/png'); else { b = await toBlob(c, 'image/jpeg', 0.92); b = await withExif(b, it.time, P.settings.gps && it.lat != null ? { lat: it.lat, lon: it.lon } : null); }
+      if (story) { c = storyCanvas(c); if (markOn()) drawMark(c.getContext('2d'), c.width, c.height); } // Story / Status: 1080 × 1920 with the whole photo
+      let b; if (png && !story) b = await toBlob(c, 'image/png'); else { b = await toBlob(c, 'image/jpeg', 0.92); b = await withExif(b, it.time, P.settings.gps && it.lat != null ? { lat: it.lat, lon: it.lon } : null); }
       files.push({ name: `${slug(P.title)}-${String(k + 1).padStart(3, '0')}-${slug(dayLabel(P, it._day))}-${tag}.${png ? 'png' : 'jpg'}`, blob: b });
     } catch (e) { console.warn(e); }
     const pb = $('#pbar'); if (pb) pb.style.width = Math.round((k + 1) / ids.length * 100) + '%';
   }
-  S.out.photos = { files, tag, scope }; refresh(); toast(`${plural(files.length, 'photo')} ready to save`);
+  S.out.photos = { files, tag, scope }; refresh(); toast(`${plural(files.length, 'photo')} ready to save`); if (files.length) growAfterExport();
 };
 const canShareFiles = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { return false; } };
 let dl = null; (async () => { try { if (window.claude?.use) dl = await window.claude.use('downloads'); } catch (e) { } })();

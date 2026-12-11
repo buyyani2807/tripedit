@@ -116,7 +116,7 @@ class ReelPlayer {
       const step = now => {
         if (!this.playing) return resolve();
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
-        const okk = this.frameAt(Math.min(t, this.total - 0.001));
+        const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
         if (okk) t += dt; // waits (without skipping) if the next shot isn't decoded yet
         if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur); }
         onTick && onTick(t / this.total);

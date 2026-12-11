@@ -1,0 +1,138 @@
+/* ---------- sharing and growth: post to Reels / Stories / WhatsApp Status, the "Made with TripEdit" tag, invite-a-friend rewards ---------- */
+/* Privacy: files only leave the device through the phone's own share list, when the person taps a button. Invites store an
+   anonymous 6-letter code and a credit balance on the server; no names, contacts or photos. */
+
+/* --- the small "Made with TripEdit" tag: on free exports (videos, collages, Story images); Premium can switch it off --- */
+const markPref = () => { try { return localStorage.getItem('tripedit:mark'); } catch (e) { return null; } };
+const markOn = () => !isPremium() || markPref() === 'on';
+function drawMark(ctx, W, H, place = 'br') {
+  const s = Math.min(W, H), fs = Math.max(11, Math.round(s * 0.026)), pad = fs * 0.6, dot = fs * 0.78, label = 'Made with TripEdit';
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.9; ctx.filter = 'none'; ctx.shadowColor = 'transparent';
+  ctx.font = `700 ${fs}px ${FONT_UI}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const tw = ctx.measureText(label).width, w = pad * 2 + dot + fs * 0.45 + tw, h = fs * 1.9, m = s * 0.035;
+  // videos: top-left, under the app's top bar and clear of the buttons and caption at the bottom and right
+  const x = place === 'tl' ? m : W - m - w, y = place === 'tl' ? H * 0.085 : H - m - h;
+  ctx.fillStyle = 'rgba(12,14,22,.5)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, h / 2); else ctx.rect(x, y, w, h); ctx.fill();
+  const g = ctx.createLinearGradient(x + pad, y, x + pad + dot, y + h); g.addColorStop(0, '#ffb347'); g.addColorStop(0.5, '#ff5f7e'); g.addColorStop(1, '#8b5cf6');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + pad + dot / 2, y + h / 2, dot / 2, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, x + pad + dot + fs * 0.45, y + h / 2 + fs * 0.05);
+  ctx.restore();
+}
+function markToggle() {
+  return `<label class="sw"><input type="checkbox" data-chg="markTog" ${markOn() ? 'checked' : ''}> Small “Made with TripEdit” tag</label>${isPremium() ? '' : '<p class="small muted" style="margin-top:0">Free videos, collages and Story images carry it. Premium can turn it off.</p>'}`;
+}
+A.markTog = (d, el) => {
+  if (!isPremium()) {
+    el.checked = true;
+    const dl2 = dialog(`<h3>Remove the tag with Premium</h3><p>Free exports carry a small “Made with TripEdit” tag. It helps friends find the app. Premium lets you turn it off, along with all the pro styles and tools.</p><div class="row"><button class="btn primary" id="mkPlans">See Premium</button><button class="btn" id="mkKeep">Keep the tag</button></div>`);
+    $('#mkPlans').onclick = () => { dl2.hidden = true; A.plans(); }; $('#mkKeep').onclick = () => { dl2.hidden = true; };
+    return;
+  }
+  try { localStorage.setItem('tripedit:mark', el.checked ? 'on' : 'off'); } catch (e) { }
+  toast(el.checked ? 'The tag will be on your next export' : 'No tag on your next export');
+};
+
+/* --- Story / Status images: the whole photo on a soft blurred backdrop, 1080 × 1920 --- */
+const STORY = 9 / 16;
+function storyCanvas(img, W = 1080, H = 1920) {
+  const c = canvasOf(W, H), x = c.getContext('2d'), iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
+  // blur by shrinking to a few pixels and scaling back up: works in every browser, unlike ctx.filter
+  const r = cropRect(iw, ih, W / H, { fx: 0.5, fy: 0.5 }), t = canvasOf(18, 32); t.getContext('2d').drawImage(img, r.x, r.y, r.w, r.h, 0, 0, 18, 32);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(t, 0, 0, W, H); x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, 0, W, H);
+  const k = Math.min(W * 0.9 / iw, H * 0.74 / ih), w = iw * k, h = ih * k, px = (W - w) / 2, py = H * 0.46 - h / 2;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = W * 0.04; x.shadowOffsetY = W * 0.012; x.fillStyle = '#000'; x.fillRect(px, py, w, h); x.restore();
+  x.drawImage(img, px, py, w, h); return c;
+}
+
+/* --- one tap to Reels, Stories, WhatsApp Status. Browsers can't post into these apps directly: on phones the system share list
+       hands the file to the app (the hint says which entry to pick); on computers we save it and say how to get it to the phone. --- */
+const POST = {
+  reels: { n: 'Reels', c: '#e1306c', hint: 'Pick Instagram (“Reels” if it shows) in the list.' },
+  story: { n: 'Story', c: '#f77737', hint: 'Pick Instagram “Stories” in the list.' },
+  status: { n: 'WhatsApp Status', c: '#25d366', hint: 'Pick WhatsApp, then “My status” at the top.' },
+  whatsapp: { n: 'WhatsApp chat', c: '#128c7e', hint: 'Pick WhatsApp and choose a chat or group.' },
+  shorts: { n: 'Shorts', c: '#ff0000', hint: 'Pick YouTube, then “Short”.' },
+  post: { n: 'Instagram post', c: '#c13584', hint: 'Pick Instagram “Feed” in the list.' },
+};
+const POST_FOR = { reel: ['reels', 'story', 'status', 'whatsapp', 'shorts'], photos: ['post', 'story', 'status', 'whatsapp'], collage: ['post', 'story', 'status', 'whatsapp'] };
+const onPhone = () => matchMedia('(pointer:coarse)').matches && canShareFiles();
+function postRow(kind) {
+  return `<p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${POST_FOR[kind].map(k => `<button class="btn sm" data-act="postTo" data-k="${kind}" data-p="${k}" style="--c:${POST[k].c}"><i aria-hidden="true"></i>${POST[k].n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="postTo" data-k="${kind}" data-p="more">More…</button>` : ''}</div>
+    <p class="small muted">${onPhone() ? 'Opens your phone’s share list with the file. A caption is copied, so you can paste it.' : 'On a computer this saves the file. Send it to your phone to post it in the app.'}</p>`;
+}
+const inviteUrl = () => location.origin + '/' + (S.ref?.code ? '?ref=' + S.ref.code : '');
+function postCaption(p) {
+  const t = S.project?.title || 'Our trip';
+  return p === 'status' || p === 'whatsapp' ? `${t} ✨ Made with TripEdit: ${inviteUrl()}` : `${t} ✨ Made with TripEdit`;
+}
+A.postTo = async d => {
+  const p = d.p, files = d.k === 'reel' ? (S.out.reel ? [{ blob: S.out.reel.blob, name: S.out.reel.name }] : []) : d.k === 'photos' ? S.out.photos?.files || [] : [];
+  if (d.k === 'photos' && (p === 'story' || p === 'status') && (S.aspect ?? 4 / 5) !== STORY) { S.aspect = STORY; S.out.photos = null; refresh(); return toast('Switched to Story 9:16, the shape Stories and Status use. Tap Create, then post.', 5000); }
+  if (d.k === 'collage') { const b = await collageRender(); if (!b) return; files.push({ blob: b, name: `${slug(S.project.title)}-collage.jpg` }); }
+  if (!files.length) return;
+  const text = postCaption(p); try { await navigator.clipboard.writeText(text); } catch (e) { }
+  if (p === 'more' || onPhone()) {
+    if (p !== 'more') toast(POST[p].hint + ' Caption copied.', 5000);
+    try { await navigator.share({ files: files.map(f => new File([f.blob], f.name, { type: f.blob.type })), title: S.project?.title || 'TripEdit', ...(p === 'status' || p === 'whatsapp' ? { text } : {}) }); growAfterShare(); }
+    catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t work here. Use Save instead.'); }
+    return;
+  }
+  if (files.length > 1) await saveFile(await makeZip(files), `${slug(S.project.title)}-${p}.zip`); else await saveFile(files[0].blob, files[0].name);
+  if (p === 'whatsapp') { const w = window.open('https://web.whatsapp.com/', '_blank'); if (w) w.opener = null; }
+  toast(p === 'whatsapp' ? 'Saved and caption copied. Attach it in the WhatsApp tab.' : `Saved and caption copied. ${POST[p].n} posts are made in the phone app, so send the file to your phone (or open TripEdit there).`, 6000);
+};
+
+/* --- invite a friend, both get free AI credits. A friend's reward unlocks once they make their first album, collage or video. --- */
+const refLoad = () => { try { return JSON.parse(localStorage.getItem('tripedit:ref') || 'null'); } catch (e) { return null; } };
+const refSave = () => { try { localStorage.setItem('tripedit:ref', JSON.stringify(S.ref)); } catch (e) { } };
+const refCredits = () => S.ref?.credits || 0;
+S.ref = refLoad();
+(() => { // ?ref=CODE in an invite link: remember it (only on a device that has no invite code of its own yet) and tidy the address bar
+  const q = new URLSearchParams(location.search), c = (q.get('ref') || '').trim().toUpperCase(); if (!c) return;
+  q.delete('ref'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  if (/^[A-Z2-9]{6}$/.test(c) && !S.ref && c !== S.ref?.code) { try { localStorage.setItem('tripedit:invitedBy', c); } catch (e) { } S.invitedNew = true; }
+})();
+const invitedBy = () => { try { return localStorage.getItem('tripedit:invitedBy'); } catch (e) { return null; } };
+async function growInit() { // called once the server says what it supports
+  if (!S.cfg?.invites) return;
+  if (S.ref?.key) { try { const r = await api('ref', { action: 'status', code: S.ref.code, key: S.ref.key }); Object.assign(S.ref, { credits: r.credits, invited: r.invited, earned: r.earned }); S.reward = r.reward; refSave(); } catch (e) { if (e.status === 404) { S.ref = null; try { localStorage.removeItem('tripedit:ref'); } catch (x) { } } } }
+  if (S.invitedNew) toast('A friend invited you to TripEdit. Make your first album, collage or reel to get free AI edits.', 6000);
+}
+async function growAfterExport() { // a friend who came through an invite makes something: both of you get credits (once per device)
+  const by = invitedBy(); if (!by || S.ref || !S.cfg?.invites) return;
+  try { localStorage.removeItem('tripedit:invitedBy'); } catch (e) { }
+  try { const r = await api('ref', { action: 'claim', ref: by }); S.ref = { code: r.code, key: r.key, credits: r.credits, invited: 0, earned: 0 }; S.reward = r.reward; refSave(); toast(`Welcome gift: ${plural(r.credits, 'free AI credit')}. Try them in Edit → AI.`, 6000); }
+  catch (e) { console.warn('invite claim', e.message); }
+}
+function growAfterShare() { if (S.cfg?.invites && !S.sharedOnce) { S.sharedOnce = true; setTimeout(() => toast('Friends liked it? Invite them and you both get free AI edits. Tap Invite on the Share screen.', 5000), 2500); } }
+async function refEnsure() {
+  if (S.ref?.key) return S.ref;
+  const r = await api('ref', { action: 'join' }); S.ref = { code: r.code, key: r.key, credits: r.credits, invited: 0, earned: 0 }; S.reward = r.reward; refSave(); return S.ref;
+}
+const RW = () => S.reward || { inviterReward: 5, friendWelcome: 3, maxRewardsPerMonth: 10 };
+function inviteCard() {
+  if (!S.cfg?.invites) return '';
+  const w = RW(), r = S.ref;
+  return `<div class="card invite" style="margin-top:18px"><h2>Invite friends, get free AI edits</h2>
+    <p class="small muted">You get ${plural(w.inviterReward, 'AI credit')} for each friend who joins and makes their first album, collage or reel (up to ${w.maxRewardsPerMonth} friends a month). They get ${w.friendWelcome}. One credit = one AI edit like removing an object or a new background.</p>
+    ${r ? `<p class="small"><b>Your code: ${esc(r.code)}</b> · ${plural(r.invited || 0, 'friend')} joined · ${plural(r.credits || 0, 'free credit')} left</p>` : ''}
+    <div class="row"><button class="btn teal" data-act="invite" data-p="whatsapp" style="--c:#25d366">Invite on WhatsApp</button>${navigator.share ? '<button class="btn" data-act="invite" data-p="share">Share invite…</button>' : ''}<button class="btn ghost" data-act="invite" data-p="copy">Copy link</button></div>
+    <p class="small muted">Only the link is shared. Your photos stay on this device.</p></div>`;
+}
+A.invite = async d => {
+  // open the WhatsApp window now, while the tap still counts as a tap (pop-up blockers), then point it at the message
+  const wa = d.p === 'whatsapp' && !onPhone() ? window.open('about:blank', '_blank') : null;
+  try { await refEnsure(); } catch (e) { wa?.close(); return toast('Couldn’t make an invite link: ' + e.message); }
+  const url = inviteUrl(), msg = `I make our trip albums and reels with TripEdit: free, and the photos stay on your phone. Join with my link and we both get free AI edits: ${url}`;
+  if (d.p === 'whatsapp') { const href = 'https://wa.me/?text=' + encodeURIComponent(msg); if (wa) { wa.opener = null; wa.location.href = href; } else location.href = href; }
+  else if (d.p === 'share') { try { await navigator.share({ title: 'TripEdit', text: msg, url }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing didn’t work here. Use Copy link.'); } }
+  else { try { await navigator.clipboard.writeText(msg); toast('Invite copied. Paste it to a friend.'); } catch (e) { toast(url); } }
+  if (S.view === 'share') refresh(); else if (S.view === 'edit') refreshPanel(); else if (S.view === 'vlog') vPaintOut();
+};
+function aiLeftLine() {
+  if (aiCode()) return 'Tester access: no credits are used.';
+  const parts = []; if (S.ent?.ai) parts.push(`${S.ent.credits} AI credits left this month`); if (refCredits()) parts.push(`${plural(refCredits(), 'free invite credit')} left`);
+  return (parts.join(' · ') || 'No AI credits left') + '.';
+}
+function inviteNudge() { return S.cfg?.invites ? `<p class="small">Or get free AI edits: invite friends and you both get credits. <button class="btn sm teal" data-act="invite" data-p="${onPhone() ? 'share' : 'whatsapp'}">Invite a friend</button></p>` : ''; }
+Object.assign(window.TripEdit, { drawMark, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing
