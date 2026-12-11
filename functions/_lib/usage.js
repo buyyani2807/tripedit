@@ -4,7 +4,7 @@
 // No photo, prompt or email is ever stored. Data older than KEEP_DAYS is pruned.
 import { json } from './util.js';
 
-// Estimated Stability AI price per call in US dollars (1 Stability credit = $0.01). Rounded up so the cap errs safe.
+// Estimated price per call in US dollars (Stability list prices, 1 credit = $0.01; unchanged since the move to Comfy). Rounded up so the cap errs safe.
 export const AI_PRICE_USD = { remove: 0.05, replace: 0.05, background: 0.05, expand: 0.04, upscale: 0.02, restore: 0.40 };
 export const DEFAULT_DAILY_CAP_USD = 5;
 const KEEP_DAYS = 120;

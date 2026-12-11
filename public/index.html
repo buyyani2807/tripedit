@@ -4013,7 +4013,7 @@ const aiCostLabel = op => aiCode() ? 'free for testers' : plural(aiCost(op), 'cr
 function aiConsent(what, op) {
   return new Promise(res => {
     const cost = aiCode() ? 'Tester access: no credits are used.' : `This uses ${plural(aiCost(op), 'AI credit')} (${S.ent?.credits ?? 0} left this month).`;
-    const d = dialog(`<h3>Send this photo to the cloud?</h3><p>${esc(what)} uses TripEdit’s AI service (Stability AI). Only this photo is sent, resized and with location and other details removed. Nothing is kept after the result comes back. ${cost}</p><div class="row"><button class="btn primary" id="aiOk">Send and edit</button><button class="btn" id="aiNo">Cancel</button></div>`);
+    const d = dialog(`<h3>Send this photo to the cloud?</h3><p>${esc(what)} uses TripEdit’s AI service (Stability AI models, run by Comfy). Only this photo is sent, resized and with location and other details removed. Nothing is kept after the result comes back. ${cost}</p><div class="row"><button class="btn primary" id="aiOk">Send and edit</button><button class="btn" id="aiNo">Cancel</button></div>`);
     const end = v => { d.hidden = true; res(v); }; $('#aiOk').onclick = () => end(true); $('#aiNo').onclick = () => end(false);
   });
 }

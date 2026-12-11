@@ -80,10 +80,20 @@ test('Premium AI: refuses without plan, 501 until provider set, spends a credit 
   const r = await ai.onRequestPost({ request: form(aiTok), env });
   assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), '59');
   assert.match(String(seen.url), /\/v2beta\/stable-image\/edit\/erase$/); assert.equal(seen.init.headers.authorization, 'Bearer sk-stab');
+  // Stability's image API moved to Comfy on Dec 10, 2026: default host is stability.comfy.org, and COMFY_API_KEY wins over the old name
+  assert.match(String(seen.url), /^https:\/\/stability\.comfy\.org\/v2beta\/stable-image\//);
+  env.COMFY_API_KEY = 'comfyui-abc';
+  await ai.onRequestPost({ request: form(aiTok), env });
+  assert.equal(seen.init.headers.authorization, 'Bearer comfyui-abc');
+  // a refused key gives a plain message and spends no credits
+  mockFetch(() => jres({ errors: ['unauthorized'] }, 401));
+  const bad = await ai.onRequestPost({ request: form(aiTok), env });
+  assert.equal(bad.status, 502); assert.match((await bad.json()).error, /key was refused/);
+  env.COMFY_API_KEY = ''; mockFetch((url, init) => { seen = { url, init }; return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } }); });
   // restore costs 8 credits and goes to conservative upscale
   const f2 = new FormData(); f2.set('token', aiTok); f2.set('op', 'restore'); f2.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' }));
   const r2 = await ai.onRequestPost({ request: new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f2 }), env });
-  assert.equal(r2.headers.get('x-credits-left'), '51'); assert.match(String(seen.url), /upscale\/conservative$/);
+  assert.equal(r2.headers.get('x-credits-left'), '50'); assert.match(String(seen.url), /upscale\/conservative$/);
   // expand sends the margins to outpaint; replace without a prompt is refused before calling the provider
   const f3 = new FormData(); f3.set('token', aiTok); f3.set('op', 'expand'); f3.set('left', '200'); f3.set('down', '5000'); f3.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' }));
   await ai.onRequestPost({ request: new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f3 }), env });

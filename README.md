@@ -59,7 +59,7 @@ Payments (later):
    - `TOKEN_SECRET`: a long random string (`openssl rand -hex 32`)
    - `STRIPE_WEBHOOK_SECRET`: from step 6
    - `PRICE_PREMIUM_MONTH`, `PRICE_PREMIUM_YEAR`, `PRICE_PREMIUM_TRIP`, `PRICE_PREMIUM_AI`
-   - `STABILITY_API_KEY`: Stability AI key (platform.stability.ai → API keys). Without it Premium AI answers "not switched on yet".
+   - `COMFY_API_KEY`: Comfy API key starting `comfyui-` (platform.comfy.org → API keys, with credits added under Billing). Stability AI's image API moved to Comfy on Dec 10, 2026, and old Stability `sk-` keys no longer work for images. The older secret name `STABILITY_API_KEY` is still read if the Comfy key was put there. Without a key Premium AI answers "not switched on yet".
    - `AI_TEST_CODE` (optional): any private phrase. Anyone who types it in the AI tab can use Premium AI without a subscription and without credits, to try it before payments are live. Remove it at launch.
 6. In Stripe → Developers → Webhooks, add `https://<your-domain>/api/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 7. Enable the Stripe customer portal (Settings → Billing → Customer portal) so buyers can manage or cancel.
@@ -67,7 +67,7 @@ Payments (later):
 
 ## Premium AI (Stability AI)
 
-`functions/api/ai/edit.js` maps each edit to one Stability AI v2beta call: remove → `edit/erase`, replace → `edit/inpaint`, new background → `edit/inpaint` with the on-device background mask, expand → `edit/outpaint`, restore → `upscale/conservative`, AI upscale → `upscale/fast`. Credits: restore 8, everything else 1.
+`functions/api/ai/edit.js` maps each edit to one Stability AI v2beta call, sent to Comfy's Stability endpoint (`https://stability.comfy.org/v2beta/stable-image/...`; `api.stability.ai` answers 410 since Dec 10, 2026): remove → `edit/erase`, replace → `edit/inpaint`, new background → `edit/inpaint` with the on-device background mask, expand → `edit/outpaint`, restore → `upscale/conservative`, AI upscale → `upscale/fast`. Credits: restore 8, everything else 1.
 
 On-device features (background, tap-to-select, expand) use MediaPipe models in `public/vendor/` (Apache 2.0), loaded only when the Background tool is first used.
 

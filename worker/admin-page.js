@@ -88,7 +88,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 
   <div class="card" style="margin-top:14px"><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Edits</th><th class="n hm">Worked</th><th class="n hm">Failed</th><th class="n">Stopped</th><th class="n">Credits</th><th class="n">Est. cost</th></tr></thead><tbody id="daily"></tbody></table></div></div>
 
-  <p class="note">Days run midnight to midnight India time. Costs are estimates from Stability AI list prices (failed edits are not counted); your Stability AI account shows the exact bill. Users are shown by their Stripe customer id; “tester” is anyone using the tester code. No photos or prompts are stored.</p>
+  <p class="note">Days run midnight to midnight India time. Costs are estimates from Stability AI list prices (failed edits are not counted); your Comfy account (platform.comfy.org → Billing) shows the exact bill. Users are shown by their Stripe customer id; “tester” is anyone using the tester code. No photos or prompts are stored.</p>
 </main>
 </div>
 <script>
@@ -127,7 +127,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     $('tStatus').innerHTML = '<b style="background:' + st[0] + '"></b>' + esc(st[1]);
     $('tCalls').textContent = int(t.calls); $('tCallsS').textContent = int(t.ok) + ' worked, ' + int(t.failed) + ' failed (not charged)';
     $('tCredits').textContent = int(t.credits); $('tBlocked').textContent = int(t.blocked);
-    if (!s.aiOn) { $('warn').hidden = false; $('warn').textContent = 'Premium AI is switched off on this site (no STABILITY_API_KEY), so there will be no AI spend.'; }
+    if (!s.aiOn) { $('warn').hidden = false; $('warn').textContent = 'Premium AI is switched off on this site (no COMFY_API_KEY), so there will be no AI spend.'; }
 
     $('capSrc').textContent = 'Now ' + usd(s.cap) + ' a day. ' + (s.capOverride !== null ? 'Set on this dashboard.' : s.envCap !== null ? 'From the AI_DAILY_CAP_USD setting in Cloudflare.' : 'Built-in default.') + ' When today’s estimated spend reaches it, new AI edits are refused with a friendly message until midnight India time.';
     if (document.activeElement !== $('capIn')) $('capIn').value = s.cap;

@@ -61,7 +61,10 @@ export const PLANS = {
   trip: { env: 'PRICE_PREMIUM_TRIP', mode: 'payment', tier: 'premium', days: 30 }, // one trip = 30 days of Premium (assumption)
   ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 60 },
 };
-// Provider: Stability AI. 1 credit ~ one $0.04-0.05 Stability call, so 60 credits cost at most ~$3 of the $5.99.
+// Provider: Stability AI's image models. Since Dec 10, 2026 Stability serves them only through Comfy (stability.comfy.org,
+// same paths, same prices, billed to a Comfy account). 1 credit ~ one $0.04-0.05 call, so 60 credits cost at most ~$3 of the $5.99.
+// The key is a Comfy API key ("comfyui-..."): secret COMFY_API_KEY, or the old STABILITY_API_KEY name if the new key was pasted there.
+export const aiKey = env => env.COMFY_API_KEY || env.STABILITY_API_KEY || '';
 export const AI_CREDITS = 60;
 export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8 };
 
