@@ -1,10 +1,12 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
 import { reserveAI, settleAI, CAP_MESSAGE } from '../../_lib/usage.js';
+import { refCall, keyHash, cleanCode } from '../../_lib/referrals.js';
 // Premium AI: forwards ONE photo (already downscaled and stripped of metadata by the app) to Stability AI's image models,
 // returns the result, and keeps nothing. The app asks the user before every call.
 // Stability retired api.stability.ai for images on Dec 10, 2026 (HTTP 410); the same v2beta routes now run on Comfy's
 // Stability endpoint, with a Comfy API key and the same per-call prices. Creative upscale is not offered there (not used here).
 // Secrets: COMFY_API_KEY (required for AI; STABILITY_API_KEY also read), AI_TEST_CODE (optional: lets testers use AI without a subscription).
+// Without Premium AI, free credits earned by inviting friends pay for the edit (ref + refkey fields; see _lib/referrals.js).
 // Every call is checked against the daily spending cap (AI_DAILY_CAP_USD, or the one set on /admin) and counted for the dashboard.
 const STABILITY = 'https://stability.comfy.org/v2beta/stable-image';
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
@@ -40,23 +42,37 @@ export async function onRequestPost({ request, env }) {
   const img = form.get('image'); if (!(img instanceof File) || img.size > 8e6) return json({ error: 'Image missing or over 8 MB' }, 400);
   const cost = AI_COST[op];
   const tester = !!env.AI_TEST_CODE && form.get('code') === env.AI_TEST_CODE;
-  let t = null, rec = null;
+  let t = null, rec = null, wallet = null;
   if (!tester) {
-    t = await readToken(env.TOKEN_SECRET, form.get('token')); if (!t?.cid) return json({ error: 'Premium AI needs a subscription' }, 401);
-    rec = await getRecord(env, t.cid); const st = status(rec);
-    if (!st.ai) return json({ error: 'Premium AI isn’t active on this account' }, 402);
-    if (st.credits < cost) return json({ error: `Not enough AI credits left this month (this edit needs ${cost})` }, 402);
+    t = await readToken(env.TOKEN_SECRET, form.get('token'));
+    const st = t?.cid && env.ENTITLEMENTS ? status(rec = await getRecord(env, t.cid)) : null;
+    if (!(st?.ai && st.credits >= cost)) {
+      // No Premium AI credits for this edit: use free credits earned by inviting friends, when this device has them.
+      const code = cleanCode(form.get('ref')), rkey = form.get('refkey');
+      if (code && typeof rkey === 'string' && env.REFERRALS) wallet = { code, keyHash: await keyHash(rkey) };
+      else if (!t?.cid) return json({ error: 'Premium AI needs a subscription' }, 401);
+      else if (!st?.ai) return json({ error: 'Premium AI isn’t active on this account' }, 402);
+      else return json({ error: `Not enough AI credits left this month (this edit needs ${cost})` }, 402);
+      rec = null;
+    }
   }
   const key = aiKey(env);
   if (!key) return json({ error: 'Premium AI isn’t switched on yet' }, 501);
   const [url, f] = providerRequest(op, form, env.STABILITY_BASE || STABILITY); if (!url) return json({ error: f }, 400); // STABILITY_BASE: only for local tests
-  const gate = await reserveAI(env, { user: tester ? 'tester' : t.cid, op, credits: tester ? 0 : cost });
-  if (!gate.ok) return json({ error: CAP_MESSAGE, cap: true }, 429);
+  if (wallet) { // invite credits are taken first and given back below if the edit doesn't happen
+    const sp = await refCall(env, 'spend', { ...wallet, cost, dailyCredits: env.REF_DAILY_CREDITS ? +env.REF_DAILY_CREDITS : undefined });
+    if (!sp.ok) return json({ error: sp.error, cap: sp.status === 429 }, sp.status || 402);
+    wallet.left = sp.credits;
+  }
+  const refund = () => wallet ? refCall(env, 'refund', { code: wallet.code, cost }).catch(e => console.error('referral refund failed', e)) : null;
+  const gate = await reserveAI(env, { user: tester ? 'tester' : wallet ? 'invite:' + wallet.code : t.cid, op, credits: tester ? 0 : cost });
+  if (!gate.ok) { await refund(); return json({ error: CAP_MESSAGE, cap: true }, 429); }
   let res;
   try { res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}`, accept: 'image/*' }, body: f }); }
-  catch (e) { await settleAI(env, gate.entry, false); throw e; }
+  catch (e) { await settleAI(env, gate.entry, false); await refund(); throw e; }
   const filtered = res.ok && (res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED';
   await settleAI(env, gate.entry, res.ok && !filtered);
+  if (!res.ok || filtered) await refund();
   if (!res.ok) {
     // 401/403: the key was refused (an old Stability "sk-" key no longer works; it needs a Comfy key).
     if (res.status === 401 || res.status === 403) return json({ error: 'Premium AI isn’t available right now (the AI service key was refused). No credits were spent.' }, 502);
@@ -65,9 +81,10 @@ export async function onRequestPost({ request, env }) {
   }
   if (filtered) return json({ error: 'The AI service declined this photo or prompt' }, 422);
   let left = 'tester';
-  if (!tester) {
+  if (wallet) left = String(wallet.left);
+  else if (!tester) {
     if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
     rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - cost); await putRecord(env, t.cid, rec); left = String(rec.credits);
   }
-  return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || 'image/png', 'x-credits-left': left, 'cache-control': 'no-store' } });
+  return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || 'image/png', 'x-credits-left': left, 'x-credits-from': wallet ? 'invite' : tester ? 'tester' : 'plan', 'cache-control': 'no-store' } });
 }
