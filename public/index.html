@@ -4052,6 +4052,7 @@ async function aiEdit(op, label, opts = {}) {
     toast('AI edit applied. The original is still kept.');
   } catch (e) {
     if (e.status === 401 && aiCode()) { try { localStorage.removeItem('tripedit:aicode'); } catch (x) { } toast('That tester code isn’t valid'); }
+    else if (e.status === 429) toast(e.message);
     else toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message);
   }
   bz.textContent = 'Working…'; bz.hidden = true; viewEdit();

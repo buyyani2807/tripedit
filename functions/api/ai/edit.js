@@ -1,7 +1,9 @@
 import { json, readToken, getRecord, putRecord, status, AI_CREDITS, AI_COST } from '../../_lib/util.js';
+import { reserveAI, settleAI, CAP_MESSAGE } from '../../_lib/usage.js';
 // Premium AI: forwards ONE photo (already downscaled and stripped of metadata by the app) to Stability AI,
 // returns the result, and keeps nothing. The app asks the user before every call.
 // Secrets: STABILITY_API_KEY (required for AI), AI_TEST_CODE (optional: lets testers use AI without a subscription).
+// Every call is checked against the daily spending cap (AI_DAILY_CAP_USD, or the one set on /admin) and counted for the dashboard.
 const STABILITY = 'https://api.stability.ai/v2beta/stable-image';
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
 function providerRequest(op, form, BASE) {
@@ -45,12 +47,18 @@ export async function onRequestPost({ request, env }) {
   }
   if (!env.STABILITY_API_KEY) return json({ error: 'Premium AI isn’t switched on yet' }, 501);
   const [url, f] = providerRequest(op, form, env.STABILITY_BASE || STABILITY); if (!url) return json({ error: f }, 400); // STABILITY_BASE: only for local tests
-  const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${env.STABILITY_API_KEY}`, accept: 'image/*' }, body: f });
+  const gate = await reserveAI(env, { user: tester ? 'tester' : t.cid, op, credits: tester ? 0 : cost });
+  if (!gate.ok) return json({ error: CAP_MESSAGE, cap: true }, 429);
+  let res;
+  try { res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${env.STABILITY_API_KEY}`, accept: 'image/*' }, body: f }); }
+  catch (e) { await settleAI(env, gate.entry, false); throw e; }
+  const filtered = res.ok && (res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED';
+  await settleAI(env, gate.entry, res.ok && !filtered);
   if (!res.ok) {
     let msg = `AI provider error ${res.status}`; try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
     return json({ error: msg }, res.status === 400 || res.status === 413 || res.status === 422 ? 422 : 502);
   }
-  if ((res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED') return json({ error: 'The AI service declined this photo or prompt' }, 422);
+  if (filtered) return json({ error: 'The AI service declined this photo or prompt' }, 422);
   let left = 'tester';
   if (!tester) {
     if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }

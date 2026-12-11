@@ -71,6 +71,14 @@ Payments (later):
 
 On-device features (background, tap-to-select, expand) use MediaPipe models in `public/vendor/` (Apache 2.0), loaded only when the Background tool is first used.
 
+### Daily spending cap and the owner's dashboard
+
+Every AI call is checked against a daily spending cap before it reaches Stability AI. When today's estimated spend (India time) would pass the cap, the app gets a friendly "try again tomorrow" message (HTTP 429) and no credits are spent. Failed calls are refunded in the count.
+
+- Storage: the `UsageMeter` Durable Object (SQLite, binding `USAGE`) in `functions/_lib/usage.js`. Cloudflare creates it on deploy from `wrangler.toml`. It stores counts only (day, edit type, credits, estimated dollars, Stripe customer id or "tester"). If it's missing or errors, AI keeps working and nothing is counted.
+- Cap: set on the dashboard, else the `AI_DAILY_CAP_USD` Worker variable, else $5. $0 pauses all AI. Estimated prices per call are in `AI_PRICE_USD`.
+- Dashboard: `/admin`, not linked from the app and marked noindex. It needs the `ADMIN_TOKEN` Worker secret (at least 12 characters); without it the admin API answers 404.
+
 ## API
 
 | Endpoint | Purpose |
@@ -83,6 +91,8 @@ On-device features (background, tap-to-select, expand) use MediaPipe models in `
 | `POST /api/webhook` | Stripe events (signature checked) |
 | `POST /api/ai/edit` (form: token, op, image, mask?, prompt?) | Premium AI proxy; spends 1 credit |
 | `GET /api/trends` | Hashtag data for Reel Studio (override with `TRENDS_JSON`) |
+| `GET /api/admin/usage?days=30` | Owner only (`Authorization: Bearer ADMIN_TOKEN`): AI calls, credits, estimated spend |
+| `POST /api/admin/cap` `{cap}` | Owner only: daily cap in dollars, `0` pauses AI, `null` back to default |
 
 ## Known gaps
 
