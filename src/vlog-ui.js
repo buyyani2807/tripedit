@@ -219,7 +219,7 @@ class VlogPlayer {
   async poster() { await fontsFor(this.textAll()); if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
   async play({ record = false, onTick, mirror, from = 0, mute = false } = {}) {
     await fontsFor(this.textAll());
-    const ac = this.ac = new AudioContext({ sampleRate: this.mix.sampleRate }); await ac.resume().catch(() => { });
+    const ac = this.ac = new AudioContext({ sampleRate: this.mix.sampleRate, latencyHint: 'playback' }); await ac.resume().catch(() => { });
     const src = this.src = ac.createBufferSource(); src.buffer = this.mix; let dest = null;
     if (record) { dest = ac.createMediaStreamDestination(); src.connect(dest); } else if (!mute) src.connect(ac.destination); else { const g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
     this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
@@ -237,9 +237,10 @@ class VlogPlayer {
       const step = () => {
         if (!this.playing) return resolve();
         const t = clamp(ac.currentTime - t0, 0, total); this.t = t;
-        const ok = this.frame(Math.min(t, total - 0.001), true);
-        if (!ok && ac.state === 'running') { this.hold = true; ac.suspend(); const r = this.ready.get(this.i); r?.v?.pause(); }
-        else if (ok && this.hold && ac.state === 'suspended' && !document.hidden) { this.hold = false; ac.resume(); }
+        const ok = this.frame(Math.min(t, total - 0.001), true), now = performance.now();
+        // a clip that isn't ready yet: keep the sound going and hold the last picture; pause the sound only for a real stall
+        if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450 && ac.state === 'running') { this.hold = true; ac.suspend(); const r = this.ready.get(this.i); r?.v?.pause(); } }
+        else { this.miss = 0; if (this.hold && ac.state === 'suspended' && !document.hidden) { this.hold = false; ac.resume(); } }
         if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
         onTick && onTick(t / total);
         if (t >= total - 0.001) { this.playing = false; return resolve(); }
