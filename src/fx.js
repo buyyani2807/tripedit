@@ -4,7 +4,8 @@ let fxNoiseC = null;
 function fxNoise() { if (fxNoiseC) return fxNoiseC; const c = fxNoiseC = canvasOf(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; }
 function fxRand(seed) { let s = (seed >>> 0) || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
 function fxSeed(str) { let h = 2166136261; for (const ch of String(str || 'x')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
-let fxTmpC = null;
+let fxTmpC = null, fxSmC = null;
+function fxSmall(w, h) { if (!fxSmC || fxSmC.width !== w || fxSmC.height !== h) fxSmC = canvasOf(w, h); return fxSmC; }
 function fxCopy(src, W, H) { const c = fxTmpC && fxTmpC.width === W && fxTmpC.height === H ? fxTmpC : (fxTmpC = canvasOf(W, H)), x = c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0, W, H); x.globalCompositeOperation = 'source-over'; return c; }
 const fxDateText = v => { const d = new Date(Number.isFinite(+v) && +v > 0 ? +v : Date.now()); return `'${String(d.getFullYear()).slice(2)}  ${d.getMonth() + 1}  ${d.getDate()}`; };
 const FX_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -13,7 +14,7 @@ function drawFx(ctx, W, H, fx, o = {}) {
   if (!fx || fx === 'none') return;
   const t = o.t || 0, amt = o.amt ?? 1, still = !!o.still, u = Math.min(W, H), k = Math.max(1, u / 900);
   const rnd = still ? fxRand(o.seed || 7) : fxRand(fxSeed(fx) + Math.floor(t * 12) * 7919), R = still ? rnd : Math.random;
-  const noise = (a, op) => { ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = op; const p = ctx.createPattern(fxNoise(), 'repeat'); if (p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix().translate(R() * 256, R() * 256).scale(k)); ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); ctx.restore(); };
+  const noise = (a, op) => { ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = op; const p = ctx._fxPat || (ctx._fxPat = ctx.createPattern(fxNoise(), 'repeat')); if (p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix().translate(R() * 256, R() * 256).scale(k)); ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); ctx.restore(); };
   const shifted = (d, a) => { const tmp = fxCopy(o.src || ctx.canvas, W, H); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a; ctx.drawImage(tmp, d, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.fillStyle = `rgba(255,90,120,${(0.1 * amt).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return tmp; };
   ctx.save();
   if (fx === 'glitch' || fx === 'rgb') {
@@ -40,7 +41,7 @@ function drawFx(ctx, W, H, fx, o = {}) {
     [['rgba(255,60,60,0)', 0], ['rgba(255,80,80,.5)', 0.2], ['rgba(255,210,60,.5)', 0.35], ['rgba(80,255,140,.45)', 0.5], ['rgba(60,160,255,.5)', 0.65], ['rgba(170,90,255,.45)', 0.8], ['rgba(170,90,255,0)', 1]].forEach(([c, s]) => g.addColorStop(s, c));
     ctx.globalAlpha = 0.55 * amt; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   } else if (fx === 'glow') {
-    const sw = Math.max(8, Math.round(W / 14)), sh = Math.max(8, Math.round(H / 14)), sm = canvasOf(sw, sh), sx = sm.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(o.src || ctx.canvas, 0, 0, sw, sh);
+    const sw = Math.max(8, Math.round(W / 14)), sh = Math.max(8, Math.round(H / 14)), sm = fxSmall(sw, sh), sx = sm.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(o.src || ctx.canvas, 0, 0, sw, sh);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.42 * amt; ctx.drawImage(sm, 0, 0, W, H);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.06 * amt; ctx.fillStyle = '#ffe3f0'; ctx.fillRect(0, 0, W, H);
   } else if (fx === 'grain') noise(0.13 * amt * (still ? 1.25 : 1), 'overlay');
