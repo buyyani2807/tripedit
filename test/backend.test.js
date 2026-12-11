@@ -342,3 +342,46 @@ test('invite credits pay for AI edits, are refunded on failure, and respect the 
   assert.equal((await ai.onRequestPost({ request: refAiReq(a), env })).status, 200);
   r = await ai.onRequestPost({ request: refAiReq(a), env }); assert.equal(r.status, 429, 'daily free-credit limit across everyone');
 });
+
+/* ---------- trend templates ---------- */
+import * as tplApi from '../functions/api/templates.js';
+import * as adminTpl from '../functions/api/admin/templates.js';
+import { TEMPLATES, arrangeTemplates, cleanTemplate, tplWindow } from '../functions/_lib/templates.js';
+import { STYLES_KEYS } from './tpl-keys.mjs';
+test('templates: every built-in one is valid and uses only the app\'s own tracks, filters, transitions and effects', () => {
+  const ids = new Set();
+  for (const t of TEMPLATES.list) {
+    assert.ok(!ids.has(t.id), 'duplicate id ' + t.id); ids.add(t.id);
+    assert.deepEqual(cleanTemplate(t), cleanTemplate(cleanTemplate(t)), t.id); assert.ok(cleanTemplate(t), t.id);
+    assert.ok(STYLES_KEYS.music.includes(t.music), `${t.id}: music ${t.music}`); assert.ok(STYLES_KEYS.look.includes(t.look), `${t.id}: look ${t.look}`);
+    for (const s of t.seq) { for (const [k, list] of [['tr', 'tr'], ['fx', 'fx'], ['kf', 'kf'], ['look', 'look']]) if (s[k]) assert.ok(STYLES_KEYS[list].includes(s[k]), `${t.id}: ${k} ${s[k]}`); }
+    assert.equal(cleanTemplate(t).seq.length, t.seq.length, t.id + ' lost cuts when cleaned');
+  }
+  assert.ok(TEMPLATES.list.filter(t => t.pack === 'fest').length >= 10 && TEMPLATES.list.some(t => t.dump) && TEMPLATES.list.some(t => t.pack === 'college'));
+});
+test('templates: "This week" has festivals that are on or coming up and changes every Monday', () => {
+  const d = { list: TEMPLATES.list }, at = s => Date.parse(s);
+  const dec = arrangeTemplates(d, at('2026-12-11T06:00:00Z'));
+  assert.ok(dec.week.some(t => t.id === 'year-recap') && dec.week.some(t => t.id === 'christmas') && dec.week.some(t => t.id === 'shaadi'));
+  assert.ok(!dec.week.some(t => t.id === 'diwali')); assert.equal(dec.packs.fest[0].when != null, true);
+  const oct = arrangeTemplates(d, at('2027-10-20T06:00:00Z')); assert.ok(oct.week.some(t => t.id === 'diwali'));
+  assert.equal(tplWindow({ when: { from: '2027-01-06', to: '2027-01-14' } }, at('2027-02-01T00:00:00Z')), null); // a one-year festival that is over is dropped
+  const w1 = arrangeTemplates(d, at('2027-02-08T06:00:00Z')), w2 = arrangeTemplates(d, at('2027-02-15T06:00:00Z')), w1b = arrangeTemplates(d, at('2027-02-14T06:00:00Z'));
+  const trend = a => a.week.filter(t => t.pack === 'trend').map(t => t.id).join();
+  assert.equal(trend(w1), trend(w1b)); assert.notEqual(trend(w1), trend(w2));
+});
+test('templates: TEMPLATES_JSON and the dashboard feature, hide and add templates without a release', async () => {
+  const env = { USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', TEMPLATES_JSON: JSON.stringify({ hidden: ['hostel'], add: [{ id: 'new-one', pack: 'trend', name: 'New one', music: 'sunny', look: 'vivid', seq: [{ b: 1, tr: 'flash' }] }, { id: 'Bad id!', pack: 'trend', name: 'x', seq: [{ b: 1 }] }] }) };
+  const a = await (await tplApi.onRequestGet({ env })).json();
+  assert.ok(a.list.some(t => t.id === 'new-one')); assert.ok(!a.list.some(t => t.id === 'Bad id!')); assert.deepEqual(a.hidden, ['hostel']);
+  assert.equal((await adminTpl.onRequestGet({ request: admin('templates', 'wrong-password-1'), env })).status, 401);
+  const saved = await (await adminTpl.onRequestPost({ request: admin('templates', 'owner-secret-123', { featured: ['dump', 'nope!'], hidden: ['farewell'], add: [{ id: 'mine', pack: 'dump', name: 'My dump', seq: [{ b: 2 }], dump: true }] }), env })).json();
+  assert.equal(saved.week[0], 'dump'); assert.deepEqual(saved.hidden, ['farewell']); assert.ok(saved.list.some(t => t.id === 'mine' && !t.builtin));
+  const b = await (await tplApi.onRequestGet({ env })).json();
+  assert.deepEqual(b.featured, ['dump']); assert.ok(b.list.some(t => t.id === 'mine') && b.list.some(t => t.id === 'new-one'));
+  assert.equal((await adminTpl.onRequestPost({ request: admin('templates', 'owner-secret-123', { add: [{ id: 'x' }] }), env })).status, 400);
+  await adminTpl.onRequestPost({ request: admin('templates', 'owner-secret-123', { reset: true }), env });
+  const c = await (await tplApi.onRequestGet({ env: { ...env, TEMPLATES_JSON: 'not json' } })).json();
+  assert.equal(c.list.length, TEMPLATES.list.length); assert.deepEqual(c.featured, []);
+  const r = await worker.fetch(new Request('https://x.example/api/templates'), { ASSETS: { fetch: () => new Response('') } }, {}); assert.equal(r.status, 200);
+});
