@@ -1,7 +1,7 @@
 /* TripEdit service worker: makes the app open instantly and offline, and spares mobile data on repeat visits.
    build.sh copies this file to public/sw.js and fills in VERSION, so every deploy installs a fresh copy of the app shell.
    Never touches /api/* (payments, AI) or other sites (the caption model has its own cache). Photos are never cached here. */
-const VERSION = 'd5915a79ed35';
+const VERSION = '68824ab3d028';
 const SHELL = 'shell-' + VERSION;         // the page itself, replaced on each deploy
 const STATIC = 'static-v1';                // fonts, icons, on-device AI models: kept across deploys (give a changed file a new name, or bump this)
 const PRECACHE = ['/', '/icons/icon-192.png', '/fonts/inter-latin-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2'];

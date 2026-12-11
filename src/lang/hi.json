@@ -377,7 +377,93 @@
   "Apply one-tap enhancements (you can turn them off per photo)": "एक-टैप एन्हांस लगाओ (हर फ़ोटो पर बंद कर सकते हो)",
   "Keep location (GPS) in exported photos": "एक्सपोर्ट की गई फ़ोटो में लोकेशन (GPS) रखो",
   "Location is removed from exports. Capture date is kept so galleries sort correctly.": "एक्सपोर्ट से लोकेशन हटा दी जाती है। खींचने की तारीख रखी जाती है ताकि गैलरी सही क्रम में लगे।",
-  "This trip uses storage on this device only.": "यह ट्रिप सिर्फ़ इसी डिवाइस की स्टोरेज इस्तेमाल करती है।"
+  "This trip uses storage on this device only.": "यह ट्रिप सिर्फ़ इसी डिवाइस की स्टोरेज इस्तेमाल करती है।",
+  "Private by default. Photos and videos are edited in this browser and stored only on this device. The one exception is Premium AI: when you choose an AI edit and agree, just that photo is sent to a cloud AI model, without its location. Originals are never changed. Invite links carry only an anonymous code.": "शुरू से प्राइवेट। फ़ोटो और वीडियो इसी ब्राउज़र में एडिट होते हैं और सिर्फ़ इसी डिवाइस पर रहते हैं। बस प्रीमियम AI अलग है: जब आप AI एडिट चुनकर हाँ कहते हैं, तो सिर्फ़ वही फ़ोटो, बिना लोकेशन के, क्लाउड AI मॉडल को भेजी जाती है। ओरिजिनल कभी नहीं बदलती। इनवाइट लिंक में सिर्फ़ एक गुमनाम कोड होता है।",
+  "Secure checkout by Stripe, in US dollars. One trip = 30 days of Premium.": "Stripe से सुरक्षित पेमेंट, US डॉलर में। एक ट्रिप = 30 दिन का प्रीमियम।",
+  "Pay in rupees with UPI": "UPI से रुपये में पेमेंट करें",
+  "Pay with any UPI app (Google Pay, PhonePe, Paytm, BHIM), RuPay or other cards, or netbanking, through Razorpay. Monthly and yearly plans renew by UPI Autopay; cancel any time in TripEdit. One trip = 30 days of Premium.": "किसी भी UPI ऐप (Google Pay, PhonePe, Paytm, BHIM), RuPay या दूसरे कार्ड, या नेटबैंकिंग से Razorpay के ज़रिए पेमेंट करें। मंथली और ईयरली प्लान UPI Autopay से रिन्यू होते हैं; TripEdit में कभी भी कैंसल करें। एक ट्रिप = 30 दिन का प्रीमियम।",
+  "Outside India? Pay in US dollars": "भारत से बाहर हैं? US डॉलर में पेमेंट करें",
+  "Premium is active on this device.": "इस डिवाइस पर प्रीमियम चालू है।",
+  "Opening secure UPI checkout…": "सुरक्षित UPI पेमेंट खुल रहा है…",
+  "Confirming your payment…": "आपका पेमेंट कन्फ़र्म हो रहा है…",
+  "Thanks! Premium AI is active": "शुक्रिया! प्रीमियम AI चालू है",
+  "Payment cancelled. Nothing was charged.": "पेमेंट रद्द हुआ। कोई पैसा नहीं कटा।",
+  "Your trip pass doesn’t renew, so there’s nothing to cancel.": "आपका ट्रिप पास रिन्यू नहीं होता, इसलिए कैंसल करने को कुछ नहीं है।",
+  "Cancel your plan?": "अपना प्लान कैंसल करें?",
+  "Cancel plan": "प्लान कैंसल करें",
+  "Keep it": "रहने दें",
+  "Cancelled.": "कैंसल हो गया।",
+  "Premium AI isn’t switched on yet": "प्रीमियम AI अभी चालू नहीं है",
+  "Tester code saved on this device": "टेस्टर कोड इस डिवाइस पर सेव हो गया",
+  "That tester code isn’t valid": "यह टेस्टर कोड सही नहीं है",
+  "Describe the new background first": "पहले नया बैकग्राउंड लिखकर बताओ",
+  "Small “Made with TripEdit” tag": "छोटा “Made with TripEdit” टैग",
+  "Free videos, collages and Story images carry it. Premium can turn it off.": "फ़्री वीडियो, कोलाज और स्टोरी इमेज पर यह रहता है। प्रीमियम में इसे बंद कर सकते हैं।",
+  "Remove the tag with Premium": "प्रीमियम से टैग हटाओ",
+  "Free exports carry a small “Made with TripEdit” tag. It helps friends find the app. Premium lets you turn it off, along with all the pro styles and tools.": "फ़्री एक्सपोर्ट पर छोटा “Made with TripEdit” टैग रहता है। इससे दोस्तों को ऐप मिलता है। प्रीमियम में इसे बंद कर सकते हो, साथ में सारे प्रो स्टाइल और टूल्स मिलते हैं।",
+  "Keep the tag": "टैग रहने दो",
+  "The tag will be on your next export": "अगले एक्सपोर्ट पर टैग रहेगा",
+  "No tag on your next export": "अगले एक्सपोर्ट पर टैग नहीं होगा",
+  "More…": "और…",
+  "Switched to Story 9:16, the shape Stories and Status use. Tap Create, then post.": "स्टोरी 9:16 पर बदल दिया, जो Stories और Status का साइज़ है। बनाओ दबाओ, फिर पोस्ट करो।",
+  "Sharing didn’t work here. Use Save instead.": "यहाँ शेयर नहीं हो पाया। “सेव करो” इस्तेमाल करें।",
+  "Saved and caption copied. Attach it in the WhatsApp tab.": "सेव हो गया और कैप्शन कॉपी हो गया। WhatsApp टैब में अटैच करें।",
+  "A friend invited you to TripEdit. Make your first album, collage or reel to get free AI edits.": "एक दोस्त ने आपको TripEdit पर बुलाया है। अपना पहला एल्बम, कोलाज या रील बनाओ और फ़्री AI एडिट पाओ।",
+  "Friends liked it? Invite them and you both get free AI edits. Tap Invite on the Share screen.": "दोस्तों को पसंद आया? उन्हें बुलाओ, दोनों को फ़्री AI एडिट मिलेंगे। शेयर स्क्रीन पर “इनवाइट” दबाओ।",
+  "Invite friends, get free AI edits": "दोस्तों को बुलाओ, फ़्री AI एडिट पाओ",
+  "Invite on WhatsApp": "WhatsApp पर बुलाओ",
+  "Share invite…": "इनवाइट शेयर करो…",
+  "Copy link": "लिंक कॉपी करो",
+  "Only the link is shared. Your photos stay on this device.": "सिर्फ़ लिंक शेयर होता है। आपकी फ़ोटो इसी डिवाइस पर रहती हैं।",
+  "Sharing didn’t work here. Use Copy link.": "यहाँ शेयर नहीं हो पाया। “लिंक कॉपी करो” इस्तेमाल करें।",
+  "Invite copied. Paste it to a friend.": "इनवाइट कॉपी हो गया। किसी दोस्त को पेस्ट करो।",
+  "Or get free AI edits: invite friends and you both get credits.": "या फ़्री AI एडिट पाओ: दोस्तों को बुलाओ, दोनों को क्रेडिट मिलेंगे।",
+  "Invite a friend": "दोस्त को बुलाओ",
+  "Story 9:16": "स्टोरी 9:16",
+  "Story": "स्टोरी",
+  "WhatsApp chat": "WhatsApp चैट",
+  "Instagram post": "Instagram पोस्ट",
+  "Pick Instagram (“Reels” if it shows) in the list.": "लिस्ट में Instagram चुनें (“Reels” दिखे तो वही)।",
+  "Pick Instagram “Stories” in the list.": "लिस्ट में Instagram “Stories” चुनें।",
+  "Pick WhatsApp, then “My status” at the top.": "WhatsApp चुनें, फिर ऊपर “My status”।",
+  "Pick WhatsApp and choose a chat or group.": "WhatsApp चुनें और कोई चैट या ग्रुप चुनें।",
+  "Pick YouTube, then “Short”.": "YouTube चुनें, फिर “Short”।",
+  "Pick Instagram “Feed” in the list.": "लिस्ट में Instagram “Feed” चुनें।",
+  "Caption copied.": "कैप्शन कॉपी हो गया।",
+  "Places are found from location data in the files. Tap a place to name it (no online lookup is used).": "जगहें फ़ाइलों के लोकेशन डेटा से पहचानी जाती हैं। नाम देने के लिए किसी जगह पर टैप करें (कोई ऑनलाइन खोज नहीं होती)।",
+  "Tap a shot to trim, move or remove it": "ट्रिम करने, खिसकाने या हटाने के लिए शॉट पर टैप करें",
+  "Sound": "आवाज़",
+  "Music + clip sound": "म्यूज़िक + क्लिप की आवाज़",
+  "Original clip sound only": "सिर्फ़ क्लिप की असली आवाज़",
+  "No sound": "कोई आवाज़ नहीं",
+  "Track (16 originals made on this device, or your own song)": "ट्रैक (इसी डिवाइस पर बने 16 ओरिजिनल, या आपका अपना गाना)",
+  "Show trip, day and place titles": "ट्रिप, दिन और जगह के टाइटल दिखाओ",
+  "Cover · tap a photo and choose “Make cover” to change": "कवर · बदलने के लिए फ़ोटो पर टैप करें और “कवर बनाओ” चुनें",
+  "Carousel": "कैरोसेल",
+  "(10 for social posts)": "(सोशल पोस्ट के लिए 10)",
+  "Natural candid moment": "नैचुरल कैंडिड पल",
+  "Clear family portrait": "साफ़ फ़ैमिली पोर्ट्रेट",
+  "Well-lit scenery": "अच्छी रोशनी वाला नज़ारा",
+  "Scenery": "नज़ारा",
+  "Sharp close-up detail": "साफ़ क्लोज़-अप डिटेल",
+  "Family moment — kept though slightly soft": "फ़ैमिली पल — थोड़ा धुंधला है, फिर भी रखा",
+  "You marked this must-include": "आपने इसे ज़रूरी चुना है",
+  "Blurry": "धुंधली",
+  "Too dark": "बहुत अँधेरी",
+  "Overexposed": "ज़्यादा रोशनी",
+  "Burst shot — a stronger frame was picked": "बर्स्ट शॉट — इससे बेहतर फ़्रेम चुना गया",
+  "Album title": "एल्बम का टाइटल",
+  "Length": "लंबाई",
+  "Section name": "सेक्शन का नाम",
+  "Must include": "ज़रूर रखो",
+  "Which photos": "कौन-सी फ़ोटो",
+  "Reel": "रील",
+  "Pick Instagram (“Reels” if it shows) in the list. Caption copied.": "लिस्ट में Instagram चुनें (“Reels” दिखे तो वही)। कैप्शन कॉपी हो गया।",
+  "Pick Instagram “Stories” in the list. Caption copied.": "लिस्ट में Instagram “Stories” चुनें। कैप्शन कॉपी हो गया।",
+  "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp चुनें, फिर ऊपर “My status”। कैप्शन कॉपी हो गया।",
+  "Pick WhatsApp and choose a chat or group. Caption copied.": "WhatsApp चुनें और कोई चैट या ग्रुप चुनें। कैप्शन कॉपी हो गया।",
+  "Pick YouTube, then “Short”. Caption copied.": "YouTube चुनें, फिर “Short”। कैप्शन कॉपी हो गया।",
+  "Pick Instagram “Feed” in the list. Caption copied.": "लिस्ट में Instagram “Feed” चुनें। कैप्शन कॉपी हो गया।"
  },
  "prefixes": [
   [
@@ -411,6 +497,22 @@
   [
    "Recording failed: ",
    "रिकॉर्डिंग नहीं हो पाई: "
+  ],
+  [
+   "Payment failed: ",
+   "पेमेंट नहीं हो पाया: "
+  ],
+  [
+   "AI edit failed: ",
+   "AI एडिट नहीं हो पाया: "
+  ],
+  [
+   "Couldn’t make an invite link: ",
+   "इनवाइट लिंक नहीं बन पाया: "
+  ],
+  [
+   "We couldn’t confirm the payment yet: ",
+   "पेमेंट अभी कन्फ़र्म नहीं हो पाया: "
   ]
  ],
  "patterns": [
@@ -421,6 +523,26 @@
   [
    "^Only family photo from Day (\\d+)$",
    "दिन $1 की अकेली फ़ैमिली फ़ोटो"
+  ],
+  [
+   "^Best family photo from Day (\\d+)$",
+   "दिन $1 की सबसे अच्छी फ़ैमिली फ़ोटो"
+  ],
+  [
+   "^Day (\\d+) already has stronger family portrait shots$",
+   "दिन $1 में इससे अच्छे फ़ैमिली पोर्ट्रेट हैं"
+  ],
+  [
+   "^Day (\\d+) already has stronger candid moment shots$",
+   "दिन $1 में इससे अच्छे कैंडिड पल हैं"
+  ],
+  [
+   "^Day (\\d+) already has stronger scenery shots$",
+   "दिन $1 में इससे अच्छे नज़ारे हैं"
+  ],
+  [
+   "^Day (\\d+) already has stronger small detail shots$",
+   "दिन $1 में इससे अच्छे डिटेल शॉट हैं"
   ],
   [
    "^(\\d+) photos?$",
@@ -435,6 +557,74 @@
    "$1 क्लिप"
   ],
   [
+   "^(\\d+) files?$",
+   "$1 फ़ाइलें"
+  ],
+  [
+   "^(\\d+) files? ready$",
+   "$1 फ़ाइलें तैयार"
+  ],
+  [
+   "^(\\d+) photos? · (\\d+) videos?$",
+   "$1 फ़ोटो · $2 वीडियो"
+  ],
+  [
+   "^(\\d+) days?$",
+   "$1 दिन"
+  ],
+  [
+   "^(\\d+) days? · (\\d+) places?$",
+   "$1 दिन · $2 जगह"
+  ],
+  [
+   "^(\\d+)s · (\\d+) shots · slideshow$",
+   "$1 सेकंड · $2 शॉट · स्लाइडशो"
+  ],
+  [
+   "^(\\d+)s · (\\d+) shots$",
+   "$1 सेकंड · $2 शॉट"
+  ],
+  [
+   "^· (\\d+) picks? of (\\d+)$",
+   "· $2 में से $1 चुनी"
+  ],
+  [
+   "^Skipped photos \\((\\d+)\\) — tap one to restore it$",
+   "छोड़ी गई फ़ोटो ($1) — वापस लाने के लिए टैप करें"
+  ],
+  [
+   "^Shot (\\d+)$",
+   "शॉट $1"
+  ],
+  [
+   "^Open (\\S+\\.\\w{3,4})$",
+   "$1 खोलो"
+  ],
+  [
+   "^Importing (\\d+) of (\\d+)…$",
+   "$2 में से $1 इम्पोर्ट हो रही है…"
+  ],
+  [
+   "^(\\d+) photos? ready$",
+   "$1 फ़ोटो तैयार"
+  ],
+  [
+   "^(\\d+) photos? ready to save$",
+   "$1 फ़ोटो सेव के लिए तैयार"
+  ],
+  [
+   "^Create (\\d+) photos?$",
+   "$1 फ़ोटो बनाओ"
+  ],
+  [
+   "^Album \\((\\d+)\\)$",
+   "एल्बम ($1)"
+  ],
+  [
+   "^Carousel \\((\\d+)\\)$",
+   "कैरोसेल ($1)"
+  ],
+  [
    "^(\\d+) pauses cut$",
    "$1 पॉज़ कटे"
   ],
@@ -447,26 +637,6 @@
    "भाषा: $1"
   ],
   [
-   "^or (.+)/year · (.+) for one trip$",
-   "या $1/साल · एक ट्रिप के लिए $2"
-  ],
-  [
-   "^or (.+)/year · or (.+) for a single trip$",
-   "या $1/साल · या सिर्फ़ एक ट्रिप के लिए $2"
-  ],
-  [
-   "^Album \\((\\d+)\\)$",
-   "एल्बम ($1)"
-  ],
-  [
-   "^Carousel \\((\\d+)\\)$",
-   "कैरोसेल ($1)"
-  ],
-  [
-   "^Create (\\d+) photos$",
-   "$1 फ़ोटो बनाओ"
-  ],
-  [
    "^Vertical 9:16, 1080×1920, (\\d+) seconds, music\\. Exports as MP4 \\(H\\.264\\)\\.$",
    "वर्टिकल 9:16, 1080×1920, $1 सेकंड, म्यूज़िक के साथ। MP4 (H.264) में एक्सपोर्ट होगा।"
   ],
@@ -477,6 +647,62 @@
   [
    "^Picked (\\d+) photos$",
    "$1 फ़ोटो चुनीं"
+  ],
+  [
+   "^or (.+)/year · (.+) for one trip$",
+   "या $1/साल · एक ट्रिप के लिए $2"
+  ],
+  [
+   "^or (.+)/year · or (.+) for a single trip$",
+   "या $1/साल · या सिर्फ़ एक ट्रिप के लिए $2"
+  ],
+  [
+   "^([₹$][\\d,.]+)/month$",
+   "$1/महीना"
+  ],
+  [
+   "^([₹$][\\d,.]+)/year$",
+   "$1/साल"
+  ],
+  [
+   "^([₹$][\\d,.]+) one trip$",
+   "$1 · एक ट्रिप"
+  ],
+  [
+   "^(\\d+) credits left this month$",
+   "इस महीने $1 क्रेडिट बाकी"
+  ],
+  [
+   "^Your code: (\\w+)$",
+   "आपका कोड: $1"
+  ],
+  [
+   "^· (\\d+) friends? joined · (\\d+) free credits? left$",
+   "· $1 दोस्त जुड़े · $2 फ़्री क्रेडिट बाकी"
+  ],
+  [
+   "^You get (\\d+) AI credits? for each friend who joins and makes their first album, collage or reel \\(up to (\\d+) friends a month\\)\\. They get (\\d+)\\. One credit = one AI edit like removing an object or a new background\\.$",
+   "हर उस दोस्त के लिए जो जुड़कर अपना पहला एल्बम, कोलाज या रील बनाए, आपको $1 AI क्रेडिट मिलते हैं (महीने में $2 दोस्तों तक)। उन्हें $3 मिलते हैं। एक क्रेडिट = एक AI एडिट, जैसे कोई चीज़ हटाना या नया बैकग्राउंड।"
+  ],
+  [
+   "^Welcome gift: (\\d+) free AI credits?\\. Try them in Edit → AI\\.$",
+   "वेलकम गिफ़्ट: $1 फ़्री AI क्रेडिट। एडिट → AI में आज़माओ।"
+  ],
+  [
+   "^Your plan is cancelled and stays active until (.+)\\.$",
+   "आपका प्लान कैंसल है और $1 तक चालू रहेगा।"
+  ],
+  [
+   "^Cancelled\\. Premium stays active until (.+)\\.$",
+   "कैंसल हो गया। प्रीमियम $1 तक चालू रहेगा।"
+  ],
+  [
+   "^Your trip pass is active until (.+)\\. It doesn’t renew, so there’s nothing to cancel\\.$",
+   "आपका ट्रिप पास $1 तक चालू है। यह रिन्यू नहीं होता, इसलिए कैंसल करने को कुछ नहीं है।"
+  ],
+  [
+   "^Saved and caption copied\\. (.+) posts are made in the phone app, so send the file to your phone \\(or open TripEdit there\\)\\.$",
+   "सेव हो गया और कैप्शन कॉपी हो गया। $1 पोस्ट फ़ोन ऐप से होती हैं, इसलिए फ़ाइल अपने फ़ोन पर भेजें (या वहीं TripEdit खोलें)।"
   ]
  ]
 }

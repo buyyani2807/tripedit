@@ -5,13 +5,19 @@
 const LANGS = {
   en: { name: 'English', short: 'EN' },
   hi: { name: 'हिन्दी', short: 'हिं', en: 'Hindi' },
+  ta: { name: 'தமிழ்', short: 'த', en: 'Tamil' },
+  te: { name: 'తెలుగు', short: 'తె', en: 'Telugu' },
+  bn: { name: 'বাংলা', short: 'বাং', en: 'Bengali' },
+  mr: { name: 'मराठी', short: 'मरा', en: 'Marathi' },
+  kn: { name: 'ಕನ್ನಡ', short: 'ಕ', en: 'Kannada' },
 };
 const LANG_BUILD = '__LANGHASH__';
-const LANG_SOON = ['தமிழ்', 'తెలుగు', 'বাংলা', 'मराठी', 'ಕನ್ನಡ', 'ગુજરાતી', 'മലയാളം', 'ਪੰਜਾਬੀ'];
+const LANG_SOON = ['ગુજરાતી', 'മലയാളം', 'ਪੰਜਾਬੀ', 'ଓଡ଼ିଆ'];
 const I18N = { lang: 'en', dict: null, orig: new WeakMap(), attrs: ['placeholder', 'aria-label', 'title'], obs: null, title0: document.title };
 function langPick() {
   try { const s = localStorage.getItem('te-lang'); if (s && LANGS[s]) return s; } catch (e) { }
-  return /^hi\b/i.test(navigator.language || '') ? 'hi' : 'en';
+  const nav = (navigator.language || '').toLowerCase().split('-')[0];
+  return LANGS[nav] ? nav : 'en'; // a phone set to Tamil, Hindi... starts in that language
 }
 function compileDict(d) {
   return { phrases: new Map(Object.entries(d.phrases || {}).map(([k, v]) => [k.replace(/\s+/g, ' ').trim(), v])), prefixes: d.prefixes || [], patterns: (d.patterns || []).map(([re, to]) => [new RegExp(re), to]) };
