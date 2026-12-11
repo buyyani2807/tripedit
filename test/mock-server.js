@@ -1,12 +1,17 @@
 // Local stand-in for Cloudflare Pages: serves public/ and runs functions/ with an in-memory KV and a fake Stripe.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'trends': await import('../functions/api/trends.js') };
-const m = new Map(); const env = { STRIPE_SECRET_KEY: 'sk_test', TOKEN_SECRET: 'dev', STRIPE_WEBHOOK_SECRET: 'wh', ENTITLEMENTS: { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v) }, PRICE_PREMIUM_MONTH: 'p1', PRICE_PREMIUM_YEAR: 'p2', PRICE_PREMIUM_TRIP: 'p3', PRICE_PREMIUM_AI: 'p4' };
+const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js') };
+// invite rewards: the Referrals Durable Object on node:sqlite
+import { DatabaseSync } from 'node:sqlite'; import { Referrals } from '../functions/_lib/referrals.js';
+const refDb = new DatabaseSync(':memory:'), refObj = new Referrals({ storage: { sql: { exec: (q, ...b) => { const st = refDb.prepare(q); return /^\s*SELECT/i.test(q) ? st.all(...b) : (st.run(...b), []); } } } });
+const REFERRALS = { idFromName: n => n, get: () => ({ fetch: (u, init) => refObj.fetch(new Request(u, init)) }) };
+const m = new Map(); const env = { STRIPE_SECRET_KEY: 'sk_test', TOKEN_SECRET: 'dev', STRIPE_WEBHOOK_SECRET: 'wh', ENTITLEMENTS: { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v) }, PRICE_PREMIUM_MONTH: 'p1', PRICE_PREMIUM_YEAR: 'p2', PRICE_PREMIUM_TRIP: 'p3', PRICE_PREMIUM_AI: 'p4', STABILITY_API_KEY: 'k', STABILITY_BASE: 'https://fake-ai.test', REFERRALS };
 const PORT = 8090; const sessions = new Map(); let n = 0;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   url = String(url);
   if (url.startsWith('https://api.stripe.com/v1/checkout/sessions') && init?.method === 'POST') { const p = new URLSearchParams(init.body); const id = 'cs_test_' + (++n); sessions.set(id, { id, status: 'complete', payment_status: 'paid', customer: 'cus_' + n, subscription: 'sub_' + n, metadata: { plan: p.get('metadata[plan]') } }); return Response.json({ url: `http://localhost:${PORT}/?session_id=${id}` }); }
+  if (url.startsWith('https://fake-ai.test/')) { const png = fs.readFileSync('public/icons/' + fs.readdirSync('public/icons').find(f => f.endsWith('.png'))); return new Response(png, { headers: { 'content-type': 'image/png' } }); }
   const g = url.match(/checkout\/sessions\/(cs_test_\d+)/); if (g) return Response.json(sessions.get(g[1]));
   return realFetch(url, init);
 };

@@ -194,3 +194,54 @@ test('/admin page is served by the Worker with noindex and holds no data', async
   const html = await r.text(); assert.match(html, /Admin password/); assert.ok(!/cus_|ADMIN_TOKEN=/.test(html));
   assert.ok(!readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').includes('/admin'), 'the public app never links to /admin');
 });
+
+// --- invite-a-friend rewards (Durable Object emulated with node:sqlite) ---
+import { Referrals, REF } from '../functions/_lib/referrals.js';
+import * as refApi from '../functions/api/ref.js';
+const fakeNS = Cls => {
+  const db = new DatabaseSync(':memory:');
+  const sql = { exec: (q, ...b) => { const st = db.prepare(q); return /^\s*(SELECT)/i.test(q) ? st.all(...b) : (st.run(...b), []); } };
+  const obj = new Cls({ storage: { sql } });
+  return { idFromName: n => n, get: () => ({ fetch: (u, init) => obj.fetch(new Request(u, init)) }) };
+};
+const refReq = (body, ip = '1.1.1.1') => new Request('https://x.example/api/ref', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
+const refPost = async (env, body, ip) => { const r = await refApi.onRequestPost({ request: refReq(body, ip), env }); return { status: r.status, j: await r.json() }; };
+const refAiReq = (w, op = 'remove') => { const f = new FormData(); f.set('ref', w.code); f.set('refkey', w.key); f.set('op', op); f.set('image', new File([new Uint8Array(10)], 'i.jpg')); return new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }); };
+
+test('invites: off until AI and storage exist; join, claim rewards both sides, status needs the key', async () => {
+  assert.equal((await refPost({}, { action: 'join' })).status, 501);
+  const env = { STABILITY_API_KEY: 'k', REFERRALS: fakeNS(Referrals) };
+  assert.equal((await (await config.onRequestGet({ env })).json()).invites, true);
+  const a = (await refPost(env, { action: 'join' }, '9.9.9.9')).j;
+  assert.match(a.code, /^[A-Z2-9]{6}$/); assert.equal(a.credits, 0); assert.equal(a.key.length, 48);
+  const b = await refPost(env, { action: 'claim', ref: a.code.toLowerCase() }, '8.8.8.8');
+  assert.equal(b.status, 200); assert.equal(b.j.credits, REF.friendWelcome); assert.notEqual(b.j.code, a.code);
+  const s = (await refPost(env, { action: 'status', code: a.code, key: a.key })).j;
+  assert.equal(s.credits, REF.inviterReward); assert.equal(s.invited, 1);
+  assert.equal((await refPost(env, { action: 'status', code: a.code, key: 'wrong' })).status, 404);
+  assert.equal((await refPost(env, { action: 'claim', ref: 'ZZZZZZ' })).status, 404);
+  assert.equal((await refPost(env, { action: 'claim', ref: 'bad!' })).status, 400);
+});
+test('invites: per-network limit and monthly reward cap', async () => {
+  const env = { STABILITY_API_KEY: 'k', REFERRALS: fakeNS(Referrals) };
+  const a = (await refPost(env, { action: 'join' })).j;
+  for (let i = 0; i < REF.ipClaimsPerDay; i++) assert.equal((await refPost(env, { action: 'claim', ref: a.code }, '7.7.7.7')).status, 200);
+  assert.equal((await refPost(env, { action: 'claim', ref: a.code }, '7.7.7.7')).status, 429);
+  for (let i = 0; i < 12; i++) await refPost(env, { action: 'claim', ref: a.code }, '10.0.0.' + i);
+  const s = (await refPost(env, { action: 'status', code: a.code, key: a.key })).j;
+  assert.equal(s.invited, REF.ipClaimsPerDay + 12); assert.equal(s.earned, REF.maxRewardsPerMonth * REF.inviterReward);
+});
+test('invite credits pay for AI edits, are refunded on failure, and respect the daily free-credit limit', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', REFERRALS: fakeNS(Referrals), USAGE: fakeUsageNS(), REF_DAILY_CREDITS: '3' };
+  const a = (await refPost(env, { action: 'join' })).j, b = { ...(await refPost(env, { action: 'claim', ref: a.code }, '2.2.2.2')).j };
+  let fail = false; mockFetch(() => fail ? jres({ errors: ['boom'] }, 500) : new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  let r = await ai.onRequestPost({ request: refAiReq(b), env });
+  assert.equal(r.status, 200); assert.equal(r.headers.get('x-credits-left'), String(REF.friendWelcome - 1)); assert.equal(r.headers.get('x-credits-from'), 'invite');
+  fail = true; r = await ai.onRequestPost({ request: refAiReq(b), env }); assert.equal(r.status, 502);
+  assert.equal((await refPost(env, { action: 'status', code: b.code, key: b.key })).j.credits, REF.friendWelcome - 1, 'failed edit refunded');
+  fail = false; assert.equal((await ai.onRequestPost({ request: refAiReq(b, 'restore'), env })).status, 402, 'restore costs more than the balance');
+  assert.equal((await ai.onRequestPost({ request: refAiReq({ ...b, key: 'nope' }), env })).status, 401);
+  assert.equal((await ai.onRequestPost({ request: refAiReq(b), env })).status, 200);
+  assert.equal((await ai.onRequestPost({ request: refAiReq(a), env })).status, 200);
+  r = await ai.onRequestPost({ request: refAiReq(a), env }); assert.equal(r.status, 429, 'daily free-credit limit across everyone');
+});

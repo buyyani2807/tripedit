@@ -27,3 +27,13 @@ class_name = "UsageMeter"
 [[migrations]]
 tag = "v1-usage-meter"
 new_sqlite_classes = ["UsageMeter"]
+
+# Invite-a-friend rewards (free AI credits). Also created by Cloudflare on deploy; nothing to set up.
+# It holds invite codes, hashed device keys, credit balances and invite counts, plus hashed-IP daily counters kept 7 days. No photos or contacts.
+[[durable_objects.bindings]]
+name = "REFERRALS"
+class_name = "Referrals"
+
+[[migrations]]
+tag = "v2-referrals"
+new_sqlite_classes = ["Referrals"]

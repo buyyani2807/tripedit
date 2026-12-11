@@ -6,4 +6,5 @@ export const onRequestGet = ({ env }) => json({
   ai: !!aiKey(env),
   aiTest: !!(aiKey(env) && env.AI_TEST_CODE),
   aiCost: AI_COST,
+  invites: !!(env.REFERRALS && aiKey(env)), // invite-a-friend rewards (free AI credits)
 });
