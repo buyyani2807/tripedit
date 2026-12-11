@@ -3,7 +3,7 @@
 Turns a family trip's photos and videos into a curated album and a 30–60 second highlight reel, with an on-device photo editor and paid Premium plans.
 
 - **App** (`src/` → `public/index.html`): one self-contained page. Import, picking, album, reel rendering and every Free/Premium edit run in the browser. Photos stay on the device.
-- **Backend** (`functions/`, served by `worker/index.js`): Cloudflare Worker for Stripe payments and the Premium AI proxy. It stores purchase records only, never photos.
+- **Backend** (`functions/`, served by `worker/index.js`): Cloudflare Worker for payments (Razorpay UPI in rupees, Stripe in dollars) and the Premium AI proxy. It stores purchase records only, never photos.
 
 Without the backend (opened as a file, or as the claude.ai preview) the app runs in **test mode**: "Start Premium" unlocks for free on that device.
 
@@ -39,12 +39,14 @@ node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to clic
 
 ## Plans
 
-| Plan | Price | Stripe price env var |
-| --- | --- | --- |
-| Premium monthly | $2.99/month | `PRICE_PREMIUM_MONTH` (recurring) |
-| Premium yearly | $19.99/year | `PRICE_PREMIUM_YEAR` (recurring) |
-| Premium, one trip | $4.99 once = 30 days | `PRICE_PREMIUM_TRIP` (one-time) |
-| Premium AI | $5.99/month, 60 AI credits (restore uses 8, other edits 1) | `PRICE_PREMIUM_AI` (recurring) |
+| Plan | India (Razorpay: UPI, RuPay, cards, netbanking) | Outside India (Stripe) | Stripe price env var |
+| --- | --- | --- | --- |
+| Premium monthly | ₹99/month (UPI Autopay) | $2.99/month | `PRICE_PREMIUM_MONTH` (recurring) |
+| Premium yearly | ₹799/year | $19.99/year | `PRICE_PREMIUM_YEAR` (recurring) |
+| Premium, one trip | ₹49 once = 30 days | $4.99 | `PRICE_PREMIUM_TRIP` (one-time) |
+| Premium AI | ₹399/month | $5.99/month | `PRICE_PREMIUM_AI` (recurring) |
+
+Premium AI includes 60 AI credits a month (restore uses 8, other edits 1). Rupee prices live in `INR` in `functions/_lib/razorpay.js` (in paise); the matching Razorpay subscription plans are created automatically on first checkout, so changing a price is a one-line edit. With Razorpay set up the app shows rupees and UPI first; if Stripe is also set up, buyers outside India get a "Pay in US dollars" link.
 
 ## Prototype site on GitHub Pages (no payments)
 
@@ -58,7 +60,12 @@ Website only (test mode, no payments):
 1. Cloudflare → **Workers & Pages → Create → Import a repository**, pick this repo. Build command `npm run build`, deploy command `npx wrangler deploy`.
 2. The site appears at `https://tripedit.<your-subdomain>.workers.dev`. Each push to `main` redeploys.
 
-Payments (later):
+Payments in India (Razorpay, UPI):
+3. Sign up at razorpay.com, finish KYC (PAN, bank account) and switch on Subscriptions. From Settings → API Keys copy the Key Id (`rzp_live_...`, or `rzp_test_...` to try it first) and Key Secret.
+4. Create the KV namespace (step 6 below) and add the secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `TOKEN_SECRET` in the Worker → **Settings → Variables and Secrets**.
+5. In Razorpay → Settings → Webhooks, add `https://<your-domain>/api/rzp/webhook` with a secret of your choice and the events `subscription.charged`, `subscription.cancelled`, `subscription.completed`, `subscription.halted`, `subscription.paused`, `subscription.resumed`, `refund.processed`. Put the same secret in `RAZORPAY_WEBHOOK_SECRET`.
+
+Payments outside India (Stripe, optional):
 3. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.
 4. Create a KV namespace (e.g. `tripedit-entitlements`), paste its id into `wrangler.toml` and uncomment the `ENTITLEMENTS` block.
 5. In the Worker → **Settings → Variables and Secrets**, add as secrets:
@@ -96,6 +103,10 @@ Every AI call is checked against a daily spending cap before it reaches Stabilit
 | `POST /api/entitlement` `{token}` | Current plan, AI credits |
 | `POST /api/portal` `{token}` | Stripe customer portal link |
 | `POST /api/webhook` | Stripe events (signature checked) |
+| `POST /api/rzp/checkout` `{plan}` | Razorpay order (trip) or subscription (month, year, ai) in rupees |
+| `POST /api/rzp/verify` (Checkout's response + token?) | Checks Razorpay's signature, returns an entitlement token |
+| `POST /api/rzp/webhook` | Razorpay events: renewals, cancellations, refunds (signature checked) |
+| `POST /api/rzp/cancel` `{token}` | Cancels a UPI subscription at the end of the paid period |
 | `POST /api/ai/edit` (form: token, op, image, mask?, prompt?) | Premium AI proxy; spends 1 credit |
 | `GET /api/trends` | Hashtag data for Reel Studio (override with `TRENDS_JSON`) |
 | `GET /api/admin/usage?days=30` | Owner only (`Authorization: Bearer ADMIN_TOKEN`): AI calls, credits, estimated spend |

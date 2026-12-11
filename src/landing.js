@@ -20,9 +20,9 @@ function landingHTML() {
   <section class="band"><div class="wrap">
     <h2 class="lh">Simple pricing</h2>
     <div class="plans">
-      <div class="card"><h3>Free</h3><p class="price">$0</p><p class="small muted">Album, carousel, highlight reel, one-tap enhance, basic edits, 4 styles, MP4 and JPEG export.</p></div>
-      <div class="card hl"><h3>Premium</h3><p class="price">${PRICE.month}<small>/month</small></p><p class="small">or ${PRICE.year}/year · ${PRICE.trip} for one trip</p><p class="small muted">Pro colour, 10 styles, portrait retouch, restoration, object removal, background removal and swap, frame expansion, text and stickers, upscale.</p></div>
-      <div class="card"><h3>Premium AI</h3><p class="price">${PRICE.ai}<small>/month</small></p><p class="small muted">Cloud AI edits with 60 credits a month: new backgrounds from a description, removing or replacing large objects, expanding into new scenery, face restoration and AI upscaling.</p></div>
+      <div class="card"><h3>Free</h3><p class="price">${price0()}</p><p class="small muted">Album, carousel, highlight reel, one-tap enhance, basic edits, 4 styles, MP4 and JPEG export.</p></div>
+      <div class="card hl"><h3>Premium</h3><p class="price">${price('month')}<small>/month</small></p><p class="small">or ${price('year')}/year · ${price('trip')} for one trip</p><p class="small muted">Pro colour, 10 styles, portrait retouch, restoration, object removal, background removal and swap, frame expansion, text and stickers, upscale.</p></div>
+      <div class="card"><h3>Premium AI</h3><p class="price">${price('ai')}<small>/month</small></p><p class="small muted">Cloud AI edits with 60 credits a month: new backgrounds from a description, removing or replacing large objects, expanding into new scenery, face restoration and AI upscaling.</p></div>
     </div>
     <button class="btn" data-act="plans">Compare plans</button>
   </div></section>
