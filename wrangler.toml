@@ -10,7 +10,7 @@ keep_vars = true
 directory = "./public"
 binding = "ASSETS"
 # The page itself goes through the Worker so link-preview tags get absolute URLs (see worker/index.js).
-run_worker_first = ["/", "/index.html"]
+run_worker_first = ["/", "/index.html", "/join"]
 
 # Turn on when payments are set up: create a KV namespace, paste its id here, and uncomment.
 # It holds purchase records only (Stripe customer or Razorpay subscription/payment id -> plan, status, AI credits). No photos are ever stored.
@@ -37,3 +37,20 @@ class_name = "Referrals"
 [[migrations]]
 tag = "v2-referrals"
 new_sqlite_classes = ["Referrals"]
+
+# Friends trips (shared group albums). The list of trips, members and items is a Durable Object that Cloudflare creates on deploy.
+# Trips and their files are deleted automatically 30 days after they are made.
+[[durable_objects.bindings]]
+name = "TRIPS_DB"
+class_name = "Trips"
+
+[[migrations]]
+tag = "v3-trips"
+new_sqlite_classes = ["Trips"]
+
+# The shared photos and clips themselves live in R2. Turn on when the bucket exists (Cloudflare dashboard → R2 → Create bucket
+# "tripedit-trips"), then uncomment. Until then Friends trips shows as "coming soon". Total storage is capped at 8 GB
+# (R2's free tier is 10 GB); the TRIPS_MAX_GB variable changes the cap.
+# [[r2_buckets]]
+# binding = "TRIPS"
+# bucket_name = "tripedit-trips"

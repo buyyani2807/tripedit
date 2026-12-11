@@ -493,7 +493,63 @@
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp বাছো, তারপর ওপরে “My status”। ক্যাপশন কপি হয়েছে।",
   "Pick WhatsApp and choose a chat or group. Caption copied.": "WhatsApp বেছে একটা চ্যাট বা গ্রুপ বাছো। ক্যাপশন কপি হয়েছে।",
   "Pick YouTube, then “Short”. Caption copied.": "YouTube বাছো, তারপর “Short”। ক্যাপশন কপি হয়েছে।",
-  "Pick Instagram “Feed” in the list. Caption copied.": "তালিকা থেকে Instagram “Feed” বাছো। ক্যাপশন কপি হয়েছে।"
+  "Pick Instagram “Feed” in the list. Caption copied.": "তালিকা থেকে Instagram “Feed” বাছো। ক্যাপশন কপি হয়েছে।",
+  "New · with friends": "নতুন · বন্ধুদের সাথে",
+  "Friends trip": "বন্ধুদের ট্রিপ",
+  "Friends trips": "বন্ধুদের ট্রিপ",
+  "Everyone adds their photos and clips. One reel from all of it.": "সবাই নিজের ছবি আর ক্লিপ যোগ করে। সব মিলিয়ে একটা রিল।",
+  "Shared album": "শেয়ার করা অ্যালবাম",
+  "Shared album · you made it": "শেয়ার করা অ্যালবাম · আপনি বানিয়েছেন",
+  "Friends trips are coming soon": "বন্ধুদের ট্রিপ শিগগিরই আসছে",
+  "Soon your whole group can add photos and clips to one shared trip, and TripEdit makes one reel from everyone’s videos.": "শিগগিরই আপনার পুরো গ্রুপ একটা শেয়ার করা ট্রিপে ছবি আর ক্লিপ যোগ করতে পারবে, আর TripEdit সবার ভিডিও থেকে একটা রিল বানাবে।",
+  "OK": "ঠিক আছে",
+  "Start a Friends trip": "বন্ধুদের ট্রিপ শুরু করো",
+  "Everyone adds their photos and clips to one shared album. Then anyone can make one reel from all of it.": "সবাই একটা শেয়ার করা অ্যালবামে নিজের ছবি আর ক্লিপ যোগ করে। তারপর যে কেউ সব মিলিয়ে একটা রিল বানাতে পারে।",
+  "Trip name": "ট্রিপের নাম",
+  "Your name": "আপনার নাম",
+  "Anyone with the invite link can see and add photos. Only share it with the group. The trip is deleted after 30 days.": "ইনভাইট লিংক যার কাছে আছে, সে ছবি দেখতে ও যোগ করতে পারবে। শুধু গ্রুপের সাথে শেয়ার করুন। ট্রিপ ৩০ দিন পরে মুছে যায়।",
+  "Create and invite": "বানাও আর ডাকো",
+  "Trip made. Now invite your friends.": "ট্রিপ তৈরি। এবার বন্ধুদের ডাকো।",
+  "Rename": "নাম বদলাও",
+  "Loading…": "লোড হচ্ছে…",
+  "(you)": "(আপনি)",
+  "Invite the group": "গ্রুপকে ডাকো",
+  "It’s just you so far. Send the link to the group chat, so everyone can add their photos and clips.": "এখন শুধু আপনি। গ্রুপ চ্যাটে লিংক পাঠান, যাতে সবাই নিজের ছবি আর ক্লিপ যোগ করতে পারে।",
+  "Anyone with the link can join with their name. No app or account needed.": "লিংক থাকলে যে কেউ নিজের নামে যোগ দিতে পারে। অ্যাপ বা অ্যাকাউন্ট লাগবে না।",
+  "Share link…": "লিংক শেয়ার করো…",
+  "Add your photos and clips": "আপনার ছবি আর ক্লিপ যোগ করুন",
+  "Photos are resized and clips trimmed to their best 15 seconds on your phone first, so uploads stay small on mobile data. Location is removed.": "আগে আপনার ফোনেই ছবি ছোট করা হয় আর ক্লিপ তার সেরা ১৫ সেকেন্ডে কাটা হয়, তাই মোবাইল ডেটায় আপলোড ছোট থাকে। লোকেশন মুছে ফেলা হয়।",
+  "Add photos and clips": "ছবি আর ক্লিপ যোগ করো",
+  "Clips are prepared in real time, so keep this screen open.": "ক্লিপ রিয়েল টাইমে তৈরি হয়, তাই এই স্ক্রিন খোলা রাখুন।",
+  "Try again": "আবার চেষ্টা করো",
+  "Make our reel": "আমাদের রিল বানাও",
+  "Once people add photos and clips, anyone can make one reel from all of it.": "সবাই ছবি আর ক্লিপ যোগ করলে যে কেউ সব মিলিয়ে একটা রিল বানাতে পারে।",
+  "Everyone": "সবাই",
+  "No photos or clips yet. Add yours, and invite the group.": "এখনও কোনো ছবি বা ক্লিপ নেই। আপনারগুলো যোগ করুন, আর গ্রুপকে ডাকুন।",
+  "Privacy": "প্রাইভেসি",
+  "Delete this trip for everyone": "এই ট্রিপ সবার জন্য মুছে দাও",
+  "Leave this trip": "এই ট্রিপ ছেড়ে দাও",
+  "Leave this trip?": "এই ট্রিপ ছেড়ে দেবেন?",
+  "It will be removed from this phone. Photos you added stay in the shared album until the trip ends. You can join again with the invite link.": "এটা এই ফোন থেকে সরে যাবে। আপনার যোগ করা ছবি ট্রিপ শেষ না হওয়া পর্যন্ত শেয়ার করা অ্যালবামে থাকবে। ইনভাইট লিংক দিয়ে আবার যোগ দিতে পারবেন।",
+  "Leave": "ছেড়ে দাও",
+  "Delete this trip for everyone?": "এই ট্রিপ সবার জন্য মুছে দেবেন?",
+  "All shared photos and clips are deleted from TripEdit’s storage now, for everyone. Photos on people’s phones aren’t affected.": "সব শেয়ার করা ছবি আর ক্লিপ এখনই সবার জন্য TripEdit-এর স্টোরেজ থেকে মুছে যাবে। কারও ফোনের ছবিতে কিছু হবে না।",
+  "Delete trip": "ট্রিপ মুছে দাও",
+  "Rename this trip": "এই ট্রিপের নাম বদলাও",
+  "Trip deleted": "ট্রিপ মুছে গেছে",
+  "Removed": "সরানো হয়েছে",
+  "Invite copied. Paste it in the group chat.": "ইনভাইট কপি হয়েছে। গ্রুপ চ্যাটে পেস্ট করুন।",
+  "This Friends trip has ended or was deleted.": "এই বন্ধুদের ট্রিপ শেষ হয়েছে বা মুছে গেছে।",
+  "Everything is already in your copy of the trip": "সবকিছু আগে থেকেই আপনার ট্রিপের কপিতে আছে",
+  "All downloaded. Tap “Create my highlights” when the import finishes.": "সব ডাউনলোড হয়েছে। ইমপোর্ট শেষ হলে “Create my highlights” চাপুন।",
+  "You’re invited": "আপনাকে ডাকা হয়েছে",
+  "Loading the trip…": "ট্রিপ লোড হচ্ছে…",
+  "This link doesn’t work": "এই লিংক কাজ করছে না",
+  "Go to TripEdit": "TripEdit-এ যাও",
+  "Nothing added yet": "এখনও কিছু যোগ হয়নি",
+  "Your name (so friends know who added what)": "আপনার নাম (যাতে বন্ধুরা জানে কে কী যোগ করেছে)",
+  "Join the trip": "ট্রিপে যোগ দাও",
+  "This invite link looks incomplete. Ask your friend to send it again.": "এই ইনভাইট লিংক অসম্পূর্ণ মনে হচ্ছে। বন্ধুকে আবার পাঠাতে বলুন।"
  },
  "prefixes": [
   [
@@ -753,6 +809,82 @@
   [
    "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
    "$1টি স্লাইড সেভ হয়েছে আর ক্যাপশন কপি হয়েছে। এগুলো ফোনে পাঠিয়ে একটা Instagram ক্যারোসেল হিসেবে পোস্ট করো।"
+  ],
+  [
+   "^Shared album · you made it · until (.+)$",
+   "শেয়ার করা অ্যালবাম · আপনি বানিয়েছেন · $1 পর্যন্ত"
+  ],
+  [
+   "^Shared album · until (.+)$",
+   "শেয়ার করা অ্যালবাম · $1 পর্যন্ত"
+  ],
+  [
+   "^(\\d+) (?:person|people) · (\\d+) photos? · (\\d+) clips? · shared until (.+)$",
+   "$1 জন · $2টি ছবি · $3টি ক্লিপ · $4 পর্যন্ত শেয়ার"
+  ],
+  [
+   "^You added (\\d+)$",
+   "আপনি $1টি যোগ করেছেন"
+  ],
+  [
+   "^Preparing clip (\\d+) of (\\d+)…$",
+   "$2টির মধ্যে $1 নম্বর ক্লিপ তৈরি হচ্ছে…"
+  ],
+  [
+   "^Preparing photo (\\d+) of (\\d+)…$",
+   "$2টির মধ্যে $1 নম্বর ছবি তৈরি হচ্ছে…"
+  ],
+  [
+   "^Uploading (\\d+) of (\\d+)…$",
+   "$2টির মধ্যে $1 আপলোড হচ্ছে…"
+  ],
+  [
+   "^(\\d+) files? added$",
+   "$1টি ফাইল যোগ হয়েছে"
+  ],
+  [
+   "^(\\d+) files? added to the trip$",
+   "$1টি ফাইল ট্রিপে যোগ হয়েছে"
+  ],
+  [
+   "^([\\d.]+) MB sent$",
+   "$1 MB পাঠানো হয়েছে"
+  ],
+  [
+   "^Everyone’s (\\d+) photos? and (\\d+) clips? go into one highlight reel and album, made on your phone\\. It downloads about (\\d+) MB\\.$",
+   "সবার $1টি ছবি আর $2টি ক্লিপ আপনার ফোনে তৈরি একটা হাইলাইট রিল আর অ্যালবামে যায়। প্রায় $3 MB ডাউনলোড হবে।"
+  ],
+  [
+   "^Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on (.+?)\\. Anyone with the invite link can see them\\. Save the reel and photos you want to keep\\. The person who added a photo, or the person who made the trip, can remove it\\.$",
+   "শেয়ার করা ছবি আর ক্লিপ শুধু এই ট্রিপের জন্য TripEdit-এর ক্লাউড স্টোরেজে থাকে, আর $1 তারিখে মুছে যায়। ইনভাইট লিংক যার কাছে আছে সে এগুলো দেখতে পারে। যে রিল আর ছবি রাখতে চান, সেভ করে নিন। যে ছবি যোগ করেছে বা যে ট্রিপ বানিয়েছে, সে সেটা সরাতে পারে।"
+  ],
+  [
+   "^Added by (.+)$",
+   "যোগ করেছে: $1"
+  ],
+  [
+   "^Join “(.+)”$",
+   "“$1”-এ যোগ দাও"
+  ],
+  [
+   "^(\\d+) photos? · (\\d+) clips? so far$",
+   "এখন পর্যন্ত $1টি ছবি · $2টি ক্লিপ"
+  ],
+  [
+   "^No account needed\\. Photos you add are shared with everyone who has the link, without their location, and deleted on (.+)\\.$",
+   "অ্যাকাউন্ট লাগবে না। আপনার যোগ করা ছবি লিংক থাকা সবার সাথে, লোকেশন ছাড়া, শেয়ার হয় আর $1 তারিখে মুছে যায়।"
+  ],
+  [
+   "^You joined (.+)\\. Add your photos and clips\\.$",
+   "আপনি $1-এ যোগ দিয়েছেন। আপনার ছবি আর ক্লিপ যোগ করুন।"
+  ],
+  [
+   "^Downloading (\\d+) (?:photo and clip|photos and clips)…$",
+   "$1টি ছবি আর ক্লিপ ডাউনলোড হচ্ছে…"
+  ],
+  [
+   "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
+   "$1টি ডাউনলোড হয়নি। আবার চেষ্টা করতে “আমাদের রিল বানাও” চাপুন।"
   ]
  ]
 }

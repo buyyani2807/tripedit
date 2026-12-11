@@ -43,7 +43,7 @@ function refresh(partial) {
   if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
   if (partial && S.view === 'photos') { const g = $('#pgrid'); if (g) g.innerHTML = photoItems(S.project).map(photoTile).join(''); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, join: viewJoin })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -51,7 +51,8 @@ A.go = d => go(d.v);
 let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
-  const st = { v, p: S.project?.id || null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
+  const st = { v, p: S.project?.id || null, g: v === 'friends' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
+  if (v === 'join') return;
   const same = history.state && history.state.v === v && history.state.p === st.p;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
   navInit = true;
@@ -63,6 +64,7 @@ addEventListener('popstate', async e => {
     if (!st || st.v === 'home') { S.project = null; go('home'); }
     else if (st.v === 'vlog') { S.project = null; go('vlog'); }
     else if (st.v === 'plans') go('plans');
+    else if (st.v === 'friends' && st.g) { if (S.ft?.rec.id === st.g) { S.project = null; go('friends'); } else await openFriends(st.g); }
     else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
     else if (S.project) go(st.v === 'edit' && !S.edit ? 'review' : st.v);
     else go('home');
@@ -106,6 +108,7 @@ async function viewHome() {
     <div class="create">
       <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
       <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
+      <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
       <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
       <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
@@ -113,6 +116,7 @@ async function viewHome() {
     <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
     <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove object', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['grid', 'Collage', 'collageNew']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
+  ${ftHomeHTML()}
   ${tplHomeHTML()}
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
@@ -547,6 +551,6 @@ window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections 
 (async () => {
   await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (/studio/.test(location.hash)) go('vlog'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) localStorage.setItem('tripedit:last', S.project.id); else localStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);
