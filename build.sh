@@ -1,5 +1,27 @@
 #!/bin/sh
-# Builds the single-file app into public/index.html (public/vendor holds the on-device AI models and runtime)
-cd "$(dirname "$0")/src"
-mkdir -p ../public
-{ cat head.html; echo '<script>'; echo '{'; sed 's/^export const TRENDS =/const TRENDS_BUILTIN =/' ../functions/_lib/trends.js; cat core.js fx.js curate.js editor.js seg.js reel.js ui.js vlog.js vlog-ui.js edit-ui.js pay.js grow.js photos.js landing.js; echo '}'; echo '</script>'; echo '</body></html>'; } > ../public/index.html
+# Builds the single-file app into public/index.html (public/vendor holds the on-device AI models and runtime),
+# plus public/sw.js (offline cache, versioned per build) and public/lang/*.json (menu translations).
+# If esbuild is installed (npm install), the script and styles are minified: about 20% less to download on mobile data.
+set -e
+cd "$(dirname "$0")"
+mkdir -p public/lang
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+cp src/lang/*.json public/lang/
+LANGHASH=$(cat src/lang/*.json | sha1sum | cut -c1-10)
+( cd src; echo '{'; sed 's/^export const TRENDS =/const TRENDS_BUILTIN =/' ../functions/_lib/trends.js; cat core.js fx.js curate.js editor.js seg.js reel.js ui.js vlog.js vlog-ui.js edit-ui.js pay.js grow.js photos.js landing.js i18n.js pwa.js; echo '}' ) | sed "s/__LANGHASH__/$LANGHASH/" > "$TMP/app.js"
+# split head.html into what comes before <style>, the CSS, and the rest of the page
+awk '/<style>/{exit} {print}' src/head.html > "$TMP/pre.html"
+awk '/<style>/{f=1;next} /<\/style>/{f=0} f' src/head.html > "$TMP/app.css"
+awk '/<\/style>/{f=1;next} f' src/head.html > "$TMP/post.html"
+ESBUILD=node_modules/.bin/esbuild
+if [ -x "$ESBUILD" ] && "$ESBUILD" --version >/dev/null 2>&1; then
+  "$ESBUILD" "$TMP/app.js" --minify --target=es2020 --charset=utf8 --legal-comments=none --log-level=warning --outfile="$TMP/app.min.js"
+  "$ESBUILD" "$TMP/app.css" --minify --charset=utf8 --log-level=warning --outfile="$TMP/app.min.css"
+  mv "$TMP/app.min.js" "$TMP/app.js"; mv "$TMP/app.min.css" "$TMP/app.css"
+else
+  echo "build: esbuild not installed, writing an unminified build (run npm install to minify)" >&2
+fi
+{ cat "$TMP/pre.html"; printf '<style>'; cat "$TMP/app.css"; echo '</style>'; cat "$TMP/post.html"; echo '<script>'; cat "$TMP/app.js"; echo '</script>'; echo '</body></html>'; } > public/index.html
+VERSION=$(cat public/index.html public/lang/*.json | sha1sum | cut -c1-12)
+sed "s/__VERSION__/$VERSION/" src/sw.js > public/sw.js
+echo "build: public/index.html $(wc -c < public/index.html) bytes, $(gzip -9c public/index.html | wc -c) gzipped, version $VERSION"
