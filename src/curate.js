@@ -7,7 +7,8 @@ const ready = P => P.items.filter(i => i.status === 'done');
 let saveT = null;
 function saveProject(now) {
   const P = S.project; if (!P) return;
-  const go = () => DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).catch(e => console.warn(e));
+  // a project is only kept once it has at least one photo or video, so New trip / Edit photos / Collage don't leave empty entries behind
+  const go = () => !P.items.length ? DB.del('projects', P.id).catch(() => { }) : DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).catch(e => console.warn(e));
   if (now) { clearTimeout(saveT); saveT = null; return go(); }
   if (!saveT) saveT = setTimeout(() => { saveT = null; go(); }, 400);
 }
