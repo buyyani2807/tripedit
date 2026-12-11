@@ -385,3 +385,19 @@ test('templates: TEMPLATES_JSON and the dashboard feature, hide and add template
   assert.equal(c.list.length, TEMPLATES.list.length); assert.deepEqual(c.featured, []);
   const r = await worker.fetch(new Request('https://x.example/api/templates'), { ASSETS: { fetch: () => new Response('') } }, {}); assert.equal(r.status, 200);
 });
+
+// mytripedit.com is the real address: www and workers.dev pages redirect there, while /api/* keeps answering on workers.dev.
+import { canonicalRedirect } from '../worker/index.js';
+test('www and workers.dev send visitors to mytripedit.com', async () => {
+  const env = { ASSETS: { fetch: () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } }) } };
+  const go = (u, method = 'GET') => worker.fetch(new Request(u, { method }), env, {});
+  let r = await go('https://www.mytripedit.com/?ref=abc#studio'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://mytripedit.com/?ref=abc');
+  r = await go('https://tripedit.tripedit.workers.dev/?ref=x1'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://mytripedit.com/?ref=x1');
+  r = await go('https://tripedit.tripedit.workers.dev/icons/icon-192.png'); assert.equal(r.headers.get('location'), 'https://mytripedit.com/icons/icon-192.png');
+  assert.equal(canonicalRedirect(new URL('https://tripedit.tripedit.workers.dev/api/rzp/webhook'), 'POST'), null);
+  assert.equal(canonicalRedirect(new URL('https://tripedit.tripedit.workers.dev/api/config'), 'GET'), null);
+  assert.equal(canonicalRedirect(new URL('https://tripedit.tripedit.workers.dev/sw.js'), 'GET'), null);
+  assert.equal(canonicalRedirect(new URL('https://mytripedit.com/'), 'GET'), null);
+  assert.equal(canonicalRedirect(new URL('http://localhost:8787/'), 'GET'), null);
+  r = await go('https://tripedit.tripedit.workers.dev/api/nope'); assert.equal(r.status, 404);
+});
