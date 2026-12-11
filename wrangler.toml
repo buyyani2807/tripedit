@@ -48,9 +48,8 @@ class_name = "Trips"
 tag = "v3-trips"
 new_sqlite_classes = ["Trips"]
 
-# The shared photos and clips themselves live in R2. Turn on when the bucket exists (Cloudflare dashboard → R2 → Create bucket
-# "tripedit-trips"), then uncomment. Until then Friends trips shows as "coming soon". Total storage is capped at 8 GB
-# (R2's free tier is 10 GB); the TRIPS_MAX_GB variable changes the cap.
-# [[r2_buckets]]
-# binding = "TRIPS"
-# bucket_name = "tripedit-trips"
+# The shared photos and clips themselves live in R2 (bucket "tripedit-trips", created Dec 11). Total storage is capped at 8 GB
+# (R2's free tier is 10 GB); the TRIPS_MAX_GB variable changes the cap. Comment this out to switch Friends trips off ("coming soon").
+[[r2_buckets]]
+binding = "TRIPS"
+bucket_name = "tripedit-trips"
