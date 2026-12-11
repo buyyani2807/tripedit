@@ -21,10 +21,47 @@ async function initPayments() {
 }
 function payMode() { return !!S.pay?.payments; }
 async function buy(plan) {
+  if (S.pay?.upi && !(S.payUsd && S.pay.stripe)) return buyUpi(plan);
   try { const r = await api('checkout', { plan }); location.href = r.url; } catch (e) { toast('Checkout couldn’t start: ' + e.message); }
 }
+/* Razorpay (UPI, RuPay, cards, netbanking) opens in its own window over the app; the receipt it returns is checked on the server */
+let rzpLoad = null;
+const loadRzp = () => rzpLoad || (rzpLoad = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = res; s.onerror = () => { rzpLoad = null; rej(new Error('Couldn’t reach Razorpay. Check your connection.')); }; document.head.appendChild(s); }));
+let rzpBusy = false;
+async function buyUpi(plan) {
+  if (rzpBusy) return; rzpBusy = true; toast('Opening secure UPI checkout…', 2500);
+  try {
+    const [o] = await Promise.all([api('rzp/checkout', { plan }), loadRzp()]);
+    rzpBusy = false;
+    const rz = new window.Razorpay({
+      key: o.key, name: 'TripEdit', description: o.description, image: location.origin + '/icons/icon-192.png',
+      ...(o.order_id ? { order_id: o.order_id, amount: o.amount, currency: o.currency } : { subscription_id: o.subscription_id }),
+      theme: { color: '#e8416f' }, config: { display: { preferences: { show_default_blocks: true } } },
+      handler: async r => {
+        toast('Confirming your payment…', 4000);
+        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); }
+        catch (e) { toast(`We couldn’t confirm the payment yet: ${e.message}. Keep this payment id for support: ${r.razorpay_payment_id}`, 12000); }
+        refresh();
+      },
+      modal: { ondismiss: () => toast('Payment cancelled. Nothing was charged.') },
+    });
+    rz.on('payment.failed', r => toast('Payment failed: ' + (r.error?.description || 'please try again'), 7000));
+    rz.open();
+  } catch (e) { rzpBusy = false; toast('Checkout couldn’t start: ' + e.message); }
+}
 A.buy = d => buy(d.plan);
-A.portal = async () => { try { const r = await api('portal', { token: tokenGet() }); location.href = r.url; } catch (e) { toast(e.message); } };
+A.portal = async () => {
+  const e = S.ent || {};
+  if (e.plan === 'trip' && e.provider === 'razorpay') return toast(e.until ? `Your trip pass is active until ${new Date(e.until).toLocaleDateString()}. It doesn’t renew, so there’s nothing to cancel.` : 'Your trip pass doesn’t renew, so there’s nothing to cancel.', 6000);
+  if (e.provider === 'razorpay') {
+    if (e.cancelAt) return toast(`Your plan is cancelled and stays active until ${new Date(e.cancelAt).toLocaleDateString()}.`, 6000);
+    const d = dialog(`<h3>Cancel your plan?</h3><p>Premium${e.ai ? ' AI' : ''} keeps working until the end of the period you have paid for, and the UPI Autopay mandate is stopped so nothing more is charged.</p><div class="row"><button class="btn" id="cxYes">Cancel plan</button><button class="btn primary" id="cxNo">Keep it</button></div>`);
+    $('#cxNo').onclick = () => { d.hidden = true; };
+    $('#cxYes').onclick = async () => { d.hidden = true; try { const r = await api('rzp/cancel', { token: tokenGet() }); S.ent.cancelAt = r.until || Date.now(); toast(r.until ? `Cancelled. Premium stays active until ${new Date(r.until).toLocaleDateString()}.` : 'Cancelled.', 6000); } catch (x) { toast(x.message); } };
+    return;
+  }
+  try { const r = await api('portal', { token: tokenGet() }); location.href = r.url; } catch (x) { toast(x.message); }
+};
 
 /* Premium AI: one photo at a time, only after the user agrees */
 const aiCode = () => { try { return localStorage.getItem('tripedit:aicode') || ''; } catch (e) { return ''; } };

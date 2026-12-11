@@ -194,3 +194,100 @@ test('/admin page is served by the Worker with noindex and holds no data', async
   const html = await r.text(); assert.match(html, /Admin password/); assert.ok(!/cus_|ADMIN_TOKEN=/.test(html));
   assert.ok(!readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').includes('/admin'), 'the public app never links to /admin');
 });
+
+/* ---------- Razorpay (UPI, rupees) ---------- */
+import * as rzCheckout from '../functions/api/rzp/checkout.js';
+import * as rzVerify from '../functions/api/rzp/verify.js';
+import * as rzWebhook from '../functions/api/rzp/webhook.js';
+import * as rzCancel from '../functions/api/rzp/cancel.js';
+import { INR } from '../functions/_lib/razorpay.js';
+const rzEnv = () => ({ RAZORPAY_KEY_ID: 'rzp_test_k', RAZORPAY_KEY_SECRET: 'rz_secret', RAZORPAY_WEBHOOK_SECRET: 'rz_wh', TOKEN_SECRET: 'tok_secret', ENTITLEMENTS: kv() });
+/* a tiny fake Razorpay API */
+function fakeRazorpay() {
+  const st = { orders: new Map(), subs: new Map(), pays: new Map(), plans: [], calls: [] };
+  mockFetch((url, init) => {
+    const path = url.replace('https://api.razorpay.com/v1/', ''), body = init?.body ? JSON.parse(init.body) : null;
+    st.calls.push({ path, method: init?.method, body, auth: init?.headers?.authorization });
+    if (path === 'plans') { const id = 'plan_' + (st.plans.length + 1); st.plans.push({ id, ...body }); return jres({ id }); }
+    if (path === 'orders') { const id = 'order_' + (st.orders.size + 1); st.orders.set(id, { id, ...body }); return jres({ id, ...body }); }
+    if (path === 'subscriptions') { const id = 'sub_R' + (st.subs.size + 1); st.subs.set(id, { id, status: 'created', ...body }); return jres(st.subs.get(id)); }
+    let m;
+    if ((m = path.match(/^orders\/(\w+)$/))) return jres(st.orders.get(m[1]));
+    if ((m = path.match(/^subscriptions\/(\w+)\/cancel$/))) return jres({ ...st.subs.get(m[1]), status: 'active', current_end: 1900000000 });
+    if ((m = path.match(/^subscriptions\/(\w+)$/))) return jres(st.subs.get(m[1]));
+    if ((m = path.match(/^payments\/(\w+)$/))) return st.pays.has(m[1]) ? jres(st.pays.get(m[1])) : jres({ error: { description: 'not found' } }, 400);
+    return jres({ error: { description: 'unexpected ' + path } }, 400);
+  });
+  return st;
+}
+const rzWebhookReq = async (obj, secret = 'rz_wh') => { const raw = JSON.stringify(obj); return post('/api/rzp/webhook', raw, { 'x-razorpay-signature': await hmacHex(secret, raw) }); };
+
+test('config: UPI turns payments on with rupee prices, Stripe not needed', async () => {
+  const c = await (await config.onRequestGet({ env: rzEnv() })).json();
+  assert.equal(c.payments, true); assert.equal(c.upi, true); assert.equal(c.stripe, false);
+  assert.deepEqual(c.inr, INR); assert.equal(c.plans.month, true); assert.equal(c.stripePlans.month, false);
+  const both = await (await config.onRequestGet({ env: { ...baseEnv(), ...rzEnv() } })).json();
+  assert.equal(both.stripe, true); assert.equal(both.upi, true);
+  assert.equal((await (await config.onRequestGet({ env: { ...rzEnv(), ENTITLEMENTS: undefined } })).json()).payments, false);
+});
+test('UPI trip pass: order in paise, signed receipt verified, 30 days of Premium, forged receipts refused', async () => {
+  const env = rzEnv(), st = fakeRazorpay();
+  const o = await (await rzCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'trip' }), env })).json();
+  assert.equal(o.order_id, 'order_1'); assert.equal(o.amount, INR.trip); assert.equal(o.currency, 'INR'); assert.equal(o.key, 'rzp_test_k');
+  assert.equal(st.calls[0].body.amount, INR.trip); assert.equal(st.calls[0].body.notes.plan, 'trip');
+  assert.equal(st.calls[0].auth, 'Basic ' + btoa('rzp_test_k:rz_secret'));
+  st.pays.set('pay_1', { id: 'pay_1', status: 'captured', order_id: 'order_1', amount: INR.trip });
+  const good = { razorpay_payment_id: 'pay_1', razorpay_order_id: 'order_1', razorpay_signature: await hmacHex('rz_secret', 'order_1|pay_1') };
+  assert.equal((await rzVerify.onRequestPost({ request: post('/api/rzp/verify', { ...good, razorpay_signature: 'f'.repeat(64) }), env })).status, 400);
+  assert.equal((await rzVerify.onRequestPost({ request: post('/api/rzp/verify', { ...good, razorpay_signature: await hmacHex('wrong', 'order_1|pay_1') }), env })).status, 400);
+  const v = await (await rzVerify.onRequestPost({ request: post('/api/rzp/verify', good), env })).json();
+  assert.equal(v.premium, true); assert.equal(v.plan, 'trip'); assert.equal(v.provider, 'razorpay'); assert.ok(v.token);
+  const days = (v.until - Date.now()) / 864e5; assert.ok(days > 29.9 && days <= 30);
+  // same receipt twice does not add another 30 days
+  const v2 = await (await rzVerify.onRequestPost({ request: post('/api/rzp/verify', good), env })).json(); assert.equal(v2.until, v.until);
+  // refund ends the pass
+  assert.equal((await rzWebhook.onRequestPost({ request: await rzWebhookReq({ event: 'refund.processed', payload: { refund: { entity: { payment_id: 'pay_1' } } } }, 'bad'), env })).status, 400);
+  await rzWebhook.onRequestPost({ request: await rzWebhookReq({ event: 'refund.processed', payload: { refund: { entity: { payment_id: 'pay_1' } } } }), env });
+  const e = await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: v.token }), env })).json();
+  assert.equal(e.premium, false);
+});
+test('UPI trip: a payment that is not captured, or for another order, is refused', async () => {
+  const env = rzEnv(), st = fakeRazorpay();
+  await rzCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'trip' }), env });
+  st.pays.set('pay_2', { id: 'pay_2', status: 'failed', order_id: 'order_1' });
+  const r = await rzVerify.onRequestPost({ request: post('/api/rzp/verify', { razorpay_payment_id: 'pay_2', razorpay_order_id: 'order_1', razorpay_signature: await hmacHex('rz_secret', 'order_1|pay_2') }), env });
+  assert.equal(r.status, 402);
+  st.pays.set('pay_3', { id: 'pay_3', status: 'captured', order_id: 'order_9' });
+  const r2 = await rzVerify.onRequestPost({ request: post('/api/rzp/verify', { razorpay_payment_id: 'pay_3', razorpay_order_id: 'order_1', razorpay_signature: await hmacHex('rz_secret', 'order_1|pay_3') }), env });
+  assert.equal(r2.status, 400);
+});
+test('UPI Autopay Premium AI: plan created once, renewal refills credits, cancel at period end, cancelled event ends it', async () => {
+  const env = rzEnv(), st = fakeRazorpay();
+  const o = await (await rzCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'ai' }), env })).json();
+  assert.equal(o.subscription_id, 'sub_R1'); assert.equal(st.plans.length, 1);
+  assert.deepEqual(st.plans[0].item, { name: 'TripEdit Premium AI, monthly (60 AI credits)', amount: INR.ai, currency: 'INR' }); assert.equal(st.plans[0].period, 'monthly');
+  await rzCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'ai' }), env });
+  assert.equal(st.plans.length, 1, 'plan reused for the same price');
+  st.pays.set('pay_a', { id: 'pay_a', status: 'captured' });
+  const v = await (await rzVerify.onRequestPost({ request: post('/api/rzp/verify', { razorpay_payment_id: 'pay_a', razorpay_subscription_id: 'sub_R1', razorpay_signature: await hmacHex('rz_secret', 'pay_a|sub_R1') }), env })).json();
+  assert.equal(v.ai, true); assert.equal(v.credits, 60); assert.equal(v.provider, 'razorpay');
+  // spend some credits, then a renewal arrives
+  const rec = JSON.parse(env.ENTITLEMENTS.m.get('cust:rzp_sub_R1')); rec.credits = 3; env.ENTITLEMENTS.m.set('cust:rzp_sub_R1', JSON.stringify(rec));
+  const sub = { id: 'sub_R1', status: 'active', notes: { plan: 'ai' } };
+  await rzWebhook.onRequestPost({ request: await rzWebhookReq({ event: 'subscription.charged', payload: { subscription: { entity: sub }, payment: { entity: { id: 'pay_a' } } } }), env });
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:rzp_sub_R1')).credits, 3, 'the first charge was already applied');
+  await rzWebhook.onRequestPost({ request: await rzWebhookReq({ event: 'subscription.charged', payload: { subscription: { entity: sub }, payment: { entity: { id: 'pay_b' } } } }), env });
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:rzp_sub_R1')).credits, 60);
+  const c = await (await rzCancel.onRequestPost({ request: post('/api/rzp/cancel', { token: v.token }), env })).json();
+  assert.equal(c.until, 1900000000 * 1000); assert.deepEqual(st.calls.at(-1).body, { cancel_at_cycle_end: 1 });
+  let e = await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: v.token }), env })).json();
+  assert.equal(e.ai, true); assert.equal(e.cancelAt, 1900000000 * 1000);
+  await rzWebhook.onRequestPost({ request: await rzWebhookReq({ event: 'subscription.cancelled', payload: { subscription: { entity: { ...sub, status: 'cancelled' } } } }), env });
+  e = await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: v.token }), env })).json();
+  assert.equal(e.premium, false); assert.equal(e.ai, false);
+});
+test('UPI checkout refuses unknown plans and says when Razorpay is not set up', async () => {
+  fakeRazorpay();
+  assert.equal((await rzCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'gold' }), env: rzEnv() })).status, 400);
+  assert.equal((await rzCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'month' }), env: baseEnv() })).status, 501);
+});
