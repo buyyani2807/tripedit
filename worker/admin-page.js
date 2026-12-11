@@ -88,6 +88,15 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 
   <div class="card" style="margin-top:14px"><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day</th><th class="n">Edits</th><th class="n hm">Worked</th><th class="n hm">Failed</th><th class="n">Stopped</th><th class="n">Credits</th><th class="n">Est. cost</th></tr></thead><tbody id="daily"></tbody></table></div></div>
 
+  <div class="card" style="margin-top:14px"><h2>Trend templates</h2>
+    <div class="muted small">“This week” in Reel Studio updates itself every Monday: festivals that are on or coming up, plus a rotating pick of trends. Tick Feature to put a template first, or Hide to take it out. The app picks up changes within about 15 minutes, with no new release.</div>
+    <div id="tplWeek" class="small" style="margin:10px 0"></div>
+    <div class="scroll"><table><thead><tr><th>Template</th><th>Pack</th><th class="n">Feature</th><th class="n">Hide</th></tr></thead><tbody id="tplRows"></tbody></table></div>
+    <details style="margin-top:10px"><summary class="small">Add or replace templates (advanced)</summary><p class="small muted">Paste a JSON list of templates in the format described at the top of functions/_lib/templates.js. One with an existing id replaces it. Music must be one of TripEdit’s own tracks.</p><textarea id="tplAdd" rows="6" style="width:100%;font-family:ui-monospace,monospace;font-size:12px" spellcheck="false"></textarea></details>
+    <div class="row" style="margin-top:10px"><button id="tplSave" class="primary">Save templates</button><button id="tplReset">Undo all changes</button></div>
+    <div id="tmsg" class="small muted" role="status" style="margin-top:8px"></div>
+  </div>
+
   <p class="note">Days run midnight to midnight India time. Costs are estimates from Stability AI list prices (failed edits are not counted); your Comfy account (platform.comfy.org → Billing) shows the exact bill. Users are shown by their Stripe customer id; “tester” is anyone using the tester code. No photos or prompts are stored.</p>
 </main>
 </div>
@@ -117,7 +126,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   function render(s) {
-    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true;
+    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); }
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
     var pct = s.cap > 0 ? Math.min(100, t.cost / s.cap * 100) : 100, hit = t.blocked > 0 || t.cost >= s.cap;
@@ -171,6 +180,26 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     });
     el.querySelector('svg').addEventListener('pointerleave', function () { tip.hidden = true; });
   }
+
+  var TPACK = { trend: 'Trend', fest: 'Festival', college: 'College', dump: 'Photo dump' }, tplOnce = false;
+  function loadTpl() { return api('templates').then(renderTpl, function (e) { $('tmsg').textContent = e.message; }); }
+  function renderTpl(t) {
+    var byId = {}; t.list.forEach(function (x) { byId[x.id] = x; });
+    $('tplWeek').innerHTML = '<b>This week:</b> ' + t.week.map(function (id) { var x = byId[id]; return esc(x ? x.emoji + ' ' + x.name : id); }).join(' · ') + (t.envSet ? '<br><span class="muted">The TEMPLATES_JSON setting in Cloudflare also changes templates; changes saved here come on top of it.</span>' : '');
+    $('tplRows').innerHTML = t.list.map(function (x) {
+      return '<tr><td>' + esc(x.emoji + ' ' + x.name) + (x.builtin ? '' : ' <span class="badge">added</span>') + (t.soon.indexOf(x.id) >= 0 ? ' <span class="muted small">· on now or soon</span>' : '') + '</td><td>' + esc(TPACK[x.pack] || x.pack) + '</td>' +
+        '<td class="n"><input type="checkbox" aria-label="Feature" data-f="' + esc(x.id) + '"' + (t.featured.indexOf(x.id) >= 0 ? ' checked' : '') + '></td><td class="n"><input type="checkbox" aria-label="Hide" data-h="' + esc(x.id) + '"' + (t.hidden.indexOf(x.id) >= 0 ? ' checked' : '') + '></td></tr>';
+    }).join('');
+    var add = (t.changes && t.changes.add) || []; $('tplAdd').value = add.length ? JSON.stringify(add, null, 1) : '';
+  }
+  function ticked(k) { return Array.prototype.map.call(document.querySelectorAll('#tplRows input[data-' + k + ']:checked'), function (i) { return i.getAttribute('data-' + k); }); }
+  $('tplSave').addEventListener('click', function () {
+    var add = [], txt = $('tplAdd').value.trim();
+    if (txt) { try { add = JSON.parse(txt); if (!Array.isArray(add)) add = [add]; } catch (e) { $('tmsg').textContent = 'The templates box isn’t valid JSON: ' + e.message; return; } }
+    $('tmsg').textContent = 'Saving…';
+    api('templates', { featured: ticked('f'), hidden: ticked('h'), add: add }).then(function (r) { renderTpl(r); $('tmsg').textContent = 'Saved. Reel Studio shows it within about 15 minutes.'; }, function (e) { $('tmsg').textContent = e.message; });
+  });
+  $('tplReset').addEventListener('click', function () { if (!confirm('Undo every template change made on this dashboard?')) return; api('templates', { reset: true }).then(function (r) { renderTpl(r); $('tmsg').textContent = 'Back to the built-in templates.'; }, function (e) { $('tmsg').textContent = e.message; }); });
 
   function saveCap(v) {
     $('cmsg').textContent = 'Saving…';

@@ -268,7 +268,7 @@ function viewVlog() {
     <div class="sgrid">
       <div>
         <h2>1 · Your clips</h2><div id="vclips"></div>
-        <h2>2 · Style</h2><div id="vstyles" class="vstyles"></div>
+        <h2>2 · Template or style</h2><div id="vstyles" class="vstyles"></div>
         <h2>3 · Fine-tune</h2><div id="vopts"></div>
         <div class="cta"><button class="btn primary big" data-act="vMake" id="vMakeBtn">Make my reel</button><span class="muted small" id="vnote" role="status" aria-live="polite"></span></div>
         <p class="privacy">${LOCK.replace(/18/g, '20')}<span>Runs on this device. Your clips and voice are never uploaded. Captions use a speech model that is downloaded once and then works offline.</span></p>
@@ -279,7 +279,7 @@ function viewVlog() {
     <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); };
   $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
-  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends();
+  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
 }
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
@@ -292,7 +292,6 @@ function vPaintClips() {
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
     : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button></div>`;
 }
-function vPaintStyles() { const el = $('#vstyles'); if (el) el.innerHTML = Object.entries(VSTYLE).map(([k, s]) => `<button data-act="vStyle" data-s="${k}" aria-pressed="${V.opt.style === k}"><b>${s.name}</b><span>${s.desc}</span></button>`).join(''); }
 function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
   const sel = (k, opts, label, hint = '') => `<label><span>${label}</span><select data-chg="vOpt" data-k="${k}">${Object.entries(opts).map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint}</label>`;
@@ -309,7 +308,7 @@ function vPaintOpts() {
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
     <label class="wide"><span>Hook text (first 2 seconds)</span><input type="text" value="${esc(o.hook)}" maxlength="70" data-chg="vOpt" data-k="hook" placeholder="e.g. 3 cafés in Bandra under ₹300"><span class="small muted">Drag the hook on the preview to place it anywhere.</span></label>
     ${sel('hookDur', { 2.6: 'First 2.5 seconds', 5: 'First 5 seconds', 999: 'Whole reel' }, 'Show the hook for')}
-    ${!V.clips.some(c => c.role === 'talk') ? sel('len', { 15: '15 seconds', 30: '30 seconds', 45: '45 seconds', 60: '60 seconds', 90: '90 seconds' }, 'Montage length') : ''}
+    ${!V.clips.some(c => c.role === 'talk') ? sel('len', { 10: '10 seconds', 12: '12 seconds', 15: '15 seconds', 20: '20 seconds', 30: '30 seconds', 45: '45 seconds', 60: '60 seconds', 90: '90 seconds' }, 'Montage length') : ''}
     ${sel('model', Object.fromEntries(Object.entries(VMODEL).map(([k, v]) => [k, `${v[0]} captions (${v[2]} download)`])), 'Caption engine')}
     </div><div class="row vchecks">${chk('fillers', 'Cut “umm”, “uh” and long pauses')}${chk('cut', 'B-roll cutaways over long lines')}${chk('punch', 'Punch-in zoom on jump cuts')}${chk('intro', 'Quick B-roll cold open')}${chk('subsEn', 'Add English subtitle line')}${chk('fit', 'Fit wide shots (no crop)')}</div>`;
 }
@@ -321,7 +320,7 @@ function vPaintRight() {
     ${P ? `${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp"><h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
       ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
-      ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>
+      ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>${tplCarouselCard()}
     ${V.cap?.lines.length ? `<details class="vcaps"><summary>Edit captions (${V.cap.lines.length})</summary><p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}</details>` : ''}`
     : `<div class="note small">Your reel appears here. Tip: shoot talking clips facing the camera and a few seconds of B-roll at each place. TripEdit sorts out the rest.</div>`}`;
   vPoster(); vPaintTL();
@@ -538,7 +537,7 @@ A.vPick = () => $('#vpick').click();
 A.vClear = () => { V.layers = []; V.lsel = null; V.audio = []; V.asel = null; V.abuf.clear(); V.manual = false; V.hist = []; V.sel = -1; V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.plan = null; V.cap = null; V.mix = null; V.out = null; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
-A.vStyle = d => { V.opt.style = d.s; Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
+A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
 A.vOpt = (d, el) => {
   const k = d.k; let v = el.type === 'checkbox' ? el.checked : el.value;
   if (['mvol', 'len', 'songAt', 'hookDur'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
@@ -583,7 +582,7 @@ A.vMake = async (d = {}) => {
         }
       }
     }
-    V.plan = V.manual && V.plan ? vFlatten(V.plan) : (V.hist = [], V.sel = -1, vPlan()); V.cap = vCaptionTrack(V.plan); V.out = null;
+    V.plan = V.manual && V.plan ? vFlatten(V.plan) : (V.hist = [], V.sel = -1, vPlan()); if (!V.manual) vTplLayers(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null;
     if (!V.opt.hook && V.cap.lines.length) V.opt.hook = '';
     vPaintRight(); if (!d.quiet && innerWidth < 900) $('#vright')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     vNote(V.plan.shots.length ? 'Ready. Play it, tweak anything above, then export.' : 'Nothing usable yet: add a clip with picture.');

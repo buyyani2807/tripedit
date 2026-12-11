@@ -26,6 +26,9 @@ export class UsageStore {
   rows(q, ...b) { return [...this.sql.exec(q, ...b)]; }
   capOverride() { const r = this.rows(`SELECT v FROM setting WHERE k = 'cap'`)[0]; return r ? num(r.v) : null; }
   setCap(v) { const c = num(v); if (c === null) this.sql.exec(`DELETE FROM setting WHERE k = 'cap'`); else this.sql.exec(`INSERT INTO setting (k, v) VALUES ('cap', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, String(c)); return c; }
+  /* trend template changes made on the dashboard: {featured, hidden, add}, stored as JSON */
+  templates() { const r = this.rows(`SELECT v FROM setting WHERE k = 'templates'`)[0]; try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } }
+  setTemplates(v) { if (v == null) this.sql.exec(`DELETE FROM setting WHERE k = 'templates'`); else this.sql.exec(`INSERT INTO setting (k, v) VALUES ('templates', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, JSON.stringify(v)); return this.templates(); }
   cap(envCap) { return this.capOverride() ?? num(envCap) ?? DEFAULT_DAILY_CAP_USD; }
   spent(day) { return this.rows(`SELECT cost FROM day WHERE day = ?`, day)[0]?.cost || 0; }
   ensure(day) { this.sql.exec(`INSERT OR IGNORE INTO day (day) VALUES (?)`, day); }
@@ -72,6 +75,7 @@ export class UsageMeter {
     if (path === '/settle') { this.store.settle(body); return json({ ok: true }); }
     if (path === '/stats') return json(this.store.stats(body.today ? body : Object.fromEntries(new URL(request.url).searchParams)));
     if (path === '/cap') return json({ cap: this.store.setCap(body.cap) });
+    if (path === '/templates') return json({ templates: 'set' in body ? this.store.setTemplates(body.set) : this.store.templates() });
     return json({ error: 'not found' }, 404);
   }
 }
@@ -100,3 +104,5 @@ export async function usageStats(env, days = 30) {
 }
 export async function setCap(env, cap) { return call(env, '/cap', { cap }); }
 export const CAP_MESSAGE = 'Today’s AI edits are all used up. Please try again tomorrow. No credits were spent.';
+export async function getTemplateChanges(env) { try { return (await call(env, '/templates', {}))?.templates ?? null; } catch (e) { console.error('templates read failed', e); return null; } }
+export async function setTemplateChanges(env, set) { return call(env, '/templates', { set }); }

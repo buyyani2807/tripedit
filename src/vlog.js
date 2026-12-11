@@ -258,7 +258,7 @@ function vPlan() {
     return best;
   }
   const segs = []; let t = 0; const notes = [];
-  const montage = !talk.length || (st.montage && !talk.length);
+  const montage = !talk.length || (st.montage && !talk.length), tp = montage ? vTpl() : null;
   // 1) optional cold open: quick beat-cut B-roll before the first line
   if (talk.length && o.intro && roll.length) {
     const n = 2; let tt = 0; for (let i = 0; i < n; i++) { const d = beat * 2; const r = takeRoll(d, talk[0].time); if (!r) break; segs.push({ kind: 'roll', ...r, dur: d, start: tt }); tt += d; } t = tt;
@@ -280,6 +280,29 @@ function vPlan() {
       b = off + Math.floor((b - off) / beat) * beat; if (b - a < 1.2) continue;
       const r = takeRoll(b - a, itemTime(s.clip), null); if (r) s.cuts.push({ ...r, start: a, dur: b - a });
     }
+  } else if (tp) { // a trend template: its own cut pattern, in beats of the music
+    if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
+    const seq = tp.seq, loop = tp.loop || 0, len = tp.once ? seq.reduce((a, e) => a + e.b, 0) * beat + (off > 0.05 ? off : 0) : o.len, target = pre.max ? Math.min(len, pre.max) : len; // once: the pattern plays one time (countdowns)
+    const at = k => seq[k < seq.length ? k : loop + (k - seq.length) % (seq.length - loop)];
+    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, txt: e.t }); t += d; };
+    let k = 0; t = off > 0.05 ? off : 0;
+    if (t) { const r = takeRoll(t, null); if (r) segs.push({ kind: 'roll', ...r, dur: t, start: 0, look: tp.look }); }
+    if (tp.dump) { // a photo dump: every photo and clip once, in the order they were taken
+      const avg = seq.reduce((a, e) => a + e.b, 0) / seq.length, slow = clamp(2 ** Math.ceil(Math.log2(7 / (roll.length * avg * beat))), 1, 4); // a few photos: hold each for 2 or 4 beats so the reel lasts 7+ s
+      for (const c of [...roll].sort((a, b) => a.time - b.time)) {
+        if (pre.max && t >= pre.max) break;
+        const e = at(k), d = e.b * beat * slow, w = c.kind === 'photo' ? 0 : clamp((c.wins?.[0]?.t ?? 0) - d / 2, 0, Math.max(0, c.dur - d));
+        push({ clip: c.id, in: w, dur: c.kind === 'photo' ? d : Math.min(d, c.dur - w), still: c.kind === 'photo' }, e, k++, 1);
+      }
+    } else {
+      let fails = 0;
+      while (t < target - beat * 0.5 && fails < 3 && !(tp.once && k >= seq.length)) {
+        const e = at(k), sp = e.sp || 1, want = Math.min(e.b * beat, target - t); let r = null;
+        for (const f of [1, 0.5, 0.25]) { if (want * f < 0.2) break; r = takeRoll(want * f * sp, null, segs[segs.length - 1]?.clip); if (r) break; }
+        if (!r) { used.clear(); fails++; continue; } fails = 0;
+        push(r, e, k++, sp);
+      }
+    }
   } else {
     if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
     const target = pre.max ? Math.min(o.len, pre.max) : o.len, pat = st.montage || [2, 2, 1, 1, 2, 4]; let k = 0; t = off > 0.05 ? off : 0;
@@ -296,6 +319,7 @@ function vPlan() {
   let total = t;
   if (pre.max && total > pre.max) { notes.push(`Trimmed to ${fmtDur(pre.max)}, the ${pre.name} limit.`); total = pre.max; for (let i = segs.length - 1; i >= 0; i--) { const s = segs[i]; if (s.start >= total) segs.splice(i, 1); else if (s.start + s.dur > total) s.dur = total - s.start; } }
   for (const s of segs) for (const c of s.cuts || []) c.at = c.start - s.start;
+  const tpt = !montage && vTpl(); if (tpt?.look) for (const s of segs) s.look = s.look || tpt.look; // talking reels keep their cuts and take the template's look
   const raw = talk.reduce((a, c) => a + c.dur, 0);
   return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0 });
 }
@@ -471,7 +495,7 @@ function vTags(platform, cap) {
   const T = V.trends, max = T.max?.[platform] ?? 5; if (!max) return { tags: [], why: [] };
   const text = [V.opt.hook, ...(cap?.lines || []).map(l => l.text), ...V.clips.map(c => c.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' '))].join(' ').toLowerCase();
   const place = vPlace(T, text), ev = vEvent(T, vWhen()), topics = (T.topics || []).filter(t => t.k.some(k => hasWord(text, k)));
-  const topic = topics.flatMap(t => t.tags), st = T.style?.[V.opt.style] || [], lang = cap?.lines?.length ? (T.lang?.[V.opt.lang] || []) : [], alw = T.always?.[platform] || [];
+  const topic = topics.flatMap(t => t.tags), st = vTpl()?.tags || T.style?.[V.opt.style] || [], lang = cap?.lines?.length ? (T.lang?.[V.opt.lang] || []) : [], alw = T.always?.[platform] || [];
   const shorts = platform === 'youtube' && VPRESET[V.opt.preset].h > VPRESET[V.opt.preset].w;
   const first = platform === 'youtube' ? [shorts ? alw[0] : null, place?.tags[0], topic[0] || st[0]]
     : platform === 'facebook' ? [place?.tags[0], topic[0] || st[0], ev?.tags[0], alw[0]]

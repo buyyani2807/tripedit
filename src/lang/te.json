@@ -458,6 +458,36 @@
   "Must include": "తప్పనిసరిగా ఉంచండి",
   "Which photos": "ఏ ఫోటోలు",
   "Reel": "రీల్",
+  "2 · Template or style": "2 · టెంప్లేట్ లేదా స్టైల్",
+  "This week": "ఈ వారం",
+  "Festivals": "పండుగలు",
+  "Trends": "ట్రెండ్స్",
+  "College": "కాలేజ్",
+  "Photo dump": "ఫోటో డంప్",
+  "Creator styles": "క్రియేటర్ స్టైల్స్",
+  "New picks every Monday, plus festival packs as they come up.": "ప్రతి సోమవారం కొత్త టెంప్లేట్లు, పండుగలు వచ్చినప్పుడు పండుగ ప్యాక్‌లు.",
+  "Nothing here right now.": "ప్రస్తుతం ఇక్కడ ఏమీ లేదు.",
+  "On now": "ఇప్పుడు జరుగుతోంది",
+  "Coming up": "త్వరలో రానుంది",
+  "Template:": "టెంప్లేట్:",
+  "Every photo once, cut on the beat.": "ప్రతి ఫోటో ఒక్కసారి, బీట్‌పై కట్.",
+  "Cuts land on the beat.": "కట్‌లు బీట్‌పై పడతాయి.",
+  "Change anything under Fine-tune.": "“ఫైన్-ట్యూన్”లో ఏదైనా మార్చండి.",
+  "No template": "టెంప్లేట్ లేదు",
+  "You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.": "మీకు మాట్లాడే క్లిప్‌లు ఉన్నాయి, కాబట్టి రీల్ మీ మాటలు, జంప్ కట్‌లను ఉంచి ఈ టెంప్లేట్ లుక్, టెక్స్ట్ తీసుకుంటుంది. పూర్తి బీట్ ప్యాటర్న్ కోసం క్లిప్‌లను B-roll గా గుర్తించండి.",
+  "Template set. Tap “Make my reel”.": "టెంప్లేట్ సెట్ అయింది. “నా రీల్ చేయండి” నొక్కండి.",
+  "Trending templates this week": "ఈ వారం ట్రెండింగ్ టెంప్లేట్లు",
+  "See all": "అన్నీ చూడండి",
+  "Photo dump carousel": "ఫోటో డంప్ క్యారసెల్",
+  "Post it as a carousel, then share the reel too.": "దీన్ని క్యారసెల్‌గా పోస్ట్ చేసి, తర్వాత రీల్ కూడా షేర్ చేయండి.",
+  "Post carousel": "క్యారసెల్ పోస్ట్ చేయండి",
+  "Save carousel": "క్యారసెల్ సేవ్ చేయండి",
+  "Pick Instagram, then Feed: the photos arrive as one carousel. Caption copied.": "Instagram ఎంచుకుని, తర్వాత Feed: ఫోటోలన్నీ ఒకే క్యారసెల్‌గా వస్తాయి. క్యాప్షన్ కాపీ అయింది.",
+  "Sharing didn’t work here, so the slides were saved.": "ఇక్కడ షేర్ కాలేదు, కాబట్టి స్లైడ్‌లు సేవ్ చేశాం.",
+  "10 seconds": "10 సెకన్లు",
+  "12 seconds": "12 సెకన్లు",
+  "20 seconds": "20 సెకన్లు",
+  "Drop it": "డ్రాప్ ఇట్",
   "Pick Instagram (“Reels” if it shows) in the list. Caption copied.": "లిస్ట్‌లో Instagram ఎంచుకోండి (“Reels” కనిపిస్తే అది). క్యాప్షన్ కాపీ అయింది.",
   "Pick Instagram “Stories” in the list. Caption copied.": "లిస్ట్‌లో Instagram “Stories” ఎంచుకోండి. క్యాప్షన్ కాపీ అయింది.",
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp ఎంచుకుని, తర్వాత పైన “My status”. క్యాప్షన్ కాపీ అయింది.",
@@ -513,6 +543,10 @@
   [
    "We couldn’t confirm the payment yet: ",
    "చెల్లింపు ఇంకా నిర్ధారించలేకపోయాం: "
+  ],
+  [
+   "Carousel failed: ",
+   "క్యారసెల్ తయారు కాలేదు: "
   ]
  ],
  "patterns": [
@@ -703,6 +737,22 @@
   [
    "^Saved and caption copied\\. (.+) posts are made in the phone app, so send the file to your phone \\(or open TripEdit there\\)\\.$",
    "సేవ్ అయింది, క్యాప్షన్ కాపీ అయింది. $1 పోస్ట్‌లు ఫోన్ యాప్‌లో చేస్తారు, కాబట్టి ఫైల్‌ను మీ ఫోన్‌కు పంపండి (లేదా అక్కడ TripEdit తెరవండి)."
+  ],
+  [
+   "^(\\d+) slides, 4:5, best photo first\\.$",
+   "$1 స్లైడ్‌లు, 4:5, బెస్ట్ ఫోటో మొదట."
+  ],
+  [
+   "^Instagram takes up to (\\d+), so the last (\\d+) are left out\\.$",
+   "Instagram గరిష్ఠంగా $1 మాత్రమే తీసుకుంటుంది, కాబట్టి చివరి $2 వదిలేశాం."
+  ],
+  [
+   "^Making slide (\\d+) of (\\d+)…$",
+   "స్లైడ్ $1 / $2 తయారవుతోంది…"
+  ],
+  [
+   "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
+   "$1 స్లైడ్‌లు సేవ్ అయ్యాయి, క్యాప్షన్ కాపీ అయింది. వాటిని మీ ఫోన్‌కు పంపి ఒకే Instagram క్యారసెల్‌గా పోస్ట్ చేయండి."
   ]
  ]
 }

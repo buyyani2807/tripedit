@@ -96,7 +96,7 @@ async function setLang(code, save = true) {
   if (data.title) document.title = data.title;
   trStart(); trNode(document.body); langButton();
 }
-function langButton() { const b = $('#langBtn'); if (b) { b.querySelector('span').textContent = LANGS[I18N.lang].short; b.setAttribute('aria-label', 'Language: ' + LANGS[I18N.lang].name); } }
+function langButton() { document.dispatchEvent(new Event('te-lang')); const b = $('#langBtn'); if (b) { b.querySelector('span').textContent = LANGS[I18N.lang].short; b.setAttribute('aria-label', 'Language: ' + LANGS[I18N.lang].name); } }
 function langSheet() {
   const d = $('#langDlg'); if (!d) return;
   d.innerHTML = `<div class="ldlg-card" role="dialog" aria-modal="true" aria-labelledby="langT"><h3 id="langT" data-noi18n>Language · भाषा</h3>

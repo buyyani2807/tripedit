@@ -458,6 +458,36 @@
   "Must include": "கட்டாயம் சேர்",
   "Which photos": "எந்தப் புகைப்படங்கள்",
   "Reel": "ரீல்",
+  "2 · Template or style": "2 · டெம்ப்ளேட் அல்லது ஸ்டைல்",
+  "This week": "இந்த வாரம்",
+  "Festivals": "பண்டிகைகள்",
+  "Trends": "ட்ரெண்ட்கள்",
+  "College": "கல்லூரி",
+  "Photo dump": "போட்டோ டம்ப்",
+  "Creator styles": "கிரியேட்டர் ஸ்டைல்கள்",
+  "New picks every Monday, plus festival packs as they come up.": "ஒவ்வொரு திங்கட்கிழமையும் புதிய டெம்ப்ளேட்கள், பண்டிகை வரும்போது பண்டிகை பேக்குகள்.",
+  "Nothing here right now.": "இப்போது இங்கே எதுவும் இல்லை.",
+  "On now": "இப்போது நடக்கிறது",
+  "Coming up": "விரைவில் வருகிறது",
+  "Template:": "டெம்ப்ளேட்:",
+  "Every photo once, cut on the beat.": "ஒவ்வொரு புகைப்படமும் ஒருமுறை, பீட்டில் கட்.",
+  "Cuts land on the beat.": "கட்கள் பீட்டில் விழும்.",
+  "Change anything under Fine-tune.": "“நுணுக்கமாக அமை” என்பதில் எதையும் மாற்றலாம்.",
+  "No template": "டெம்ப்ளேட் இல்லை",
+  "You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.": "உங்களிடம் பேசும் கிளிப்கள் உள்ளன, எனவே ரீல் உங்கள் பேச்சையும் ஜம்ப் கட்களையும் வைத்துக்கொண்டு இந்த டெம்ப்ளேட்டின் லுக்கையும் டெக்ஸ்ட்டையும் எடுக்கும். முழு பீட் பேட்டர்னுக்கு கிளிப்களை B-roll எனக் குறிக்கவும்.",
+  "Template set. Tap “Make my reel”.": "டெம்ப்ளேட் அமைந்தது. “என் ரீலை உருவாக்கு” என்பதைத் தட்டவும்.",
+  "Trending templates this week": "இந்த வாரத்தின் ட்ரெண்டிங் டெம்ப்ளேட்கள்",
+  "See all": "எல்லாம் பார்",
+  "Photo dump carousel": "போட்டோ டம்ப் கரோசல்",
+  "Post it as a carousel, then share the reel too.": "இதைக் கரோசலாகப் போஸ்ட் செய்து, பிறகு ரீலையும் பகிருங்கள்.",
+  "Post carousel": "கரோசலைப் போஸ்ட் செய்",
+  "Save carousel": "கரோசலைச் சேமி",
+  "Pick Instagram, then Feed: the photos arrive as one carousel. Caption copied.": "Instagram-ஐத் தேர்ந்தெடுத்து, பிறகு Feed: எல்லாப் புகைப்படங்களும் ஒரே கரோசலாக வரும். கேப்ஷன் நகலெடுக்கப்பட்டது.",
+  "Sharing didn’t work here, so the slides were saved.": "இங்கே பகிர முடியவில்லை, எனவே ஸ்லைடுகள் சேமிக்கப்பட்டன.",
+  "10 seconds": "10 விநாடிகள்",
+  "12 seconds": "12 விநாடிகள்",
+  "20 seconds": "20 விநாடிகள்",
+  "Drop it": "டிராப் இட்",
   "Pick Instagram (“Reels” if it shows) in the list. Caption copied.": "பட்டியலில் Instagram தேர்வு செய்யுங்கள் (“Reels” தெரிந்தால் அது). கேப்ஷன் நகலெடுக்கப்பட்டது.",
   "Pick Instagram “Stories” in the list. Caption copied.": "பட்டியலில் Instagram “Stories” தேர்வு செய்யுங்கள். கேப்ஷன் நகலெடுக்கப்பட்டது.",
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp தேர்வு செய்து, பிறகு மேலே “My status”. கேப்ஷன் நகலெடுக்கப்பட்டது.",
@@ -513,6 +543,10 @@
   [
    "We couldn’t confirm the payment yet: ",
    "கட்டணத்தை இன்னும் உறுதிசெய்ய முடியவில்லை: "
+  ],
+  [
+   "Carousel failed: ",
+   "கரோசல் உருவாக்க முடியவில்லை: "
   ]
  ],
  "patterns": [
@@ -703,6 +737,22 @@
   [
    "^Saved and caption copied\\. (.+) posts are made in the phone app, so send the file to your phone \\(or open TripEdit there\\)\\.$",
    "சேமிக்கப்பட்டு கேப்ஷன் நகலெடுக்கப்பட்டது. $1 போஸ்ட்கள் போன் ஆப்பில் செய்யப்படுகின்றன, எனவே கோப்பை உங்கள் போனுக்கு அனுப்புங்கள் (அல்லது அங்கே TripEdit திறங்கள்)."
+  ],
+  [
+   "^(\\d+) slides, 4:5, best photo first\\.$",
+   "$1 ஸ்லைடுகள், 4:5, சிறந்த புகைப்படம் முதலில்."
+  ],
+  [
+   "^Instagram takes up to (\\d+), so the last (\\d+) are left out\\.$",
+   "Instagram அதிகபட்சம் $1 மட்டுமே ஏற்கும், எனவே கடைசி $2 விடப்பட்டன."
+  ],
+  [
+   "^Making slide (\\d+) of (\\d+)…$",
+   "ஸ்லைடு $1 / $2 உருவாகிறது…"
+  ],
+  [
+   "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
+   "$1 ஸ்லைடுகள் சேமிக்கப்பட்டன, கேப்ஷன் நகலெடுக்கப்பட்டது. அவற்றை உங்கள் போனுக்கு அனுப்பி ஒரே Instagram கரோசலாகப் போஸ்ட் செய்யுங்கள்."
   ]
  ]
 }

@@ -319,6 +319,7 @@ const STYLES = {
   // mood groups the pickers use; every track is original and made on the device, so there is nothing to license
   sunny: { mood: 'Happy', name: 'Sunny day', bpm: 112, prog: [[60, 64, 67], [55, 59, 62, 67], [57, 60, 64], [53, 57, 60, 65]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 1, bass: [1, 0, 1, 1, 1, 0, 1, 0], vol: 0.8 },
   adventure: { mood: 'Happy', name: 'Road trip', bpm: 124, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55, 60], [55, 59, 62]], arp: [0, 1, 2, 0, 1, 2, 0, 1], drums: 2, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8 },
+  dropit: { mood: 'Happy', name: 'Drop it', bpm: 128, drop: 4, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], arp: [0, 1, 2, 1, 0, 2, 1, 2], drums: 5, bass: [1, 1, 1, 1, 1, 1, 1, 1], vol: 0.8, wave: 'sawtooth', arpVol: 0.5, lead: [12, null, 12, 15, 14, null, 12, null, 10, null, 12, null, 7, null, null, null] },
   bollypop: { mood: 'Happy', name: 'Bolly pop', bpm: 118, prog: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]], arp: [0, 2, 1, 2, 0, 2, 1, 2], drums: 5, bass: [1, 0, 1, 0, 1, 0, 1, 1], vol: 0.8, lead: [12, null, 14, 12, 9, null, 7, null, 9, 12, null, 9, 7, null, 4, null] },
   kids: { mood: 'Happy', name: 'Happy kids', bpm: 132, prog: [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], arp: [0, 1, 2, 1, 0, 1, 2, 1], drums: 2, bass: [1, 0, 1, 0, 1, 0, 1, 0], vol: 0.78, wave: 'square', arpOct: 12, arpVol: 0.6 },
   desi: { mood: 'Desi', name: 'Desi groove', bpm: 100, prog: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [60, 64, 67, 70]], arp: [0, 2, 1, 2, 0, 1, 2, 1], drums: 3, bass: [1, 0, 0, 1, 1, 0, 1, 0], vol: 0.82 },
@@ -360,20 +361,27 @@ async function renderMusic(style, dur) {
   // tanpura-like drone on the root and fifth
   const drone = (f, t, len) => { for (const m of [1, 1.5, 2]) { const o = oc.createOscillator(), lp = oc.createBiquadFilter(), g = oc.createGain(); o.type = 'sawtooth'; o.frequency.value = f * m; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(m === 1.5 ? 0.012 : 0.018, t + 0.5); g.gain.setValueAtTime(m === 1.5 ? 0.012 : 0.018, t + len - 0.2); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.3); o.connect(lp); lp.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.4); } };
   if (st.rain) { const s = oc.createBufferSource(), lp = oc.createBiquadFilter(), hp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 5000; hp.type = 'highpass'; hp.frequency.value = 700; g.gain.value = 0.035; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(bus); s.start(0); s.stop(dur + 0.4); }
-  const sw = i => (i % 2 ? (st.swing || 0) * beat / 2 : 0), root = st.prog[0][0];
+  const sw = i => (i % 2 ? (st.swing || 0) * beat / 2 : 0), root = st.prog[0][0], d0 = st.drop || 1; // drums and bass come in at bar d0
   for (let b = 0; b * bar < dur; b++) {
     const ch = st.prog[b % st.prog.length], t0 = b * bar;
+    if (st.drop && b === st.drop - 1) { // build-up: a rising noise sweep and snare roll into the drop, then a short gap
+      const s = oc.createBufferSource(), bp = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = noise; s.loop = true; bp.type = 'bandpass'; bp.Q.value = 2; bp.frequency.setValueAtTime(400, t0); bp.frequency.exponentialRampToValueAtTime(7000, t0 + bar - beat / 4);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + bar - beat / 4); g.gain.linearRampToValueAtTime(0, t0 + bar - beat / 4 + 0.02); s.connect(bp); bp.connect(g); g.connect(bus); s.start(t0); s.stop(t0 + bar);
+      for (let i = 0; i < 14; i++) snap(t0 + beat * 2 + i * beat / 8, 1900, 0.04 + i * 0.008, 0.05);
+    }
+    if (st.drop && b === st.drop) { boom(t0, 0.75, 160, 38, 0.9); snap(t0, 5200, 0.2, 0.7); } // the drop hits
+    const dropGap = st.drop && b === st.drop - 1;
     if (st.drone) drone(mtof(root - 24), t0, bar);
     if (st.lead && b >= 2 && b % 4 >= 2) { const half = (b % 4 - 2) * 8; for (let i = 0; i < 8; i++) { const n = st.lead[half + i]; if (n == null) continue; let len = 1; while (i + len < 8 && st.lead[half + i + len] == null) len++; flute(mtof(root + 12 + n), t0 + i * beat / 2 + sw(i), Math.min(len, 3) * beat / 2 * 0.95); } }
     ch.forEach(n => pad(mtof(n), t0, bar));
-    st.bass.forEach((on, i) => { if (on && b > 0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
-    for (let i = 0; i < 8; i++) { const n = ch[st.arp[i] % ch.length] + (st.arpOct ?? 12); pluck(mtof(n), t0 + i * beat / 2 + sw(i), i % 2 ? 0.05 : 0.08); }
-    if (st.drums === 3 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) tabla(t, true, i === 0 ? 0.5 : 0.32); tabla(t, false, i % 2 ? 0.07 : 0.11); if (i === 5) tabla(t + beat / 4, false, 0.05); }
-    else if (st.drums === 4 && b > 0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) boom(t, i === 0 ? 0.55 : 0.4, 120, 58, 0.3); if ([2, 6].includes(i)) snap(t, 2200, 0.22, 0.08); else snap(t, 3500, 0.05, 0.04); } // dhol: dagga boom + tilli slap
-    else if (st.drums === 5 && b > 0) for (let i = 0; i < 4; i++) { kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.07); if (i % 2) snap(t0 + i * beat, 1500, 0.16, 0.12); } // four on the floor with claps
-    else if (st.drums === 6 && b > 0) { kick(t0); kick(t0 + beat * 2.5); snap(t0 + beat, 1800, 0.1, 0.1); snap(t0 + beat * 3, 1800, 0.1, 0.1); for (let i = 0; i < 8; i++) hat(t0 + i * beat / 2 + sw(i), i % 2 ? 0.025 : 0.04); } // laid-back lo-fi
-    else if (st.drums === 7 && b > 0) { boom(t0, 0.6, 90, 38, 0.8); boom(t0 + beat * 1.5, 0.35, 110, 60, 0.4); boom(t0 + beat * 2.5, 0.45, 90, 40, 0.6); if (b % 2 === 0) snap(t0, 900, 0.12, 0.6); for (let i = 0; i < 4; i++) hat(t0 + i * beat + beat / 2, 0.03); } // cinematic toms
-    else if (st.drums && b > 0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
+    st.bass.forEach((on, i) => { if (on && b >= d0) bass(mtof(ch[0] - 12), t0 + i * beat / 2, beat / 2 * 0.9); });
+    for (let i = 0; i < (dropGap ? 7 : 8); i++) { const n = ch[st.arp[i] % ch.length] + (st.arpOct ?? 12); pluck(mtof(n), t0 + i * beat / 2 + sw(i), i % 2 ? 0.05 : 0.08); }
+    if (st.drums === 3 && b >= d0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) tabla(t, true, i === 0 ? 0.5 : 0.32); tabla(t, false, i % 2 ? 0.07 : 0.11); if (i === 5) tabla(t + beat / 4, false, 0.05); }
+    else if (st.drums === 4 && b >= d0) for (let i = 0; i < 8; i++) { const t = t0 + i * beat / 2; if ([0, 3, 4, 6].includes(i)) boom(t, i === 0 ? 0.55 : 0.4, 120, 58, 0.3); if ([2, 6].includes(i)) snap(t, 2200, 0.22, 0.08); else snap(t, 3500, 0.05, 0.04); } // dhol: dagga boom + tilli slap
+    else if (st.drums === 5 && b >= d0) for (let i = 0; i < 4; i++) { kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.07); if (i % 2) snap(t0 + i * beat, 1500, 0.16, 0.12); } // four on the floor with claps
+    else if (st.drums === 6 && b >= d0) { kick(t0); kick(t0 + beat * 2.5); snap(t0 + beat, 1800, 0.1, 0.1); snap(t0 + beat * 3, 1800, 0.1, 0.1); for (let i = 0; i < 8; i++) hat(t0 + i * beat / 2 + sw(i), i % 2 ? 0.025 : 0.04); } // laid-back lo-fi
+    else if (st.drums === 7 && b >= d0) { boom(t0, 0.6, 90, 38, 0.8); boom(t0 + beat * 1.5, 0.35, 110, 60, 0.4); boom(t0 + beat * 2.5, 0.45, 90, 40, 0.6); if (b % 2 === 0) snap(t0, 900, 0.12, 0.6); for (let i = 0; i < 4; i++) hat(t0 + i * beat + beat / 2, 0.03); } // cinematic toms
+    else if (st.drums && b >= d0) for (let i = 0; i < 4; i++) { if (st.drums === 2 || i % 2 === 0) kick(t0 + i * beat); hat(t0 + i * beat + beat / 2, 0.06); if (st.drums === 2) hat(t0 + i * beat + beat * 0.75, 0.03); }
   }
   const buf = await oc.startRendering();
   let peak = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const a = buf.getChannelData(c); for (let i = 0; i < a.length; i += 3) peak = Math.max(peak, Math.abs(a[i])); }

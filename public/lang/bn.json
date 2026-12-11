@@ -458,6 +458,36 @@
   "Must include": "অবশ্যই রাখো",
   "Which photos": "কোন ছবি",
   "Reel": "রিল",
+  "2 · Template or style": "২ · টেমপ্লেট বা স্টাইল",
+  "This week": "এই সপ্তাহ",
+  "Festivals": "উৎসব",
+  "Trends": "ট্রেন্ড",
+  "College": "কলেজ",
+  "Photo dump": "ফটো ডাম্প",
+  "Creator styles": "ক্রিয়েটর স্টাইল",
+  "New picks every Monday, plus festival packs as they come up.": "প্রতি সোমবার নতুন টেমপ্লেট, আর উৎসব এলেই উৎসবের প্যাক।",
+  "Nothing here right now.": "এখন এখানে কিছু নেই।",
+  "On now": "এখন চলছে",
+  "Coming up": "শীঘ্রই আসছে",
+  "Template:": "টেমপ্লেট:",
+  "Every photo once, cut on the beat.": "প্রতিটি ছবি একবার, বিটে কাট।",
+  "Cuts land on the beat.": "কাট পড়ে বিটে বিটে।",
+  "Change anything under Fine-tune.": "“খুঁটিনাটি ঠিক করো”-তে যা খুশি বদলাও।",
+  "No template": "কোনো টেমপ্লেট নয়",
+  "You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.": "তোমার কথা বলার ক্লিপ আছে, তাই রিলে তোমার কথা আর জাম্প কাট থাকবে, আর এই টেমপ্লেটের লুক ও লেখা নেবে। পুরো বিট প্যাটার্ন চাইলে ক্লিপগুলো B-roll হিসেবে চিহ্নিত করো।",
+  "Template set. Tap “Make my reel”.": "টেমপ্লেট সেট হয়েছে। “আমার রিল বানাও” চাপো।",
+  "Trending templates this week": "এই সপ্তাহের ট্রেন্ডিং টেমপ্লেট",
+  "See all": "সব দেখো",
+  "Photo dump carousel": "ফটো ডাম্প ক্যারোসেল",
+  "Post it as a carousel, then share the reel too.": "এটা ক্যারোসেল হিসেবে পোস্ট করো, তারপর রিলটাও শেয়ার করো।",
+  "Post carousel": "ক্যারোসেল পোস্ট করো",
+  "Save carousel": "ক্যারোসেল সেভ করো",
+  "Pick Instagram, then Feed: the photos arrive as one carousel. Caption copied.": "Instagram বেছে নাও, তারপর Feed: সব ছবি একটা ক্যারোসেলে আসবে। ক্যাপশন কপি হয়েছে।",
+  "Sharing didn’t work here, so the slides were saved.": "এখানে শেয়ার হলো না, তাই স্লাইডগুলো সেভ করা হলো।",
+  "10 seconds": "10 সেকেন্ড",
+  "12 seconds": "12 সেকেন্ড",
+  "20 seconds": "20 সেকেন্ড",
+  "Drop it": "ড্রপ ইট",
   "Pick Instagram (“Reels” if it shows) in the list. Caption copied.": "তালিকা থেকে Instagram বাছো (“Reels” দেখালে সেটা)। ক্যাপশন কপি হয়েছে।",
   "Pick Instagram “Stories” in the list. Caption copied.": "তালিকা থেকে Instagram “Stories” বাছো। ক্যাপশন কপি হয়েছে।",
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp বাছো, তারপর ওপরে “My status”। ক্যাপশন কপি হয়েছে।",
@@ -513,6 +543,10 @@
   [
    "We couldn’t confirm the payment yet: ",
    "পেমেন্ট এখনও নিশ্চিত করা যায়নি: "
+  ],
+  [
+   "Carousel failed: ",
+   "ক্যারোসেল বানানো গেল না: "
   ]
  ],
  "patterns": [
@@ -703,6 +737,22 @@
   [
    "^Saved and caption copied\\. (.+) posts are made in the phone app, so send the file to your phone \\(or open TripEdit there\\)\\.$",
    "সেভ হয়েছে আর ক্যাপশন কপি হয়েছে। $1 পোস্ট ফোনের অ্যাপে হয়, তাই ফাইলটা ফোনে পাঠাও (বা সেখানে TripEdit খোলো)।"
+  ],
+  [
+   "^(\\d+) slides, 4:5, best photo first\\.$",
+   "$1টি স্লাইড, 4:5, সেরা ছবি আগে।"
+  ],
+  [
+   "^Instagram takes up to (\\d+), so the last (\\d+) are left out\\.$",
+   "Instagram সর্বোচ্চ $1টি নেয়, তাই শেষের $2টি বাদ গেল।"
+  ],
+  [
+   "^Making slide (\\d+) of (\\d+)…$",
+   "স্লাইড $1 / $2 তৈরি হচ্ছে…"
+  ],
+  [
+   "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
+   "$1টি স্লাইড সেভ হয়েছে আর ক্যাপশন কপি হয়েছে। এগুলো ফোনে পাঠিয়ে একটা Instagram ক্যারোসেল হিসেবে পোস্ট করো।"
   ]
  ]
 }
