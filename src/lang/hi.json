@@ -377,7 +377,38 @@
   "Apply one-tap enhancements (you can turn them off per photo)": "एक-टैप एन्हांस लगाओ (हर फ़ोटो पर बंद कर सकते हो)",
   "Keep location (GPS) in exported photos": "एक्सपोर्ट की गई फ़ोटो में लोकेशन (GPS) रखो",
   "Location is removed from exports. Capture date is kept so galleries sort correctly.": "एक्सपोर्ट से लोकेशन हटा दी जाती है। खींचने की तारीख रखी जाती है ताकि गैलरी सही क्रम में लगे।",
-  "This trip uses storage on this device only.": "यह ट्रिप सिर्फ़ इसी डिवाइस की स्टोरेज इस्तेमाल करती है।"
+  "This trip uses storage on this device only.": "यह ट्रिप सिर्फ़ इसी डिवाइस की स्टोरेज इस्तेमाल करती है।",
+  "2 · Template or style": "2 · टेम्पलेट या स्टाइल",
+  "This week": "इस हफ़्ते",
+  "Festivals": "त्योहार",
+  "Trends": "ट्रेंड",
+  "College": "कॉलेज",
+  "Photo dump": "फ़ोटो डंप",
+  "Creator styles": "क्रिएटर स्टाइल",
+  "New picks every Monday, plus festival packs as they come up.": "हर सोमवार नए टेम्पलेट, और त्योहार आते ही उनके पैक।",
+  "Nothing here right now.": "अभी यहाँ कुछ नहीं है।",
+  "Carousel": "कैरसेल",
+  "On now": "अभी चल रहा",
+  "Coming up": "जल्द आ रहा",
+  "Template:": "टेम्पलेट:",
+  "Every photo once, cut on the beat.": "हर फ़ोटो एक बार, बीट पर कट।",
+  "Cuts land on the beat.": "कट बीट पर लगते हैं।",
+  "Change anything under Fine-tune.": "नीचे बारीकी से सेट करो में कुछ भी बदलो।",
+  "No template": "कोई टेम्पलेट नहीं",
+  "You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.": "आपकी बोलने वाली क्लिप हैं, इसलिए रील में आपकी बात और जंप कट रहेंगे, और इस टेम्पलेट का लुक और टेक्स्ट लगेगा। पूरा बीट पैटर्न चाहिए तो क्लिप को B-roll चुनो।",
+  "Template set. Tap “Make my reel”.": "टेम्पलेट सेट हो गया। “मेरी रील बनाओ” पर टैप करो।",
+  "Trending templates this week": "इस हफ़्ते के ट्रेंडिंग टेम्पलेट",
+  "See all": "सब देखो",
+  "Photo dump carousel": "फ़ोटो डंप कैरसेल",
+  "Post it as a carousel, then share the reel too.": "इसे कैरसेल की तरह पोस्ट करो, फिर रील भी शेयर करो।",
+  "Post carousel": "कैरसेल पोस्ट करो",
+  "Save carousel": "कैरसेल सेव करो",
+  "Pick Instagram, then Feed: the photos arrive as one carousel. Caption copied.": "Instagram चुनो, फिर Feed: सारी फ़ोटो एक कैरसेल में आएँगी। कैप्शन कॉपी हो गया।",
+  "Sharing didn’t work here, so the slides were saved.": "यहाँ शेयर नहीं हो पाया, इसलिए स्लाइड सेव कर दी गईं।",
+  "10 seconds": "10 सेकंड",
+  "12 seconds": "12 सेकंड",
+  "20 seconds": "20 सेकंड",
+  "Drop it": "ड्रॉप इट"
  },
  "prefixes": [
   [
@@ -411,6 +442,10 @@
   [
    "Recording failed: ",
    "रिकॉर्डिंग नहीं हो पाई: "
+  ],
+  [
+   "Carousel failed: ",
+   "कैरसेल नहीं बन पाया: "
   ]
  ],
  "patterns": [
@@ -477,6 +512,22 @@
   [
    "^Picked (\\d+) photos$",
    "$1 फ़ोटो चुनीं"
+  ],
+  [
+   "^(\\d+) slides, 4:5, best photo first\\.$",
+   "$1 स्लाइड, 4:5, सबसे अच्छी फ़ोटो पहले।"
+  ],
+  [
+   "^Instagram takes up to (\\d+), so the last (\\d+) are left out\\.$",
+   "Instagram में ज़्यादा से ज़्यादा $1 जाती हैं, इसलिए आख़िरी $2 छोड़ दी गईं।"
+  ],
+  [
+   "^Making slide (\\d+) of (\\d+)…$",
+   "स्लाइड $1 / $2 बन रही है…"
+  ],
+  [
+   "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
+   "$1 स्लाइड सेव हो गईं और कैप्शन कॉपी हो गया। इन्हें फ़ोन पर भेजो और एक Instagram कैरसेल की तरह पोस्ट करो।"
   ]
  ]
 }

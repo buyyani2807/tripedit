@@ -113,6 +113,7 @@ async function viewHome() {
     <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
     <div class="toolrow">${[['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove object', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['grid', 'Collage', 'collageNew']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
+  ${tplHomeHTML()}
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
@@ -121,6 +122,7 @@ async function viewHome() {
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
   ${list.length ? landingHTML() : ''}`;
+  tplHome();
 }
 /* the AI section on home: only what the app really does */
 function aiHTML() {
