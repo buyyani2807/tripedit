@@ -29,7 +29,7 @@ function once(el, ev, ms = 8000) {
     el.addEventListener(ev, ok); el.addEventListener('error', bad);
   });
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
 
 /* ---------- storage: IndexedDB with an in-memory fallback ---------- */
 const DB = (() => {
