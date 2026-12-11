@@ -13,6 +13,7 @@ export const onRequestGet = ({ env }) => {
     ai: !!aiKey(env),
     aiTest: !!(aiKey(env) && env.AI_TEST_CODE),
     aiCost: AI_COST,
+    trips: !!(env.TRIPS && env.TRIPS_DB), // Friends trips (shared albums)
     invites: !!(env.REFERRALS && aiKey(env)), // invite-a-friend rewards (free AI credits)
   });
 };

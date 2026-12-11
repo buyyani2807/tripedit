@@ -493,7 +493,63 @@
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp चुनें, फिर ऊपर “My status”। कैप्शन कॉपी हो गया।",
   "Pick WhatsApp and choose a chat or group. Caption copied.": "WhatsApp चुनें और कोई चैट या ग्रुप चुनें। कैप्शन कॉपी हो गया।",
   "Pick YouTube, then “Short”. Caption copied.": "YouTube चुनें, फिर “Short”। कैप्शन कॉपी हो गया।",
-  "Pick Instagram “Feed” in the list. Caption copied.": "लिस्ट में Instagram “Feed” चुनें। कैप्शन कॉपी हो गया।"
+  "Pick Instagram “Feed” in the list. Caption copied.": "लिस्ट में Instagram “Feed” चुनें। कैप्शन कॉपी हो गया।",
+  "New · with friends": "नया · दोस्तों के साथ",
+  "Friends trip": "दोस्तों की ट्रिप",
+  "Friends trips": "दोस्तों की ट्रिप्स",
+  "Everyone adds their photos and clips. One reel from all of it.": "सब अपनी फ़ोटो और क्लिप जोड़ें। सबसे मिलकर एक रील।",
+  "Shared album": "शेयर किया एल्बम",
+  "Shared album · you made it": "शेयर किया एल्बम · आपने बनाया",
+  "Friends trips are coming soon": "दोस्तों की ट्रिप जल्द आ रही है",
+  "Soon your whole group can add photos and clips to one shared trip, and TripEdit makes one reel from everyone’s videos.": "जल्द ही आपका पूरा ग्रुप एक शेयर की हुई ट्रिप में फ़ोटो और क्लिप जोड़ सकेगा, और TripEdit सबके वीडियो से एक रील बनाएगा।",
+  "OK": "ठीक है",
+  "Start a Friends trip": "दोस्तों की ट्रिप शुरू करो",
+  "Everyone adds their photos and clips to one shared album. Then anyone can make one reel from all of it.": "सब अपनी फ़ोटो और क्लिप एक शेयर किए एल्बम में जोड़ते हैं। फिर कोई भी सबसे मिलकर एक रील बना सकता है।",
+  "Trip name": "ट्रिप का नाम",
+  "Your name": "आपका नाम",
+  "Anyone with the invite link can see and add photos. Only share it with the group. The trip is deleted after 30 days.": "जिसके पास इनवाइट लिंक है, वह फ़ोटो देख और जोड़ सकता है। इसे सिर्फ़ ग्रुप के साथ शेयर करें। ट्रिप 30 दिन बाद डिलीट हो जाती है।",
+  "Create and invite": "बनाओ और बुलाओ",
+  "Trip made. Now invite your friends.": "ट्रिप बन गई। अब दोस्तों को बुलाओ।",
+  "Rename": "नाम बदलो",
+  "Loading…": "लोड हो रहा है…",
+  "(you)": "(आप)",
+  "Invite the group": "ग्रुप को बुलाओ",
+  "It’s just you so far. Send the link to the group chat, so everyone can add their photos and clips.": "अभी सिर्फ़ आप हैं। ग्रुप चैट में लिंक भेजो, ताकि सब अपनी फ़ोटो और क्लिप जोड़ सकें।",
+  "Anyone with the link can join with their name. No app or account needed.": "लिंक वाला कोई भी अपने नाम से जुड़ सकता है। ऐप या अकाउंट की ज़रूरत नहीं।",
+  "Share link…": "लिंक शेयर करो…",
+  "Add your photos and clips": "अपनी फ़ोटो और क्लिप जोड़ो",
+  "Photos are resized and clips trimmed to their best 15 seconds on your phone first, so uploads stay small on mobile data. Location is removed.": "पहले आपके फ़ोन पर फ़ोटो छोटी और क्लिप उनके सबसे अच्छे 15 सेकंड तक काटी जाती हैं, ताकि मोबाइल डेटा पर अपलोड छोटे रहें। लोकेशन हटा दी जाती है।",
+  "Add photos and clips": "फ़ोटो और क्लिप जोड़ो",
+  "Clips are prepared in real time, so keep this screen open.": "क्लिप रियल टाइम में तैयार होती हैं, इसलिए यह स्क्रीन खुली रखो।",
+  "Try again": "फिर से कोशिश करो",
+  "Make our reel": "हमारी रील बनाओ",
+  "Once people add photos and clips, anyone can make one reel from all of it.": "जब लोग फ़ोटो और क्लिप जोड़ देंगे, कोई भी सबसे मिलकर एक रील बना सकता है।",
+  "Everyone": "सब",
+  "No photos or clips yet. Add yours, and invite the group.": "अभी कोई फ़ोटो या क्लिप नहीं। अपनी जोड़ो, और ग्रुप को बुलाओ।",
+  "Privacy": "प्राइवेसी",
+  "Delete this trip for everyone": "यह ट्रिप सबके लिए डिलीट करो",
+  "Leave this trip": "इस ट्रिप से निकलो",
+  "Leave this trip?": "इस ट्रिप से निकलें?",
+  "It will be removed from this phone. Photos you added stay in the shared album until the trip ends. You can join again with the invite link.": "यह इस फ़ोन से हट जाएगी। आपकी जोड़ी फ़ोटो ट्रिप खत्म होने तक शेयर किए एल्बम में रहेंगी। इनवाइट लिंक से फिर जुड़ सकते हैं।",
+  "Leave": "निकलो",
+  "Delete this trip for everyone?": "यह ट्रिप सबके लिए डिलीट करें?",
+  "All shared photos and clips are deleted from TripEdit’s storage now, for everyone. Photos on people’s phones aren’t affected.": "सारी शेयर की फ़ोटो और क्लिप अभी सबके लिए TripEdit के स्टोरेज से डिलीट हो जाएँगी। लोगों के फ़ोन की फ़ोटो पर असर नहीं होगा।",
+  "Delete trip": "ट्रिप डिलीट करो",
+  "Rename this trip": "इस ट्रिप का नाम बदलो",
+  "Trip deleted": "ट्रिप डिलीट हो गई",
+  "Removed": "हटा दिया",
+  "Invite copied. Paste it in the group chat.": "इनवाइट कॉपी हो गया। ग्रुप चैट में पेस्ट करो।",
+  "This Friends trip has ended or was deleted.": "यह दोस्तों की ट्रिप खत्म हो गई या डिलीट हो गई।",
+  "Everything is already in your copy of the trip": "सब कुछ पहले से आपकी ट्रिप की कॉपी में है",
+  "All downloaded. Tap “Create my highlights” when the import finishes.": "सब डाउनलोड हो गया। इंपोर्ट पूरा होने पर “Create my highlights” दबाओ।",
+  "You’re invited": "आपको बुलाया गया है",
+  "Loading the trip…": "ट्रिप लोड हो रही है…",
+  "This link doesn’t work": "यह लिंक काम नहीं कर रहा",
+  "Go to TripEdit": "TripEdit पर जाओ",
+  "Nothing added yet": "अभी कुछ नहीं जोड़ा गया",
+  "Your name (so friends know who added what)": "आपका नाम (ताकि दोस्त जानें किसने क्या जोड़ा)",
+  "Join the trip": "ट्रिप में जुड़ो",
+  "This invite link looks incomplete. Ask your friend to send it again.": "यह इनवाइट लिंक अधूरा लग रहा है। दोस्त से फिर भेजने को कहो।"
  },
  "prefixes": [
   [
@@ -753,6 +809,82 @@
   [
    "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
    "$1 स्लाइड सेव हो गईं और कैप्शन कॉपी हो गया। इन्हें फ़ोन पर भेजो और एक Instagram कैरसेल की तरह पोस्ट करो।"
+  ],
+  [
+   "^Shared album · you made it · until (.+)$",
+   "शेयर किया एल्बम · आपने बनाया · $1 तक"
+  ],
+  [
+   "^Shared album · until (.+)$",
+   "शेयर किया एल्बम · $1 तक"
+  ],
+  [
+   "^(\\d+) (?:person|people) · (\\d+) photos? · (\\d+) clips? · shared until (.+)$",
+   "$1 लोग · $2 फ़ोटो · $3 क्लिप · $4 तक शेयर"
+  ],
+  [
+   "^You added (\\d+)$",
+   "आपने $1 जोड़े"
+  ],
+  [
+   "^Preparing clip (\\d+) of (\\d+)…$",
+   "$2 में से $1 क्लिप तैयार हो रही है…"
+  ],
+  [
+   "^Preparing photo (\\d+) of (\\d+)…$",
+   "$2 में से $1 फ़ोटो तैयार हो रही है…"
+  ],
+  [
+   "^Uploading (\\d+) of (\\d+)…$",
+   "$2 में से $1 अपलोड हो रही है…"
+  ],
+  [
+   "^(\\d+) files? added$",
+   "$1 फ़ाइलें जोड़ी गईं"
+  ],
+  [
+   "^(\\d+) files? added to the trip$",
+   "$1 फ़ाइलें ट्रिप में जुड़ गईं"
+  ],
+  [
+   "^([\\d.]+) MB sent$",
+   "$1 MB भेजा"
+  ],
+  [
+   "^Everyone’s (\\d+) photos? and (\\d+) clips? go into one highlight reel and album, made on your phone\\. It downloads about (\\d+) MB\\.$",
+   "सबकी $1 फ़ोटो और $2 क्लिप आपके फ़ोन पर बनी एक हाइलाइट रील और एल्बम में जाती हैं। लगभग $3 MB डाउनलोड होगा।"
+  ],
+  [
+   "^Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on (.+?)\\. Anyone with the invite link can see them\\. Save the reel and photos you want to keep\\. The person who added a photo, or the person who made the trip, can remove it\\.$",
+   "शेयर की फ़ोटो और क्लिप सिर्फ़ इस ट्रिप के लिए TripEdit के क्लाउड स्टोरेज में रहती हैं, और $1 को डिलीट हो जाती हैं। इनवाइट लिंक वाला कोई भी इन्हें देख सकता है। जो रील और फ़ोटो रखनी हैं, सेव कर लो। फ़ोटो जोड़ने वाला, या ट्रिप बनाने वाला, उसे हटा सकता है।"
+  ],
+  [
+   "^Added by (.+)$",
+   "जोड़ा: $1"
+  ],
+  [
+   "^Join “(.+)”$",
+   "“$1” में जुड़ो"
+  ],
+  [
+   "^(\\d+) photos? · (\\d+) clips? so far$",
+   "अब तक $1 फ़ोटो · $2 क्लिप"
+  ],
+  [
+   "^No account needed\\. Photos you add are shared with everyone who has the link, without their location, and deleted on (.+)\\.$",
+   "अकाउंट की ज़रूरत नहीं। आपकी जोड़ी फ़ोटो लिंक वाले सब लोगों के साथ, बिना लोकेशन के, शेयर होती हैं और $1 को डिलीट हो जाती हैं।"
+  ],
+  [
+   "^You joined (.+)\\. Add your photos and clips\\.$",
+   "आप $1 में जुड़ गए। अपनी फ़ोटो और क्लिप जोड़ो।"
+  ],
+  [
+   "^Downloading (\\d+) (?:photo and clip|photos and clips)…$",
+   "$1 फ़ोटो और क्लिप डाउनलोड हो रही हैं…"
+  ],
+  [
+   "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
+   "$1 डाउनलोड नहीं हो पाईं। फिर से कोशिश के लिए “हमारी रील बनाओ” दबाओ।"
   ]
  ]
 }

@@ -385,3 +385,92 @@ test('templates: TEMPLATES_JSON and the dashboard feature, hide and add template
   assert.equal(c.list.length, TEMPLATES.list.length); assert.deepEqual(c.featured, []);
   const r = await worker.fetch(new Request('https://x.example/api/templates'), { ASSETS: { fetch: () => new Response('') } }, {}); assert.equal(r.status, 200);
 });
+
+// --- Friends trips (Durable Object emulated with node:sqlite, R2 with a Map) ---
+import { Trips, TRIP } from '../functions/_lib/trips.js';
+import * as tripApi from '../functions/api/trip.js';
+import * as tripUpload from '../functions/api/trip/upload.js';
+import * as tripFile from '../functions/api/trip/file.js';
+const fakeR2 = () => {
+  const m = new Map();
+  return { m, put: async (k, v, o) => { m.set(k, { data: new Uint8Array(v), type: o?.httpMetadata?.contentType }); },
+    get: async k => { const o = m.get(k); return o ? { body: o.data, size: o.data.length, httpMetadata: { contentType: o.type } } : null; },
+    delete: async ks => { for (const k of [].concat(ks)) m.delete(k); },
+    list: async ({ prefix }) => ({ objects: [...m.keys()].filter(k => k.startsWith(prefix)).map(key => ({ key })), truncated: false }) };
+};
+const tripEnv = () => ({ TRIPS: fakeR2(), TRIPS_DB: fakeNS(Trips) });
+const tPost = async (env, body, ip = '1.1.1.1') => { const r = await tripApi.onRequestPost({ request: new Request('https://x.example/api/trip', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) }), env }); return { status: r.status, j: await r.json() }; };
+const tUp = async (env, who, kind = 'photo', size = 1000, type = 'image/jpeg') => {
+  const f = new FormData(); for (const [k, v] of Object.entries({ trip: who.trip, key: who.key, member: who.member, token: who.token, kind, w: 2048, h: 1536, time: 1765000000000 })) f.set(k, String(v));
+  f.set('file', new File([new Uint8Array(size)], 'f', { type })); f.set('thumb', new File([new Uint8Array(50)], 't.jpg', { type: 'image/jpeg' }));
+  const r = await tripUpload.onRequestPost({ request: new Request('https://x.example/api/trip/upload', { method: 'POST', body: f }), env }); return { status: r.status, j: await r.json() };
+};
+
+test('friends trips: off without storage; create, invite peek, join, upload, list, file access needs the key', async () => {
+  assert.equal((await tPost({}, { action: 'create', nick: 'A' })).status, 501);
+  assert.equal((await (await config.onRequestGet({ env: {} })).json()).trips, false);
+  const env = tripEnv();
+  assert.equal((await (await config.onRequestGet({ env })).json()).trips, true);
+  assert.equal((await tPost(env, { action: 'create', title: 'Goa', nick: '  ' })).status, 400);
+  const c = (await tPost(env, { action: 'create', title: 'Goa <b>2026</b>', nick: 'Riya' })).j;
+  assert.match(c.id, /^[a-z2-9]{10}$/); assert.match(c.key, /^[0-9a-f]{36}$/); assert.equal(c.trip.title, 'Goa b2026/b'); assert.equal(c.trip.owner, c.member);
+  const owner = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  assert.equal((await tPost(env, { action: 'peek', trip: c.id, key: 'f'.repeat(36) })).status, 404);
+  const p = (await tPost(env, { action: 'peek', trip: c.id, key: c.key })).j; assert.equal(p.members[0].nick, 'Riya'); assert.equal(p.photos, 0);
+  const jn = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j; assert.equal(jn.members.length, 2);
+  const friend = { trip: c.id, key: c.key, member: jn.member, token: jn.token };
+  const u = await tUp(env, friend); assert.equal(u.status, 200);
+  const v = await tUp(env, owner, 'video', 3000, 'video/webm;codecs=vp9'); assert.equal(v.status, 200);
+  assert.equal((await tUp(env, { ...friend, token: 'nope' })).status, 403);
+  assert.equal((await tUp(env, friend, 'photo', TRIP.maxPhotoBytes + 1)).status, 413);
+  const l = (await tPost(env, { action: 'list', ...friend })).j;
+  assert.equal(l.items.length, 2); assert.equal(l.me, jn.member); assert.equal(l.items.find(i => i.kind === 'photo').member, jn.member);
+  assert.equal(env.TRIPS.m.size, 4);
+  const get = (k, p = 'file') => tripFile.onRequestGet({ request: new Request(`https://x.example/api/trip/file?t=${c.id}&k=${k}&i=${u.j.item}&p=${p}`), env });
+  const fr = await get(c.key); assert.equal(fr.status, 200); assert.equal(fr.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await get('0'.repeat(36))).status, 404);
+  const vr = await tripFile.onRequestGet({ request: new Request(`https://x.example/api/trip/file?t=${c.id}&k=${c.key}&i=${v.j.item}&p=file`), env }); assert.equal(vr.headers.get('content-type'), 'video/webm');
+});
+test('friends trips: who can remove what, owner deletes everything, expiry sweeps files', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'create', title: 'Manali', nick: 'Riya' })).j, owner = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  const a = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j, A1 = { trip: c.id, key: c.key, member: a.member, token: a.token };
+  const b = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Bo' })).j, B1 = { trip: c.id, key: c.key, member: b.member, token: b.token };
+  const it = (await tUp(env, A1)).j.item;
+  assert.equal((await tPost(env, { action: 'remove', ...B1, item: it })).status, 403);
+  assert.equal((await tPost(env, { action: 'remove', ...owner, item: it })).status, 200);
+  assert.equal(env.TRIPS.m.size, 0);
+  await tUp(env, B1); assert.equal(env.TRIPS.m.size, 2);
+  assert.equal((await tPost(env, { action: 'drop', ...B1 })).status, 403);
+  assert.equal((await tPost(env, { action: 'drop', ...owner })).status, 200);
+  assert.equal(env.TRIPS.m.size, 0); assert.equal((await tPost(env, { action: 'list', ...owner })).status, 404);
+  // expiry: the Durable Object's alarm deletes trips past their end date and their files
+  const db = new DatabaseSync(':memory:'), sql = { exec: (q, ...bb) => { const st = db.prepare(q); return /^\s*(SELECT)/i.test(q) ? st.all(...bb) : (st.run(...bb), []); } };
+  const r2 = fakeR2(), obj = new Trips({ storage: { sql, setAlarm: async () => { }, getAlarm: async () => 1 } }, { TRIPS: r2 });
+  const env2 = { TRIPS: r2, TRIPS_DB: { idFromName: n => n, get: () => ({ fetch: (u, init) => obj.fetch(new Request(u, init)) }) } };
+  const d = (await tPost(env2, { action: 'create', nick: 'X' })).j; await tUp(env2, { trip: d.id, key: d.key, member: d.member, token: d.token });
+  assert.equal(r2.m.size, 2);
+  const realNow = Date.now; Date.now = () => realNow() + (TRIP.days + 1) * 864e5;
+  try { await obj.alarm(); } finally { Date.now = realNow; }
+  assert.equal(r2.m.size, 0); assert.equal((await tPost(env2, { action: 'peek', trip: d.id, key: d.key })).status, 404);
+});
+test('friends trips: per-network create limit and per-trip item limit', async () => {
+  const env = tripEnv();
+  for (let i = 0; i < TRIP.ipCreatesPerDay; i++) assert.equal((await tPost(env, { action: 'create', nick: 'A' }, '5.5.5.5')).status, 200);
+  assert.equal((await tPost(env, { action: 'create', nick: 'A' }, '5.5.5.5')).status, 429);
+  const keep = TRIP.maxItemsPerMember; TRIP.maxItemsPerMember = 2;
+  try {
+    const c = (await tPost(env, { action: 'create', nick: 'A' })).j, me = { trip: c.id, key: c.key, member: c.member, token: c.token };
+    assert.equal((await tUp(env, me)).status, 200); assert.equal((await tUp(env, me)).status, 200); assert.equal((await tUp(env, me)).status, 409);
+  } finally { TRIP.maxItemsPerMember = keep; }
+});
+test('join links: the app is served at /join with an invite preview for chat apps', async () => {
+  const html = '<!DOCTYPE html><html><head><title>T</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://tripedit.tripedit.workers.dev/"><style></style></head><body></body></html>';
+  const env = { ASSETS: { fetch: async req => { assert.equal(new URL(req.url).pathname, '/'); return new Response(html, { headers: { 'content-type': 'text/html' } }); } } };
+  const r = await worker.fetch(new Request('https://x.example/join', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {});
+  const body = await r.text(); assert.match(body, /Join our trip on TripEdit/); assert.match(body, /content="https:\/\/x.example\/join"/);
+});
+test('worker module only exports what Cloudflare accepts (handlers, Durable Object classes, functions, objects)', async () => {
+  const mod = await import('../worker/index.js');
+  for (const [k, v] of Object.entries(mod)) assert.ok(typeof v === 'function' || (v && typeof v === 'object'), `export ${k} is a ${typeof v}: Cloudflare refuses to start the Worker`);
+});

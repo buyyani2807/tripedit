@@ -493,7 +493,63 @@
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp ఎంచుకుని, తర్వాత పైన “My status”. క్యాప్షన్ కాపీ అయింది.",
   "Pick WhatsApp and choose a chat or group. Caption copied.": "WhatsApp ఎంచుకుని ఒక చాట్ లేదా గ్రూప్ ఎంచుకోండి. క్యాప్షన్ కాపీ అయింది.",
   "Pick YouTube, then “Short”. Caption copied.": "YouTube ఎంచుకుని, తర్వాత “Short”. క్యాప్షన్ కాపీ అయింది.",
-  "Pick Instagram “Feed” in the list. Caption copied.": "లిస్ట్‌లో Instagram “Feed” ఎంచుకోండి. క్యాప్షన్ కాపీ అయింది."
+  "Pick Instagram “Feed” in the list. Caption copied.": "లిస్ట్‌లో Instagram “Feed” ఎంచుకోండి. క్యాప్షన్ కాపీ అయింది.",
+  "New · with friends": "కొత్తది · స్నేహితులతో",
+  "Friends trip": "స్నేహితుల ట్రిప్",
+  "Friends trips": "స్నేహితుల ట్రిప్‌లు",
+  "Everyone adds their photos and clips. One reel from all of it.": "అందరూ తమ ఫోటోలు, క్లిప్‌లు జోడిస్తారు. అన్నింటితో ఒకే రీల్.",
+  "Shared album": "షేర్ చేసిన ఆల్బమ్",
+  "Shared album · you made it": "షేర్ చేసిన ఆల్బమ్ · మీరు చేసినది",
+  "Friends trips are coming soon": "స్నేహితుల ట్రిప్ త్వరలో వస్తుంది",
+  "Soon your whole group can add photos and clips to one shared trip, and TripEdit makes one reel from everyone’s videos.": "త్వరలో మీ గ్రూప్ అంతా ఒకే షేర్ చేసిన ట్రిప్‌లో ఫోటోలు, క్లిప్‌లు జోడించవచ్చు, TripEdit అందరి వీడియోలతో ఒక రీల్ చేస్తుంది.",
+  "OK": "సరే",
+  "Start a Friends trip": "స్నేహితుల ట్రిప్ మొదలుపెట్టండి",
+  "Everyone adds their photos and clips to one shared album. Then anyone can make one reel from all of it.": "అందరూ ఒకే షేర్ చేసిన ఆల్బమ్‌లో తమ ఫోటోలు, క్లిప్‌లు జోడిస్తారు. తర్వాత ఎవరైనా అన్నింటితో ఒక రీల్ చేయవచ్చు.",
+  "Trip name": "ట్రిప్ పేరు",
+  "Your name": "మీ పేరు",
+  "Anyone with the invite link can see and add photos. Only share it with the group. The trip is deleted after 30 days.": "ఇన్వైట్ లింక్ ఉన్న ఎవరైనా ఫోటోలు చూడవచ్చు, జోడించవచ్చు. గ్రూప్‌తో మాత్రమే షేర్ చేయండి. ట్రిప్ 30 రోజుల తర్వాత తొలగించబడుతుంది.",
+  "Create and invite": "చేసి ఆహ్వానించండి",
+  "Trip made. Now invite your friends.": "ట్రిప్ రెడీ. ఇప్పుడు స్నేహితులను ఆహ్వానించండి.",
+  "Rename": "పేరు మార్చండి",
+  "Loading…": "లోడ్ అవుతోంది…",
+  "(you)": "(మీరు)",
+  "Invite the group": "గ్రూప్‌ను ఆహ్వానించండి",
+  "It’s just you so far. Send the link to the group chat, so everyone can add their photos and clips.": "ఇప్పటివరకు మీరు మాత్రమే. గ్రూప్ చాట్‌కి లింక్ పంపండి, అందరూ తమ ఫోటోలు, క్లిప్‌లు జోడించవచ్చు.",
+  "Anyone with the link can join with their name. No app or account needed.": "లింక్ ఉన్న ఎవరైనా తమ పేరుతో చేరవచ్చు. యాప్ లేదా అకౌంట్ అవసరం లేదు.",
+  "Share link…": "లింక్ షేర్ చేయండి…",
+  "Add your photos and clips": "మీ ఫోటోలు, క్లిప్‌లు జోడించండి",
+  "Photos are resized and clips trimmed to their best 15 seconds on your phone first, so uploads stay small on mobile data. Location is removed.": "ముందుగా మీ ఫోన్‌లోనే ఫోటోలు చిన్నవిగా, క్లిప్‌లు వాటి బెస్ట్ 15 సెకన్లకు కట్ అవుతాయి, కాబట్టి మొబైల్ డేటాలో అప్‌లోడ్‌లు చిన్నగా ఉంటాయి. లొకేషన్ తీసేయబడుతుంది.",
+  "Add photos and clips": "ఫోటోలు, క్లిప్‌లు జోడించండి",
+  "Clips are prepared in real time, so keep this screen open.": "క్లిప్‌లు రియల్ టైమ్‌లో తయారవుతాయి, కాబట్టి ఈ స్క్రీన్ తెరిచే ఉంచండి.",
+  "Try again": "మళ్లీ ప్రయత్నించండి",
+  "Make our reel": "మా రీల్ చేయండి",
+  "Once people add photos and clips, anyone can make one reel from all of it.": "అందరూ ఫోటోలు, క్లిప్‌లు జోడించాక, ఎవరైనా అన్నింటితో ఒక రీల్ చేయవచ్చు.",
+  "Everyone": "అందరూ",
+  "No photos or clips yet. Add yours, and invite the group.": "ఇంకా ఫోటోలు లేదా క్లిప్‌లు లేవు. మీవి జోడించి, గ్రూప్‌ను ఆహ్వానించండి.",
+  "Privacy": "ప్రైవసీ",
+  "Delete this trip for everyone": "ఈ ట్రిప్‌ను అందరికీ తొలగించండి",
+  "Leave this trip": "ఈ ట్రిప్ నుంచి వెళ్లిపోండి",
+  "Leave this trip?": "ఈ ట్రిప్ నుంచి వెళ్లిపోవాలా?",
+  "It will be removed from this phone. Photos you added stay in the shared album until the trip ends. You can join again with the invite link.": "ఇది ఈ ఫోన్ నుంచి తీసేయబడుతుంది. మీరు జోడించిన ఫోటోలు ట్రిప్ ముగిసే వరకు షేర్ చేసిన ఆల్బమ్‌లో ఉంటాయి. ఇన్వైట్ లింక్‌తో మళ్లీ చేరవచ్చు.",
+  "Leave": "వెళ్లిపో",
+  "Delete this trip for everyone?": "ఈ ట్రిప్‌ను అందరికీ తొలగించాలా?",
+  "All shared photos and clips are deleted from TripEdit’s storage now, for everyone. Photos on people’s phones aren’t affected.": "షేర్ చేసిన అన్ని ఫోటోలు, క్లిప్‌లు ఇప్పుడే అందరికీ TripEdit స్టోరేజ్ నుంచి తొలగించబడతాయి. ఫోన్లలోని ఫోటోలకు ఏమీ కాదు.",
+  "Delete trip": "ట్రిప్ తొలగించండి",
+  "Rename this trip": "ఈ ట్రిప్ పేరు మార్చండి",
+  "Trip deleted": "ట్రిప్ తొలగించబడింది",
+  "Removed": "తీసేశాం",
+  "Invite copied. Paste it in the group chat.": "ఇన్వైట్ కాపీ అయింది. గ్రూప్ చాట్‌లో పేస్ట్ చేయండి.",
+  "This Friends trip has ended or was deleted.": "ఈ స్నేహితుల ట్రిప్ ముగిసింది లేదా తొలగించబడింది.",
+  "Everything is already in your copy of the trip": "అన్నీ ఇప్పటికే మీ ట్రిప్ కాపీలో ఉన్నాయి",
+  "All downloaded. Tap “Create my highlights” when the import finishes.": "అన్నీ డౌన్‌లోడ్ అయ్యాయి. ఇంపోర్ట్ పూర్తయ్యాక “Create my highlights” నొక్కండి.",
+  "You’re invited": "మీకు ఆహ్వానం",
+  "Loading the trip…": "ట్రిప్ లోడ్ అవుతోంది…",
+  "This link doesn’t work": "ఈ లింక్ పని చేయడం లేదు",
+  "Go to TripEdit": "TripEdit కి వెళ్లండి",
+  "Nothing added yet": "ఇంకా ఏమీ జోడించలేదు",
+  "Your name (so friends know who added what)": "మీ పేరు (ఎవరు ఏం జోడించారో స్నేహితులకు తెలియడానికి)",
+  "Join the trip": "ట్రిప్‌లో చేరండి",
+  "This invite link looks incomplete. Ask your friend to send it again.": "ఈ ఇన్వైట్ లింక్ అసంపూర్ణంగా ఉంది. స్నేహితుడిని మళ్లీ పంపమని అడగండి."
  },
  "prefixes": [
   [
@@ -753,6 +809,82 @@
   [
    "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
    "$1 స్లైడ్‌లు సేవ్ అయ్యాయి, క్యాప్షన్ కాపీ అయింది. వాటిని మీ ఫోన్‌కు పంపి ఒకే Instagram క్యారసెల్‌గా పోస్ట్ చేయండి."
+  ],
+  [
+   "^Shared album · you made it · until (.+)$",
+   "షేర్ చేసిన ఆల్బమ్ · మీరు చేసినది · $1 వరకు"
+  ],
+  [
+   "^Shared album · until (.+)$",
+   "షేర్ చేసిన ఆల్బమ్ · $1 వరకు"
+  ],
+  [
+   "^(\\d+) (?:person|people) · (\\d+) photos? · (\\d+) clips? · shared until (.+)$",
+   "$1 మంది · $2 ఫోటోలు · $3 క్లిప్‌లు · $4 వరకు షేర్"
+  ],
+  [
+   "^You added (\\d+)$",
+   "మీరు $1 జోడించారు"
+  ],
+  [
+   "^Preparing clip (\\d+) of (\\d+)…$",
+   "$2 లో $1వ క్లిప్ తయారవుతోంది…"
+  ],
+  [
+   "^Preparing photo (\\d+) of (\\d+)…$",
+   "$2 లో $1వ ఫోటో తయారవుతోంది…"
+  ],
+  [
+   "^Uploading (\\d+) of (\\d+)…$",
+   "$2 లో $1 అప్‌లోడ్ అవుతోంది…"
+  ],
+  [
+   "^(\\d+) files? added$",
+   "$1 ఫైళ్లు జోడించబడ్డాయి"
+  ],
+  [
+   "^(\\d+) files? added to the trip$",
+   "$1 ఫైళ్లు ట్రిప్‌లో జోడించబడ్డాయి"
+  ],
+  [
+   "^([\\d.]+) MB sent$",
+   "$1 MB పంపబడింది"
+  ],
+  [
+   "^Everyone’s (\\d+) photos? and (\\d+) clips? go into one highlight reel and album, made on your phone\\. It downloads about (\\d+) MB\\.$",
+   "అందరి $1 ఫోటోలు, $2 క్లిప్‌లు మీ ఫోన్‌లో తయారయ్యే ఒకే హైలైట్ రీల్, ఆల్బమ్‌లోకి వెళ్తాయి. సుమారు $3 MB డౌన్‌లోడ్ అవుతుంది."
+  ],
+  [
+   "^Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on (.+?)\\. Anyone with the invite link can see them\\. Save the reel and photos you want to keep\\. The person who added a photo, or the person who made the trip, can remove it\\.$",
+   "షేర్ చేసిన ఫోటోలు, క్లిప్‌లు ఈ ట్రిప్ కోసం మాత్రమే TripEdit క్లౌడ్ స్టోరేజ్‌లో ఉంటాయి, $1న తొలగించబడతాయి. ఇన్వైట్ లింక్ ఉన్న ఎవరైనా వాటిని చూడవచ్చు. ఉంచుకోవాలనుకునే రీల్, ఫోటోలు సేవ్ చేసుకోండి. ఫోటో జోడించిన వారు లేదా ట్రిప్ చేసిన వారు దాన్ని తీసేయవచ్చు."
+  ],
+  [
+   "^Added by (.+)$",
+   "జోడించినవారు: $1"
+  ],
+  [
+   "^Join “(.+)”$",
+   "“$1” లో చేరండి"
+  ],
+  [
+   "^(\\d+) photos? · (\\d+) clips? so far$",
+   "ఇప్పటివరకు $1 ఫోటోలు · $2 క్లిప్‌లు"
+  ],
+  [
+   "^No account needed\\. Photos you add are shared with everyone who has the link, without their location, and deleted on (.+)\\.$",
+   "అకౌంట్ అవసరం లేదు. మీరు జోడించే ఫోటోలు లింక్ ఉన్న అందరితో, లొకేషన్ లేకుండా షేర్ అవుతాయి, $1న తొలగించబడతాయి."
+  ],
+  [
+   "^You joined (.+)\\. Add your photos and clips\\.$",
+   "మీరు $1 లో చేరారు. మీ ఫోటోలు, క్లిప్‌లు జోడించండి."
+  ],
+  [
+   "^Downloading (\\d+) (?:photo and clip|photos and clips)…$",
+   "$1 ఫోటోలు, క్లిప్‌లు డౌన్‌లోడ్ అవుతున్నాయి…"
+  ],
+  [
+   "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
+   "$1 డౌన్‌లోడ్ కాలేదు. మళ్లీ ప్రయత్నించడానికి “మా రీల్ చేయండి” నొక్కండి."
   ]
  ]
 }

@@ -17,9 +17,13 @@ import * as adminTemplates from '../functions/api/admin/templates.js';
 import * as ref from '../functions/api/ref.js';
 import * as adminUsage from '../functions/api/admin/usage.js';
 import * as adminCap from '../functions/api/admin/cap.js';
+import * as trip from '../functions/api/trip.js';
+import * as tripUpload from '../functions/api/trip/upload.js';
+import * as tripFile from '../functions/api/trip/file.js';
 import { ADMIN_HTML } from './admin-page.js';
 export { UsageMeter } from '../functions/_lib/usage.js'; // Durable Object: AI spending cap + usage log
 export { Referrals } from '../functions/_lib/referrals.js'; // Durable Object: invite codes and free AI credits
+export { Trips } from '../functions/_lib/trips.js'; // Durable Object: Friends trips (shared albums), members and items
 import { json } from '../functions/_lib/util.js';
 
 const ROUTES = {
@@ -27,6 +31,7 @@ const ROUTES = {
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref,
   '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
   '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/templates': adminTemplates,
+  '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,
 };
 
 const HOME = 'https://tripedit.tripedit.workers.dev';
@@ -36,6 +41,13 @@ export function previewPage(html, origin) {
   const head = html.slice(0, Math.max(0, html.indexOf('<style')) || html.indexOf('</head>'));
   const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin));
   return `<!DOCTYPE html>\n<html lang="en"><head>\n${tags.join('\n')}\n</head><body><h1>TripEdit</h1><p>Turn your trip's photos and videos into a curated album and a ready-to-post reel in one tap.</p></body></html>\n`;
+}
+const JOIN_TITLE = 'Join our trip on TripEdit';
+const JOIN_DESC = 'Add your photos and clips to our shared trip album. TripEdit makes one reel from everyone’s videos.';
+export function joinPreview(html, origin) {
+  return html.replace(/(<meta[^>]+property="og:title"[^>]+content=")[^"]*/i, '$1' + JOIN_TITLE).replace(/(<meta[^>]+name="twitter:title"[^>]+content=")[^"]*/i, '$1' + JOIN_TITLE)
+    .replace(/(<meta[^>]+property="og:description"[^>]+content=")[^"]*/i, '$1' + JOIN_DESC).replace(/(<meta[^>]+name="(?:twitter:)?description"[^>]+content=")[^"]*/gi, '$1' + JOIN_DESC)
+    .replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + origin + '/join');
 }
 export const ADMIN_HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
@@ -53,11 +65,15 @@ export default {
     }
     // Owner-only usage dashboard: not linked anywhere, never indexed, and it shows nothing without the ADMIN_TOKEN password.
     if (path === '/admin') return new Response(request.method === 'HEAD' ? null : ADMIN_HTML, { headers: ADMIN_HEADERS });
-    const res = await env.ASSETS.fetch(request);
+    // Friends trip invite links (/join#<trip>.<key>): the app itself, with a link preview that says it's an invite.
+    // The key is after the #, so it never reaches the server or the preview bots.
+    const join = path === '/join';
+    const res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);
     // Link-preview crawlers (WhatsApp, Facebook, X, Telegram...) get a tiny page with just the tags: a full, fixed-length
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
     if (PREVIEW_BOT.test(request.headers.get('user-agent') || '') && (res.headers.get('content-type') || '').includes('text/html')) {
-      const body = previewPage(await res.text(), url.origin);
+      let body = previewPage(await res.text(), url.origin);
+      if (join) body = joinPreview(body, url.origin);
       return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' } });
     }
     // Link previews need absolute URLs, and the domain can change, so fill in this request's origin.
@@ -65,6 +81,9 @@ export default {
       const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
       return new HTMLRewriter()
         .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
+        .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', JOIN_TITLE); } })
+        .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', JOIN_DESC); } })
+        .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + '/join'); } })
         .transform(res);
     }
     return res;
