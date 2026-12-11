@@ -2,7 +2,7 @@
 const A = {}; const main = $('#main');
 const LOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
-const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}<span>Private by default. Photos and videos are analysed and edited in this browser and stored only on this device. Nothing is uploaded to a server and there is no cloud processing. Originals are never changed; every edit is applied to a copy when you export.</span></p>`;
+const PRIV = `<p class="privacy">${LOCK.replace('18', '20').replace('18', '20')}<span>Private by default. Photos and videos are edited in this browser and stored only on this device. The one exception is Premium AI: when you choose an AI edit and agree, just that photo is sent to a cloud AI model, without its location. Originals are never changed.</span></p>`;
 const thumb = id => S.thumbs.get(id) || '';
 const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
@@ -86,7 +86,9 @@ function confirmDlg(title, body, yes) {
 
 /* ---------- home ---------- */
 async function viewHome() {
-  const list = (await DB.all('projects')).sort((a, b) => b.created - a.created);
+  // projects that never got a photo or video aren't kept (older versions saved one on every tap of New trip, Edit photos or Collage)
+  const all = await DB.all('projects'), list = all.filter(p => p.items?.length).sort((a, b) => b.created - a.created);
+  for (const p of all) if (!p.items?.length && p.id !== S.project?.id) dropProject(p.id);
   main.innerHTML = `
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
     <p class="kicker"><i></i>On-device AI editor · made in India</p>
@@ -163,10 +165,11 @@ async function openProject(id, view) {
 A.delProject = async d => {
   const P = await DB.get('projects', d.id); if (!P) return;
   if (!await confirmDlg('Delete this trip?', `“${P.title}” and its ${P.items.length} imported files, edits and exports will be removed from this device. Files in your photo library aren’t affected.`, 'Delete trip')) return;
-  await DB.delPrefix('blobs', d.id + ':'); await DB.delPrefix('thumbs', d.id + ':'); await DB.del('projects', d.id);
+  await dropProject(d.id);
   if (S.project?.id === d.id) { S.project = null; S.files.clear(); }
   toast('Trip deleted from this device'); go('home');
 };
+async function dropProject(id) { await DB.delPrefix('blobs', id + ':').catch(() => { }); await DB.delPrefix('thumbs', id + ':').catch(() => { }); await DB.del('projects', id).catch(() => { }); }
 async function requestPersist() { try { if (navigator.storage?.persist) S.persist = await navigator.storage.persist(); } catch (e) { } }
 
 /* ---------- upload ---------- */
