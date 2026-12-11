@@ -78,8 +78,8 @@ function toolPanel(it, e) {
       ${S.cfg?.aiTest ? '<div class="row"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn" data-act="aiCode">Use code</button></div>' : ''}
       ${payMode() && S.pay.plans?.ai ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : '<p class="note small">Premium AI is coming soon.</p>'}`;
     return `<p class="small muted">${aiCode() ? 'Tester access: no credits are used.' : `${S.ent.credits} AI credits left this month.`} Each edit asks before sending the photo.</p>
-      <div class="aibox"><b>Restore faces and damage</b><p class="small muted">Sharpens faces and cleans up old, blurry or damaged photos, keeping them true to life.</p><button class="btn teal" data-act="aiRestore">Restore · ${aiCostLabel('restore')}</button></div>
-      <div class="aibox"><b>AI upscale 4×</b><p class="small muted">Adds real detail when enlarging small or cropped photos.</p><button class="btn teal" data-act="aiUpscale">Upscale · ${aiCostLabel('upscale')}</button></div>
+      <div class="aibox"><b>Restore faces and damage</b><p class="small muted">Sharpens faces and cleans up old, blurry, low-light or damaged photos, keeping them true to life. A sharp, recent photo changes only a little.</p><button class="btn teal" data-act="aiRestore">Restore · ${aiCostLabel('restore')}</button></div>
+      <div class="aibox"><b>AI upscale 4×</b><p class="small muted">Makes small photos (under 4 megapixels, like old phone pictures, screenshots or saved images) 4× bigger with new detail. You see it when you zoom in or print.</p>${it.w * it.h > AI_UPSCALE_MAX_PX ? `<p class="small">This photo is already ${it.w} × ${it.h}, so it doesn’t need it.</p>` : `<button class="btn teal" data-act="aiUpscale">Upscale · ${aiCostLabel('upscale')}</button>`}</div>
       <div class="aibox"><b>More</b><p class="small muted">New background: Background tab. Remove or replace large objects: Remove tab. Grow the frame with new scenery: Expand tab.</p><div class="row"><button class="btn sm" data-act="tool" data-t="bg">Background</button><button class="btn sm" data-act="tool" data-t="remove">Remove</button><button class="btn sm" data-act="tool" data-t="expand">Expand</button></div></div>
       ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo">Undo AI and expand edits (back to the original)</button>' : ''}`;
   }
@@ -87,7 +87,7 @@ function toolPanel(it, e) {
     const W = it.w, Hh = it.h; return `<p>Enlarge for prints or crops, with detail-preserving resampling and sharpening. (This is not generative upscaling; AI upscale 4× is below.)</p>
     <div class="seg3">${[1, 2, 4].map(s => `<button data-act="eScale" data-s="${s}" aria-pressed="${e.up.scale === s}">${s === 1 ? 'Original' : s + '×'}</button>`).join('')}</div>
     <p class="small muted">Output up to ${Math.round(Math.min(W * e.up.scale, Math.sqrt(16e6 * W / Hh)))} × ${Math.round(Math.min(Hh * e.up.scale, Math.sqrt(16e6 * Hh / W)))} px (capped at 16 megapixels so phones can handle it)</p>${sl('up.sharp', 'Sharpen', e.up.sharp, 0, 1, 0.05)}
-    ${aiReady() ? `<div class="aibox"><p class="small"><b>AI upscale 4× (cloud)</b> invents fine detail, good for small or heavily cropped photos.</p><button class="btn teal" data-act="aiUpscale">AI upscale · ${aiCostLabel('upscale')}</button></div>` : ''}`;
+    ${aiReady() && W * Hh <= AI_UPSCALE_MAX_PX ? `<div class="aibox"><p class="small"><b>AI upscale 4× (cloud)</b> invents fine detail, good for small or heavily cropped photos.</p><button class="btn teal" data-act="aiUpscale">AI upscale · ${aiCostLabel('upscale')}</button></div>` : ''}`;
   }
   return '';
 }

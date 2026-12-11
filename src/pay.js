@@ -37,6 +37,7 @@ function aiConsent(what, op) {
     const end = v => { d.hidden = true; res(v); }; $('#aiOk').onclick = () => end(true); $('#aiNo').onclick = () => end(false);
   });
 }
+const AI_UPSCALE_MAX_PX = 4e6;
 const aiReady = () => !!S.cfg?.ai && (!!S.ent?.ai || !!aiCode());
 A.aiCode = () => { const v = ($('#aiCodeIn')?.value || '').trim(); if (!v) return; try { localStorage.setItem('tripedit:aicode', v); } catch (e) { } toast('Tester code saved on this device'); viewEdit(); };
 /* an edited source layer (AI result or on-device expand) replaces the photo underneath the recipe; the original file stays */
@@ -51,6 +52,8 @@ async function aiEdit(op, label, opts = {}) {
   if (!aiReady()) { A.plans(); return; }
   const bmp0 = await decodeImage(await getSource(it)), W0 = srcW(bmp0), H0 = srcH(bmp0), ar = W0 / H0;
   if (op !== 'upscale' && (ar > 2.5 || ar < 0.4)) { if (bmp0.close) bmp0.close(); return toast('AI edits need a photo no wider than 2.5 to 1. Crop it first.'); }
+  // AI upscale works from at most 1 megapixel, so on a photo that is already big it adds nothing you can see (and still costs money)
+  if (op === 'upscale' && W0 * H0 > AI_UPSCALE_MAX_PX) { if (bmp0.close) bmp0.close(); return toast(`This photo is already ${W0} × ${H0}, so AI upscale wouldn’t add visible detail. It’s for small or cropped photos (under 4 megapixels).`); }
   let mask = null;
   if (op === 'background') { mask = MASKS.get(maskKey(it)) || await loadMask(it); if (!mask) { if (bmp0.close) bmp0.close(); toast('First tap “Find the subject”, so the AI knows what to keep'); return; } }
   if (!await aiConsent(label, op)) { if (bmp0.close) bmp0.close(); return; }
@@ -69,7 +72,10 @@ async function aiEdit(op, label, opts = {}) {
     const r = await api('ai/edit', fd); const out = await r.blob(); const left = r.headers.get('x-credits-left'); if (S.ent && left && left !== 'tester') S.ent.credits = +left;
     await setLayer(it, out, op === 'expand' ? { W: c.width, H: c.height, m } : null);
     if (op === 'background') { it.edit.bg.mode = 'none'; saveProject(); }
-    toast('AI edit applied. The original is still kept.');
+    let dims = ''; try { const b = await createImageBitmap(out); dims = `${b.width} × ${b.height}`; if (b.close) b.close(); } catch (x) { }
+    toast(op === 'upscale' ? `Upscaled from ${W0} × ${H0} to ${dims || '4×'}. Zoom in or print to see the new detail. Hold “Hold to compare” for before and after.`
+      : op === 'restore' ? 'Restored. Hold “Hold to compare” to see before and after. Sharp, recent photos change only a little; old, blurry or low-light ones change most.'
+      : 'AI edit applied. Hold “Hold to compare” for before and after. The original is still kept.', 7000);
   } catch (e) {
     if (e.status === 401 && aiCode()) { try { localStorage.removeItem('tripedit:aicode'); } catch (x) { } toast('That tester code isn’t valid'); }
     else if (e.status === 429) toast(e.message);
