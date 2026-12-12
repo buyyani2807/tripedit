@@ -1,5 +1,5 @@
 {
- "title": "TripEdit: ट्रिप की फ़ोटो और क्लिप से एल्बम और रील",
+ "title": "TripEdit: ट्रिप की फ़ोटो और वीडियो से रील और एल्बम बनाएं",
  "phrases": {
   "Home": "होम",
   "Trip": "ट्रिप",
@@ -549,7 +549,10 @@
   "Nothing added yet": "अभी कुछ नहीं जोड़ा गया",
   "Your name (so friends know who added what)": "आपका नाम (ताकि दोस्त जानें किसने क्या जोड़ा)",
   "Join the trip": "ट्रिप में जुड़ो",
-  "This invite link looks incomplete. Ask your friend to send it again.": "यह इनवाइट लिंक अधूरा लग रहा है। दोस्त से फिर भेजने को कहो।"
+  "This invite link looks incomplete. Ask your friend to send it again.": "यह इनवाइट लिंक अधूरा लग रहा है। दोस्त से फिर भेजने को कहो।",
+  "Trip reel maker": "ट्रिप रील मेकर",
+  "Photo dump maker": "फ़ोटो डंप मेकर",
+  "Captions in Indian languages": "भारतीय भाषाओं में कैप्शन"
  },
  "prefixes": [
   [

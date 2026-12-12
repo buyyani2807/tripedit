@@ -490,3 +490,37 @@ test('worker module only exports what Cloudflare accepts (handlers, Durable Obje
   const mod = await import('../worker/index.js');
   for (const [k, v] of Object.entries(mod)) assert.ok(typeof v === 'function' || (v && typeof v === 'object'), `export ${k} is a ${typeof v}: Cloudflare refuses to start the Worker`);
 });
+
+// --- Search engines (worker/seo.js, seo/pages.mjs) ---
+import { HOME_LANGS, SITE, homeLang } from '../worker/seo.js';
+test('SEO: every menu language has a localized home page, hreflang link and sitemap entry', () => {
+  const head = readFileSync(new URL('../src/head.html', import.meta.url), 'utf8'), i18n = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
+  const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8'), robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
+  const menu = [...i18n.match(/const LANGS = \{([\s\S]*?)\n\};/)[1].matchAll(/^\s+(\w+):/gm)].map(m => m[1]).filter(l => l !== 'en');
+  assert.deepEqual(Object.keys(HOME_LANGS).sort(), menu.sort());
+  assert.match(head, new RegExp(`<link rel="canonical" href="${SITE}/">`));
+  for (const l of menu) {
+    assert.ok(head.includes(`hreflang="${l}" href="${SITE}/?lang=${l}"`), 'hreflang ' + l);
+    assert.ok(sitemap.includes(`<loc>${SITE}/?lang=${l}</loc>`), 'sitemap ' + l);
+    const json = JSON.parse(readFileSync(new URL(`../src/lang/${l}.json`, import.meta.url), 'utf8'));
+    assert.equal(json.title, HOME_LANGS[l].title, 'app title matches the search title for ' + l);
+  }
+  for (const p of ['trip-reel-maker', 'photo-dump-maker', 'indian-language-captions']) {
+    const h = readFileSync(new URL(`../public/${p}.html`, import.meta.url), 'utf8');
+    assert.ok(sitemap.includes(`<loc>${SITE}/${p}</loc>`)); assert.match(h, new RegExp(`<link rel="canonical" href="${SITE}/${p}">`));
+    assert.match(h, /<h1>/); JSON.parse(h.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  }
+  JSON.parse(head.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  assert.match(robots, /Sitemap: https:\/\/mytripedit\.com\/sitemap\.xml/); assert.match(robots, /Disallow: \/api\//);
+  assert.equal(homeLang(new URL('https://x/?lang=hi')), 'hi'); assert.equal(homeLang(new URL('https://x/?lang=xx')), null); assert.equal(homeLang(new URL('https://x/?lang=constructor')), null);
+});
+test('SEO: crawlers get the Hindi title and canonical on /?lang=hi; invite links are noindex', async () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const env = { ASSETS: { fetch: async () => new Response(html, { headers: { 'content-type': 'text/html' } }) } };
+  const r = await worker.fetch(new Request('https://mytripedit.com/?lang=hi', { headers: { 'user-agent': 'facebookexternalhit/1.1' } }), env, {});
+  const body = await r.text();
+  assert.match(body, /<html lang="hi">/); assert.ok(body.includes(`<title>${HOME_LANGS.hi.title}</title>`));
+  assert.match(body, /<link rel="canonical" href="https:\/\/mytripedit\.com\/\?lang=hi">/); assert.ok(body.includes(`property="og:description" content="${HOME_LANGS.hi.desc}"`));
+  const j = await worker.fetch(new Request('https://mytripedit.com/join', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {});
+  assert.equal(j.headers.get('x-robots-tag'), 'noindex');
+});

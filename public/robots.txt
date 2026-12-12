@@ -1,0 +1,7 @@
+# TripEdit: https://mytripedit.com
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://mytripedit.com/sitemap.xml

@@ -33,7 +33,7 @@ function landingHTML() {
     <details><summary>Which phones and browsers work?</summary><p>Any recent Chrome, Edge or Safari on phone or computer. Chrome, Edge and Safari export MP4 reels. Use Safari for iPhone HEIC photos.</p></details>
     <details><summary>Can I delete everything?</summary><p>Yes. Delete a trip and all of its files, edits and exports are removed from this device.</p></details>
   </div></section>
-  <footer class="band foot"><div class="wrap row" style="justify-content:space-between"><span><b data-noi18n>Trip<span style="color:var(--coral)">Edit</span></b> · prototype</span><span class="small">Made for families who take too many photos.</span></div></footer>`;
+  <footer class="band foot"><div class="wrap row" style="justify-content:space-between"><span><b data-noi18n>Trip<span style="color:var(--coral)">Edit</span></b> · prototype</span><span class="small">Made for families who take too many photos.</span></div><nav class="wrap row small seo-links" aria-label="Guides"><a href="/trip-reel-maker">Trip reel maker</a><a href="/photo-dump-maker">Photo dump maker</a><a href="/indian-language-captions">Captions in Indian languages</a></nav></footer>`;
 }
 
 /* A small synthetic trip so visitors can try TripEdit without their own photos */

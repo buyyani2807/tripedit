@@ -15,6 +15,8 @@ const LANG_BUILD = '__LANGHASH__';
 const LANG_SOON = ['ગુજરાતી', 'മലയാളം', 'ਪੰਜਾਬੀ', 'ଓଡ଼ିଆ'];
 const I18N = { lang: 'en', dict: null, orig: new WeakMap(), attrs: ['placeholder', 'aria-label', 'title'], obs: null, title0: document.title };
 function langPick() {
+  // ?lang=hi is the Hindi home page in search results (see worker/seo.js): open in that language for this visit
+  try { const q = new URLSearchParams(location.search).get('lang'); if (q && LANGS[q]) return q; } catch (e) { }
   try { const s = localStorage.getItem('te-lang'); if (s && LANGS[s]) return s; } catch (e) { }
   const nav = (navigator.language || '').toLowerCase().split('-')[0];
   return LANGS[nav] ? nav : 'en'; // a phone set to Tamil, Hindi... starts in that language
