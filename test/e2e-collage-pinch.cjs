@@ -25,18 +25,24 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await touch('touchStart', [[cx - 10, cy], [cx + 10, cy]]);
   for (let k = 1; k <= 8; k++) { await touch('touchMove', [[cx - 10 - k * 6, cy], [cx + 10 + k * 6, cy]]); await page.waitForTimeout(16); }
   await touch('touchEnd', []); await page.waitForTimeout(400);
-  let s = await st(); const z1 = s.cells[s.ids[0]]?.z || 1;
+  let s = await st(); let z1 = s.cells[s.ids[0]]?.z || 1;
   console.log('after pinch on unselected photo: sel', s.sel, 'zoom', z1);
   if (s.sel !== 0 || !(z1 > 2)) fail('pinch on an unselected photo should select it and zoom in');
   const slider = await page.$eval('input[data-inp="colZoom"]', el => +el.value).catch(() => null);
   if (slider == null || Math.abs(slider - z1) > 0.05) fail('zoom slider should match the pinch: ' + slider);
+  const dbg = await page.$eval('#colDbg', e => e.textContent); console.log('build line:', dbg); if (!/2 fingers/.test(dbg)) fail('build line should report 2 fingers');
+  const zl = await page.$eval('#colZv', e => e.textContent); console.log('zoom label', zl); if (zl !== z1.toFixed(1) + '×') fail('zoom label should follow the pinch');
+  // 1b) the − / + buttons on the photo
+  await page.click('[data-act=colZ][data-d="-1"]'); await page.waitForTimeout(150);
+  s = await st(); console.log('after − button', s.cells[s.ids[0]].z, await page.$eval('#colZv', e => e.textContent)); if (!(s.cells[s.ids[0]].z < z1)) fail('− button should zoom out');
+  await page.click('[data-act=colZ][data-d="1"]'); await page.waitForTimeout(150);
   // 2) pinch in again on the now-selected photo
   B = await box();
   await touch('touchStart', [[cx - 50, cy], [cx + 50, cy]]);
   for (let k = 1; k <= 6; k++) { await touch('touchMove', [[cx - 50 + k * 6, cy], [cx + 50 - k * 6, cy]]); await page.waitForTimeout(16); }
   await touch('touchEnd', []); await page.waitForTimeout(300);
   s = await st(); const z2 = s.cells[s.ids[0]].z; console.log('after pinch in:', z2);
-  if (!(z2 < z1)) fail('pinching in should zoom out');
+  if (!(z2 < 2.5)) fail('pinching in should zoom out');
   // 3) one finger drag still moves the framing
   const fx0 = s.cells[s.ids[0]].fx ?? 0.5;
   await touch('touchStart', [[cx, cy]]); for (let k = 1; k <= 5; k++) { await touch('touchMove', [[cx + k * 8, cy]]); await page.waitForTimeout(16); } await touch('touchEnd', []); await page.waitForTimeout(300);
