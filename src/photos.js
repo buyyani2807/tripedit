@@ -126,6 +126,14 @@ function collageLayouts(n) {
   }
   return out;
 }
+/* a heavily blurred, darkened copy of part of a photo, made by shrinking it to a few pixels and stretching it back:
+   works in every browser (iPhone Safari ignores the canvas blur filter, which left a sharp copy behind the photo) */
+function softDraw(x, im, r, dx, dy, dw, dh, dark) {
+  const a = canvasOf(Math.max(1, Math.round(r.w / 8)), Math.max(1, Math.round(r.h / 8))), ax = a.getContext('2d'); ax.imageSmoothingQuality = 'high'; ax.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, a.width, a.height);
+  const k = 14 / Math.max(a.width, a.height), b = canvasOf(Math.max(1, Math.round(a.width * k)), Math.max(1, Math.round(a.height * k))), bx = b.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 0, 0, b.width, b.height);
+  x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0.5, 0.5, b.width - 1, b.height - 1, dx, dy, dw, dh);
+  if (dark) { x.fillStyle = `rgba(0,0,0,${dark})`; x.fillRect(dx, dy, dw, dh); } x.restore();
+}
 const COL_ZMIN = 0.5; // zoom below 1×: the whole photo, smaller, on a blurred copy of itself
 const COL_IMG = new Map(); // id -> edited canvas for the preview
 async function collageImage(P, it, side, strip) {
@@ -150,7 +158,7 @@ function collageCells(c, W, H) {
 function drawCollage(cv, P, imgs, sel, opts = {}) {
   const c = collageState(P), W = cv.width, H = cv.height, x = cv.getContext('2d'), bg = COL_BG[c.bg] || c.bg;
   x.save(); x.clearRect(0, 0, W, H);
-  if (bg === 'blur' && imgs[c.ids[0]]) { const im = imgs[c.ids[0]], r = cropRect(im.width, im.height, W / H, { fx: 0.5, fy: 0.5 }); x.filter = `blur(${Math.round(Math.min(W, H) / 30)}px) brightness(.7)`; x.drawImage(im, r.x, r.y, r.w, r.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); x.filter = 'none'; }
+  if (bg === 'blur' && imgs[c.ids[0]]) { const im = imgs[c.ids[0]], r = cropRect(im.width, im.height, W / H, { fx: 0.5, fy: 0.5 }); softDraw(x, im, r, 0, 0, W, H, 0.3); }
   else if (String(bg).startsWith('g:')) { const [a, b] = bg.slice(2).split(','), gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, a); gr.addColorStop(1, b); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
   else { x.fillStyle = bg === 'blur' ? '#0b0d14' : bg; x.fillRect(0, 0, W, H); }
   const cells = collageCells(c, W, H), rad = c.radius * Math.min(W, H), look = opts.strip && !FREE_STYLES.includes(c.look) ? 'none' : c.look;
@@ -161,7 +169,7 @@ function drawCollage(cv, P, imgs, sel, opts = {}) {
       if (cw <= im.width + 0.5 && ch <= im.height + 0.5) { const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
       else {
         // zoomed out past the edge of the photo: the whole photo gets smaller, on a soft blurred copy of itself
-        x.save(); x.filter = `blur(${Math.round(Math.max(cl.w, cl.h) / 18)}px) brightness(.6)`; x.drawImage(im, r.x, r.y, r.w, r.h, cl.x - cl.w * 0.06, cl.y - cl.h * 0.06, cl.w * 1.12, cl.h * 1.12); x.restore();
+        softDraw(x, im, r, cl.x, cl.y, cl.w, cl.h, 0.4);
         const k = cl.w / cw, sx = cw <= im.width ? clamp(r.x + (r.w - cw) * fx, 0, im.width - cw) : (im.width - cw) / 2, sy = ch <= im.height ? clamp(r.y + (r.h - ch) * fy, 0, im.height - ch) : (im.height - ch) / 2;
         x.drawImage(im, 0, 0, im.width, im.height, cl.x - sx * k, cl.y - sy * k, im.width * k, im.height * k);
       } }
