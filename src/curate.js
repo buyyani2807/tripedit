@@ -62,6 +62,7 @@ async function processItem(P, it) {
     it.needsFile = false;
     const meta = it.type === 'video' ? await readMovMeta(blob) : (/jpe?g$/i.test(it.name) || /jpeg/.test(blob.type) ? await readJpegMeta(blob) : {});
     it.time0 = meta.time ?? null; it.src0 = meta.time ? (meta.src || 'exif') : null;
+    const g = it.groupTime ?? S.ftMeta?.get(it.name)?.time; if (g) { it.time0 = g; it.src0 = 'exif'; } // Friends trip: the time it was taken, sent along with the shared file
     if (meta.lat != null) { it.lat = meta.lat; it.lon = meta.lon; }
     const thumb = it.type === 'video' ? await analyzeVideo(it, blob) : await analyzePhoto(it, blob);
     await DB.put('thumbs', P.id + ':' + it.id, thumb).catch(() => { });

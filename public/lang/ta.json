@@ -493,7 +493,63 @@
   "Pick WhatsApp, then “My status” at the top. Caption copied.": "WhatsApp தேர்வு செய்து, பிறகு மேலே “My status”. கேப்ஷன் நகலெடுக்கப்பட்டது.",
   "Pick WhatsApp and choose a chat or group. Caption copied.": "WhatsApp தேர்வு செய்து ஒரு அரட்டை அல்லது குழுவைத் தேர்ந்தெடுங்கள். கேப்ஷன் நகலெடுக்கப்பட்டது.",
   "Pick YouTube, then “Short”. Caption copied.": "YouTube தேர்வு செய்து, பிறகு “Short”. கேப்ஷன் நகலெடுக்கப்பட்டது.",
-  "Pick Instagram “Feed” in the list. Caption copied.": "பட்டியலில் Instagram “Feed” தேர்வு செய்யுங்கள். கேப்ஷன் நகலெடுக்கப்பட்டது."
+  "Pick Instagram “Feed” in the list. Caption copied.": "பட்டியலில் Instagram “Feed” தேர்வு செய்யுங்கள். கேப்ஷன் நகலெடுக்கப்பட்டது.",
+  "New · with friends": "புதியது · நண்பர்களுடன்",
+  "Friends trip": "நண்பர்கள் பயணம்",
+  "Friends trips": "நண்பர்கள் பயணங்கள்",
+  "Everyone adds their photos and clips. One reel from all of it.": "எல்லோரும் தங்கள் புகைப்படங்களையும் கிளிப்புகளையும் சேர்க்கலாம். எல்லாவற்றிலிருந்தும் ஒரே ரீல்.",
+  "Shared album": "பகிர்ந்த ஆல்பம்",
+  "Shared album · you made it": "பகிர்ந்த ஆல்பம் · நீங்கள் உருவாக்கியது",
+  "Friends trips are coming soon": "நண்பர்கள் பயணம் விரைவில் வருகிறது",
+  "Soon your whole group can add photos and clips to one shared trip, and TripEdit makes one reel from everyone’s videos.": "விரைவில் உங்கள் குழு முழுவதும் ஒரே பகிர்ந்த பயணத்தில் புகைப்படங்களையும் கிளிப்புகளையும் சேர்க்கலாம், TripEdit எல்லோருடைய வீடியோக்களிலிருந்தும் ஒரு ரீல் செய்யும்.",
+  "OK": "சரி",
+  "Start a Friends trip": "நண்பர்கள் பயணத்தைத் தொடங்கு",
+  "Everyone adds their photos and clips to one shared album. Then anyone can make one reel from all of it.": "எல்லோரும் ஒரே பகிர்ந்த ஆல்பத்தில் தங்கள் புகைப்படங்களையும் கிளிப்புகளையும் சேர்க்கிறார்கள். பிறகு யார் வேண்டுமானாலும் எல்லாவற்றிலிருந்தும் ஒரு ரீல் செய்யலாம்.",
+  "Trip name": "பயணத்தின் பெயர்",
+  "Your name": "உங்கள் பெயர்",
+  "Anyone with the invite link can see and add photos. Only share it with the group. The trip is deleted after 30 days.": "அழைப்பு இணைப்பு உள்ள எவரும் புகைப்படங்களைப் பார்க்கவும் சேர்க்கவும் முடியும். குழுவுடன் மட்டும் பகிருங்கள். பயணம் 30 நாட்களுக்குப் பிறகு நீக்கப்படும்.",
+  "Create and invite": "உருவாக்கி அழை",
+  "Trip made. Now invite your friends.": "பயணம் உருவானது. இப்போது நண்பர்களை அழையுங்கள்.",
+  "Rename": "பெயர் மாற்று",
+  "Loading…": "ஏற்றுகிறது…",
+  "(you)": "(நீங்கள்)",
+  "Invite the group": "குழுவை அழை",
+  "It’s just you so far. Send the link to the group chat, so everyone can add their photos and clips.": "இதுவரை நீங்கள் மட்டுமே. குழு அரட்டையில் இணைப்பை அனுப்புங்கள், எல்லோரும் தங்கள் புகைப்படங்களையும் கிளிப்புகளையும் சேர்க்கலாம்.",
+  "Anyone with the link can join with their name. No app or account needed.": "இணைப்பு உள்ள எவரும் தங்கள் பெயருடன் சேரலாம். ஆப் அல்லது கணக்கு தேவையில்லை.",
+  "Share link…": "இணைப்பைப் பகிர்…",
+  "Add your photos and clips": "உங்கள் புகைப்படங்களையும் கிளிப்புகளையும் சேருங்கள்",
+  "Photos are resized and clips trimmed to their best 15 seconds on your phone first, so uploads stay small on mobile data. Location is removed.": "முதலில் உங்கள் போனிலேயே புகைப்படங்கள் சிறிதாக்கப்பட்டு, கிளிப்புகள் சிறந்த 15 வினாடிகளுக்கு வெட்டப்படும், அதனால் மொபைல் டேட்டாவில் பதிவேற்றம் சிறியதாக இருக்கும். இருப்பிடம் நீக்கப்படும்.",
+  "Add photos and clips": "புகைப்படங்கள், கிளிப்புகளைச் சேர்",
+  "Clips are prepared in real time, so keep this screen open.": "கிளிப்புகள் நேரடியாகத் தயாராகும், அதனால் இந்தத் திரையைத் திறந்தே வையுங்கள்.",
+  "Try again": "மீண்டும் முயல்",
+  "Make our reel": "எங்கள் ரீலை உருவாக்கு",
+  "Once people add photos and clips, anyone can make one reel from all of it.": "மக்கள் புகைப்படங்களையும் கிளிப்புகளையும் சேர்த்தவுடன், யார் வேண்டுமானாலும் எல்லாவற்றிலிருந்தும் ஒரு ரீல் செய்யலாம்.",
+  "Everyone": "எல்லோரும்",
+  "No photos or clips yet. Add yours, and invite the group.": "இன்னும் புகைப்படங்களோ கிளிப்புகளோ இல்லை. உங்களுடையதைச் சேர்த்து, குழுவை அழையுங்கள்.",
+  "Privacy": "தனியுரிமை",
+  "Delete this trip for everyone": "இந்தப் பயணத்தை எல்லோருக்கும் நீக்கு",
+  "Leave this trip": "இந்தப் பயணத்திலிருந்து வெளியேறு",
+  "Leave this trip?": "இந்தப் பயணத்திலிருந்து வெளியேறவா?",
+  "It will be removed from this phone. Photos you added stay in the shared album until the trip ends. You can join again with the invite link.": "இது இந்த போனிலிருந்து நீக்கப்படும். நீங்கள் சேர்த்த புகைப்படங்கள் பயணம் முடியும் வரை பகிர்ந்த ஆல்பத்தில் இருக்கும். அழைப்பு இணைப்பு மூலம் மீண்டும் சேரலாம்.",
+  "Leave": "வெளியேறு",
+  "Delete this trip for everyone?": "இந்தப் பயணத்தை எல்லோருக்கும் நீக்கவா?",
+  "All shared photos and clips are deleted from TripEdit’s storage now, for everyone. Photos on people’s phones aren’t affected.": "பகிர்ந்த எல்லா புகைப்படங்களும் கிளிப்புகளும் இப்போதே எல்லோருக்கும் TripEdit சேமிப்பிலிருந்து நீக்கப்படும். மக்களின் போனில் உள்ள புகைப்படங்களுக்கு பாதிப்பில்லை.",
+  "Delete trip": "பயணத்தை நீக்கு",
+  "Rename this trip": "இந்தப் பயணத்தின் பெயரை மாற்று",
+  "Trip deleted": "பயணம் நீக்கப்பட்டது",
+  "Removed": "நீக்கப்பட்டது",
+  "Invite copied. Paste it in the group chat.": "அழைப்பு நகலெடுக்கப்பட்டது. குழு அரட்டையில் ஒட்டுங்கள்.",
+  "This Friends trip has ended or was deleted.": "இந்த நண்பர்கள் பயணம் முடிந்தது அல்லது நீக்கப்பட்டது.",
+  "Everything is already in your copy of the trip": "எல்லாம் ஏற்கனவே உங்கள் பயண நகலில் உள்ளது",
+  "All downloaded. Tap “Create my highlights” when the import finishes.": "எல்லாம் பதிவிறக்கப்பட்டது. இறக்குமதி முடிந்ததும் “Create my highlights” அழுத்துங்கள்.",
+  "You’re invited": "உங்களுக்கு அழைப்பு",
+  "Loading the trip…": "பயணம் ஏற்றப்படுகிறது…",
+  "This link doesn’t work": "இந்த இணைப்பு வேலை செய்யவில்லை",
+  "Go to TripEdit": "TripEdit-க்குச் செல்",
+  "Nothing added yet": "இன்னும் எதுவும் சேர்க்கப்படவில்லை",
+  "Your name (so friends know who added what)": "உங்கள் பெயர் (யார் எதைச் சேர்த்தார்கள் என நண்பர்களுக்குத் தெரிய)",
+  "Join the trip": "பயணத்தில் சேர்",
+  "This invite link looks incomplete. Ask your friend to send it again.": "இந்த அழைப்பு இணைப்பு முழுமையாக இல்லை. நண்பரிடம் மீண்டும் அனுப்பச் சொல்லுங்கள்."
  },
  "prefixes": [
   [
@@ -753,6 +809,82 @@
   [
    "^Saved (\\d+) slides and copied the caption\\. Send them to your phone and post them as one Instagram carousel\\.$",
    "$1 ஸ்லைடுகள் சேமிக்கப்பட்டன, கேப்ஷன் நகலெடுக்கப்பட்டது. அவற்றை உங்கள் போனுக்கு அனுப்பி ஒரே Instagram கரோசலாகப் போஸ்ட் செய்யுங்கள்."
+  ],
+  [
+   "^Shared album · you made it · until (.+)$",
+   "பகிர்ந்த ஆல்பம் · நீங்கள் உருவாக்கியது · $1 வரை"
+  ],
+  [
+   "^Shared album · until (.+)$",
+   "பகிர்ந்த ஆல்பம் · $1 வரை"
+  ],
+  [
+   "^(\\d+) (?:person|people) · (\\d+) photos? · (\\d+) clips? · shared until (.+)$",
+   "$1 பேர் · $2 புகைப்படங்கள் · $3 கிளிப்புகள் · $4 வரை பகிர்வு"
+  ],
+  [
+   "^You added (\\d+)$",
+   "நீங்கள் $1 சேர்த்தீர்கள்"
+  ],
+  [
+   "^Preparing clip (\\d+) of (\\d+)…$",
+   "$2-இல் $1 கிளிப் தயாராகிறது…"
+  ],
+  [
+   "^Preparing photo (\\d+) of (\\d+)…$",
+   "$2-இல் $1 புகைப்படம் தயாராகிறது…"
+  ],
+  [
+   "^Uploading (\\d+) of (\\d+)…$",
+   "$2-இல் $1 பதிவேறுகிறது…"
+  ],
+  [
+   "^(\\d+) files? added$",
+   "$1 கோப்புகள் சேர்க்கப்பட்டன"
+  ],
+  [
+   "^(\\d+) files? added to the trip$",
+   "$1 கோப்புகள் பயணத்தில் சேர்க்கப்பட்டன"
+  ],
+  [
+   "^([\\d.]+) MB sent$",
+   "$1 MB அனுப்பப்பட்டது"
+  ],
+  [
+   "^Everyone’s (\\d+) photos? and (\\d+) clips? go into one highlight reel and album, made on your phone\\. It downloads about (\\d+) MB\\.$",
+   "எல்லோருடைய $1 புகைப்படங்களும் $2 கிளிப்புகளும் உங்கள் போனில் உருவாகும் ஒரே ஹைலைட் ரீல் மற்றும் ஆல்பத்தில் சேரும். சுமார் $3 MB பதிவிறக்கமாகும்."
+  ],
+  [
+   "^Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on (.+?)\\. Anyone with the invite link can see them\\. Save the reel and photos you want to keep\\. The person who added a photo, or the person who made the trip, can remove it\\.$",
+   "பகிர்ந்த புகைப்படங்களும் கிளிப்புகளும் இந்தப் பயணத்திற்காக மட்டும் TripEdit கிளவுட் சேமிப்பில் இருக்கும், $1 அன்று நீக்கப்படும். அழைப்பு இணைப்பு உள்ள எவரும் அவற்றைப் பார்க்கலாம். வைத்துக்கொள்ள விரும்பும் ரீலையும் புகைப்படங்களையும் சேமியுங்கள். புகைப்படத்தைச் சேர்த்தவர் அல்லது பயணத்தை உருவாக்கியவர் அதை நீக்கலாம்."
+  ],
+  [
+   "^Added by (.+)$",
+   "சேர்த்தவர்: $1"
+  ],
+  [
+   "^Join “(.+)”$",
+   "“$1” இல் சேருங்கள்"
+  ],
+  [
+   "^(\\d+) photos? · (\\d+) clips? so far$",
+   "இதுவரை $1 புகைப்படங்கள் · $2 கிளிப்புகள்"
+  ],
+  [
+   "^No account needed\\. Photos you add are shared with everyone who has the link, without their location, and deleted on (.+)\\.$",
+   "கணக்கு தேவையில்லை. நீங்கள் சேர்க்கும் புகைப்படங்கள் இணைப்பு உள்ள எல்லோருடனும் இருப்பிடம் இல்லாமல் பகிரப்பட்டு, $1 அன்று நீக்கப்படும்."
+  ],
+  [
+   "^You joined (.+)\\. Add your photos and clips\\.$",
+   "நீங்கள் $1 இல் சேர்ந்தீர்கள். உங்கள் புகைப்படங்களையும் கிளிப்புகளையும் சேருங்கள்."
+  ],
+  [
+   "^Downloading (\\d+) (?:photo and clip|photos and clips)…$",
+   "$1 புகைப்படங்கள், கிளிப்புகள் பதிவிறக்கப்படுகின்றன…"
+  ],
+  [
+   "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
+   "$1 பதிவிறக்க முடியவில்லை. மீண்டும் முயல “எங்கள் ரீலை உருவாக்கு” அழுத்துங்கள்."
   ]
  ]
 }
