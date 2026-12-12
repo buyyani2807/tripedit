@@ -11,6 +11,7 @@ function viewEdit() {
    <div class="estage"><div class="stage" id="stage"><canvas id="ec"></canvas><canvas id="em"></canvas><div class="busy" id="busy" hidden>Working…</div></div>
     <div class="eside">
      <div class="row" style="justify-content:space-between"><button class="btn sm" id="cmpBtn">Hold to compare</button><span class="small muted">Edits apply to a copy. The original stays untouched.</span></div>
+     <div class="row eacts"><button class="btn primary" data-act="editSave">${ico('down', 18)} Save photo</button><button class="btn" data-act="editAnother">${ico('plus', 18)} Edit another photo</button></div>
      ${used.length && !isPremium() ? `<p class="note warn small">Preview only: ${esc(used.map(k => PREMIUM_LABELS[k]).join(', '))} ${used.length > 1 ? 'are' : 'is'} Premium. <button class="btn sm" data-act="plans">See Premium</button></p>` : ''}
      <div class="tools" role="tablist">${TOOLS.map(([k, l, p]) => `<button role="tab" data-act="tool" data-t="${k}" aria-selected="${ed.tool === k}">${l}${p === 1 && !isPremium() ? '<i>★</i>' : p === 2 && !aiReady() ? '<i>AI</i>' : ''}</button>`).join('')}</div>
      <div class="tpanel">${toolPanel(it, e)}</div>
@@ -99,6 +100,7 @@ async function setupStage(it) {
   if (!it.aiLayer) ed.orig = null;
   else if (!ed.orig || ed.origId !== it.id) { ed.orig = null; try { const ob = await decodeImage(await getBlob(it)); ed.orig = scaled(ob, 1400); ed.origId = it.id; if (ob.close) ob.close(); } catch (x) { console.warn(x); } }
   await prepEdit(it).catch(e => console.warn(e));
+  if (S.edit !== ed || !em?.isConnected) return; // the page changed while the photo was loading
   ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
   renderEdit(); paintStyleThumbs(it);
   const cmp = $('#cmpBtn'); const showO = () => { const src = (it.aiLayer && ed.orig) || ed.base, o = canvasOf(src.width, src.height); o.getContext('2d').drawImage(src, 0, 0);
@@ -256,17 +258,30 @@ A.eDelOver = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.over.spli
 A.eScale = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.up.scale = +d.s; editChanged(true); };
 A.editUndo = () => { const it = itemById(S.edit.id), u = S.edit.undo.pop(); if (u) { it.edit = JSON.parse(u); S.edit.sel = -1; editChanged(true); } };
 A.editReset = () => { const it = itemById(S.edit.id); pushUndo(); it.edit = defEdit(); S.edit.sel = -1; S.edit.stroke = null; editChanged(true); };
-A.editDone = async () => {
+/* keep the edit: thumbnail, saved project, collage cache. stay = the editor stays open, so keep it.edit in place */
+async function editCommit(stay) {
   const P = S.project, it = itemById(S.edit.id); const e = it.edit;
-  if (e && JSON.stringify(e) === JSON.stringify(defEdit())) delete it.edit;
+  if (!stay && e && JSON.stringify(e) === JSON.stringify(defEdit())) delete it.edit;
   const key = P.id + ':' + it.id + ':e';
   if (it.edit || it.aiLayer) { const b = await editedThumb(P, it); await DB.put('thumbs', key, b).catch(() => { }); if (!S.orig.has(it.id)) S.orig.set(it.id, S.thumbs.get(it.id)); else if (S.thumbs.get(it.id) !== S.orig.get(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id)); S.thumbs.set(it.id, URL.createObjectURL(b)); }
   else { await DB.del('thumbs', key).catch(() => { }); if (S.orig.has(it.id)) S.thumbs.set(it.id, S.orig.get(it.id)); }
   S.out.photos = null; P.reelStale = P.reelStale || false; saveProject(true);
-  const id = it.id; S.edit = null; for (const k of [...COL_IMG.keys()]) if (k.startsWith(id + ':')) COL_IMG.delete(k);
+  for (const k of [...COL_IMG.keys()]) if (k.startsWith(it.id + ':')) COL_IMG.delete(k);
+  return it.id;
+}
+A.editDone = async () => {
+  const P = S.project, id = await editCommit(false); S.edit = null;
   if (S.editBack === 'collage') { S.editBack = null; return go('collage'); }
   if (P.kind === 'photos') return go('photos');
   go('review'); openSheet(id);
+};
+/* save this photo with its edits, right from the editor */
+A.editSave = async () => { if (!S.edit) return; const id = S.edit.id; await editCommit(true); await photosSave([id]); };
+/* start the next edit: new photos open the photo picker (straight away, so phones still allow it); a trip goes back to its photos */
+A.editAnother = () => {
+  if (!S.edit) return;
+  if (S.project?.kind === 'photos' && S.editBack !== 'collage') { A.photoEdit(); editCommit(true).catch(e => console.warn(e)); return; }
+  A.editDone();
 };
 
 /* ---------- plans and paywall ---------- */

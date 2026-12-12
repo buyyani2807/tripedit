@@ -15,9 +15,10 @@ $('#photoPicker').onchange = async e => {
   await addFiles(files);
   if (photoNext === 'collage') { const c = collageState(S.project); for (const it of S.project.items) if (!before.has(it.id) && it.type === 'photo' && c.ids.length < 9) c.ids.push(it.id); saveProject(); }
   if (S.view !== photoNext) go(photoNext);
-  if (S.project.kind === 'photos' && S.project.items.length === 1 && photoNext === 'photos') {
-    // one photo: straight into the editor once it's imported
-    const id = S.project.items[0].id, t0 = Date.now();
+  const added = S.project.items.filter(i => !before.has(i.id) && i.type === 'photo');
+  if (S.project.kind === 'photos' && added.length === 1 && photoNext === 'photos') {
+    // one photo (a new set, or "Edit another photo"): straight into the editor once it's imported
+    const id = added[0].id, t0 = Date.now();
     const wait = () => { const it = itemById(id); if (it?.status === 'done') A.edit({ id }); else if (it?.status !== 'error' && Date.now() - t0 < 60e3) setTimeout(wait, 300); };
     wait();
   }
