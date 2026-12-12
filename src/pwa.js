@@ -2,8 +2,26 @@
 const PWA = { prompt: null, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/\bnosw\b/.test(location.search)) {
-  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
+  // A deploy installs a new worker in the background. Without this, an open tab (or the next launch) keeps the old page
+  // until a second reload, so: look for a new version when the app comes back to the front, and once the new one has
+  // taken over, reload straight away on the home page or offer a Reload button anywhere else (so no edit is cut short).
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').then(reg => {
+    const check = () => reg.update().catch(() => { });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 30 * 60e3);
+  }).catch(() => { }));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) swUpdated(); });
 }
+function swUpdated() {
+  if (PWA.updated) return; PWA.updated = true;
+  if (!S.project && (S.view === 'home' || !S.view)) return location.reload();
+  const bar = document.createElement('div'); bar.className = 'updbar'; bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span>TripEdit has been updated.</span><button class="btn sm primary" data-act="swReload">Reload</button><button class="btn sm ghost" data-act="swLater" aria-label="Later">✕</button>`;
+  document.body.appendChild(bar);
+}
+A.swReload = () => location.reload();
+A.swLater = () => $('.updbar')?.remove();
 function installButton() {
   const b = $('#instBtn'); if (!b) return;
   // Android/desktop Chrome and Edge give us a real install prompt; iPhone Safari needs the Share menu, so we show how.

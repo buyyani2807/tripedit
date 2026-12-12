@@ -561,7 +561,9 @@
   "Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.": "சேர்க்க அல்லது நீக்க கீழே உள்ள புகைப்படங்களைத் தட்டவும் (9 வரை). கொலாஜில் ஒரு புகைப்படத்தை நகர்த்த, ஜூம் செய்ய, மாற்ற அல்லது எடிட் செய்ய அதைத் தட்டவும். ஜூம் செய்ய புகைப்படத்தில் பிஞ்ச் செய்யவும்.",
   "Add more photos to build a collage.": "கொலாஜ் உருவாக்க மேலும் புகைப்படங்களைச் சேர்க்கவும்.",
   "Save photo": "புகைப்படத்தைச் சேமி",
-  "Edit another photo": "இன்னொரு புகைப்படத்தை எடிட் செய்"
+  "Edit another photo": "இன்னொரு புகைப்படத்தை எடிட் செய்",
+  "TripEdit has been updated.": "TripEdit புதுப்பிக்கப்பட்டது.",
+  "Reload": "மீண்டும் ஏற்று"
  },
  "prefixes": [
   [
