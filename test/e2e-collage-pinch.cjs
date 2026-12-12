@@ -36,6 +36,12 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await page.click('[data-act=colZ][data-d="-1"]'); await page.waitForTimeout(150);
   s = await st(); console.log('after − button', s.cells[s.ids[0]].z, await page.$eval('#colZv', e => e.textContent)); if (!(s.cells[s.ids[0]].z < z1)) fail('− button should zoom out');
   await page.click('[data-act=colZ][data-d="1"]'); await page.waitForTimeout(150);
+  // 1c) − keeps going below 1×: the whole photo, smaller, on a blurred copy
+  for (let i = 0; i < 10; i++) await page.click('[data-act=colZ][data-d="-1"]');
+  await page.waitForTimeout(200); s = await st(); console.log('zoomed out to', s.cells[s.ids[0]].z, await page.$eval('#colZv', e => e.textContent)); if (s.cells[s.ids[0]].z !== 0.5) fail('− should zoom out to 0.5×');
+  await page.screenshot({ path: `${OUT}/collage-zoom-out.png` });
+  for (let i = 0; i < 8; i++) await page.click('[data-act=colZ][data-d="1"]');
+  await page.waitForTimeout(200);
   // 2) pinch in again on the now-selected photo
   B = await box();
   await touch('touchStart', [[cx - 50, cy], [cx + 50, cy]]);
