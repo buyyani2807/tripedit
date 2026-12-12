@@ -552,7 +552,14 @@
   "This invite link looks incomplete. Ask your friend to send it again.": "এই ইনভাইট লিংক অসম্পূর্ণ মনে হচ্ছে। বন্ধুকে আবার পাঠাতে বলুন।",
   "Trip reel maker": "ট্রিপ রিল মেকার",
   "Photo dump maker": "ফটো ডাম্প মেকার",
-  "Captions in Indian languages": "ভারতীয় ভাষায় ক্যাপশন"
+  "Captions in Indian languages": "ভারতীয় ভাষায় ক্যাপশন",
+  "Done. Make another?": "হয়ে গেছে। আরেকটা বানাবে?",
+  "New reel": "নতুন রিল",
+  "New collage": "নতুন কোলাজ",
+  "Edit new photos": "নতুন ছবি এডিট করো",
+  "Drag on it to move the framing. Pinch with two fingers to zoom.": "ফ্রেমিং সরাতে ছবির উপর টানো। জুম করতে দুই আঙুলে পিঞ্চ করো।",
+  "Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.": "যোগ বা বাদ দিতে নিচের ছবিতে ট্যাপ করো (৯টা পর্যন্ত)। কোলাজের কোনো ছবি সরাতে, জুম করতে, বদলাতে বা এডিট করতে তাতে ট্যাপ করো। জুম করতে ছবিতে পিঞ্চ করো।",
+  "Add more photos to build a collage.": "কোলাজ বানাতে আরও ছবি যোগ করো।"
  },
  "prefixes": [
   [

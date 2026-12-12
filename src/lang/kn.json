@@ -552,7 +552,14 @@
   "This invite link looks incomplete. Ask your friend to send it again.": "ಈ ಆಹ್ವಾನ ಲಿಂಕ್ ಅಪೂರ್ಣವಾಗಿದೆ. ಸ್ನೇಹಿತರಿಗೆ ಮತ್ತೆ ಕಳುಹಿಸಲು ಹೇಳಿ.",
   "Trip reel maker": "ಟ್ರಿಪ್ ರೀಲ್ ಮೇಕರ್",
   "Photo dump maker": "ಫೋಟೋ ಡಂಪ್ ಮೇಕರ್",
-  "Captions in Indian languages": "ಭಾರತೀಯ ಭಾಷೆಗಳಲ್ಲಿ ಕ್ಯಾಪ್ಷನ್"
+  "Captions in Indian languages": "ಭಾರತೀಯ ಭಾಷೆಗಳಲ್ಲಿ ಕ್ಯಾಪ್ಷನ್",
+  "Done. Make another?": "ಆಯಿತು. ಇನ್ನೊಂದು ಮಾಡೋಣವೇ?",
+  "New reel": "ಹೊಸ ರೀಲ್",
+  "New collage": "ಹೊಸ ಕೊಲಾಜ್",
+  "Edit new photos": "ಹೊಸ ಫೋಟೋಗಳನ್ನು ಎಡಿಟ್ ಮಾಡಿ",
+  "Drag on it to move the framing. Pinch with two fingers to zoom.": "ಫ್ರೇಮಿಂಗ್ ಸರಿಸಲು ಅದರ ಮೇಲೆ ಎಳೆಯಿರಿ. ಜೂಮ್ ಮಾಡಲು ಎರಡು ಬೆರಳುಗಳಿಂದ ಪಿಂಚ್ ಮಾಡಿ.",
+  "Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.": "ಸೇರಿಸಲು ಅಥವಾ ತೆಗೆಯಲು ಕೆಳಗಿನ ಫೋಟೋಗಳನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ (9 ರವರೆಗೆ). ಕೊಲಾಜ್‌ನಲ್ಲಿ ಫೋಟೋವನ್ನು ಸರಿಸಲು, ಜೂಮ್ ಮಾಡಲು, ಬದಲಿಸಲು ಅಥವಾ ಎಡಿಟ್ ಮಾಡಲು ಅದನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ. ಜೂಮ್‌ಗಾಗಿ ಫೋಟೋ ಮೇಲೆ ಪಿಂಚ್ ಮಾಡಿ.",
+  "Add more photos to build a collage.": "ಕೊಲಾಜ್ ಮಾಡಲು ಇನ್ನಷ್ಟು ಫೋಟೋಗಳನ್ನು ಸೇರಿಸಿ."
  },
  "prefixes": [
   [

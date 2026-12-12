@@ -9,6 +9,7 @@ const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading
 const ICON = {
   grid: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   trip: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -473,6 +474,7 @@ function viewShare() {
       : `<div class="prog"><div class="bar"><span id="pbar" style="width:0%"></span></div></div><button class="btn primary big" data-act="makePhotos" ${ids.length ? '' : 'disabled'}>Create ${plural(ids.length, 'photo')}</button>`}
    </div>
   </div>
+  ${o.reel || o.photos ? nextCard('trip') : ''}
   ${inviteCard()}
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
   </div></section>`;
