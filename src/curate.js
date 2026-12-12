@@ -30,27 +30,51 @@ async function addFiles(list) {
     P.items.push(it); byKey.set(key, it); S.files.set(it.id, f); added++;
   }
   if (dup) toast(`${plural(dup, 'file')} already in this trip, skipped`); else if (skipped) toast(`${plural(skipped, 'file')} aren’t photos or videos, skipped`);
-  saveProject(true); if (added) runQueue(); refresh();
+  saveProject(true); if (added) { storeQueued(P); runQueue(); } refresh();
 }
+/* Each original is copied into this device's storage before it is read, so leaving the page mid-import loses nothing, but reading
+   starts as soon as the first one is saved instead of after all of them (which kept the first thumbnail waiting on hundreds of MB). */
+const storing = new Set(); let storedTick = [];
+const savedFirst = it => it.stored || it.storeFailed || !S.files.has(it.id);
+const nextStored = () => new Promise(r => storedTick.push(r));
 async function storeQueued(P) {
-  for (const it of P.items) {
-    if (it.stored || !S.files.has(it.id)) continue;
-    try { await DB.put('blobs', P.id + ':' + it.id, S.files.get(it.id)); it.stored = true; }
-    catch (e) { it.storeFailed = true; }
-  }
-  saveProject();
+  if (storing.has(P)) return; storing.add(P);
+  try {
+    for (;;) {
+      // a few files per write (up to ~40 MB), since each separate write waits for the disk
+      const batch = []; let mb = 0;
+      for (const i of P.items) { if (i.stored || i.storeFailed || !S.files.has(i.id)) continue; batch.push(i); mb += i.size / 1e6; if (batch.length >= 12 || mb > 40) break; }
+      if (!batch.length) break;
+      try { await DB.putMany('blobs', batch.map(i => [P.id + ':' + i.id, S.files.get(i.id)])); batch.forEach(i => i.stored = true); }
+      catch (e) {
+        for (const it of batch) { try { await DB.put('blobs', P.id + ':' + it.id, S.files.get(it.id)); it.stored = true; } catch (x) { it.storeFailed = true; } }
+      }
+      const t = storedTick; storedTick = []; t.forEach(r => r());
+    }
+  } finally { storing.delete(P); const t = storedTick; storedTick = []; t.forEach(r => r()); }
+  if (S.project === P) saveProject();
 }
+// how many files are read at once: photos decode in parallel; videos are heavier, so fewer at a time (iPhones have less memory)
+const IMPORT_AT_ONCE = { photo: IOS ? 3 : 5, video: 2 };
 async function runQueue() {
   if (S.running) return; S.running = true; const P = S.project;
   try {
-    await storeQueued(P); // keep every original first, so leaving the page loses nothing
-    let lastPaint = 0;
+    storeQueued(P);
+    const busy = { photo: 0, video: 0 }, live = new Set(); let lastPaint = 0;
+    const paint = () => { if (Date.now() - lastPaint > 300) { lastPaint = Date.now(); saveProject(); refresh(true); } };
     while (S.project === P) {
-      const it = P.items.find(i => i.status === 'queued'); if (!it) break;
-      await processItem(P, it);
-      if (Date.now() - lastPaint > 350) { lastPaint = Date.now(); saveProject(); refresh(true); }
-      if (P.items.some(i => i.status === 'queued' && !i.stored && S.files.has(i.id))) await storeQueued(P);
+      const it = P.items.find(i => i.status === 'queued' && busy[i.type] < IMPORT_AT_ONCE[i.type] && savedFirst(i));
+      if (!it) {
+        const waiting = P.items.some(i => i.status === 'queued' && !savedFirst(i));
+        if (!live.size && !waiting) break;
+        if (waiting) storeQueued(P);
+        await Promise.race([...live, ...(waiting ? [nextStored()] : [])]); continue;
+      }
+      busy[it.type]++;
+      const job = processItem(P, it).finally(() => { busy[it.type]--; live.delete(job); paint(); });
+      live.add(job);
     }
+    await Promise.all(live);
   } finally { S.running = false; }
   if (S.project === P) { if (P.highlights) { curate(P); if (!P.reel) P.reel = planReel(P, 1); } saveProject(true); refresh(); }
 }
@@ -71,13 +95,51 @@ async function processItem(P, it) {
     it.status = 'done'; it.error = null;
   } catch (e) { it.status = 'error'; it.error = e.message || String(e); }
 }
+/* Photo thumbnails and picking scores are made in background workers when the browser allows it (Safari 16.4+, Chrome, Firefox),
+   several at once and off the main thread, so the screen stays responsive while hundreds of photos come in.
+   Anything a worker can't read (HEIC in some browsers, older phones) is done here on the page as before. */
+const THUMBS = { pool: null, jobs: new Map(), off: typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || 'FaceDetector' in window };
+function thumbWorkerSrc() {
+  return `const ${clamp.name || 'clamp'} = ${clamp};
+const analyzeCanvas = ${analyzeCanvas};
+const fit = (w, h, max) => { const k = Math.min(1, max / Math.max(w, h)); return new OffscreenCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); };
+self.onmessage = async e => {
+  const { id, blob, max } = e.data;
+  try {
+    let bmp; try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (x) { bmp = await createImageBitmap(blob); }
+    const w = bmp.width, h = bmp.height, th = fit(w, h, max); th.getContext('2d').drawImage(bmp, 0, 0, th.width, th.height); bmp.close();
+    const sm = fit(th.width, th.height, 256); sm.getContext('2d', { willReadFrequently: true }).drawImage(th, 0, 0, sm.width, sm.height);
+    const m = analyzeCanvas(sm), thumb = await th.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+    postMessage({ id, ok: true, w, h, m, thumb });
+  } catch (x) { postMessage({ id, ok: false, err: String(x && x.message || x) }); }
+};`;
+}
+function thumbPool() {
+  if (THUMBS.pool) return THUMBS.pool;
+  const url = URL.createObjectURL(new Blob([thumbWorkerSrc()], { type: 'text/javascript' })), n = IOS ? 2 : clamp((navigator.hardwareConcurrency || 4) - 1, 2, 4);
+  THUMBS.pool = Array.from({ length: n }, () => {
+    const w = new Worker(url); w.busy = 0;
+    w.onmessage = e => { const j = THUMBS.jobs.get(e.data.id); if (!j) return; THUMBS.jobs.delete(e.data.id); w.busy--; e.data.ok ? j.res(e.data) : j.rej(new Error(e.data.err)); };
+    w.onerror = e => { e.preventDefault?.(); THUMBS.off = true; for (const [id, j] of THUMBS.jobs) if (j.w === w) { THUMBS.jobs.delete(id); j.rej(new Error('worker failed')); } };
+    return w;
+  });
+  return THUMBS.pool;
+}
+function workerThumb(blob, max) {
+  const w = thumbPool().reduce((a, b) => b.busy < a.busy ? b : a), id = uid(); w.busy++;
+  return new Promise((res, rej) => { THUMBS.jobs.set(id, { res, rej, w }); w.postMessage({ id, blob, max }); });
+}
 async function analyzePhoto(it, blob) {
+  if (!THUMBS.off) {
+    try { const r = await workerThumb(blob, 720); it.w = r.w; it.h = r.h; it.m = r.m; return r.thumb; }
+    catch (e) { /* read it here instead */ }
+  }
   const bmp = await decodeImage(blob);
   it.w = srcW(bmp); it.h = srcH(bmp);
   const th = scaled(bmp, 720); if (bmp.close) bmp.close();
   const small = scaled(th, 256);
-  it.m = analyzeCanvas(small); it.m.faces = await detectFaces(th);
-  return toBlob(th, 'image/jpeg', 0.82);
+  it.m = analyzeCanvas(small); freeCanvas(small); it.m.faces = await detectFaces(th);
+  try { return await toBlob(th, 'image/jpeg', 0.82); } finally { freeCanvas(th); }
 }
 async function analyzeVideo(it, blob) {
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
@@ -87,21 +149,23 @@ async function analyzeVideo(it, blob) {
     if (!v.videoWidth) throw new Error('This video can’t be decoded in this browser.');
     it.w = v.videoWidth; it.h = v.videoHeight; it.dur = Math.round(v.duration * 100) / 100;
     if (!isFinite(v.duration) || v.duration <= 0) throw new Error('This video has no readable length.');
-    const K = clamp(Math.round(v.duration / 1.2), 3, 9); const samples = []; let prev = null;
+    // each seek makes the browser decode from the nearest keyframe, the slow part, so a few well-spread samples are taken
+    // and the best one's frame is kept as the thumbnail (no seeking back to it)
+    const K = clamp(Math.round(v.duration / 2), 3, 6); const samples = []; let prev = null;
     for (let k = 0; k < K; k++) {
       const t = (k + 0.5) / K * v.duration; v.currentTime = t; await once(v, 'seeked', 8000);
-      const c = scaled(v, 256); const m = analyzeCanvas(c);
+      const big = scaled(v, 720), c = scaled(big, 256); const m = analyzeCanvas(c);
       const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let diff = 0;
       if (prev) { for (let i = 0; i < g.length; i += 16) diff += Math.abs(g[i] - prev[i]); diff /= g.length / 16 * 255; }
-      prev = g; samples.push({ t, m, motion: diff });
+      prev = g; freeCanvas(c); samples.push({ t, m, motion: diff, big });
     }
     const maxSh = Math.max(...samples.map(s => s.m.sharp), 1);
     samples.forEach(s => { const e = 1 - Math.abs(s.m.mean - 120) / 120; s.score = 0.5 * s.m.sharp / maxSh + 0.3 * e + 0.2 * Math.min(1, s.motion * 12) - (s.motion > 0.18 ? 0.3 : 0); });
     const best = samples.reduce((a, b) => b.score > a.score ? b : a);
     it.m = best.m; it.motion = Math.round(samples.reduce((s, x) => s + x.motion, 0) / samples.length * 1000) / 1000;
     const len = Math.min(3.2, v.duration); it.seg = { in: Math.round(clamp(best.t - len / 2, 0, v.duration - len) * 100) / 100, len: Math.round(len * 100) / 100 };
-    v.currentTime = best.t; await once(v, 'seeked', 8000);
-    return toBlob(scaled(v, 720), 'image/jpeg', 0.82);
+    samples.forEach(s => s !== best && freeCanvas(s.big));
+    try { return await toBlob(best.big, 'image/jpeg', 0.82); } finally { freeCanvas(best.big); }
   } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
 }
 

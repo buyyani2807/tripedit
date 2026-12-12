@@ -60,6 +60,7 @@ const DB = (() => {
     open,
     get: (st, k) => run(st, 'readonly', (s, m) => s ? s.get(k) : m.get(k)),
     put: (st, k, v) => run(st, 'readwrite', (s, m) => { if (s) return s.put(v, k); m.set(k, v); }),
+    putMany: (st, kv) => run(st, 'readwrite', (s, m) => { for (const [k, v] of kv) s ? s.put(v, k) : m.set(k, v); }), // one transaction: far faster than one per file
     del: (st, k) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(k); m.delete(k); }),
     delPrefix: (st, p) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(range(p)); for (const k of [...m.keys()]) if (k.startsWith(p)) m.delete(k); }),
     all: st => run(st, 'readonly', (s, m) => s ? s.getAll() : [...m.values()]),
