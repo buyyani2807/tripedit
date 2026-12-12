@@ -165,6 +165,37 @@ async function decodeImage(blob) {
 }
 const srcW = s => s.videoWidth || s.naturalWidth || s.width, srcH = s => s.videoHeight || s.naturalHeight || s.height;
 function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+/* ---------- iPhone/iPad media: Safari only lets a page start sound and video from a tap, so the reel buttons "bless" an audio context and a few video elements during the tap, and the players use those ---------- */
+const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const MEDIA = { ac: null, pool: [] };
+function mediaUnlock(n = 8) {
+  try {
+    if (!MEDIA.ac || MEDIA.ac.state === 'closed') MEDIA.ac = new AudioContext({ latencyHint: 'playback' });
+    const ac = MEDIA.ac; ac.resume().catch(() => { });
+    const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0); // a silent blip, which is what unlocks sound on older iPhones
+  } catch (e) { }
+  while (MEDIA.pool.length < n) { const v = newVideo(); v.play().catch(() => { }); MEDIA.pool.push(v); }
+}
+function newVideo() { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; return v; }
+const takeVideo = () => { const v = MEDIA.pool.pop() || newVideo(); v.muted = true; v.playbackRate = v.defaultPlaybackRate = 1; return v; };
+function giveVideo(v) { if (!v) return; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } if (!v._wired && MEDIA.pool.length < 12) MEDIA.pool.push(v); } // a video wired into an old audio context can't be reused for sound
+function takeAC(opt = {}) { const ac = MEDIA.ac; MEDIA.ac = null; if (ac && ac.state !== 'closed') return ac; return new AudioContext({ latencyHint: 'playback', ...opt }); }
+// Safari caps the memory all canvases may use and frees it late, so canvases we are done with are shrunk to nothing right away
+function freeCanvas(c) { try { if (c && typeof HTMLCanvasElement !== 'undefined' && c instanceof HTMLCanvasElement) c.width = c.height = 0; else c?.close?.(); } catch (e) { } }
+// iPhones sometimes don't load a video that hasn't been played yet; a quick play and pause nudges it
+async function vidReady(v, ms = 15000) {
+  if (v.readyState >= 2) return;
+  const k = setTimeout(() => { if (v.readyState < 2) { v._nudge = true; v.play().then(() => { if (v._nudge) v.pause(); }, () => { }); } }, 2000);
+  try { await once(v, 'loadeddata', ms); } finally { clearTimeout(k); v._nudge = false; }
+}
+function makeRecorder(stream, mime, opt) {
+  try { return new MediaRecorder(stream, mime ? { mimeType: mime, ...opt } : opt); } catch (e) { }
+  try { return new MediaRecorder(stream, opt); } catch (e) { }
+  return new MediaRecorder(stream);
+}
+const recType = (rec, mime) => (rec.mimeType || mime || (IOS ? 'video/mp4' : 'video/webm')).split(';')[0];
+// Safari has had bugs joining timed chunks, so on iPhones the recorder hands over the whole video at the end
+const recStart = rec => IOS ? rec.start() : rec.start(1000);
 function scaled(src, maxSide) { const w = srcW(src), h = srcH(src), k = Math.min(1, maxSide / Math.max(w, h)); const c = canvasOf(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
 const toBlob = (c, type = 'image/jpeg', q = 0.85) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, q));
 

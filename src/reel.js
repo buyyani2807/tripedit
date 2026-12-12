@@ -15,12 +15,12 @@ class ReelPlayer {
     if (!this.prep.has(i)) { const p = this._prep(this.tl[i]).then(r => { this.done.set(i, r); return r; }, e => { const r = { err: e }; this.done.set(i, r); return r; }); this.prep.set(i, p); }
     return this.prep.get(i);
   }
-  drop(i) { const r = this.done.get(i); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); URL.revokeObjectURL(r.url); } this.done.delete(i); this.prep.delete(i); }
+  drop(i) { const r = this.done.get(i); if (r?.v) { giveVideo(r.v); URL.revokeObjectURL(r.url); } if (r) { freeCanvas(r.fg); freeCanvas(r.bg); } this.done.delete(i); this.prep.delete(i); }
   async _prep(seg) {
     const it = itemById(seg.id), blob = it.type === 'photo' ? await getSource(it) : await getBlob(it), W = this.W, H = this.H;
     if (!blob) throw new Error('missing');
     if (it.type === 'photo') {
-      const raw = await decodeImage(blob); const bmp = scaled(raw, Math.max(this.W, this.H) * 1.25); if (raw.close) raw.close();
+      const raw = await decodeImage(blob); const bmp = scaled(raw, Math.max(this.W, this.H) * 1.25); if (raw.close) raw.close(); try {
       await prepEdit(it); editPipeline(bmp, it, this.P, { strip: !!this.opt.strip, opaque: true });
       const iw = srcW(bmp), ih = srcH(bmp), ar = iw / ih;
       const fit = ar > 1.15 && !(it.reelFill); // wide photos sit on a soft blurred backdrop instead of losing the sides (guess)
@@ -29,19 +29,24 @@ class ReelPlayer {
       if (fit) {
         fg = canvasOf(W * 1.08, W * 1.08 / ar); fg.getContext('2d').drawImage(bmp, 0, 0, fg.width, fg.height);
         const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(iw, ih, 9 / 16, { fx, fy }); sx.drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height);
-        bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none';
+        bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none'; freeCanvas(sm);
       } else {
         const r = cropRect(iw, ih, 9 / 16, { fx, fy, z: 1 }); const k = 1.12;
         fg = canvasOf(W * k, H * k); fg.getContext('2d').drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, fg.width, fg.height);
       }
       return { kind: 'photo', fg, bg, fit, fx, fy };
+      } finally { freeCanvas(bmp); }
     }
-    const v = document.createElement('video'), url = URL.createObjectURL(blob); v.src = url; v.playsInline = true; v.preload = 'auto';
-    v.muted = !this.opt.clipAudio; await once(v, 'loadeddata', 15000);
-    v.currentTime = seg.in || 0; await once(v, 'seeked', 8000);
+    const v = takeVideo(); let url = URL.createObjectURL(blob); v.src = url; v.muted = !this.opt.clipAudio;
+    try { await vidReady(v); }
+    catch (e) { // Safari can lose track of a video kept in the browser's storage; a fresh copy of the bytes plays
+      URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob([await blob.arrayBuffer()], { type: blob.type || 'video/mp4' })); v.src = url;
+      try { await vidReady(v); } catch (e2) { giveVideo(v); URL.revokeObjectURL(url); throw e2; }
+    }
+    v.currentTime = seg.in || 0; await once(v, 'seeked', 8000).catch(() => { });
     const fit = v.videoWidth / v.videoHeight > 1.15;
-    let bg = null; if (fit) { const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(v.videoWidth, v.videoHeight, 9 / 16, {}); sx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height); bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none'; }
-    let gain = null; if (this.opt.clipAudio && this.ac) { try { const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; src.connect(gain); gain.connect(this.out); } catch (e) { } }
+    let bg = null; if (fit) { const sm = canvasOf(W / 8, H / 8), sx = sm.getContext('2d'); const r = cropRect(v.videoWidth, v.videoHeight, 9 / 16, {}); sx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height); bg = canvasOf(W, H); const bx = bg.getContext('2d'); bx.filter = 'blur(6px) brightness(0.6)'; bx.drawImage(sm, -8, -8, W + 16, H + 16); bx.filter = 'none'; freeCanvas(sm); }
+    let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; src.connect(gain); gain.connect(this.out); } catch (e) { } }
     return { kind: 'video', v, url, bg, fit, gain, filter: it.ccOff ? 'none' : videoFilter(it.m) };
   }
   drawSeg(r, seg, lt, idx) {
@@ -56,6 +61,7 @@ class ReelPlayer {
       }
     } else {
       const v = r.v, vw = v.videoWidth, vh = v.videoHeight;
+      if (r.noPlay && !v.seeking) { const want = (seg.in || 0) + lt; if (Math.abs(v.currentTime - want) > 0.07) v.currentTime = want; } // the phone refused to play it: step through it instead
       if ('filter' in ctx) ctx.filter = r.filter;
       if (r.fit) { ctx.filter = 'none'; ctx.drawImage(r.bg, 0, 0); if ('filter' in ctx) ctx.filter = r.filter; const w = W, h = W * vh / vw; ctx.drawImage(v, 0, H * 0.46 - h / 2, w, h); }
       else { const q = cropRect(vw, vh, W / H, {}); ctx.drawImage(v, q.x, q.y, q.w, q.h, 0, 0, W, H); }
@@ -78,8 +84,8 @@ class ReelPlayer {
     if (!r) return false;
     if (i !== this.cur) {
       if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
-      this.cur = i; for (let k = 1; k <= 3; k++) this.seg(i + k);
-      if (r.v) { if (Math.abs(r.v.currentTime - (seg.in || 0)) > 0.1) r.v.currentTime = seg.in || 0; r.v.play().catch(() => { }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
+      this.cur = i; for (let k = 1; k <= (IOS ? 2 : 3); k++) this.seg(i + k);
+      if (r.v) { if (Math.abs(r.v.currentTime - (seg.in || 0)) > 0.1) r.v.currentTime = seg.in || 0; r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
       if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime((r.v ? 0.3 : 1) * (this.opt.musicLevel ?? 1), this.ac.currentTime, 0.15);
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -99,7 +105,7 @@ class ReelPlayer {
     if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? 'none' : mode;
     this.opt.clipAudio = mode === 'clip' || mode === 'mix'; this.opt.duck = mode === 'mix';
     if (mode !== 'none') {
-      this.ac = new AudioContext({ latencyHint: 'playback' }); await this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
+      this.ac = takeAC(); this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
       if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = lvl; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
     }
@@ -107,8 +113,8 @@ class ReelPlayer {
     let rec = null, chunks = [], mime = '';
     if (record) {
       const stream = this.c.captureStream(30); if (this.dest) stream.addTrack(this.dest.stream.getAudioTracks()[0]);
-      mime = pickMime(!!this.dest); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9e6, audioBitsPerSecond: 160e3 });
-      rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
+      mime = pickMime(!!this.dest); rec = makeRecorder(stream, mime, { videoBitsPerSecond: 9e6, audioBitsPerSecond: 160e3 });
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
     }
     if (this.music) { const t0 = this.ac.currentTime + 0.02; this.music.start(t0, this.songAt || 0); if (this.fade) { this.fade.gain.setValueAtTime(1, t0 + Math.max(0, this.total - 1.5)); this.fade.gain.linearRampToValueAtTime(0.0001, t0 + this.total); } }
     this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
@@ -116,6 +122,7 @@ class ReelPlayer {
       const step = now => {
         if (!this.playing) return resolve();
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
+        if (this.ac && (this.ac.state === 'suspended' || this.ac.state === 'interrupted') && !document.hidden && now - (this.kick || 0) > 500) { this.kick = now; this.ac.resume().catch(() => { }); } // a call or another app paused our sound
         const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
         if (okk) t += dt; // waits (without skipping) if the next shot isn't decoded yet
         if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur); }
@@ -126,11 +133,11 @@ class ReelPlayer {
       this.raf = requestAnimationFrame(step);
     });
     let blob = null;
-    if (rec) { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: mime.split(';')[0] }); }
+    if (rec) { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: recType(rec, mime) }); }
     this.cleanup(); return blob;
   }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { try { this.music?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { try { this.music?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 function wrapText(ctx, text, maxW) { const words = String(text).split(/\s+/), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; }
 function tripRange(P) { const d = P._days; if (!d?.length) return ''; const a = fmtDay(d[0].key), b = fmtDay(d[d.length - 1].key); return d.length > 1 ? `${a} – ${b}` : a; }
