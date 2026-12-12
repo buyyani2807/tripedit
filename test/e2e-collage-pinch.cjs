@@ -40,6 +40,11 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   for (let i = 0; i < 10; i++) await page.click('[data-act=colZ][data-d="-1"]');
   await page.waitForTimeout(200); s = await st(); console.log('zoomed out to', s.cells[s.ids[0]].z, await page.$eval('#colZv', e => e.textContent)); if (s.cells[s.ids[0]].z !== 0.5) fail('− should zoom out to 0.5×');
   await page.screenshot({ path: `${OUT}/collage-zoom-out.png` });
+  // Blur / Colour switch for the space around a zoomed-out photo (blur is the default)
+  { const def = await page.evaluate(() => TripEdit.S.project.collage.zfill || 'blur'); await page.click('[data-act=colFill][data-v=plain]'); await page.waitForTimeout(300);
+    const pl = await page.evaluate(() => TripEdit.S.project.collage.zfill); await page.screenshot({ path: `${OUT}/collage-zoom-out-plain.png` });
+    await page.click('[data-act=colFill][data-v=blur]'); await page.waitForTimeout(300);
+    const bl = await page.evaluate(() => TripEdit.S.project.collage.zfill); console.log('fill switch', def, pl, bl); if (def !== 'blur' || pl !== 'plain' || bl !== 'blur') fail('Blur / Colour switch'); }
   for (let i = 0; i < 8; i++) await page.click('[data-act=colZ][data-d="1"]');
   await page.waitForTimeout(200);
   // 2) pinch in again on the now-selected photo
