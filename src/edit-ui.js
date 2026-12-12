@@ -77,8 +77,9 @@ function toolPanel(it, e) {
     if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: new backgrounds, removing or replacing large objects, expanding into new scenery, restoring faces and AI upscaling. Every use asks you first, and only that one photo is sent, resized and with location removed.</p>
       ${S.cfg?.aiTest ? '<div class="row"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn" data-act="aiCode">Use code</button></div>' : ''}
       ${payMode() && planOn('ai') ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : '<p class="note small">Premium AI is coming soon.</p>'}${inviteNudge()}`;
-    return `<p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.</p>
-      <div class="aibox"><b>Restore faces and damage</b><p class="small muted">Sharpens faces and cleans up old, blurry, low-light or damaged photos, keeping them true to life. A sharp, recent photo changes only a little.</p><button class="btn teal" data-act="aiRestore">Restore · ${aiCostLabel('restore')}</button></div>
+    return `<p class="small">AI magic sends this one photo to a cloud AI model that redraws fine detail. It makes the biggest difference on old, blurry, small, noisy or low-light photos. On a sharp new phone photo the change is mostly in faces and fine texture, so we show you a zoomed before and after.</p>
+      <p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.</p>
+      <div class="aibox"><b>AI enhance: restore and fix</b><p class="small muted">Redraws faces, eyes and fine detail, cleans noise and blur, then fixes light and colour on your phone (the same as the Auto tab). Stays true to life.</p><button class="btn teal" data-act="aiRestore">Enhance with AI · ${aiCostLabel('restore')}</button></div>
       <div class="aibox"><b>AI upscale 4×</b><p class="small muted">Makes small photos (under 4 megapixels, like old phone pictures, screenshots or saved images) 4× bigger with new detail. You see it when you zoom in or print.</p>${it.w * it.h > AI_UPSCALE_MAX_PX ? `<p class="small">This photo is already ${it.w} × ${it.h}, so it doesn’t need it.</p>` : `<button class="btn teal" data-act="aiUpscale">Upscale · ${aiCostLabel('upscale')}</button>`}</div>
       <div class="aibox"><b>More</b><p class="small muted">New background: Background tab. Remove or replace large objects: Remove tab. Grow the frame with new scenery: Expand tab.</p><div class="row"><button class="btn sm" data-act="tool" data-t="bg">Background</button><button class="btn sm" data-act="tool" data-t="remove">Remove</button><button class="btn sm" data-act="tool" data-t="expand">Expand</button></div></div>
       ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo">Undo AI and expand edits (back to the original)</button>' : ''}`;
@@ -94,10 +95,17 @@ function toolPanel(it, e) {
 async function setupStage(it) {
   const ed = S.edit, P = S.project, ec = $('#ec'), em = $('#em');
   if (!ed.base || ed.baseId !== it.id) { $('#busy').hidden = false; const bmp = await decodeImage(await getSource(it)); ed.base = scaled(bmp, 1400); ed.baseId = it.id; if (bmp.close) bmp.close(); }
+  // after an AI or expand edit the base is the new layer, so "Hold to compare" needs the untouched original file to show a real before
+  if (!it.aiLayer) ed.orig = null;
+  else if (!ed.orig || ed.origId !== it.id) { ed.orig = null; try { const ob = await decodeImage(await getBlob(it)); ed.orig = scaled(ob, 1400); ed.origId = it.id; if (ob.close) ob.close(); } catch (x) { console.warn(x); } }
   await prepEdit(it).catch(e => console.warn(e));
   ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
   renderEdit(); paintStyleThumbs(it);
-  const cmp = $('#cmpBtn'); const showO = () => { const o = canvasOf(ed.base.width, ed.base.height); o.getContext('2d').drawImage(ed.base, 0, 0); if (ed.tool !== 'crop') applyGeo(o, it.edit.geo); ec.getContext('2d').drawImage(o, 0, 0, ec.width, ec.height); }; cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
+  const cmp = $('#cmpBtn'); const showO = () => { const src = (it.aiLayer && ed.orig) || ed.base, o = canvasOf(src.width, src.height); o.getContext('2d').drawImage(src, 0, 0);
+    // same shape as the layer (AI restore, upscale, remove, background): crop the same way; a different shape (expand): show the whole original, centred
+    const same = Math.abs(src.width / src.height - ed.base.width / ed.base.height) < 0.02, x = ec.getContext('2d');
+    if (same) { if (ed.tool !== 'crop') applyGeo(o, it.edit.geo); x.drawImage(o, 0, 0, ec.width, ec.height); }
+    else { const k = Math.min(ec.width / o.width, ec.height / o.height), w = o.width * k, h = o.height * k; x.fillStyle = '#111'; x.fillRect(0, 0, ec.width, ec.height); x.drawImage(o, (ec.width - w) / 2, (ec.height - h) / 2, w, h); } }; cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
   let drag = null;
   const pos = e => { const b = em.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
   em.onpointerdown = e => {
