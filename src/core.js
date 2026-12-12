@@ -1,4 +1,5 @@
 'use strict';
+const APP_BUILD = '__BUILD__'; // filled in by build.sh: shows which version a phone is running
 /* ---------- type: Plus Jakarta Sans for display, Inter for UI, Noto Sans for Indian scripts (all self-hosted in /fonts) ---------- */
 const FONT_UI = '"Inter","Indic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const FONT_DISPLAY = '"Jakarta","Inter","Indic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';

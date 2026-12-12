@@ -178,7 +178,8 @@ function viewCollage() {
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="collageBack">← ${P.kind === 'photos' ? 'Photos' : 'Back'}</button><strong>Collage</strong><button class="btn sm primary" data-act="collageSave">${ico('down', 16)} Save</button></div>
    <div id="doneNext" hidden></div>
-   <div class="estage"><div class="stage colstage" id="stage"><canvas id="colc"></canvas><div class="busy" id="busy" hidden>Working…</div></div>
+   <div class="estage"><div class="stage colstage" id="stage"><canvas id="colc"></canvas><div class="busy" id="busy" hidden>Working…</div>
+     <div class="colzoom" id="colZoomBar" ${sel >= 0 && selId ? '' : 'hidden'}><button data-act="colZ" data-d="-1" aria-label="Zoom out">−</button><span id="colZv">${(st?.z || 1).toFixed(1)}×</span><button data-act="colZ" data-d="1" aria-label="Zoom in">+</button></div></div>
     <div class="eside">
      <p class="small muted">${ready.length > c.ids.length || c.ids.length > 1 ? 'Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.' : 'Add more photos to build a collage.'}</p>
      <div class="colpick">${ready.map(i => `<button data-act="colToggle" data-id="${i.id}" aria-pressed="${c.ids.includes(i.id)}">${img(i.id, i.name)}${c.ids.includes(i.id) ? `<b>${c.ids.indexOf(i.id) + 1}</b>` : ''}</button>`).join('')}<button class="colAdd" data-act="photosAdd" aria-label="Add photos">${ico('plus', 22)}</button></div>
@@ -195,9 +196,9 @@ function viewCollage() {
      <div class="row" style="flex-wrap:wrap;gap:8px">${['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'].map(col => `<button class="sw8" data-act="colTColor" data-c="${col}" aria-pressed="${c.tcolor === col}" style="background:${col}" aria-label="Text colour ${col}"></button>`).join('')}</div>
      <div class="seg3" style="margin-top:8px">${pill('colTPos', 'v', 'top', 'Title on top', c.tpos === 'top')}${pill('colTPos', 'v', 'bottom', 'Title at the bottom', c.tpos !== 'top')}</div>
      <div class="row" style="margin-top:16px"><button class="btn primary" data-act="collageSave">${ico('down', 18)} Save collage</button></div>${postRow('collage')}${markToggle()}
-     <p class="small muted">Saved as a high-quality JPEG (${collageSize(c, 2400).join(' × ')} px).</p>
+     <p class="small muted">Saved as a high-quality JPEG (${collageSize(c, 2400).join(' × ')} px).</p><p class="small muted" data-noi18n style="opacity:.5" id="colDbg">Build ${APP_BUILD}</p>
     </div></div></div></section>`;
-  saveProject(); collageStage();
+  saveProject(); collageStage(); colDbgLine();
 }
 const sl2 = (act, label, v, min, max, step) => `<label class="sld"><span>${label}<b>${Math.round((v - min) / (max - min) * 100)}</b></span><input type="range" data-inp="${act}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
 let colDraw = 0;
@@ -210,7 +211,7 @@ async function collageStage() {
   const pts = new Map(), pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
   const cellAt = (X, Y) => cells.findIndex(cl => X >= cl.x && X <= cl.x + cl.w && Y >= cl.y && Y <= cl.y + cl.h);
   const stOf = k => { const id = c.ids[k]; return c.cells[id] || (c.cells[id] = {}); };
-  const showZoom = z => { const el = $('#stage')?.closest('.estage')?.querySelector('input[data-inp="colZoom"]'); if (el) { el.value = z; const b = el.closest('.sld')?.querySelector('b'); if (b) b.textContent = Math.round((z - 1) / 2 * 100); } };
+  const showZoom = colShowZoom;
   const startPinch = () => {
     const [a, b] = [...pts.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let k = cellAt(mx, my); if (k < 0) k = drag ? drag.k : picked >= 0 ? picked : S.colSel; if (k < 0 || !cells[k]) return;
     if (k !== S.colSel) { S.colSel = k; S.colSwap = false; picked = k; drawCollage(cv, P, imgs, S.colSel); }
@@ -243,10 +244,12 @@ async function collageStage() {
      preventDefault on a non-passive listener keeps Safari from zooming or scrolling the page instead. Mouse and pen: pointer events. */
   const tp = t => { const b = cv.getBoundingClientRect(); return [(t.clientX - b.left) / b.width * W, (t.clientY - b.top) / b.height * H]; };
   const touchOn = { passive: false };
-  cv.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) down('t' + t.identifier, ...tp(t)); }, touchOn);
-  cv.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) move('t' + t.identifier, ...tp(t)); }, touchOn);
-  cv.addEventListener('touchend', e => { e.preventDefault(); for (const t of e.changedTouches) up('t' + t.identifier, true); }, touchOn);
-  cv.addEventListener('touchcancel', e => { for (const t of e.changedTouches) up('t' + t.identifier, false); }, touchOn);
+  // the build line under the collage also says how many fingers the phone reported at once (helps if pinch misbehaves on a phone)
+  const seen = (n, how) => { const f = S.colFingers || (S.colFingers = { n: 0, g: false, p: false }); f.n = Math.max(f.n, n); f.g = f.g || how === 'g'; f.p = f.p || !!pinch; colDbgLine(); };
+  cv.addEventListener('touchstart', e => { e.preventDefault(); for (let i = 0; i < e.changedTouches.length; i++) { const t = e.changedTouches[i]; down('t' + t.identifier, ...tp(t)); } seen(e.touches.length); }, touchOn);
+  cv.addEventListener('touchmove', e => { e.preventDefault(); for (let i = 0; i < e.changedTouches.length; i++) { const t = e.changedTouches[i]; move('t' + t.identifier, ...tp(t)); } }, touchOn);
+  cv.addEventListener('touchend', e => { e.preventDefault(); for (let i = 0; i < e.changedTouches.length; i++) up('t' + e.changedTouches[i].identifier, true); }, touchOn);
+  cv.addEventListener('touchcancel', e => { for (let i = 0; i < e.changedTouches.length; i++) up('t' + e.changedTouches[i].identifier, false); }, touchOn);
   cv.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) { } down('p' + e.pointerId, ...pos(e)); };
   cv.onpointermove = e => { if (e.pointerType !== 'touch') move('p' + e.pointerId, ...pos(e)); };
   cv.onpointerup = e => { if (e.pointerType !== 'touch') up('p' + e.pointerId, true); };
@@ -261,11 +264,18 @@ async function collageStage() {
   // iPhone Safari also sends its own gesture events for a pinch: block its page zoom, and use their scale
   // as a backup in case the touch points didn't arrive as a two-finger pinch.
   let g = null;
-  cv.addEventListener('gesturestart', e => { e.preventDefault(); const k = pinch ? -1 : S.colSel >= 0 ? S.colSel : picked; g = k >= 0 && cells[k] ? { st: stOf(k), z: stOf(k).z || 1 } : null; });
+  cv.addEventListener('gesturestart', e => { e.preventDefault(); seen(2, 'g'); const k = pinch ? -1 : S.colSel >= 0 ? S.colSel : picked; g = k >= 0 && cells[k] ? { st: stOf(k), z: stOf(k).z || 1 } : null; });
   cv.addEventListener('gesturechange', e => { e.preventDefault(); if (!g || pinch || !e.scale) return; g.st.z = +clamp(g.z * e.scale, 1, 3).toFixed(3); showZoom(g.st.z); drawCollage(cv, P, imgs, S.colSel); });
   cv.addEventListener('gestureend', e => { e.preventDefault(); if (g && !pinch) saveProject(); g = null; });
   for (const id of c.ids) { const it = itemById(id); if (!it) continue; try { imgs[id] = await collageImage(P, it, 1400); } catch (e) { console.warn(e); } if (my !== colDraw) return; drawCollage(cv, P, imgs, S.colSel); }
 }
+/* keep the Zoom slider and the − 1.4× + buttons on the photo in step with a pinch */
+function colShowZoom(z) {
+  const el = $('input[data-inp="colZoom"]'); if (el) { el.value = z; const b = el.closest('.sld')?.querySelector('b'); if (b) b.textContent = Math.round((z - 1) / 2 * 100); }
+  const v = $('#colZv'); if (v) v.textContent = (+z).toFixed(1) + '×';
+}
+A.colZ = d => { const c = collageState(S.project), id = c.ids[S.colSel]; if (!id) return; const st = c.cells[id] || (c.cells[id] = {}); st.z = +clamp((st.z || 1) * (+d.d > 0 ? 1.25 : 0.8), 1, 3).toFixed(3); colShowZoom(st.z); colRedraw(); };
+function colDbgLine() { const d = $('#colDbg'), f = S.colFingers; if (d && f) d.textContent = `Build ${APP_BUILD} · ${f.n} finger${f.n === 1 ? '' : 's'}${f.g ? ' · gesture' : ''}${f.p ? ' · pinch' : ''}`; }
 const colRedraw = () => { const cv = $('#colc'); if (cv && S.colImgs) drawCollage(cv, S.project, S.colImgs, S.colSel); saveProject(); };
 A.colToggle = d => { const c = collageState(S.project), i = c.ids.indexOf(d.id); if (i >= 0) { if (c.ids.length === 1) return toast('A collage needs at least one photo'); c.ids.splice(i, 1); } else { if (c.ids.length >= 9) return toast('Up to 9 photos in one collage'); c.ids.push(d.id); } S.colSel = -1; viewCollage(); };
 A.colLayout = d => { collageState(S.project).layout = +d.k; viewCollage(); };
@@ -283,7 +293,7 @@ A.colEdit = () => { const id = collageState(S.project).ids[S.colSel]; if (!id) r
 A.collageBack = () => { S.colSel = -1; go(S.project.kind === 'photos' ? 'photos' : 'share'); };
 for (const k of ['colGap', 'colMargin', 'colRadius', 'colZoom']) A[k] = (d, el) => {
   const c = collageState(S.project), v = +el.value, lab = el.closest('.sld')?.querySelector('b'); if (lab) lab.textContent = Math.round((v - +el.min) / (+el.max - +el.min) * 100);
-  if (k === 'colZoom') { const id = c.ids[S.colSel]; if (!id) return; (c.cells[id] || (c.cells[id] = {})).z = v; } else c[{ colGap: 'gap', colMargin: 'margin', colRadius: 'radius' }[k]] = v;
+  if (k === 'colZoom') { const id = c.ids[S.colSel]; if (!id) return; (c.cells[id] || (c.cells[id] = {})).z = v; const zv = $('#colZv'); if (zv) zv.textContent = v.toFixed(1) + '×'; } else c[{ colGap: 'gap', colMargin: 'margin', colRadius: 'radius' }[k]] = v;
   colRedraw();
 };
 async function collageRender() {
