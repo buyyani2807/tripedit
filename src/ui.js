@@ -534,6 +534,11 @@ A.makePhotos = async () => {
 const canShareFiles = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { return false; } };
 let dl = null; (async () => { try { if (window.claude?.use) dl = await window.claude.use('downloads'); } catch (e) { } })();
 async function saveFile(blob, name) {
+  // iPhones and iPads: Safari's downloads don't reach Photos, and in the home-screen app they don't work at all, so use the share sheet ("Save Video")
+  if (IOS && navigator.canShare && blob.type !== 'application/x-subrip') {
+    const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+    if (navigator.canShare({ files: [f] })) { try { toast(blob.type.startsWith('video') ? 'Tap “Save Video” to put it in Photos' : 'Tap “Save to Files” or “Save Image”', 4000); await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  }
   if (dl) { try { await dl.save({ filename: name, data: blob }); toast('Saved'); return; } catch (e) { if (e?.code === 'declined') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
 }
@@ -544,7 +549,8 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
+const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'vPlay', 'vExport', 'vRec']);
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
 window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections }; // handy for testing

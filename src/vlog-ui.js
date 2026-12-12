@@ -5,7 +5,7 @@ async function vRevFrames(v, sh, W, H) {
   const span = Math.min(sh.dur * (sh.sp || 1), 8), n = Math.max(2, Math.round(span / (sh.sp || 1) * 15)), k = Math.min(1, 640 / Math.max(W, H) * 1.5);
   const sw = srcW(v), shh = srcH(v), s = Math.min(1, Math.max(W, H) * k / Math.max(sw, shh)), c = canvasOf(Math.round(sw * s), Math.round(shh * s)), x = c.getContext('2d'), out = [];
   for (let i = 0; i < n; i++) { const at = sh.in + span * i / (n - 1); if (Math.abs(v.currentTime - at) > 1e-3) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } x.drawImage(v, 0, 0, c.width, c.height); out.push(await createImageBitmap(c)); }
-  v.removeAttribute('src'); v.load(); return out.reverse();
+  freeCanvas(c); return out.reverse();
 }
 class VlogPlayer {
   constructor(canvas, plan, cap, mix, opt = {}) {
@@ -22,13 +22,13 @@ class VlogPlayer {
   async _load(sh) {
     const c = vClip(sh.clip); if (!c) throw new Error('missing clip');
     if (c.kind === 'photo') return { kind: 'photo', img: c.still, c };
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = c.url;
-    await once(v, 'loadeddata', 15000); v.currentTime = sh.in; await once(v, 'seeked', 8000);
-    if (sh.rev) return { kind: 'video', frames: await vRevFrames(v, sh, this.W, this.H), c };
+    const v = takeVideo(); v.src = c.url;
+    try { await vidReady(v); v.currentTime = sh.in; await once(v, 'seeked', 8000).catch(() => { }); } catch (e) { giveVideo(v); throw e; }
+    if (sh.rev) { const frames = await vRevFrames(v, sh, this.W, this.H); giveVideo(v); return { kind: 'video', frames, c }; }
     v.playbackRate = sh.sp || 1; v.defaultPlaybackRate = sh.sp || 1;
     return { kind: 'video', v, c };
   }
-  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.v) { r.v.pause(); r.v.removeAttribute('src'); r.v.load(); } this.ready.delete(i); this.prep.delete(i); }
+  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.v) giveVideo(r.v); this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
     if (!this.shots.length) { this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, this.W, this.H); return true; }
@@ -37,14 +37,17 @@ class VlogPlayer {
     if (i !== this.i) {
       if (this.i >= 0 && sh.si != null && this.plan.segs[sh.si]?.start === sh.start) { this.snap = this.snap || canvasOf(this.W, this.H); this.snap.getContext('2d').drawImage(this.base, 0, 0); this.snapFor = sh.si; }
       const old = this.ready.get(this.i); if (old?.v) old.v.pause();
-      for (const k of [...this.ready.keys()]) if (k < i - 1 || k > i + 4) this.drop(k);
-      this.i = i; for (let k = 1; k <= 3; k++) this.load(i + k);
+      for (const k of [...this.ready.keys()]) if (k < i - 1 || k > i + (IOS ? 3 : 4)) this.drop(k); // iPhones run out of video decoders and memory sooner
+      this.i = i; for (let k = 1; k <= (IOS ? 2 : 3); k++) this.load(i + k);
     }
     const lt = t - sh.start;
     if (r.frames) this.drawBase(r, sh, lt);
     else if (r.v) {
       const exp = sh.in + lt * (sh.sp || 1);
-      if (live) { if (Math.abs(r.v.currentTime - exp) > 0.25 && !r.v.seeking) r.v.currentTime = exp; if (r.v.paused && !r.v.seeking) r.v.play().catch(() => { }); }
+      if (live) {
+        if (r.v.paused && !r.v.seeking && !r.noPlay && !this.hold) r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); // refused: step through the clip by seeking instead
+        if (Math.abs(r.v.currentTime - exp) > (r.noPlay ? 0.07 : 0.25) && !r.v.seeking) r.v.currentTime = exp;
+      }
       else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking) r.v.currentTime = exp;
       if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt);
     } else if (!r.err) this.drawBase(r, sh, lt);
@@ -138,7 +141,7 @@ class VlogPlayer {
   pip(L, t) {
     const { ctx, W, H } = this, m = V.pipSrc.get(L.src); if (!m) return; this.pips = this.pips || new Map();
     let el = m.kind === 'photo' ? m.img : this.pips.get(L.id);
-    if (!el) { el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = m.url; this.pips.set(L.id, el); }
+    if (!el) { el = takeVideo(); el.src = m.url; this.pips.set(L.id, el); }
     const lt = t - L.t0, inp = clamp(lt / 0.3, 0, 1), ez = 1 - (1 - inp) ** 3;
     if (m.kind !== 'photo') {
       const exp = clamp((L.pin || 0) + lt, 0, Math.max(0, m.dur - 0.05));
@@ -219,28 +222,38 @@ class VlogPlayer {
   async poster() { await fontsFor(this.textAll()); if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
   async play({ record = false, onTick, mirror, from = 0, mute = false } = {}) {
     await fontsFor(this.textAll());
-    const ac = this.ac = new AudioContext({ sampleRate: this.mix.sampleRate, latencyHint: 'playback' }); await ac.resume().catch(() => { });
-    const src = this.src = ac.createBufferSource(); src.buffer = this.mix; let dest = null;
-    if (record) { dest = ac.createMediaStreamDestination(); src.connect(dest); } else if (!mute) src.connect(ac.destination); else { const g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
+    // the audio context comes from the tap on Play/Export (iPhones only allow sound that starts from a tap)
+    const ac = this.ac = takeAC({ sampleRate: this.mix.sampleRate }); ac.resume().catch(() => { });
+    let out = null, dest = null;
+    if (record) { dest = out = ac.createMediaStreamDestination(); } else if (!mute) out = ac.destination; else { out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); }
     this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
+    if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
     let rec = null, chunks = [], mime = '';
     if (record) {
       const stream = this.c.captureStream(30); stream.addTrack(dest.stream.getAudioTracks()[0]);
-      mime = pickMime(true); rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: this.W * this.H > 1.5e6 ? 10e6 : 6e6, audioBitsPerSecond: 192e3 });
-      rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(1000);
+      mime = pickMime(true); rec = makeRecorder(stream, mime, { videoBitsPerSecond: this.W * this.H > 1.5e6 ? 10e6 : 6e6, audioBitsPerSecond: 192e3 });
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
     }
     const total = this.plan.total, mx = mirror?.getContext('2d');
-    const vis = () => { if (document.hidden && ac.state === 'running') { this.hold = true; ac.suspend(); } };
+    // The soundtrack is the clock. To wait for a slow clip we stop the sound and start it again from the same spot,
+    // rather than suspending the audio context: Safari may refuse to resume a suspended context without a new tap.
+    let t0 = 0, held = 0;
+    const startAt = at => { const src = this.src = ac.createBufferSource(); src.buffer = this.mix; src.connect(out); const when = ac.currentTime + 0.05; src.start(when, at); t0 = when - at; };
+    const hold = () => { if (this.hold) return; this.hold = true; held = clamp(ac.currentTime - t0, 0, total); try { this.src.stop(); } catch (e) { } this.ready.get(this.i)?.v?.pause(); };
+    const go = () => { if (!this.hold) return; this.hold = false; startAt(held); };
+    const vis = () => { if (document.hidden) hold(); };
     document.addEventListener('visibilitychange', vis);
-    this.frame(from, false); const t0 = ac.currentTime + 0.06 - from; src.start(t0 + from, from); this.playing = true; this.hold = false; this.onStart?.();
+    this.frame(from, false); startAt(from); this.playing = true; this.hold = false; this.onStart?.();
     await new Promise(resolve => {
       const step = () => {
         if (!this.playing) return resolve();
-        const t = clamp(ac.currentTime - t0, 0, total); this.t = t;
-        const ok = this.frame(Math.min(t, total - 0.001), true), now = performance.now(); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
-        // a clip that isn't ready yet: keep the sound going and hold the last picture; pause the sound only for a real stall
-        if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450 && ac.state === 'running') { this.hold = true; ac.suspend(); const r = this.ready.get(this.i); r?.v?.pause(); } }
-        else { this.miss = 0; if (this.hold && ac.state === 'suspended' && !document.hidden) { this.hold = false; ac.resume(); } }
+        const now = performance.now();
+        if (ac.state !== 'running' && now - (this.kick || 0) > 400) { this.kick = now; ac.resume().catch(() => { }); } // a call, Siri or another app took the sound away
+        const t = this.hold ? held : clamp(ac.currentTime - t0, 0, total); this.t = t;
+        const ok = this.frame(Math.min(t, total - 0.001), !this.hold); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
+        // a clip that isn't ready yet: keep the sound going and hold the last picture; stop the sound only for a real stall
+        if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450) hold(); }
+        else { this.miss = 0; if (this.hold && !document.hidden) go(); }
         if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
         onTick && onTick(t / total);
         if (t >= total - 0.001) { this.playing = false; return resolve(); }
@@ -250,12 +263,12 @@ class VlogPlayer {
     });
     document.removeEventListener('visibilitychange', vis);
     let blob = null;
-    if (rec) { await sleep(200); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: mime.split(';')[0] }); }
+    if (rec) { await sleep(200); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: recType(rec, mime) }); }
     this.cleanup(); return blob;
   }
-  stopPips() { this.pips?.forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); this.pips?.clear(); }
+  stopPips() { this.pips?.forEach(giveVideo); this.pips?.clear(); }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { this.stopPips(); try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { this.stopPips(); try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 const cap_i = (line, w) => line.words.indexOf(w);
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -446,7 +459,7 @@ A.vADel = () => { vPushHist(); V.audio = V.audio.filter(a => a.id !== V.asel); V
 A.vAHear = async () => { const a = vAud(V.asel), b = a && V.abuf.get(a.id); if (!b) return; const ac = new AudioContext(), s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = a.vol ?? 1; s.buffer = b; s.connect(g); g.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
 A.vAddSfx = async d => { const b = await vSfx(d.v); vNewAudio('sfx', VSFX[d.v], b); const ac = new AudioContext(), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
 function vFilePick(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
-A.vAudFile = async () => { const f = await vFilePick('audio/*,video/*'); if (!f) return; try { const b = await new AudioContext().decodeAudioData(await f.arrayBuffer()); vNewAudio('file', f.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); } };
+A.vAudFile = async () => { const f = await vFilePick('audio/*,video/*'); if (!f) return; try { const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer()); vNewAudio('file', f.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); } };
 A.vRec = async () => {
   if (V.recording) { V.recording.stop(); return; }
   if (!navigator.mediaDevices?.getUserMedia) return toast('This browser can’t record audio');
@@ -460,7 +473,7 @@ A.vRec = async () => {
   if (mr.state !== 'inactive') { const done = new Promise(r => mr.onstop = r); mr.stop(); await done; }
   stream.getTracks().forEach(t => t.stop()); V.player = null; V.recording = null;
   if (!chunks.length) return vPaintTL();
-  try { const b = await new AudioContext().decodeAudioData(await new Blob(chunks, { type: mr.mimeType }).arrayBuffer()); vNewAudio('voice', 'Voiceover', b, from); toast('Voiceover added'); } catch (e) { toast('Couldn’t read the recording'); vPaintTL(); }
+  try { const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await new Blob(chunks, { type: mr.mimeType }).arrayBuffer()); vNewAudio('voice', 'Voiceover', b, from); toast('Voiceover added'); } catch (e) { toast('Couldn’t read the recording'); vPaintTL(); }
   if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster();
 };
 A.vAddPip = async () => {
@@ -600,6 +613,7 @@ A.vPlay = async () => {
 A.vExport = async () => {
   if (V.busy || !V.plan?.shots.length) return; if (V.player) { V.player.stop(); V.player = null; }
   const pre = VPRESET[V.opt.preset], btn = $('#vExpBtn'), bar = $('#vbar'); btn.disabled = true; V.busy = true; bar.hidden = false;
+  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { } // a phone that locks its screen mid-export stops the recording
   try {
     const lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
     const mix = await vMixAudio(V.plan, m => vNote(m), lvl); vNote('Exporting… keep this tab open.');
@@ -610,7 +624,7 @@ A.vExport = async () => {
     V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
     vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
-  finally { V.busy = false; btn.disabled = false; bar.hidden = true; }
+  finally { V.busy = false; btn.disabled = false; bar.hidden = true; try { lock?.release(); } catch (e) { } }
 };
 function vPaintOut() {
   const el = $('#vout'); if (!el || !V.out) return; const o = V.out;
