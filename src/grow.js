@@ -60,6 +60,15 @@ function postRow(kind) {
   return `<p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${POST_FOR[kind].map(k => `<button class="btn sm" data-act="postTo" data-k="${kind}" data-p="${k}" style="--c:${POST[k].c}"><i aria-hidden="true"></i>${POST[k].n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="postTo" data-k="${kind}" data-p="more">More…</button>` : ''}</div>
     <p class="small muted">${onPhone() ? 'Opens your phone’s share list with the file. A caption is copied, so you can paste it.' : 'On a computer this saves the file. Send it to your phone to post it in the app.'}</p>`;
 }
+/* after a reel, collage or photo is saved: start the next one in one tap (the kind just made comes first) */
+const NEXT = { reel: ['vNewReel', 'studio', 'New reel'], collage: ['collageNew', 'grid', 'New collage'], photos: ['photoEdit', 'wand', 'Edit new photos'], trip: ['newTrip', 'trip', 'New trip'] };
+function nextCard(kind) {
+  const order = [kind, ...Object.keys(NEXT).filter(k => k !== kind)];
+  return `<div class="nextc" data-next="${kind}"><b>${ico('check', 18)} Done. Make another?</b><div class="row">${order.map((k, i) => `<button class="btn ${i ? 'sm' : 'primary'}" data-act="${NEXT[k][0]}">${ico(NEXT[k][1], i ? 16 : 18)} ${NEXT[k][2]}</button>`).join('')}</div></div>`;
+}
+/* show it in a page's #doneNext slot (collage, photo editor) */
+function showNext(kind) { const el = $('#doneNext'); if (!el) return; el.innerHTML = nextCard(kind); el.hidden = false; }
+A.vNewReel = () => { if (S.view !== 'vlog') A.studio(); A.vClear(); scrollTo({ top: 0, behavior: 'smooth' }); };
 const inviteUrl = () => location.origin + '/' + (S.ref?.code ? '?ref=' + S.ref.code : '');
 function postCaption(p) {
   const t = S.project?.title || 'Our trip';
@@ -135,4 +144,4 @@ function aiLeftLine() {
   return (parts.join(' · ') || 'No AI credits left') + '.';
 }
 function inviteNudge() { return S.cfg?.invites ? `<p class="small">Or get free AI edits: invite friends and you both get credits. <button class="btn sm teal" data-act="invite" data-p="${onPhone() ? 'share' : 'whatsapp'}">Invite a friend</button></p>` : ''; }
-Object.assign(window.TripEdit, { drawMark, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing
+Object.assign(window.TripEdit, { nextCard, drawMark, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing

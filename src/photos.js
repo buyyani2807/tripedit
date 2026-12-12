@@ -36,6 +36,7 @@ function viewPhotos() {
       <div><p class="kicker"><i></i>Photo editor</p><h2 style="margin:4px 0">${esc(P.title)}</h2><p class="muted small" style="margin:0">Tap a photo to edit it: one-tap enhance, styles, retouch, object removal, background, expand, text, upscale and Premium AI.</p></div>
       <div class="row"><button class="btn" data-act="photosAdd">${ico('plus', 18)} Add photos</button><button class="btn teal" data-act="go" data-v="collage" ${ready.length ? '' : 'disabled'}>${ico('grid', 18)} Make a collage</button></div>
     </div>
+    <div id="doneNext" hidden style="margin-top:14px"></div>
     <div class="grid pgrid" id="pgrid" style="margin-top:16px">${ph.map(photoTile).join('')}</div>
     ${ph.length ? `<div class="row" style="margin-top:16px"><button class="btn primary" data-act="photosSaveAll" ${ready.length ? '' : 'disabled'}>${ico('down', 18)} Save ${ready.length > 1 ? `all ${ready.length}` : 'photo'}</button><span class="small muted">Saved at full quality. Location is removed unless you turn it on in a trip’s settings.</span></div>` : '<p class="muted" style="margin-top:16px">No photos yet. Tap Add photos.</p>'}
   </div></section>`;
@@ -58,9 +59,10 @@ async function photosSave(ids) {
   toast(ids.length > 1 ? `Preparing ${ids.length} photos…` : 'Preparing your photo…'); const files = [];
   for (const id of ids) { const it = itemById(id); try { const r = await renderPhoto(it, P, 0, strip); files.push({ name: `${it.name.replace(/\.[^.]+$/, '')}-edited.${r.ext}`, blob: r.blob }); } catch (e) { console.warn(e); } }
   if (!files.length) return toast('Saving failed');
-  if (files.length === 1) return saveFile(files[0].blob, files[0].name);
-  if (canShareFiles() && /Android|iPhone|iPad/i.test(navigator.userAgent)) return shareFiles(files, P.title);
-  saveFile(await makeZip(files), `${slug(P.title)}.zip`);
+  if (files.length === 1) await saveFile(files[0].blob, files[0].name);
+  else if (canShareFiles() && /Android|iPhone|iPad/i.test(navigator.userAgent)) await shareFiles(files, P.title);
+  else await saveFile(await makeZip(files), `${slug(P.title)}.zip`);
+  showNext('photos');
 }
 A.photoSave = d => photosSave([d.id]);
 A.photosSaveAll = () => photosSave(photoItems(S.project).filter(i => i.status === 'done').map(i => i.id));
@@ -153,11 +155,12 @@ function viewCollage() {
   const pill = (act, k, v, l, on) => `<button data-act="${act}" data-${k}="${esc(String(v))}" aria-pressed="${on}">${l}</button>`;
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="collageBack">← ${P.kind === 'photos' ? 'Photos' : 'Back'}</button><strong>Collage</strong><button class="btn sm primary" data-act="collageSave">${ico('down', 16)} Save</button></div>
+   <div id="doneNext" hidden></div>
    <div class="estage"><div class="stage colstage" id="stage"><canvas id="colc"></canvas><div class="busy" id="busy" hidden>Working…</div></div>
     <div class="eside">
-     <p class="small muted">${ready.length > c.ids.length || c.ids.length > 1 ? 'Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it.' : 'Add more photos to build a collage.'}</p>
+     <p class="small muted">${ready.length > c.ids.length || c.ids.length > 1 ? 'Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.' : 'Add more photos to build a collage.'}</p>
      <div class="colpick">${ready.map(i => `<button data-act="colToggle" data-id="${i.id}" aria-pressed="${c.ids.includes(i.id)}">${img(i.id, i.name)}${c.ids.includes(i.id) ? `<b>${c.ids.indexOf(i.id) + 1}</b>` : ''}</button>`).join('')}<button class="colAdd" data-act="photosAdd" aria-label="Add photos">${ico('plus', 22)}</button></div>
-     ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing.</p>${sl2('colZoom', 'Zoom', st.z || 1, 1, 3, 0.05)}
+     ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing. Pinch with two fingers to zoom.</p>${sl2('colZoom', 'Zoom', st.z || 1, 1, 3, 0.05)}
        <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="colSwap" aria-pressed="${!!S.colSwap}">${S.colSwap ? 'Tap another photo to swap' : 'Swap with…'}</button><button class="btn sm" data-act="colEdit">Edit this photo</button><button class="btn sm ghost" data-act="colDeselect">Done</button></div></div>` : ''}
      <h3 class="ch">Layout</h3><div class="colLayouts">${L.map((l, k) => `<button data-act="colLayout" data-k="${k}" aria-pressed="${c.layout % L.length === k}" title="${l.name}"><svg viewBox="0 0 40 40">${l.r.map(([x, y, w, h]) => `<rect x="${x * 36 + 2.6}" y="${y * 36 + 2.6}" width="${Math.max(1, w * 36 - 1.2)}" height="${Math.max(1, h * 36 - 1.2)}" rx="2"/>`).join('')}</svg><span>${l.name}</span></button>`).join('')}</div>
      <h3 class="ch">Shape</h3><div class="seg3 seg5">${Object.keys(COL_ASPECT).map(k => pill('colAspect', 'v', k, k, c.aspect === k)).join('')}</div>
@@ -179,16 +182,49 @@ let colDraw = 0;
 async function collageStage() {
   const P = S.project, c = collageState(P), cv = $('#colc'); if (!cv) return;
   const [W, H] = collageSize(c, 1400); cv.width = W; cv.height = H; const imgs = {}, my = ++colDraw;
-  S.colImgs = imgs; let cells = drawCollage(cv, P, imgs, S.colSel), drag = null;
-  const pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
-  cv.onpointerdown = e => {
-    const [X, Y] = pos(e), k = cells.findIndex(cl => X >= cl.x && X <= cl.x + cl.w && Y >= cl.y && Y <= cl.y + cl.h); if (k < 0) return;
-    if (S.colSwap && S.colSel >= 0 && k !== S.colSel) { const a = c.ids[S.colSel]; c.ids[S.colSel] = c.ids[k]; c.ids[k] = a; S.colSwap = false; S.colSel = k; return viewCollage(); }
-    if (k !== S.colSel) { S.colSel = k; S.colSwap = false; return viewCollage(); }
-    cv.setPointerCapture(e.pointerId); const id = c.ids[k], st = c.cells[id] || (c.cells[id] = {}); drag = { X, Y, fx: st.fx ?? 0.5, fy: st.fy ?? 0.5, cl: cells[k], st };
+  S.colImgs = imgs; let cells = drawCollage(cv, P, imgs, S.colSel), drag = null, pinch = null, picked = -1;
+  /* one finger drags the framing of the selected photo; two fingers (or a trackpad pinch) zoom it.
+     A tap on another photo selects it when the finger lifts, so a pinch can start on any photo. */
+  const pts = new Map(), pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
+  const cellAt = (X, Y) => cells.findIndex(cl => X >= cl.x && X <= cl.x + cl.w && Y >= cl.y && Y <= cl.y + cl.h);
+  const stOf = k => { const id = c.ids[k]; return c.cells[id] || (c.cells[id] = {}); };
+  const showZoom = z => { const el = $('#stage')?.closest('.estage')?.querySelector('input[data-inp="colZoom"]'); if (el) { el.value = z; const b = el.closest('.sld')?.querySelector('b'); if (b) b.textContent = Math.round((z - 1) / 2 * 100); } };
+  const startPinch = () => {
+    const [a, b] = [...pts.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let k = cellAt(mx, my); if (k < 0) k = drag ? drag.k : picked >= 0 ? picked : S.colSel; if (k < 0 || !cells[k]) return;
+    if (k !== S.colSel) { S.colSel = k; S.colSwap = false; picked = k; drawCollage(cv, P, imgs, S.colSel); }
+    const st = stOf(k); drag = null; pinch = { k, st, cl: cells[k], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: st.z || 1, mx, my, fx: st.fx ?? 0.5, fy: st.fy ?? 0.5 };
   };
-  cv.onpointermove = e => { if (!drag) return; const [X, Y] = pos(e); drag.st.fx = clamp(drag.fx - (X - drag.X) / drag.cl.w, 0, 1); drag.st.fy = clamp(drag.fy - (Y - drag.Y) / drag.cl.h, 0, 1); drawCollage(cv, P, imgs, S.colSel); };
-  cv.onpointerup = () => { if (drag) saveProject(); drag = null; };
+  cv.onpointerdown = e => {
+    e.preventDefault(); const [X, Y] = pos(e); pts.set(e.pointerId, [X, Y]); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+    if (pts.size === 2) return startPinch(); if (pts.size > 2) return;
+    const k = cellAt(X, Y); if (k < 0) return;
+    if (S.colSwap && S.colSel >= 0 && k !== S.colSel) { const a = c.ids[S.colSel]; c.ids[S.colSel] = c.ids[k]; c.ids[k] = a; S.colSwap = false; S.colSel = k; pts.clear(); return viewCollage(); }
+    if (k !== S.colSel) { picked = k; return; } // selected on lift, unless a second finger turns it into a pinch
+    const st = stOf(k); drag = { k, X, Y, fx: st.fx ?? 0.5, fy: st.fy ?? 0.5, cl: cells[k], st };
+  };
+  cv.onpointermove = e => {
+    if (!pts.has(e.pointerId)) return; const [X, Y] = pos(e); pts.set(e.pointerId, [X, Y]);
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, p = pinch;
+      p.st.z = +clamp(p.z * d / p.d, 1, 3).toFixed(3); p.st.fx = clamp(p.fx - (mx - p.mx) / p.cl.w, 0, 1); p.st.fy = clamp(p.fy - (my - p.my) / p.cl.h, 0, 1);
+      showZoom(p.st.z); drawCollage(cv, P, imgs, S.colSel); return;
+    }
+    if (!drag) return; drag.st.fx = clamp(drag.fx - (X - drag.X) / drag.cl.w, 0, 1); drag.st.fy = clamp(drag.fy - (Y - drag.Y) / drag.cl.h, 0, 1); drawCollage(cv, P, imgs, S.colSel);
+  };
+  cv.onpointerup = cv.onpointercancel = e => {
+    pts.delete(e.pointerId);
+    if (pinch) { if (pts.size < 2) { const was = pinch; pinch = null; saveProject(); if (pts.size === 1) { const [X, Y] = [...pts.values()][0]; drag = { k: was.k, X, Y, fx: was.st.fx ?? 0.5, fy: was.st.fy ?? 0.5, cl: was.cl, st: was.st }; } } }
+    else if (drag) { saveProject(); drag = null; }
+    if (!pts.size) { drag = null; const k = picked; picked = -1; if (k >= 0 && e.type === 'pointerup') { S.colSel = k; S.colSwap = false; viewCollage(); } }
+  };
+  // trackpad pinch (the browser reports it as ctrl + wheel)
+  cv.onwheel = e => {
+    if (!e.ctrlKey) return; const [X, Y] = pos(e), k = cellAt(X, Y); if (k < 0) return; e.preventDefault();
+    if (k !== S.colSel) { S.colSel = k; return viewCollage(); }
+    const st = stOf(k); st.z = +clamp((st.z || 1) * Math.exp(-e.deltaY * 0.01), 1, 3).toFixed(3); showZoom(st.z); colRedraw();
+  };
+  // iPhone Safari: stop its own page-zoom gesture from taking over the canvas
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) cv.addEventListener(ev, e => e.preventDefault());
   for (const id of c.ids) { const it = itemById(id); if (!it) continue; try { imgs[id] = await collageImage(P, it, 1400); } catch (e) { console.warn(e); } if (my !== colDraw) return; drawCollage(cv, P, imgs, S.colSel); }
 }
 const colRedraw = () => { const cv = $('#colc'); if (cv && S.colImgs) drawCollage(cv, S.project, S.colImgs, S.colSel); saveProject(); };
@@ -219,7 +255,7 @@ async function collageRender() {
   for (const cl of cells) { const it = itemById(cl.id); if (it) imgs[cl.id] = await collageImage(P, it, Math.min(2400, Math.ceil(Math.max(cl.w, cl.h) * 1.6)), strip); }
   drawCollage(cv, P, imgs, -1, { strip }); if (markOn()) drawMark(cv.getContext('2d'), W, H); return toBlob(cv, 'image/jpeg', 0.93);
 }
-A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false; bz.textContent = 'Making your collage…'; } try { const b = await collageRender(); if (b) { await saveFile(b, `${slug(S.project.title)}-collage.jpg`); growAfterExport(); } } catch (e) { console.error(e); toast('Saving failed: ' + e.message); } if (bz) { bz.hidden = true; bz.textContent = 'Working…'; } };
+A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false; bz.textContent = 'Making your collage…'; } try { const b = await collageRender(); if (b) { await saveFile(b, `${slug(S.project.title)}-collage.jpg`); growAfterExport(); showNext('collage'); } } catch (e) { console.error(e); toast('Saving failed: ' + e.message); } if (bz) { bz.hidden = true; bz.textContent = 'Working…'; } };
 A.collageShare = async () => { const b = await collageRender(); if (b) shareFiles([{ blob: b, name: `${slug(S.project.title)}-collage.jpg` }], S.project.title); };
 /* trips can make a collage from their album too */
 A.tripCollage = () => { const P = S.project, c = collageState(P); if (!c.ids.length) c.ids = (P._picks || []).slice(0, 6).map(i => i.id); go('collage'); };
