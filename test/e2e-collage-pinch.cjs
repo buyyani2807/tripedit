@@ -51,6 +51,9 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   // 5) trackpad pinch (ctrl + wheel)
   B = await box(); await page.mouse.move(B.x + B.w * 0.75, B.y + B.h * 0.75); await page.keyboard.down('Control'); await page.mouse.wheel(0, -60); await page.keyboard.up('Control'); await page.waitForTimeout(300);
   s = await st(); console.log('ctrl+wheel zoom', s.cells[s.ids[3]]?.z); if (!(s.cells[s.ids[3]]?.z > 1)) fail('ctrl+wheel should zoom');
+  // 5b) mouse drag still moves the framing of the selected photo (pointer events path)
+  { const id = s.ids[3], f0 = s.cells[id]?.fx ?? 0.5, x0 = B.x + B.w * 0.75, y0 = B.y + B.h * 0.75; await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x0 + 40, y0, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(200);
+    s = await st(); console.log('mouse drag fx', f0, '->', s.cells[id].fx); if (!(s.cells[id].fx < f0)) fail('mouse drag should move the framing'); }
   // 6) save → "Make another?" card
   await page.evaluate(() => TripEdit.A.collageSave()); await page.waitForSelector('#doneNext .nextc', { timeout: 30000 });
   const btns = await page.$$eval('#doneNext .nextc button', bs => bs.map(x => x.dataset.act + ':' + x.textContent.trim()));
