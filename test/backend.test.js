@@ -524,3 +524,16 @@ test('SEO: crawlers get the Hindi title and canonical on /?lang=hi; invite links
   const j = await worker.fetch(new Request('https://mytripedit.com/join', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {});
   assert.equal(j.headers.get('x-robots-tag'), 'noindex');
 });
+test('AI stream mode: answers at once, then the image after a marker line; provider errors come as an error line and are refunded', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123' };
+  const sreq = op => { const r = aiReq(op); return r.formData().then(f => { f.set('stream', '1'); return new Request(r.url, { method: 'POST', body: f }); }); };
+  let fail = false; mockFetch(() => fail ? jres({ errors: ['boom'] }, 500) : new Response(new Uint8Array([7, 8, 9]), { headers: { 'content-type': 'image/png' } }));
+  const r = await ai.onRequestPost({ request: await sreq('restore'), env, ctx: { waitUntil: () => { } } });
+  assert.equal(r.status, 200); assert.equal(r.headers.get('x-tripedit-stream'), '1');
+  const b = new Uint8Array(await r.arrayBuffer()), txt = new TextDecoder().decode(b);
+  assert.match(txt, /^\nTRIPEDIT-IMAGE \{"type":"image\/png","left":"tester","from":"tester"\}\n/); assert.deepEqual([...b.slice(-3)], [7, 8, 9]);
+  fail = true; const e = await ai.onRequestPost({ request: await sreq('upscale'), env, ctx: { waitUntil: () => { } } });
+  assert.match(await e.text(), /TRIPEDIT-ERROR \{"error":"AI provider error 500: boom","status":502/);
+  const s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
+  const today = s.daily.find(d => d.day === dayKey()); assert.equal(today.ok, 1); assert.equal(today.failed, 1);
+});
