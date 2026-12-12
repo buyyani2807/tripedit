@@ -23,9 +23,29 @@ $('#photoPicker').onchange = async e => {
   }
 };
 const photoItems = P => P.items.filter(i => i.type === 'photo');
+const tileKey = i => [i.status, S.thumbs.get(i.id) || '', i.edit || i.aiLayer ? 1 : 0].join('|');
+// while importing, only tiles that changed are redrawn, so finished photos appear one by one without the grid flickering
+function paintPhotoGrid() {
+  const g = $('#pgrid'); if (!g) return; const ph = photoItems(S.project), have = new Map([...g.children].map(e => [e.dataset.tid, e]));
+  let prev = null;
+  for (const i of ph) {
+    let el = have.get(i.id); have.delete(i.id);
+    if (!el || el.dataset.k !== tileKey(i)) { const t = document.createElement('template'); t.innerHTML = photoTile(i).trim(); const n = t.content.firstChild; if (el) el.replaceWith(n); el = n; }
+    if (el.previousElementSibling !== prev || !el.parentNode) prev ? prev.after(el) : g.prepend(el);
+    prev = el;
+  }
+  have.forEach(e => e.remove());
+  const p = $('#pprog'); if (p) p.innerHTML = photoProgress();
+  $('[data-act="go"][data-v="collage"]')?.toggleAttribute('disabled', !ph.some(i => i.status === 'done'));
+}
+function photoProgress() {
+  const ph = photoItems(S.project), left = ph.filter(i => i.status === 'queued' || i.status === 'working').length; if (!left) return '';
+  const done = ph.length - left;
+  return `<div class="row" style="justify-content:space-between"><strong>Adding ${done + 1} of ${ph.length}…</strong><span class="muted small">You can start editing the ones that are ready</span></div><div class="bar" role="progressbar" aria-valuenow="${Math.round(done / ph.length * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.round(done / ph.length * 100)}%"></span></div>`;
+}
 function photoTile(i) {
   const busy = i.status !== 'done', err = i.status === 'error';
-  return `<div class="tile ptile"><button class="open" data-act="${busy ? '' : 'edit'}" data-id="${i.id}" aria-label="Edit ${esc(i.name)}" ${busy ? 'disabled' : ''}>${S.thumbs.has(i.id) ? img(i.id, i.name) : '<span class="ph0"></span>'}</button>
+  return `<div class="tile ptile" data-tid="${i.id}" data-k="${tileKey(i)}"><button class="open" data-act="${busy ? '' : 'edit'}" data-id="${i.id}" aria-label="Edit ${esc(i.name)}" ${busy ? 'disabled' : ''}>${S.thumbs.has(i.id) ? img(i.id, i.name) : '<span class="ph0"></span>'}</button>
     ${err ? `<span class="why">Couldn’t open this file</span>` : busy ? '<span class="why">Importing…</span>' : i.edit || i.aiLayer ? '<span class="chip est">Edited</span>' : ''}
     ${busy ? '' : `<span class="tb"><button data-act="photoSave" data-id="${i.id}" aria-label="Save this photo" title="Save">${ico('down', 18)}</button><button data-act="photoDel" data-id="${i.id}" aria-label="Remove from this set" title="Remove">✕</button></span>`}</div>`;
 }
@@ -36,6 +56,7 @@ function viewPhotos() {
       <div><p class="kicker"><i></i>Photo editor</p><h2 style="margin:4px 0">${esc(P.title)}</h2><p class="muted small" style="margin:0">Tap a photo to edit it: one-tap enhance, styles, retouch, object removal, background, expand, text, upscale and Premium AI.</p></div>
       <div class="row"><button class="btn" data-act="photosAdd">${ico('plus', 18)} Add photos</button><button class="btn teal" data-act="go" data-v="collage" ${ready.length ? '' : 'disabled'}>${ico('grid', 18)} Make a collage</button></div>
     </div>
+    <div class="prog" id="pprog" aria-live="polite" style="margin-top:14px">${photoProgress()}</div>
     <div id="doneNext" hidden style="margin-top:14px"></div>
     <div class="grid pgrid" id="pgrid" style="margin-top:16px">${ph.map(photoTile).join('')}</div>
     ${ph.length ? `<div class="row" style="margin-top:16px"><button class="btn primary" data-act="photosSaveAll" ${ready.length ? '' : 'disabled'}>${ico('down', 18)} Save ${ready.length > 1 ? `all ${ready.length}` : 'photo'}</button><span class="small muted">Saved at full quality. Location is removed unless you turn it on in a trip’s settings.</span></div>` : '<p class="muted" style="margin-top:16px">No photos yet. Tap Add photos.</p>'}

@@ -42,7 +42,7 @@ function refresh(partial) {
   if (partial && S.view === 'upload' && $('#prog')) { paintProgress(); return; }
   if (partial && S.view === 'review' && !S.running) return;
   if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
-  if (partial && S.view === 'photos') { const g = $('#pgrid'); if (g) g.innerHTML = photoItems(S.project).map(photoTile).join(''); return; }
+  if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial) return;
   steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, join: viewJoin })[S.view]();
 }
@@ -91,6 +91,7 @@ function confirmDlg(title, body, yes) {
 async function viewHome() {
   // projects that never got a photo or video aren't kept (older versions saved one on every tap of New trip, Edit photos or Collage)
   const all = await DB.all('projects'), list = all.filter(p => p.items?.length).sort((a, b) => b.created - a.created);
+  if (S.view !== 'home') return; // another screen opened while the list loaded (e.g. photos just picked): don't cover it with Home
   for (const p of all) if (!p.items?.length && p.id !== S.project?.id) dropProject(p.id);
   main.innerHTML = `
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
