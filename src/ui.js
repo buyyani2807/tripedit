@@ -558,8 +558,10 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-ch
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
 window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
 (async () => {
-  await DB.open(); let last = null; try { last = localStorage.getItem('tripedit:last'); } catch (e) { }
+  /* a fresh visit (new tab, app relaunch) opens on Home; only a reload of the same tab returns to the open project.
+     sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
+  await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
   if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
-setInterval(() => { try { if (S.project) localStorage.setItem('tripedit:last', S.project.id); else localStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);
+setInterval(() => { try { if (S.project) sessionStorage.setItem('tripedit:last', S.project.id); else sessionStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);
