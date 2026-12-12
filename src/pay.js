@@ -110,16 +110,35 @@ async function aiEdit(op, label, opts = {}) {
     const r = await api('ai/edit', fd); const out = await r.blob(); const left = r.headers.get('x-credits-left'); if (r.headers.get('x-credits-from') === 'invite') { S.ref.credits = +left; refSave(); } else if (S.ent && left && left !== 'tester') S.ent.credits = +left;
     await setLayer(it, out, op === 'expand' ? { W: c.width, H: c.height, m } : null);
     if (op === 'background') { it.edit.bg.mode = 'none'; saveProject(); }
+    // AI enhance = the cloud detail pass plus the on-device light and colour fix, so the whole photo looks better, not only zoomed-in detail
+    const autoAdded = op === 'restore' && !it.edit.auto; if (autoAdded) { it.edit.auto = true; saveProject(); }
     let dims = ''; try { const b = await createImageBitmap(out); dims = `${b.width} × ${b.height}`; if (b.close) b.close(); } catch (x) { }
-    toast(op === 'upscale' ? `Upscaled from ${W0} × ${H0} to ${dims || '4×'}. Zoom in or print to see the new detail. Hold “Hold to compare” for before and after.`
-      : op === 'restore' ? 'Restored. Hold “Hold to compare” to see before and after. Sharp, recent photos change only a little; old, blurry or low-light ones change most.'
-      : 'AI edit applied. Hold “Hold to compare” for before and after. The original is still kept.', 7000);
+    if (op === 'restore' || op === 'upscale') await aiShowDiff(c, out, op, autoAdded).catch(x => console.warn(x));
+    else toast('AI edit applied. Hold “Hold to compare” for before and after. The original is still kept.', 7000);
+    if (op === 'upscale' && dims) toast(`Upscaled from ${W0} × ${H0} to ${dims}.`, 5000);
   } catch (e) {
     if (e.status === 401 && aiCode()) { try { localStorage.removeItem('tripedit:aicode'); } catch (x) { } toast('That tester code isn’t valid'); }
     else if (e.status === 429) toast(e.message);
     else toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message);
   }
   bz.textContent = 'Working…'; bz.hidden = true; viewEdit();
+}
+/* after AI enhance or upscale: a zoomed before/after with a slider, on the face if there is one, because detail is hard to see on a whole photo on a phone */
+async function aiShowDiff(before, out, op, autoAdded) {
+  const af = await createImageBitmap(out), W = af.width, H = af.height;
+  const sm = scaled(before, 96), [, im] = px(sm), d = im.data; let sx = 0, sy = 0, n = 0;
+  for (let i = 0, k = 0; i < d.length; i += 4, k++) if (isSkinPx(d[i], d[i + 1], d[i + 2])) { sx += k % sm.width; sy += Math.floor(k / sm.width); n++; }
+  const face = n > sm.width * sm.height * 0.01, cx = face ? sx / n / sm.width : 0.5, cy = face ? sy / n / sm.height : 0.45;
+  const f = 0.32 * Math.min(W, H), u = clamp(cx * W - f / 2, 0, W - f), v = clamp(cy * H - f / 2, 0, H - f), D = Math.min(720, Math.round(f * 1.5)); // crop square in result pixels
+  const mk = (src, sw, sh) => { const c = canvasOf(D, D), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; const kx = sw / W, ky = sh / H; x.drawImage(src, u * kx, v * ky, f * kx, f * ky, 0, 0, D, D); return c; };
+  const cb = mk(before, before.width, before.height), ca = mk(af, W, H); if (af.close) af.close();
+  const dl = dialog(`<h3>${op === 'upscale' ? 'AI upscale' : 'AI enhance'}: before and after</h3><p class="small muted">Zoomed in on ${face ? 'the face' : 'the middle of the photo'}, where the change is easiest to see. Drag the slider.</p>
+    <div class="ba"><span class="bal">Before</span><span class="bar">After</span></div><input type="range" id="baR" min="0" max="100" value="50" aria-label="Before and after">
+    <p class="small">${op === 'upscale' ? 'The photo is now 4× bigger with new detail, which shows when you zoom in or print.' : `Faces and fine detail were redrawn by the AI${autoAdded ? ', and light and colour were fixed on your phone (you can switch that off in the Auto tab)' : ''}. Old, blurry or low-light photos change most.`} Hold “Hold to compare” on the editor to see the whole photo before and after.</p>
+    <div class="row"><button class="btn primary" id="baOk">Done</button></div>`);
+  const box = dl.querySelector('.ba'); cb.className = 'bab'; ca.className = 'baa'; box.prepend(cb, ca);
+  const set = () => { ca.style.clipPath = `inset(0 0 0 ${$('#baR').value}%)`; }; $('#baR').oninput = set; set();
+  await new Promise(r => { $('#baOk').onclick = () => { dl.hidden = true; r(); }; });
 }
 A.aiRemove = () => { const p = ($('#aiRepl')?.value || '').trim(); if (!S.edit.stroke?.length) return toast('Brush over the object first'); aiEdit(p ? 'replace' : 'remove', p ? 'Replacing the marked area' : 'Removing the marked object', { prompt: p }); };
 A.aiBg = () => { const p = ($('#aiPrompt')?.value || '').trim(); if (!p) return toast('Describe the new background first'); aiEdit('background', 'Painting a new background', { prompt: p }); };
