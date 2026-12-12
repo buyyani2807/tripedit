@@ -1,0 +1,206 @@
+// Search-engine pages: writes public/<slug>.html (plain, fast pages for "trip reel maker", "photo dump maker"...),
+// public/sitemap.xml and public/robots.txt. Run by build.sh; the output is committed like public/index.html.
+// Cloudflare serves public/trip-reel-maker.html at /trip-reel-maker (the .html address redirects there).
+// The app itself (/) stays the single-page app; these pages link into it.
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const SITE = 'https://mytripedit.com';
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const UPDATED = '2026-12-12'; // change when page content changes (sitemap lastmod)
+const IMAGE = SITE + '/og/tripedit-share-2.jpg';
+// The home page in each menu language (see worker/seo.js and the hreflang links in src/head.html)
+const LANGS = { hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', bn: 'বাংলা', mr: 'मराठी', kn: 'ಕನ್ನಡ' };
+
+const PAGES = [
+  {
+    slug: 'trip-reel-maker',
+    title: 'Trip Reel Maker: Trip Videos to a Reel in One Tap | TripEdit',
+    desc: 'Make a 30 to 60 second travel reel from your trip’s photos and videos. TripEdit picks the best shots, cuts to the beat and adds music and captions. Free, on your phone.',
+    h1: 'Trip reel maker: your whole trip in one reel, in one tap',
+    lead: 'Back from Goa, Manali or a family wedding with 600 photos and 80 clips? Add them all to TripEdit. It picks the best moments, cuts them to the beat and gives you a vertical reel ready for Instagram Reels, YouTube Shorts and WhatsApp Status. No editing skills needed, and your gallery is never uploaded.',
+    cta: [['Make my trip reel', '/'], ['Open Reel Studio', '/#studio']],
+    sections: [
+      ['How to make a trip reel', 'ol', [
+        '<b>Open TripEdit</b> in Chrome or Safari on your phone or laptop. Nothing to install (you can add it to your home screen later).',
+        '<b>Add the whole trip.</b> Pick every photo and video. TripEdit sorts them by day and place.',
+        '<b>Tap “Create my highlights”.</b> It drops duplicates and blurry bursts and picks a balanced set across days, places and people.',
+        '<b>Choose a look and a track</b>, preview the reel and swap any shot you don’t like.',
+        '<b>Export the MP4</b> in 9:16 and post it to Reels, Shorts or Status.',
+      ]],
+      ['What your reel gets', 'ul', [
+        'A 30 to 60 second vertical video (1080×1920) with a strong opener, every place on screen and a memorable close.',
+        'Cuts that land on the beat, with transitions, zoom moves and slow motion where they fit.',
+        'Original music made for TripEdit, including Desi styles with dhol, tabla and flute, or your own song with beat sync.',
+        'Trend templates: beat drops, one shot per beat, POV, countdowns, festival packs (Diwali, Holi, Shaadi season, Garba and more) and college packs.',
+        'Captions in Hindi, Hinglish, Tamil, Telugu and more for clips where you talk to the camera.',
+        'Hashtags drafted for each app from the place, the festival and the language.',
+      ]],
+      ['For vloggers: Reel Studio', 'p', 'Drop raw vlog clips into Reel Studio. It cuts the pauses and the “umm”s, punches in on jump cuts, puts B-roll over long lines, writes captions and syncs music to the beat. Export presets for Instagram Reels, YouTube Shorts, WhatsApp Status and 16:9 YouTube.'],
+    ],
+    faq: [
+      ['Is the trip reel maker free?', 'Yes. Making and exporting a highlight reel is free. Premium (₹99 a month, or ₹49 for one trip) adds pro colour, more styles, retouch, object removal and other advanced edits.'],
+      ['Do I need to install an app?', 'No. TripEdit runs in your browser on Android, iPhone, Windows and Mac. On Android you can tap Install app, and on iPhone you can add it to the home screen.'],
+      ['Are my photos and videos uploaded?', 'No. Picking, editing and making the reel happen on your device. Location is stripped from exports.'],
+      ['Can I use a trending Instagram song?', 'Instagram’s music can only be added inside Instagram. Export the reel without music (or with quiet music) and TripEdit shows you how to add the song there.'],
+    ],
+  },
+  {
+    slug: 'photo-dump-maker',
+    title: 'Photo Dump Maker: Best Trip Photos as a Carousel | TripEdit',
+    desc: 'Make an Instagram photo dump from your trip in minutes. TripEdit drops duplicates and blurry shots, picks the best ones and saves a 4:5 carousel or a quick-cut reel.',
+    h1: 'Photo dump maker: the best of your trip, ready to post',
+    lead: 'A photo dump should look effortless, but picking 10 good photos out of 500 takes forever. TripEdit does the picking for you, tells you why it chose each photo, and saves a carousel in Instagram’s 4:5 size or a quick-cut photo dump reel.',
+    cta: [['Make my photo dump', '/'], ['See photo dump templates', '/#studio']],
+    sections: [
+      ['How to make a photo dump', 'ol', [
+        '<b>Add every photo</b> from the trip, the weekend or the month.',
+        '<b>Let TripEdit pick.</b> It keeps the sharpest of each burst, skips near-duplicates and covers every day, place and person. Each pick says why, like “Sharpest of 5 similar photos”.',
+        '<b>Swap or lock</b> any photo, and restore anything it skipped.',
+        '<b>Save as a carousel</b> (4:5 crops for Instagram) or as a photo dump reel with quick cuts and music.',
+      ]],
+      ['Photo dump styles', 'ul', [
+        '<b>Photo dump</b>: every photo once, quick cuts, and it saves as a carousel too.',
+        '<b>Film roll dump</b>: gold film colour, grain and a date stamp.',
+        '<b>Month dump</b>: the month in pictures, with a title.',
+        'Filters and one-tap enhance so the whole dump has one look.',
+      ]],
+      ['Private by design', 'p', 'Your photos are analysed and edited on your phone. Nothing is uploaded unless you choose a cloud AI edit, and location data is removed from what you export, so a carousel never gives away where you live.'],
+    ],
+    faq: [
+      ['Is it free?', 'Yes. Smart picks, the carousel, the photo dump reel and basic edits are free.'],
+      ['Does it work with iPhone photos?', 'Yes. Use Safari on iPhone to open HEIC photos. JPEG, PNG and phone videos work in Chrome, Edge and Safari.'],
+      ['Are my originals changed?', 'Never. Every edit is applied to a copy when you export.'],
+    ],
+  },
+  {
+    slug: 'indian-language-captions',
+    title: 'Auto Captions in Hindi, Hinglish, Tamil & Telugu | TripEdit',
+    desc: 'Add auto captions to your reels in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Kannada and more. Written on your phone; your voice is never uploaded.',
+    h1: 'Auto captions for reels in Hindi, Hinglish and 10 more languages',
+    lead: 'Most viewers watch reels on mute. TripEdit’s Reel Studio listens to your clips and writes captions in the language you speak, word by word and in sync, right on your phone.',
+    cta: [['Add captions to my reel', '/#studio']],
+    sections: [
+      ['Caption languages', 'ul', [
+        'Hindi (हिन्दी) and Hinglish: Hindi speech written in Roman letters, the way you’d type it in a chat',
+        'Tamil (தமிழ்), Telugu (తెలుగు), Kannada (ಕನ್ನಡ), Malayalam (മലയാളം)',
+        'Bengali (বাংলা), Marathi (मराठी), Gujarati (ગુજરાતી), Punjabi (ਪੰਜਾਬੀ), Urdu (اردو)',
+        'English, plus an optional English subtitle line under any language',
+      ]],
+      ['How it works', 'ol', [
+        'Open <b>Reel Studio</b> and add the clips where you talk to the camera.',
+        'Pick the caption language and a style: <b>pop</b> (word-by-word highlight), <b>bold</b> (one word at a time) or <b>clean</b> (a sentence box).',
+        'The first time, TripEdit downloads a speech model (about 100 MB for Fast, 300 MB for Accurate). After that it works offline.',
+        'Fix any word by tapping its line, then export the reel or a .srt subtitle file.',
+      ]],
+      ['The whole app in your language', 'p', 'TripEdit’s menus are also in Hindi, Tamil, Telugu, Bengali, Marathi and Kannada. A phone set to one of these languages opens TripEdit in it, and the globe button switches any time.'],
+    ],
+    faq: [
+      ['Is my voice uploaded to a server?', 'No. The speech model runs on your phone. Your clips and voice never leave the device.'],
+      ['Does it work on any phone?', 'It works best on a recent phone with Chrome or Safari. Older phones can use the Fast model.'],
+      ['Are captions free?', 'Yes. Captions in Reel Studio are free.'],
+    ],
+  },
+];
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const strip = s => s.replace(/<[^>]+>/g, '');
+
+const CSS = `@font-face{font-family:Inter;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Plus Jakarta Sans";src:url(/fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#0b0c12;color:#e9eaf2;font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+a{color:#ffb03a}main,header,footer{max-width:760px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;padding-bottom:8px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:800 20px "Plus Jakarta Sans",Inter,sans-serif}.brand img{width:32px;height:32px;border-radius:8px}
+h1,h2{font-family:"Plus Jakarta Sans",Inter,sans-serif;line-height:1.2;color:#fff}h1{font-size:clamp(28px,6vw,42px);margin:28px 0 14px}h2{font-size:22px;margin:36px 0 10px}
+.lead{font-size:18px;color:#c9cbd8}.btn{display:inline-block;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:700;color:#fff;border:1px solid #2a2d3d;margin:6px 8px 6px 0}
+.btn.primary{background:linear-gradient(135deg,#ffb03a,#ff4f7b 55%,#a35bff);border:0;color:#fff}.sm{padding:8px 14px;margin:0;font-size:14px}
+li{margin:6px 0}b{color:#fff}details{border-top:1px solid #1e2030;padding:12px 0}summary{cursor:pointer;font-weight:700;color:#fff}
+footer{border-top:1px solid #1e2030;margin-top:48px;padding-top:20px;padding-bottom:40px;color:#8c8fa3;font-size:14px}footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:10px}footer a{color:#b9bccb}`;
+
+function page(P) {
+  const url = `${SITE}/${P.slug}`;
+  const ld = {
+    '@context': 'https://schema.org', '@graph': [
+      { '@type': 'WebPage', '@id': url, url, name: P.title, description: P.desc, inLanguage: 'en', isPartOf: { '@id': SITE + '/#website' }, about: { '@id': SITE + '/#app' }, primaryImageOfPage: IMAGE, dateModified: UPDATED },
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'TripEdit', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: P.h1.split(':')[0], item: url }] },
+      { '@type': 'FAQPage', mainEntity: P.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+    ],
+  };
+  const section = ([h, kind, body]) => `<h2>${h}</h2>\n` + (kind === 'p' ? `<p>${body}</p>` : `<${kind}>\n${body.map(li => `<li>${li}</li>`).join('\n')}\n</${kind}>`);
+  const others = PAGES.filter(o => o !== P);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(P.title)}</title>
+<meta name="description" content="${esc(P.desc)}">
+<link rel="canonical" href="${url}">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0b0c12">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TripEdit">
+<meta property="og:locale" content="en_IN">
+<meta property="og:title" content="${esc(P.title)}">
+<meta property="og:description" content="${esc(P.desc)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${IMAGE}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TripEdit logo with the line: your trip's photos and clips, turned into albums and reels in one tap">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(P.title)}">
+<meta name="twitter:description" content="${esc(P.desc)}">
+<meta name="twitter:image" content="${IMAGE}">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+<style>${CSS}</style>
+</head>
+<body>
+<header><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="32" height="32">TripEdit</a><a class="btn primary sm" href="${P.cta[0][1]}">Open TripEdit</a></header>
+<main>
+<h1>${P.h1}</h1>
+<p class="lead">${P.lead}</p>
+<p>${P.cta.map(([t, h], i) => `<a class="btn${i ? '' : ' primary'}" href="${h}">${t}</a>`).join('')}</p>
+${P.sections.map(section).join('\n')}
+<h2>Questions</h2>
+${P.faq.map(([q, a]) => `<details open><summary>${q}</summary><p>${a}</p></details>`).join('\n')}
+<p>${P.cta.map(([t, h], i) => `<a class="btn${i ? '' : ' primary'}" href="${h}">${t}</a>`).join('')}</p>
+</main>
+<footer>
+<nav aria-label="Guides"><a href="/">TripEdit home</a>${others.map(o => `<a href="/${o.slug}">${o.h1.split(':')[0]}</a>`).join('')}</nav>
+<nav aria-label="Languages">${Object.entries(LANGS).map(([k, n]) => `<a href="/?lang=${k}" hreflang="${k}" lang="${k}">${n}</a>`).join('')}</nav>
+<p>TripEdit turns trip photos and videos into albums and reels, on your phone.</p>
+</footer>
+</body>
+</html>
+`;
+}
+
+for (const P of PAGES) writeFileSync(join(OUT, P.slug + '.html'), page(P));
+
+// Sitemap: the home page in each language (with hreflang alternates) and the guide pages.
+const alts = '\n' + [['en', SITE + '/'], ...Object.keys(LANGS).map(k => [k, `${SITE}/?lang=${k}`]), ['x-default', SITE + '/']]
+  .map(([l, h]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${esc(h)}"/>`).join('\n');
+const urls = [[SITE + '/', '1.0', alts], ...Object.keys(LANGS).map(k => [`${SITE}/?lang=${k}`, '0.8', alts]), ...PAGES.map(P => [`${SITE}/${P.slug}`, '0.7', ''])];
+writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urls.map(([loc, pr, x]) => `  <url>\n    <loc>${esc(loc)}</loc>\n    <lastmod>${UPDATED}</lastmod>\n    <priority>${pr}</priority>${x}\n  </url>`).join('\n')}
+</urlset>
+`);
+
+writeFileSync(join(OUT, 'robots.txt'), `# TripEdit: https://mytripedit.com
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: ${SITE}/sitemap.xml
+`);
+console.log(`seo: ${PAGES.length} pages, sitemap.xml (${urls.length} URLs), robots.txt`);

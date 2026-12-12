@@ -1,24 +1,36 @@
 /* TripEdit service worker: makes the app open instantly and offline, and spares mobile data on repeat visits.
    build.sh copies this file to public/sw.js and fills in VERSION, so every deploy installs a fresh copy of the app shell.
    Never touches /api/* (payments, AI) or other sites (the caption model has its own cache). Photos are never cached here. */
-const VERSION = 'eb29e72ef9a7';
+const VERSION = '5b395fee0749';
 const SHELL = 'shell-' + VERSION;         // the page itself, replaced on each deploy
 const STATIC = 'static-v1';                // fonts, icons, on-device AI models: kept across deploys (give a changed file a new name, or bump this)
 const PRECACHE = ['/', '/icons/icon-192.png', '/fonts/inter-latin-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2'];
+// The app moved from *.workers.dev to mytripedit.com, which now redirects there. A copy installed on the old address
+// would keep opening its stored page forever, so there this worker clears the stored copies, removes itself and
+// reloads open tabs, which then follow the redirect to the new address.
+const RETIRED = /\.workers\.dev$/.test(self.location.hostname);
+if (RETIRED) {
+  self.addEventListener('install', () => self.skipWaiting());
+  self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+    .then(() => self.clients.claim()).then(() => self.registration.unregister()).then(() => self.clients.matchAll({ type: 'window' }))
+    .then(tabs => Promise.all(tabs.map(t => t.navigate(t.url).catch(() => { }))))));
+}
 
 self.addEventListener('install', e => {
+  if (RETIRED) return;
   // cache: 'reload' skips the browser's HTTP cache so the new deploy's page is stored, not an old copy
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => fetch(u, { cache: 'reload' }).then(r => r.ok && c.put(u, r)).catch(() => { })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
+  if (RETIRED) return;
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const isStatic = p => /^\/(fonts|icons|vendor|og)\//.test(p) || p === '/favicon.ico';
 
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET') return;
+  const req = e.request; if (RETIRED || req.method !== 'GET') return;
   const url = new URL(req.url); if (url.origin !== location.origin) return;
   const p = url.pathname;
   if (p.startsWith('/api/') || p === '/admin' || p === '/sw.js') return;

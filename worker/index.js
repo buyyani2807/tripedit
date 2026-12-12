@@ -21,6 +21,7 @@ import * as trip from '../functions/api/trip.js';
 import * as tripUpload from '../functions/api/trip/upload.js';
 import * as tripFile from '../functions/api/trip/file.js';
 import { ADMIN_HTML } from './admin-page.js';
+import { homeLang, localizeHome, localizeTags } from './seo.js';
 export { UsageMeter } from '../functions/_lib/usage.js'; // Durable Object: AI spending cap + usage log
 export { Referrals } from '../functions/_lib/referrals.js'; // Durable Object: invite codes and free AI credits
 export { Trips } from '../functions/_lib/trips.js'; // Durable Object: Friends trips (shared albums), members and items
@@ -34,12 +35,24 @@ const ROUTES = {
   '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,
 };
 
-const HOME = 'https://tripedit.tripedit.workers.dev';
+// The site's real address. www and the old workers.dev address send visitors here (see canonicalRedirect).
+const HOME = 'https://mytripedit.com';
+const OLD_HOME = 'https://tripedit.tripedit.workers.dev';
+/* www.mytripedit.com -> mytripedit.com, and pages on *.workers.dev -> mytripedit.com (301, path and query kept).
+   On workers.dev, /api/* still answers (payment webhooks and older app copies may call it there) and /sw.js too,
+   so an installed copy can pick up the service worker that retires its old offline cache and follows the redirect. */
+export function canonicalRedirect(url, method) {
+  const host = url.hostname, home = new URL(HOME).hostname;
+  if (host === 'www.' + home) return Response.redirect(HOME + url.pathname + url.search, 301);
+  if (host.endsWith('.workers.dev') && (method === 'GET' || method === 'HEAD') && !url.pathname.startsWith('/api/') && url.pathname !== '/sw.js')
+    return Response.redirect(HOME + url.pathname + url.search, 301);
+  return null;
+}
 export const PREVIEW_BOT = /WhatsApp|facebookexternalhit|facebookcatalog|meta-externalagent|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterest|SkypeUriPreview|redditbot|Snapchat|Viber|Line\//i;
 /* the page's <meta>/<title>/<link> tags only, with absolute URLs on this origin */
 export function previewPage(html, origin) {
   const head = html.slice(0, Math.max(0, html.indexOf('<style')) || html.indexOf('</head>'));
-  const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin));
+  const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin).split(OLD_HOME).join(origin));
   return `<!DOCTYPE html>\n<html lang="en"><head>\n${tags.join('\n')}\n</head><body><h1>TripEdit</h1><p>Turn your trip's photos and videos into a curated album and a ready-to-post reel in one tap.</p></body></html>\n`;
 }
 const JOIN_TITLE = 'Join our trip on TripEdit';
@@ -56,6 +69,7 @@ export const ADMIN_HEADERS = {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '');
+    const moved = canonicalRedirect(url, request.method.toUpperCase()); if (moved) return moved;
     if (path.startsWith('/api/')) {
       const mod = ROUTES[path]; if (!mod) return json({ error: 'not found' }, 404);
       const m = request.method.toUpperCase(), name = 'onRequest' + m[0] + m.slice(1).toLowerCase();
@@ -68,24 +82,31 @@ export default {
     // Friends trip invite links (/join#<trip>.<key>): the app itself, with a link preview that says it's an invite.
     // The key is after the #, so it never reaches the server or the preview bots.
     const join = path === '/join';
-    const res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);
+    let res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);
+    if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
+    const lang = !join && (path === '' || path === '/index.html') ? homeLang(url) : null; // the home page in another language (/?lang=hi...)
     // Link-preview crawlers (WhatsApp, Facebook, X, Telegram...) get a tiny page with just the tags: a full, fixed-length
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
-    if (PREVIEW_BOT.test(request.headers.get('user-agent') || '') && (res.headers.get('content-type') || '').includes('text/html')) {
+    if (PREVIEW_BOT.test(request.headers.get('user-agent') || '')) {
       let body = previewPage(await res.text(), url.origin);
       if (join) body = joinPreview(body, url.origin);
-      return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' } });
+      if (lang) body = localizeTags(body, lang);
+      const headers = { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' };
+      if (join) headers['x-robots-tag'] = 'noindex';
+      return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers });
     }
     // Link previews need absolute URLs, and the domain can change, so fill in this request's origin.
-    if ((res.headers.get('content-type') || '').includes('text/html')) {
-      const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
-      return new HTMLRewriter()
-        .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
-        .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', JOIN_TITLE); } })
-        .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', JOIN_DESC); } })
-        .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + '/join'); } })
-        .transform(res);
-    }
+    const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
+    let rw = new HTMLRewriter()
+      .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
+      .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', JOIN_TITLE); } })
+      .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', JOIN_DESC); } })
+      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + '/join'); } });
+    // Search engines: the localized home page gets its own title, description and canonical (worker/seo.js).
+    if (lang) rw = localizeHome(rw, lang);
+    res = rw.transform(res);
+    // Invite links are private to a trip: keep them out of search results.
+    if (join) { res = new Response(res.body, res); res.headers.set('x-robots-tag', 'noindex'); }
     return res;
   },
 };
