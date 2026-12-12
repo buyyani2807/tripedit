@@ -216,16 +216,16 @@ async function collageStage() {
     if (k !== S.colSel) { S.colSel = k; S.colSwap = false; picked = k; drawCollage(cv, P, imgs, S.colSel); }
     const st = stOf(k); drag = null; pinch = { k, st, cl: cells[k], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: st.z || 1, mx, my, fx: st.fx ?? 0.5, fy: st.fy ?? 0.5 };
   };
-  cv.onpointerdown = e => {
-    e.preventDefault(); const [X, Y] = pos(e); pts.set(e.pointerId, [X, Y]); try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+  const down = (id, X, Y) => {
+    pts.set(id, [X, Y]);
     if (pts.size === 2) return startPinch(); if (pts.size > 2) return;
     const k = cellAt(X, Y); if (k < 0) return;
     if (S.colSwap && S.colSel >= 0 && k !== S.colSel) { const a = c.ids[S.colSel]; c.ids[S.colSel] = c.ids[k]; c.ids[k] = a; S.colSwap = false; S.colSel = k; pts.clear(); return viewCollage(); }
     if (k !== S.colSel) { picked = k; return; } // selected on lift, unless a second finger turns it into a pinch
     const st = stOf(k); drag = { k, X, Y, fx: st.fx ?? 0.5, fy: st.fy ?? 0.5, cl: cells[k], st };
   };
-  cv.onpointermove = e => {
-    if (!pts.has(e.pointerId)) return; const [X, Y] = pos(e); pts.set(e.pointerId, [X, Y]);
+  const move = (id, X, Y) => {
+    if (!pts.has(id)) return; pts.set(id, [X, Y]);
     if (pinch && pts.size >= 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, p = pinch;
       p.st.z = +clamp(p.z * d / p.d, 1, 3).toFixed(3); p.st.fx = clamp(p.fx - (mx - p.mx) / p.cl.w, 0, 1); p.st.fy = clamp(p.fy - (my - p.my) / p.cl.h, 0, 1);
@@ -233,12 +233,24 @@ async function collageStage() {
     }
     if (!drag) return; drag.st.fx = clamp(drag.fx - (X - drag.X) / drag.cl.w, 0, 1); drag.st.fy = clamp(drag.fy - (Y - drag.Y) / drag.cl.h, 0, 1); drawCollage(cv, P, imgs, S.colSel);
   };
-  cv.onpointerup = cv.onpointercancel = e => {
-    pts.delete(e.pointerId);
+  const up = (id, tap) => {
+    if (!pts.has(id)) return; pts.delete(id);
     if (pinch) { if (pts.size < 2) { const was = pinch; pinch = null; saveProject(); if (pts.size === 1) { const [X, Y] = [...pts.values()][0]; drag = { k: was.k, X, Y, fx: was.st.fx ?? 0.5, fy: was.st.fy ?? 0.5, cl: was.cl, st: was.st }; } } }
     else if (drag) { saveProject(); drag = null; }
-    if (!pts.size) { drag = null; const k = picked; picked = -1; if (k >= 0 && e.type === 'pointerup') { S.colSel = k; S.colSwap = false; viewCollage(); } }
+    if (!pts.size) { drag = null; const k = picked; picked = -1; if (k >= 0 && tap) { S.colSel = k; S.colSwap = false; viewCollage(); } }
   };
+  /* Fingers: touch events, which every phone browser (iPhone Safari included) reports reliably for two fingers at once.
+     preventDefault on a non-passive listener keeps Safari from zooming or scrolling the page instead. Mouse and pen: pointer events. */
+  const tp = t => { const b = cv.getBoundingClientRect(); return [(t.clientX - b.left) / b.width * W, (t.clientY - b.top) / b.height * H]; };
+  const touchOn = { passive: false };
+  cv.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) down('t' + t.identifier, ...tp(t)); }, touchOn);
+  cv.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) move('t' + t.identifier, ...tp(t)); }, touchOn);
+  cv.addEventListener('touchend', e => { e.preventDefault(); for (const t of e.changedTouches) up('t' + t.identifier, true); }, touchOn);
+  cv.addEventListener('touchcancel', e => { for (const t of e.changedTouches) up('t' + t.identifier, false); }, touchOn);
+  cv.onpointerdown = e => { if (e.pointerType === 'touch') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) { } down('p' + e.pointerId, ...pos(e)); };
+  cv.onpointermove = e => { if (e.pointerType !== 'touch') move('p' + e.pointerId, ...pos(e)); };
+  cv.onpointerup = e => { if (e.pointerType !== 'touch') up('p' + e.pointerId, true); };
+  cv.onpointercancel = e => { if (e.pointerType !== 'touch') up('p' + e.pointerId, false); };
   // trackpad pinch (the browser reports it as ctrl + wheel)
   cv.onwheel = e => {
     if (!e.ctrlKey) return; const [X, Y] = pos(e), k = cellAt(X, Y); if (k < 0) return; e.preventDefault();
@@ -246,7 +258,12 @@ async function collageStage() {
     const st = stOf(k); st.z = +clamp((st.z || 1) * Math.exp(-e.deltaY * 0.01), 1, 3).toFixed(3); showZoom(st.z); colRedraw();
   };
   // iPhone Safari: stop its own page-zoom gesture from taking over the canvas
-  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) cv.addEventListener(ev, e => e.preventDefault());
+  // iPhone Safari also sends its own gesture events for a pinch: block its page zoom, and use their scale
+  // as a backup in case the touch points didn't arrive as a two-finger pinch.
+  let g = null;
+  cv.addEventListener('gesturestart', e => { e.preventDefault(); const k = pinch ? -1 : S.colSel >= 0 ? S.colSel : picked; g = k >= 0 && cells[k] ? { st: stOf(k), z: stOf(k).z || 1 } : null; });
+  cv.addEventListener('gesturechange', e => { e.preventDefault(); if (!g || pinch || !e.scale) return; g.st.z = +clamp(g.z * e.scale, 1, 3).toFixed(3); showZoom(g.st.z); drawCollage(cv, P, imgs, S.colSel); });
+  cv.addEventListener('gestureend', e => { e.preventDefault(); if (g && !pinch) saveProject(); g = null; });
   for (const id of c.ids) { const it = itemById(id); if (!it) continue; try { imgs[id] = await collageImage(P, it, 1400); } catch (e) { console.warn(e); } if (my !== colDraw) return; drawCollage(cv, P, imgs, S.colSel); }
 }
 const colRedraw = () => { const cv = $('#colc'); if (cv && S.colImgs) drawCollage(cv, S.project, S.colImgs, S.colSel); saveProject(); };
