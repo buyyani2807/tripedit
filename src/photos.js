@@ -126,6 +126,7 @@ function collageLayouts(n) {
   }
   return out;
 }
+const COL_ZMIN = 0.5; // zoom below 1×: the whole photo, smaller, on a blurred copy of itself
 const COL_IMG = new Map(); // id -> edited canvas for the preview
 async function collageImage(P, it, side, strip) {
   const key = it.id + ':' + side + (strip ? ':s' : '');
@@ -156,7 +157,14 @@ function drawCollage(cv, P, imgs, sel, opts = {}) {
   cells.forEach((cl, i) => {
     const im = collageLooked(c, imgs[cl.id], look); x.save(); rrect(x, cl.x, cl.y, cl.w, cl.h, rad); x.clip();
     if (im) { const st = c.cells[cl.id] || {}, z = st.z || 1, r = cropRect(im.width, im.height, cl.w / cl.h, { fx: st.fx ?? itemById(cl.id)?.m?.fx ?? 0.5, fy: st.fy ?? itemById(cl.id)?.m?.fy ?? 0.5 }), cw = r.w / z, ch = r.h / z, fx = st.fx ?? 0.5, fy = st.fy ?? 0.5;
-      const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.imageSmoothingQuality = 'high'; x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
+      x.imageSmoothingQuality = 'high';
+      if (cw <= im.width + 0.5 && ch <= im.height + 0.5) { const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
+      else {
+        // zoomed out past the edge of the photo: the whole photo gets smaller, on a soft blurred copy of itself
+        x.save(); x.filter = `blur(${Math.round(Math.max(cl.w, cl.h) / 18)}px) brightness(.6)`; x.drawImage(im, r.x, r.y, r.w, r.h, cl.x - cl.w * 0.06, cl.y - cl.h * 0.06, cl.w * 1.12, cl.h * 1.12); x.restore();
+        const k = cl.w / cw, sx = cw <= im.width ? clamp(r.x + (r.w - cw) * fx, 0, im.width - cw) : (im.width - cw) / 2, sy = ch <= im.height ? clamp(r.y + (r.h - ch) * fy, 0, im.height - ch) : (im.height - ch) / 2;
+        x.drawImage(im, 0, 0, im.width, im.height, cl.x - sx * k, cl.y - sy * k, im.width * k, im.height * k);
+      } }
     else { x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(cl.x, cl.y, cl.w, cl.h); }
     x.restore();
   });
@@ -183,7 +191,7 @@ function viewCollage() {
     <div class="eside">
      <p class="small muted">${ready.length > c.ids.length || c.ids.length > 1 ? 'Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.' : 'Add more photos to build a collage.'}</p>
      <div class="colpick">${ready.map(i => `<button data-act="colToggle" data-id="${i.id}" aria-pressed="${c.ids.includes(i.id)}">${img(i.id, i.name)}${c.ids.includes(i.id) ? `<b>${c.ids.indexOf(i.id) + 1}</b>` : ''}</button>`).join('')}<button class="colAdd" data-act="photosAdd" aria-label="Add photos">${ico('plus', 22)}</button></div>
-     ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing. Pinch with two fingers to zoom.</p>${sl2('colZoom', 'Zoom', st.z || 1, 1, 3, 0.05)}
+     ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing. Pinch with two fingers to zoom.</p>${sl2('colZoom', 'Zoom', st.z || 1, COL_ZMIN, 3, 0.05)}
        <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="colSwap" aria-pressed="${!!S.colSwap}">${S.colSwap ? 'Tap another photo to swap' : 'Swap with…'}</button><button class="btn sm" data-act="colEdit">Edit this photo</button><button class="btn sm ghost" data-act="colDeselect">Done</button></div></div>` : ''}
      <h3 class="ch">Layout</h3><div class="colLayouts">${L.map((l, k) => `<button data-act="colLayout" data-k="${k}" aria-pressed="${c.layout % L.length === k}" title="${l.name}"><svg viewBox="0 0 40 40">${l.r.map(([x, y, w, h]) => `<rect x="${x * 36 + 2.6}" y="${y * 36 + 2.6}" width="${Math.max(1, w * 36 - 1.2)}" height="${Math.max(1, h * 36 - 1.2)}" rx="2"/>`).join('')}</svg><span>${l.name}</span></button>`).join('')}</div>
      <h3 class="ch">Shape</h3><div class="seg3 seg5">${Object.keys(COL_ASPECT).map(k => pill('colAspect', 'v', k, k, c.aspect === k)).join('')}</div>
@@ -229,7 +237,7 @@ async function collageStage() {
     if (!pts.has(id)) return; pts.set(id, [X, Y]);
     if (pinch && pts.size >= 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, p = pinch;
-      p.st.z = +clamp(p.z * d / p.d, 1, 3).toFixed(3); p.st.fx = clamp(p.fx - (mx - p.mx) / p.cl.w, 0, 1); p.st.fy = clamp(p.fy - (my - p.my) / p.cl.h, 0, 1);
+      p.st.z = +clamp(p.z * d / p.d, COL_ZMIN, 3).toFixed(3); p.st.fx = clamp(p.fx - (mx - p.mx) / p.cl.w, 0, 1); p.st.fy = clamp(p.fy - (my - p.my) / p.cl.h, 0, 1);
       showZoom(p.st.z); drawCollage(cv, P, imgs, S.colSel); return;
     }
     if (!drag) return; drag.st.fx = clamp(drag.fx - (X - drag.X) / drag.cl.w, 0, 1); drag.st.fy = clamp(drag.fy - (Y - drag.Y) / drag.cl.h, 0, 1); drawCollage(cv, P, imgs, S.colSel);
@@ -258,23 +266,23 @@ async function collageStage() {
   cv.onwheel = e => {
     if (!e.ctrlKey) return; const [X, Y] = pos(e), k = cellAt(X, Y); if (k < 0) return; e.preventDefault();
     if (k !== S.colSel) { S.colSel = k; return viewCollage(); }
-    const st = stOf(k); st.z = +clamp((st.z || 1) * Math.exp(-e.deltaY * 0.01), 1, 3).toFixed(3); showZoom(st.z); colRedraw();
+    const st = stOf(k); st.z = +clamp((st.z || 1) * Math.exp(-e.deltaY * 0.01), COL_ZMIN, 3).toFixed(3); showZoom(st.z); colRedraw();
   };
   // iPhone Safari: stop its own page-zoom gesture from taking over the canvas
   // iPhone Safari also sends its own gesture events for a pinch: block its page zoom, and use their scale
   // as a backup in case the touch points didn't arrive as a two-finger pinch.
   let g = null;
   cv.addEventListener('gesturestart', e => { e.preventDefault(); seen(2, 'g'); const k = pinch ? -1 : S.colSel >= 0 ? S.colSel : picked; g = k >= 0 && cells[k] ? { st: stOf(k), z: stOf(k).z || 1 } : null; });
-  cv.addEventListener('gesturechange', e => { e.preventDefault(); if (!g || pinch || !e.scale) return; g.st.z = +clamp(g.z * e.scale, 1, 3).toFixed(3); showZoom(g.st.z); drawCollage(cv, P, imgs, S.colSel); });
+  cv.addEventListener('gesturechange', e => { e.preventDefault(); if (!g || pinch || !e.scale) return; g.st.z = +clamp(g.z * e.scale, COL_ZMIN, 3).toFixed(3); showZoom(g.st.z); drawCollage(cv, P, imgs, S.colSel); });
   cv.addEventListener('gestureend', e => { e.preventDefault(); if (g && !pinch) saveProject(); g = null; });
   for (const id of c.ids) { const it = itemById(id); if (!it) continue; try { imgs[id] = await collageImage(P, it, 1400); } catch (e) { console.warn(e); } if (my !== colDraw) return; drawCollage(cv, P, imgs, S.colSel); }
 }
 /* keep the Zoom slider and the − 1.4× + buttons on the photo in step with a pinch */
 function colShowZoom(z) {
-  const el = $('input[data-inp="colZoom"]'); if (el) { el.value = z; const b = el.closest('.sld')?.querySelector('b'); if (b) b.textContent = Math.round((z - 1) / 2 * 100); }
+  const el = $('input[data-inp="colZoom"]'); if (el) { el.value = z; const b = el.closest('.sld')?.querySelector('b'); if (b) b.textContent = Math.round((z - COL_ZMIN) / (3 - COL_ZMIN) * 100); }
   const v = $('#colZv'); if (v) v.textContent = (+z).toFixed(1) + '×';
 }
-A.colZ = d => { const c = collageState(S.project), id = c.ids[S.colSel]; if (!id) return; const st = c.cells[id] || (c.cells[id] = {}); st.z = +clamp((st.z || 1) * (+d.d > 0 ? 1.25 : 0.8), 1, 3).toFixed(3); colShowZoom(st.z); colRedraw(); };
+A.colZ = d => { const c = collageState(S.project), id = c.ids[S.colSel]; if (!id) return; const st = c.cells[id] || (c.cells[id] = {}); st.z = +clamp((st.z || 1) * (+d.d > 0 ? 1.25 : 0.8), COL_ZMIN, 3).toFixed(3); colShowZoom(st.z); colRedraw(); };
 function colDbgLine() { const d = $('#colDbg'), f = S.colFingers; if (d && f) d.textContent = `Build ${APP_BUILD} · ${f.n} finger${f.n === 1 ? '' : 's'}${f.g ? ' · gesture' : ''}${f.p ? ' · pinch' : ''}`; }
 const colRedraw = () => { const cv = $('#colc'); if (cv && S.colImgs) drawCollage(cv, S.project, S.colImgs, S.colSel); saveProject(); };
 A.colToggle = d => { const c = collageState(S.project), i = c.ids.indexOf(d.id); if (i >= 0) { if (c.ids.length === 1) return toast('A collage needs at least one photo'); c.ids.splice(i, 1); } else { if (c.ids.length >= 9) return toast('Up to 9 photos in one collage'); c.ids.push(d.id); } S.colSel = -1; viewCollage(); };
