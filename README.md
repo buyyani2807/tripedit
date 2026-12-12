@@ -60,11 +60,12 @@ Premium AI includes 60 AI credits a month (restore uses 8, other edits 1). Rupee
 Website only (test mode, no payments):
 1. Cloudflare → **Workers & Pages → Create → Import a repository**, pick this repo. Build command `npm run build`, deploy command `npx wrangler deploy`.
 2. The site appears at `https://tripedit.<your-subdomain>.workers.dev`. Each push to `main` redeploys.
+3. Own domain: the live site is **https://mytripedit.com** (Worker → Settings → Domains & Routes → Custom domain, for `mytripedit.com` and `www.mytripedit.com`). The Worker sends `www` and the old workers.dev pages there with a 301 (`HOME` in `worker/index.js`); `/api/*` still answers on workers.dev so older webhooks keep working.
 
 Payments in India (Razorpay, UPI):
 3. Sign up at razorpay.com, finish KYC (PAN, bank account) and switch on Subscriptions. From Settings → API Keys copy the Key Id (`rzp_live_...`, or `rzp_test_...` to try it first) and Key Secret.
 4. Create the KV namespace (step 6 below) and add the secrets `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `TOKEN_SECRET` in the Worker → **Settings → Variables and Secrets**.
-5. In Razorpay → Settings → Webhooks, add `https://<your-domain>/api/rzp/webhook` with a secret of your choice and the events `subscription.charged`, `subscription.cancelled`, `subscription.completed`, `subscription.halted`, `subscription.paused`, `subscription.resumed`, `refund.processed`. Put the same secret in `RAZORPAY_WEBHOOK_SECRET`.
+5. In Razorpay → Settings → Webhooks, add `https://mytripedit.com/api/rzp/webhook` with a secret of your choice and the events `subscription.charged`, `subscription.cancelled`, `subscription.completed`, `subscription.halted`, `subscription.paused`, `subscription.resumed`, `refund.processed`. Put the same secret in `RAZORPAY_WEBHOOK_SECRET`.
 
 Payments outside India (Stripe, optional):
 3. In Stripe (test mode first), create the four prices above and copy their `price_...` ids.
@@ -76,7 +77,7 @@ Payments outside India (Stripe, optional):
    - `PRICE_PREMIUM_MONTH`, `PRICE_PREMIUM_YEAR`, `PRICE_PREMIUM_TRIP`, `PRICE_PREMIUM_AI`
    - `COMFY_API_KEY`: Comfy API key starting `comfyui-` (platform.comfy.org → API keys, with credits added under Billing). Stability AI's image API moved to Comfy on Dec 10, 2026, and old Stability `sk-` keys no longer work for images. The older secret name `STABILITY_API_KEY` is still read if the Comfy key was put there. Without a key Premium AI answers "not switched on yet".
    - `AI_TEST_CODE` (optional): any private phrase. Anyone who types it in the AI tab can use Premium AI without a subscription and without credits, to try it before payments are live. Remove it at launch.
-6. In Stripe → Developers → Webhooks, add `https://<your-domain>/api/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+6. In Stripe → Developers → Webhooks, add `https://mytripedit.com/api/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
 7. Enable the Stripe customer portal (Settings → Billing → Customer portal) so buyers can manage or cancel.
 8. Optional: add a custom domain under the Worker's **Settings → Domains & Routes**.
 
