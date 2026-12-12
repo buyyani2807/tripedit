@@ -30,7 +30,8 @@ function providerRequest(op, form, BASE) {
       return [BASE + '/edit/outpaint', f];
     }
     case 'restore':
-      f.set('prompt', 'restored photograph, natural detailed faces, sharp eyes, clean skin texture, true colours'); f.set('creativity', '0.2');
+      // creativity 0.2 (the lowest) left sharp phone photos looking unchanged; 0.3 redraws visibly more detail and still keeps faces true
+      f.set('prompt', 'high quality restored photograph, natural detailed faces, sharp eyes, crisp fine detail, clean skin texture, low noise, true colours'); f.set('creativity', '0.3');
       f.set('negative_prompt', 'painting, cartoon, plastic skin, oversharpened, artifacts'); return [BASE + '/upscale/conservative', f];
     case 'upscale': return [BASE + '/upscale/fast', f];
   }
