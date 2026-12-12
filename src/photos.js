@@ -134,6 +134,13 @@ function softDraw(x, im, r, dx, dy, dw, dh, dark) {
   x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0.5, 0.5, b.width - 1, b.height - 1, dx, dy, dw, dh);
   if (dark) { x.fillStyle = `rgba(0,0,0,${dark})`; x.fillRect(dx, dy, dw, dh); } x.restore();
 }
+/* what fills a cell around a zoomed-out photo: 'plain' = one colour taken from the photo (darkened), 'blur' = softDraw */
+const COL_ZOOM_FILL = 'plain';
+const AVG = new WeakMap();
+function avgColor(im, k = 1) {
+  let c = AVG.get(im); if (!c) { const a = canvasOf(1, 1), ax = a.getContext('2d', { willReadFrequently: true }); ax.imageSmoothingQuality = 'high'; const t = canvasOf(16, 16); t.getContext('2d').drawImage(im, 0, 0, 16, 16); ax.drawImage(t, 0, 0, 1, 1); c = [...ax.getImageData(0, 0, 1, 1).data].slice(0, 3); AVG.set(im, c); }
+  return `rgb(${c.map(v => Math.round(v * k)).join(',')})`;
+}
 const COL_ZMIN = 0.5; // zoom below 1×: the whole photo, smaller, on a blurred copy of itself
 const COL_IMG = new Map(); // id -> edited canvas for the preview
 async function collageImage(P, it, side, strip) {
@@ -169,7 +176,7 @@ function drawCollage(cv, P, imgs, sel, opts = {}) {
       if (cw <= im.width + 0.5 && ch <= im.height + 0.5) { const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
       else {
         // zoomed out past the edge of the photo: the whole photo gets smaller, on a soft blurred copy of itself
-        softDraw(x, im, r, cl.x, cl.y, cl.w, cl.h, 0.4);
+        if (COL_ZOOM_FILL === 'blur') softDraw(x, im, r, cl.x, cl.y, cl.w, cl.h, 0.4); else { x.fillStyle = avgColor(im, 0.55); x.fillRect(cl.x, cl.y, cl.w, cl.h); }
         const k = cl.w / cw, sx = cw <= im.width ? clamp(r.x + (r.w - cw) * fx, 0, im.width - cw) : (im.width - cw) / 2, sy = ch <= im.height ? clamp(r.y + (r.h - ch) * fy, 0, im.height - ch) : (im.height - ch) / 2;
         x.drawImage(im, 0, 0, im.width, im.height, cl.x - sx * k, cl.y - sy * k, im.width * k, im.height * k);
       } }
