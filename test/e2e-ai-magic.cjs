@@ -1,5 +1,6 @@
 // AI magic: enhance sends the photo, turns on the colour fix, shows the zoomed before/after, and "Hold to compare" shows the real original.
-// Serve public/ on 8095 (python3 -m http.server 8095 -d public) and run: python3 test/ai_magic_fixtures.py /tmp/aim && node test/e2e-ai-magic.cjs
+// Run: python3 test/ai_magic_fixtures.py /tmp/aim && PORT=8096 AI_TEST_CODE=letmein FAKE_AI_DELAY=12000 FAKE_AI_IMAGE=/tmp/aim/after.png node test/mock-server.js &
+//      node test/e2e-ai-magic.cjs   (the fake AI waits 12 s, so the streamed answer with keep-alive newlines is exercised)
 const { chromium } = require(process.env.PW || 'playwright'); const fs = require('fs');
 const OUT = process.env.OUT || '/tmp';
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process.exitCode = 1; };
@@ -7,15 +8,14 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 390, height: 844 } }); const errs = [];
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errs.push(m.text()); });
   let sent = null;
-  await page.route('**/api/ai/edit', async r => { sent = r.request().postData()?.length; await r.fulfill({ status: 200, headers: { 'content-type': 'image/png', 'x-credits-left': 'tester', 'x-credits-from': 'tester' }, body: fs.readFileSync((process.env.FIX || '/tmp/aim') + '/after.png') }); });
-  await page.goto('http://localhost:8095/index.html#home'); await page.waitForSelector('#photoPicker', { state: 'attached' });
-  await page.evaluate(() => localStorage.setItem('tripedit:aicode', 'test'));
+  page.on('request', q => { if (q.url().includes('/api/ai/edit')) sent = q.postData()?.length || 1; });
+  await page.goto('http://localhost:' + (process.env.PORT || 8096) + '/index.html#home'); await page.waitForSelector('#photoPicker', { state: 'attached' });
+  await page.evaluate(() => localStorage.setItem('tripedit:aicode', 'letmein'));
   await page.setInputFiles('#photoPicker', (process.env.FIX || '/tmp/aim') + '/before.jpg'); await page.waitForSelector('[data-act=tool][data-t=ai]', { timeout: 60000 });
-  await page.evaluate(() => { TripEdit.S.cfg = { ...(TripEdit.S.cfg || {}), ai: true }; });
   await page.click('[data-act=tool][data-t=ai]'); await page.waitForTimeout(300);
   await page.screenshot({ path: OUT + '/panel.png' });
   await page.click('[data-act=aiRestore]'); await page.click('#aiOk');
-  await page.waitForSelector('.ba canvas', { state: 'attached', timeout: 20000 }); const baW = await page.evaluate(() => document.querySelector('.ba').getBoundingClientRect().width); ok(baW > 200, 'before/after box visible ' + baW); await page.waitForTimeout(300);
+  await page.waitForSelector('.ba canvas', { state: 'attached', timeout: 40000 }); const baW = await page.evaluate(() => document.querySelector('.ba').getBoundingClientRect().width); ok(baW > 200, 'before/after box visible ' + baW); await page.waitForTimeout(300);
   await page.screenshot({ path: OUT + '/diff.png' });
   await page.$eval('#baR', el => { el.value = '20'; el.dispatchEvent(new Event('input')); }); await page.screenshot({ path: OUT + '/diff20.png' });
   ok(!!sent, 'photo sent'); 

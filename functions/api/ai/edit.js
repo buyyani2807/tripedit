@@ -37,7 +37,7 @@ function providerRequest(op, form, BASE) {
   }
   return [null, 'Unknown operation'];
 }
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, ctx, waitUntil }) {
   const form = await request.formData().catch(() => null); if (!form) return json({ error: 'Expected form data' }, 400);
   const op = form.get('op'); if (!(op in AI_COST)) return json({ error: 'Unknown operation' }, 400);
   const img = form.get('image'); if (!(img instanceof File) || img.size > 8e6) return json({ error: 'Image missing or over 8 MB' }, 400);
@@ -68,24 +68,50 @@ export async function onRequestPost({ request, env }) {
   const refund = () => wallet ? refCall(env, 'refund', { code: wallet.code, cost }).catch(e => console.error('referral refund failed', e)) : null;
   const gate = await reserveAI(env, { user: tester ? 'tester' : wallet ? 'invite:' + wallet.code : t.cid, op, credits: tester ? 0 : cost });
   if (!gate.ok) { await refund(); return json({ error: CAP_MESSAGE, cap: true }, 429); }
-  let res;
-  try { res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}`, accept: 'image/*' }, body: f }); }
-  catch (e) { await settleAI(env, gate.entry, false); await refund(); throw e; }
-  const filtered = res.ok && (res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED';
-  await settleAI(env, gate.entry, res.ok && !filtered);
-  if (!res.ok || filtered) await refund();
-  if (!res.ok) {
-    // 401/403: the key was refused (an old Stability "sk-" key no longer works; it needs a Comfy key).
-    if (res.status === 401 || res.status === 403) return json({ error: 'Premium AI isn’t available right now (the AI service key was refused). No credits were spent.' }, 502);
-    let msg = `AI provider error ${res.status}`; try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
-    return json({ error: msg }, res.status === 400 || res.status === 413 || res.status === 422 ? 422 : 502);
+  // The provider call, its accounting and its answer. Resolves to { body, type, left, from } or { error, status, cap }.
+  const run = async () => {
+    let res;
+    try { res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}`, accept: 'image/*' }, body: f }); }
+    catch (e) { await settleAI(env, gate.entry, false); await refund(); console.error('AI provider unreachable', e); return { error: 'The AI service couldn’t be reached. No credits were spent. Please try again.', status: 502 }; }
+    const filtered = res.ok && (res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED';
+    await settleAI(env, gate.entry, res.ok && !filtered);
+    if (!res.ok || filtered) await refund();
+    if (!res.ok) {
+      // 401/403: the key was refused (an old Stability "sk-" key no longer works; it needs a Comfy key).
+      if (res.status === 401 || res.status === 403) return { error: 'Premium AI isn’t available right now (the AI service key was refused). No credits were spent.', status: 502 };
+      let msg = `AI provider error ${res.status}`; try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
+      console.error(msg);
+      return { error: msg, status: res.status === 400 || res.status === 413 || res.status === 422 ? 422 : 502 };
+    }
+    if (filtered) return { error: 'The AI service declined this photo or prompt', status: 422 };
+    let left = 'tester';
+    if (wallet) left = String(wallet.left);
+    else if (!tester) {
+      if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
+      rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - cost); await putRecord(env, t.cid, rec); left = String(rec.credits);
+    }
+    return { body: res.body, type: res.headers.get('content-type') || 'image/png', left, from: wallet ? 'invite' : tester ? 'tester' : 'plan' };
+  };
+  // stream=1 (the app since Dec 12): answer at once and send a newline every few seconds while the AI works, then one line
+  // "TRIPEDIT-IMAGE {meta}" and the image bytes, or one line "TRIPEDIT-ERROR {error,status}". iPhone Safari gives up on a
+  // request that receives nothing for about a minute ("Load failed"), and Restore can take longer than that.
+  if (form.get('stream') === '1') {
+    const { readable, writable } = new TransformStream(), w = writable.getWriter(), enc = new TextEncoder();
+    const ping = setInterval(() => { w.write(enc.encode('\n')).catch(() => { }); }, 5000);
+    const job = (async () => {
+      let out; try { await w.write(enc.encode('\n')); out = await run(); } catch (e) { console.error(e); out = { error: 'AI edit failed on the server. Please try again.', status: 500 }; }
+      clearInterval(ping);
+      try {
+        if (out.error) { await w.write(enc.encode('TRIPEDIT-ERROR ' + JSON.stringify({ error: out.error, status: out.status, cap: !!out.cap }) + '\n')); await w.close(); return; }
+        await w.write(enc.encode('TRIPEDIT-IMAGE ' + JSON.stringify({ type: out.type, left: out.left, from: out.from }) + '\n')); w.releaseLock();
+        await out.body.pipeTo(writable);
+      } catch (e) { console.error('AI stream to the app broke', e); try { await writable.abort(e); } catch (x) { } }
+    })();
+    if (ctx?.waitUntil) ctx.waitUntil(job); else if (typeof waitUntil === 'function') waitUntil(job);
+    return new Response(readable, { headers: { 'content-type': 'application/octet-stream', 'x-tripedit-stream': '1', 'cache-control': 'no-store, no-transform' } });
   }
-  if (filtered) return json({ error: 'The AI service declined this photo or prompt' }, 422);
-  let left = 'tester';
-  if (wallet) left = String(wallet.left);
-  else if (!tester) {
-    if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
-    rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - cost); await putRecord(env, t.cid, rec); left = String(rec.credits);
-  }
-  return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || 'image/png', 'x-credits-left': left, 'x-credits-from': wallet ? 'invite' : tester ? 'tester' : 'plan', 'cache-control': 'no-store' } });
+  const out = await run();
+  if (out.error) return json({ error: out.error }, out.status);
+  return new Response(out.body, { headers: { 'content-type': out.type, 'x-credits-left': out.left, 'x-credits-from': out.from, 'cache-control': 'no-store' } });
 }
+

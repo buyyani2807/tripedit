@@ -95,7 +95,8 @@ async function aiEdit(op, label, opts = {}) {
   let mask = null;
   if (op === 'background') { mask = MASKS.get(maskKey(it)) || await loadMask(it); if (!mask) { if (bmp0.close) bmp0.close(); toast('First tap “Find the subject”, so the AI knows what to keep'); return; } }
   if (!await aiConsent(label, op)) { if (bmp0.close) bmp0.close(); return; }
-  const bz = $('#busy'); bz.hidden = false; bz.textContent = 'Sending to AI…';
+  const bz = $('#busy'); bz.hidden = false; bz.textContent = op === 'restore' ? 'AI is enhancing… this can take a minute. Keep TripEdit open.' : 'Sending to AI… keep TripEdit open.';
+  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (x) { } // a locked screen would cut the connection
   try {
     // upscale takes up to 1 megapixel in; everything else up to 2048 px
     const side = op === 'upscale' ? Math.min(1536, Math.sqrt(1e6 * Math.max(ar, 1 / ar))) : op === 'restore' ? 1536 : 2048;
@@ -107,7 +108,7 @@ async function aiEdit(op, label, opts = {}) {
     const mk = canvasOf(c.width, c.height), mx = mk.getContext('2d');
     if ((op === 'remove' || op === 'replace') && ed.stroke?.length) { const S0 = Math.max(c.width, c.height); mx.fillStyle = '#000'; mx.fillRect(0, 0, mk.width, mk.height); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round'; for (const s of ed.stroke) { mx.lineWidth = s.r * S0 * 2; mx.beginPath(); s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * c.width, v * c.height) : mx.moveTo(u * c.width, v * c.height)); if (s.pts.length === 1) { mx.arc(s.pts[0][0] * c.width, s.pts[0][1] * c.height, s.r * S0, 0, 7); mx.fill(); } else mx.stroke(); } fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); }
     if (op === 'background') { mx.drawImage(mask, 0, 0, mk.width, mk.height); mx.globalCompositeOperation = 'difference'; mx.fillStyle = '#fff'; mx.fillRect(0, 0, mk.width, mk.height); fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); } // white = background to repaint
-    const r = await api('ai/edit', fd); const out = await r.blob(); const left = r.headers.get('x-credits-left'); if (r.headers.get('x-credits-from') === 'invite') { S.ref.credits = +left; refSave(); } else if (S.ent && left && left !== 'tester') S.ent.credits = +left;
+    fd.set('stream', '1'); const { out, left, from } = await aiFetch(fd); if (from === 'invite') { S.ref.credits = +left; refSave(); } else if (S.ent && left && left !== 'tester') S.ent.credits = +left;
     await setLayer(it, out, op === 'expand' ? { W: c.width, H: c.height, m } : null);
     if (op === 'background') { it.edit.bg.mode = 'none'; saveProject(); }
     // AI enhance = the cloud detail pass plus the on-device light and colour fix, so the whole photo looks better, not only zoomed-in detail
@@ -119,8 +120,10 @@ async function aiEdit(op, label, opts = {}) {
   } catch (e) {
     if (e.status === 401 && aiCode()) { try { localStorage.removeItem('tripedit:aicode'); } catch (x) { } toast('That tester code isn’t valid'); }
     else if (e.status === 429) toast(e.message);
-    else toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message);
+    else if (e.dropped) toast('The connection to the AI dropped before the photo came back. Keep TripEdit open with the screen on, check your internet, and try again.', 9000);
+    else toast(e.status === 501 ? 'Premium AI isn’t switched on yet' : 'AI edit failed: ' + e.message, 7000);
   }
+  try { await lock?.release(); } catch (x) { }
   bz.textContent = 'Working…'; bz.hidden = true; viewEdit();
 }
 /* after AI enhance or upscale: a zoomed before/after with a slider, on the face if there is one, because detail is hard to see on a whole photo on a phone */
@@ -139,6 +142,19 @@ async function aiShowDiff(before, out, op, autoAdded) {
   const box = dl.querySelector('.ba'); cb.className = 'bab'; ca.className = 'baa'; box.prepend(cb, ca);
   const set = () => { ca.style.clipPath = `inset(0 0 0 ${$('#baR').value}%)`; }; $('#baR').oninput = set; set();
   await new Promise(r => { $('#baOk').onclick = () => { dl.hidden = true; r(); }; });
+}
+/* POST to /api/ai/edit. The server answers at once and sends a newline every few seconds while the AI works (so iPhone Safari
+   doesn't give up on a silent request), then "TRIPEDIT-IMAGE {meta}\n" and the image, or "TRIPEDIT-ERROR {error,status}\n". */
+async function aiFetch(fd) {
+  let r; try { r = await api('ai/edit', fd); } catch (e) { if (e instanceof TypeError) e.dropped = true; throw e; }
+  if (!r.headers.get('x-tripedit-stream')) return { out: await r.blob(), left: r.headers.get('x-credits-left'), from: r.headers.get('x-credits-from') }; // older server
+  let buf; try { buf = new Uint8Array(await r.arrayBuffer()); } catch (e) { throw Object.assign(new Error('connection dropped'), { dropped: true }); }
+  let i = 0; while (i < buf.length && (buf[i] === 10 || buf[i] === 13 || buf[i] === 32)) i++;
+  const nl = buf.indexOf(10, i); if (nl < 0) throw Object.assign(new Error('connection dropped'), { dropped: true });
+  const line = new TextDecoder().decode(buf.subarray(i, nl)), sp = line.indexOf(' '), tag = line.slice(0, sp); let meta = {}; try { meta = JSON.parse(line.slice(sp + 1)); } catch (x) { }
+  if (tag === 'TRIPEDIT-ERROR') throw Object.assign(new Error(meta.error || 'Server error'), { status: meta.cap ? 429 : meta.status });
+  if (tag !== 'TRIPEDIT-IMAGE' || nl + 1 >= buf.length) throw Object.assign(new Error('connection dropped'), { dropped: true });
+  return { out: new Blob([buf.subarray(nl + 1)], { type: meta.type || 'image/png' }), left: meta.left, from: meta.from };
 }
 A.aiRemove = () => { const p = ($('#aiRepl')?.value || '').trim(); if (!S.edit.stroke?.length) return toast('Brush over the object first'); aiEdit(p ? 'replace' : 'remove', p ? 'Replacing the marked area' : 'Removing the marked object', { prompt: p }); };
 A.aiBg = () => { const p = ($('#aiPrompt')?.value || '').trim(); if (!p) return toast('Describe the new background first'); aiEdit('background', 'Painting a new background', { prompt: p }); };
