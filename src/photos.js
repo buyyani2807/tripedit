@@ -134,8 +134,8 @@ function softDraw(x, im, r, dx, dy, dw, dh, dark) {
   x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0.5, 0.5, b.width - 1, b.height - 1, dx, dy, dw, dh);
   if (dark) { x.fillStyle = `rgba(0,0,0,${dark})`; x.fillRect(dx, dy, dw, dh); } x.restore();
 }
-/* what fills a cell around a zoomed-out photo: 'plain' = one colour taken from the photo (darkened), 'blur' = softDraw */
-const COL_ZOOM_FILL = 'plain';
+/* what fills a cell around a zoomed-out photo: 'blur' = softDraw, 'plain' = one colour taken from the photo (darkened) */
+const COL_ZOOM_FILL = 'blur'; // default; each collage can switch it (c.zfill, the Blur / Colour switch)
 const AVG = new WeakMap();
 function avgColor(im, k = 1) {
   let c = AVG.get(im); if (!c) { const a = canvasOf(1, 1), ax = a.getContext('2d', { willReadFrequently: true }); ax.imageSmoothingQuality = 'high'; const t = canvasOf(16, 16); t.getContext('2d').drawImage(im, 0, 0, 16, 16); ax.drawImage(t, 0, 0, 1, 1); c = [...ax.getImageData(0, 0, 1, 1).data].slice(0, 3); AVG.set(im, c); }
@@ -176,7 +176,7 @@ function drawCollage(cv, P, imgs, sel, opts = {}) {
       if (cw <= im.width + 0.5 && ch <= im.height + 0.5) { const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
       else {
         // zoomed out past the edge of the photo: the whole photo gets smaller, on a soft blurred copy of itself
-        if (COL_ZOOM_FILL === 'blur') softDraw(x, im, r, cl.x, cl.y, cl.w, cl.h, 0.4); else { x.fillStyle = avgColor(im, 0.55); x.fillRect(cl.x, cl.y, cl.w, cl.h); }
+        if ((c.zfill || COL_ZOOM_FILL) === 'blur') softDraw(x, im, r, cl.x, cl.y, cl.w, cl.h, 0.4); else { x.fillStyle = avgColor(im, 0.55); x.fillRect(cl.x, cl.y, cl.w, cl.h); }
         const k = cl.w / cw, sx = cw <= im.width ? clamp(r.x + (r.w - cw) * fx, 0, im.width - cw) : (im.width - cw) / 2, sy = ch <= im.height ? clamp(r.y + (r.h - ch) * fy, 0, im.height - ch) : (im.height - ch) / 2;
         x.drawImage(im, 0, 0, im.width, im.height, cl.x - sx * k, cl.y - sy * k, im.width * k, im.height * k);
       } }
@@ -206,7 +206,7 @@ function viewCollage() {
     <div class="eside">
      <p class="small muted">${ready.length > c.ids.length || c.ids.length > 1 ? 'Tap photos below to add or remove them (up to 9). Tap a photo in the collage to move, zoom, swap or edit it. Pinch a photo to zoom it.' : 'Add more photos to build a collage.'}</p>
      <div class="colpick">${ready.map(i => `<button data-act="colToggle" data-id="${i.id}" aria-pressed="${c.ids.includes(i.id)}">${img(i.id, i.name)}${c.ids.includes(i.id) ? `<b>${c.ids.indexOf(i.id) + 1}</b>` : ''}</button>`).join('')}<button class="colAdd" data-act="photosAdd" aria-label="Add photos">${ico('plus', 22)}</button></div>
-     ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing. Pinch with two fingers to zoom.</p>${sl2('colZoom', 'Zoom', st.z || 1, COL_ZMIN, 3, 0.05)}
+     ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing. Pinch with two fingers to zoom.</p>${sl2('colZoom', 'Zoom', st.z || 1, COL_ZMIN, 3, 0.05)}<div class="row" style="align-items:center;gap:8px"><span class="small muted">Around zoomed-out photos</span><div class="seg3" style="flex:1">${pill('colFill', 'v', 'blur', 'Blur', (c.zfill || COL_ZOOM_FILL) === 'blur')}${pill('colFill', 'v', 'plain', 'Colour', (c.zfill || COL_ZOOM_FILL) === 'plain')}</div></div>
        <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="colSwap" aria-pressed="${!!S.colSwap}">${S.colSwap ? 'Tap another photo to swap' : 'Swap with…'}</button><button class="btn sm" data-act="colEdit">Edit this photo</button><button class="btn sm ghost" data-act="colDeselect">Done</button></div></div>` : ''}
      <h3 class="ch">Layout</h3><div class="colLayouts">${L.map((l, k) => `<button data-act="colLayout" data-k="${k}" aria-pressed="${c.layout % L.length === k}" title="${l.name}"><svg viewBox="0 0 40 40">${l.r.map(([x, y, w, h]) => `<rect x="${x * 36 + 2.6}" y="${y * 36 + 2.6}" width="${Math.max(1, w * 36 - 1.2)}" height="${Math.max(1, h * 36 - 1.2)}" rx="2"/>`).join('')}</svg><span>${l.name}</span></button>`).join('')}</div>
      <h3 class="ch">Shape</h3><div class="seg3 seg5">${Object.keys(COL_ASPECT).map(k => pill('colAspect', 'v', k, k, c.aspect === k)).join('')}</div>
@@ -305,6 +305,7 @@ A.colLayout = d => { collageState(S.project).layout = +d.k; viewCollage(); };
 A.colAspect = d => { collageState(S.project).aspect = d.v; viewCollage(); };
 A.colBg = d => { collageState(S.project).bg = d.v; viewCollage(); };
 A.colLook = d => { collageState(S.project).look = d.v; viewCollage(); };
+A.colFill = d => { collageState(S.project).zfill = d.v; viewCollage(); };
 A.colFx = d => { collageState(S.project).fx = d.v; viewCollage(); };
 A.colFont = d => { collageState(S.project).font = d.f; viewCollage(); };
 A.colTColor = d => { collageState(S.project).tcolor = d.c; viewCollage(); };
