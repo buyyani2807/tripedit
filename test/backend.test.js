@@ -550,11 +550,52 @@ test('friends trips: shared drafts, reactions and suggestions; only the organise
   for (let k = 0; k < TRIP.maxDrafts; k++) await tPost(env, { action: 'shareDraft', ...O, draft: plan });
   l = (await tPost(env, { action: 'list', ...O })).j; assert.equal(l.drafts.length, TRIP.maxDrafts); assert.ok(!l.drafts.some(x => x.id === d.id)); assert.equal(l.feedback.length, 0, 'feedback goes with its draft');
 });
+test('friends trips: organiser removes people, turns the invite link off, shares a view-only album', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'create', title: 'Coorg', nick: 'Riya' })).j, O = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  const a = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j, A1 = { trip: c.id, key: c.key, member: a.member, token: a.token };
+  const b = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Bo' })).j, B1 = { trip: c.id, key: c.key, member: b.member, token: b.token };
+  const ia = (await tUp(env, A1)).j.item, ib = (await tUp(env, B1)).j.item, io = (await tUp(env, O)).j.item;
+  const file = (q, i) => tripFile.onRequestGet({ request: new Request(`https://x.example/api/trip/file?t=${c.id}&${q}&i=${i}&p=thumb`), env });
+  // turning the link off: the old link stops, people already in keep everything
+  assert.equal((await tPost(env, { action: 'relink', ...A1 })).status, 403);
+  const rl = (await tPost(env, { action: 'relink', ...O })).j; assert.match(rl.key, /^[0-9a-f]{36}$/); assert.notEqual(rl.key, c.key);
+  assert.equal((await tPost(env, { action: 'peek', trip: c.id, key: c.key })).status, 404);
+  assert.equal((await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Eve' })).status, 404);
+  const la = (await tPost(env, { action: 'list', ...A1 })).j; assert.equal(la.items.length, 3); assert.equal(la.linkOld, true);
+  assert.equal((await tPost(env, { action: 'list', trip: c.id, key: c.key })).status, 404, 'the old link alone shows nothing');
+  assert.equal((await file(`k=${c.key}&m=${a.member}&s=${a.token}`, io)).status, 200);
+  assert.equal((await file(`k=${c.key}`, io)).status, 404);
+  assert.equal((await tPost(env, { action: 'peek', trip: c.id, key: rl.key })).status, 200);
+  // removing someone: only the organiser, never the organiser; their files go if asked; the link changes again
+  assert.equal((await tPost(env, { action: 'kick', ...A1, who: b.member })).status, 403);
+  assert.equal((await tPost(env, { action: 'kick', ...O, key: rl.key, who: c.member })).status, 400);
+  await tPost(env, { action: 'vote', ...B1, item: ia, on: true });
+  const k = (await tPost(env, { action: 'kick', ...O, key: rl.key, who: b.member, drop: true })).j;
+  assert.equal(k.members.length, 2); assert.ok(!k.items.some(i => i.id === ib)); assert.deepEqual(k.items.find(i => i.id === ia).votes, []);
+  assert.equal(env.TRIPS.m.has(`t/${c.id}/${ib}/file`), false); assert.equal((await tPost(env, { action: 'peek', trip: c.id, key: rl.key })).status, 404);
+  const gone = await tPost(env, { action: 'list', ...B1, key: rl.key }); assert.equal(gone.status, 403); assert.match(gone.j.error, /no longer in this trip/);
+  assert.equal((await tUp(env, { ...B1, key: rl.key })).status >= 400, true);
+  const k2 = (await tPost(env, { action: 'kick', ...O, key: k.key, who: a.member })).j; assert.equal(k2.items.some(i => i.id === ia), true, 'keeping their photos');
+  const cy = (await tPost(env, { action: 'join', trip: c.id, key: k2.key, nick: 'Cy' })).j, C1 = { trip: c.id, key: k2.key, member: cy.member, token: cy.token };
+  // album link: the kept photos only, view-only, and it can be turned off
+  await tPost(env, { action: 'pick', ...O, items: [io], pick: 'out' });
+  assert.equal((await tPost(env, { action: 'album', ...C1, on: true })).status, 403);
+  const al = (await tPost(env, { action: 'album', ...O, on: true })).j; assert.match(al.akey, /^[0-9a-f]{36}$/); assert.equal(al.trip.album, true);
+  const av = (await tPost(env, { action: 'albumView', trip: c.id, akey: al.akey })).j;
+  assert.deepEqual(av.items.map(i => i.id), [ia]); assert.equal(av.items[0].by, 'Aman'); assert.equal(av.items[0].member, undefined); assert.equal(av.trip.title, 'Coorg');
+  assert.equal((await file(`a=${al.akey}`, ia)).status, 200); assert.equal((await file(`a=${al.akey}`, io)).status, 404, 'left-out photos aren’t in the album');
+  assert.equal((await tPost(env, { action: 'albumView', trip: c.id, akey: c.key })).status, 404);
+  await tPost(env, { action: 'album', ...O, on: false });
+  assert.equal((await tPost(env, { action: 'albumView', trip: c.id, akey: al.akey })).status, 404);
+});
 test('join links: the app is served at /join with an invite preview for chat apps', async () => {
   const html = '<!DOCTYPE html><html><head><title>T</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://tripedit.tripedit.workers.dev/"><style></style></head><body></body></html>';
   const env = { ASSETS: { fetch: async req => { assert.equal(new URL(req.url).pathname, '/'); return new Response(html, { headers: { 'content-type': 'text/html' } }); } } };
   const r = await worker.fetch(new Request('https://x.example/join', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {});
   const body = await r.text(); assert.match(body, /Join our trip on TripEdit/); assert.match(body, /content="https:\/\/x.example\/join"/);
+  const ab = await (await worker.fetch(new Request('https://x.example/album', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {})).text();
+  assert.match(ab, /trip album on TripEdit/); assert.match(ab, /content="https:\/\/x.example\/album"/);
 });
 test('worker module only exports what Cloudflare accepts (handlers, Durable Object classes, functions, objects)', async () => {
   const mod = await import('../worker/index.js');
