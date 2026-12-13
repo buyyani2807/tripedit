@@ -94,6 +94,8 @@ async function viewHome() {
   const all = await DB.all('projects'), list = all.filter(p => p.items?.length).sort((a, b) => b.created - a.created);
   if (S.view !== 'home') return; // another screen opened while the list loaded (e.g. photos just picked): don't cover it with Home
   for (const p of all) if (!p.items?.length && p.id !== S.project?.id) dropProject(p.id);
+  list.forEach(fixPhotoTitle);
+  const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
   main.innerHTML = `
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
     <p class="kicker"><i></i>On-device AI editor · made in India</p>
@@ -125,6 +127,7 @@ async function viewHome() {
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
     <h2>Your projects</h2>
+    ${extra ? `<div class="note dupn"><span>${copies.length === 1 ? `${plural(copies[0].length, 'project')} on Home are the same ${copies[0][0].collage ? 'collage' : copies[0][0].kind === 'photos' ? 'photo set' : 'trip'} (same photos).` : `${plural(extra, 'project')} on Home are copies of another one (same photos).`} The one you worked on last is kept.</span><button class="btn sm" data-act="delCopies">Remove ${plural(extra, 'copy', 'copies')}</button></div>` : ''}
     ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${p.kind === 'photos' ? (p.collage ? 'Collage · ' : 'Photo edits · ') : ''}${plural(p.items.filter(i => i.type === 'photo').length, 'photo')}${p.kind === 'photos' ? '' : ' · ' + plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
@@ -160,7 +163,7 @@ A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(
 A.open = async d => openProject(d.id);
 async function openProject(id, view) {
   const P = await DB.get('projects', id); if (!P) return toast('Trip not found');
-  S.project = P; S.files.clear(); S.out = { reel: null, photos: null };
+  fixPhotoTitle(P); S.project = P; S.files.clear(); S.out = { reel: null, photos: null };
   for (const u of S.thumbs.values()) URL.revokeObjectURL(u); S.thumbs.clear();
   for (const u of S.orig.values()) URL.revokeObjectURL(u); S.orig.clear();
   const ents = await DB.entries('thumbs', P.id + ':');
@@ -171,6 +174,13 @@ async function openProject(id, view) {
   go(view || (P.lastView === 'edit' && P.kind === 'photos' ? 'photos' : P.lastView) || (P.kind === 'photos' ? 'photos' : P.highlights ? 'review' : 'upload'));
   if (P.items.some(i => i.status === 'queued')) runQueue();
 }
+A.delCopies = async () => {
+  const list = (await DB.all('projects')).filter(p => p.items?.length), copies = projectCopies(list), drop = copies.flatMap(g => g.slice(1));
+  if (!drop.length) return go('home');
+  if (!await confirmDlg(`Remove ${plural(drop.length, 'copy', 'copies')}?`, `These projects use exactly the same photos as another one. For each, the one you worked on last stays on Home; the ${plural(drop.length, 'copy', 'copies')} and ${drop.length > 1 ? 'their' : 'its'} edits are removed from this device. Files in your photo library aren’t affected.`, 'Remove copies')) return;
+  for (const p of drop) { await dropProject(p.id); if (S.project?.id === p.id) { S.project = null; S.files.clear(); } }
+  toast(`Removed ${plural(drop.length, 'copy', 'copies')}`); go('home');
+};
 A.delProject = async d => {
   const P = await DB.get('projects', d.id); if (!P) return;
   if (!await confirmDlg('Delete this trip?', `“${P.title}” and its ${P.items.length} imported files, edits and exports will be removed from this device. Files in your photo library aren’t affected.`, 'Delete trip')) return;
