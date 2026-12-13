@@ -96,6 +96,7 @@ async function viewHome() {
   if (S.view !== 'home') return; // another screen opened while the list loaded (e.g. photos just picked): don't cover it with Home
   for (const p of all) if (!p.items?.length && p.id !== S.project?.id) dropProject(p.id);
   list.forEach(fixPhotoTitle);
+  const keep = await keepNoteHTML(list); if (S.view !== 'home') return;
   const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
   main.innerHTML = `
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
@@ -127,11 +128,13 @@ async function viewHome() {
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
-    <h2>Your projects</h2>
+    <div class="row" style="justify-content:space-between;align-items:center"><h2>Your projects</h2>${DB.ok ? '<button class="btn sm ghost" data-act="bkRestore">Restore a backup</button>' : ''}</div>
+    ${keep}
     ${extra ? `<div class="note dupn"><span>${copies.length === 1 ? `${plural(copies[0].length, 'project')} on Home are the same ${copies[0][0].collage ? 'collage' : copies[0][0].kind === 'photos' ? 'photo set' : 'trip'} (same photos).` : `${plural(extra, 'project')} on Home are copies of another one (same photos).`} The one you worked on last is kept.</span><button class="btn sm" data-act="delCopies">Remove ${plural(extra, 'copy', 'copies')}</button></div>` : ''}
-    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${p.kind === 'photos' ? (p.collage ? 'Collage · ' : 'Photo edits · ') : ''}${plural(p.items.filter(i => i.type === 'photo').length, 'photo')}${p.kind === 'photos' ? '' : ' · ' + plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p><div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
+    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${p.kind === 'photos' ? (p.collage ? 'Collage · ' : 'Photo edits · ') : ''}${plural(p.items.filter(i => i.type === 'photo').length, 'photo')}${p.kind === 'photos' ? '' : ' · ' + plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p>${bkLine(p)}<div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn sm" data-act="bkMake" data-id="${p.id}">Back up</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
+  ${!list.length && DB.ok ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="note dupn"><span>New phone, or TripEdit was cleared? Bring back a project you backed up.</span><button class="btn sm" data-act="bkRestore">Restore a backup</button></div></div></section>` : ''}
   ${list.length ? landingHTML() : ''}`;
   tplHome();
 }
@@ -164,6 +167,7 @@ A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(
 A.open = async d => openProject(d.id);
 async function openProject(id, view) {
   const P = await DB.get('projects', id); if (!P) return toast('Trip not found');
+  requestPersist();
   fixPhotoTitle(P); S.project = P; S.files.clear(); S.out = { reel: null, photos: null };
   for (const u of S.thumbs.values()) URL.revokeObjectURL(u); S.thumbs.clear();
   for (const u of S.orig.values()) URL.revokeObjectURL(u); S.orig.clear();
@@ -514,7 +518,7 @@ function viewShare() {
   </div>
   ${o.reel || o.photos ? nextCard('trip') : ''}
   ${inviteCard()}
-  <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div>
+  <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><p class="small muted">Back up this trip to iCloud Drive, Google Drive or Files, so you can get it back on another phone or if the browser clears it.</p><div class="row"><button class="btn" data-act="bkMake" data-id="${P.id}">Back up this trip</button><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div></div>
   </div></section>`;
   paintCrops(ids, aspect);
   if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px ' + FONT_DISPLAY + ''; x.fillText('Ready to render', 90, 960); }
