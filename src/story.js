@@ -97,10 +97,25 @@ const EDITS = {
     fit: pr => 0.5 + 0.2 * pr.people, bias: s => 0.1 * s.energy + 0.05 * s.smile },
 };
 const GROUP_EDITS = ['gRecap', 'gFunny', 'gChrono', 'gSocial'];
+// story directions the person chooses (any trip that isn't a Friends trip). They never win the automatic pick, so the
+// one-tap reel stays as it was; each sets its own opening, structure, pacing, transitions and ending (look = cut style).
+Object.assign(EDITS, {
+  dCine: { name: 'Cinematic travel film', dir: true, look: 'summit', open: 'reveal', end: 'wide', story: 'arc', pace: 'slow', bars: 1, music: pr => pr.golden > 0.3 ? 'nostalgia' : 'epic',
+    fit: () => 0, bias: s => 0.12 * Math.max(s.mountain, s.nature, s.beach, s.city * 0.7, s.sky * 0.6) + 0.08 * s.wide + 0.06 * s.golden - 0.04 * s.people },
+  dFunny: { name: 'Funny friends recap', dir: true, look: 'laugh', open: 'laugh', end: 'group', story: 'energy', pace: 'beat', clipShare: 0.8, music: (pr, seed) => seed % 2 ? 'dropit' : 'bollypop',
+    fit: () => 0, bias: s => 0.16 * s.smile + 0.12 * s.people + 0.14 * s.energy - 0.06 * (1 - s.people) },
+  dFamily: { name: 'Family keepsake', dir: true, look: 'family', open: 'family', end: 'group', story: 'days', pace: 'steady', music: () => 'gentle',
+    fit: () => 0, bias: s => 0.14 * s.people + 0.1 * s.group + 0.08 * s.smile },
+  dJournal: { name: 'Photo journal', dir: true, look: 'journal', open: 'setoff', end: 'arrive', story: 'journal', pace: 'journal', clipShare: 0.2, music: () => 'nostalgia',
+    fit: () => 0, bias: (s, it) => (it.type === 'video' ? -0.12 : 0.04) + 0.05 * s.wide },
+  dSocial: { name: 'Fast social reel', dir: true, look: 'social', open: 'peaks', end: 'golden', story: 'tease', pace: 'punchy', len: 18, music: (pr, seed) => seed % 2 ? 'bollypop' : 'dropit',
+    fit: () => 0, bias: s => 0.12 * s.energy + 0.06 * s.smile + 0.04 * s.golden },
+});
+const DIRECTIONS = [['dCine', 'Slow reveals, held views, letterbox'], ['dFunny', 'Candid laughs, quick cuts on the beat'], ['dFamily', 'Everyone together, gentle, day by day'], ['dJournal', 'Photo by photo, with day and place titles'], ['dSocial', '18 seconds, hook first, fast cuts']];
 // approaches named after a kind of place need enough of that place; the others suit any trip with what they need
 const editSuits = (k, pr, P) => EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
 // a Friends trip ranks the group directions first; other trips never get them
-const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.group || P?.group).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
+const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (!e.group || P?.group)).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
 
 /* beats per shot: open, base, close; clip = min/max seconds for a clip */
 const PACES = {
@@ -111,8 +126,9 @@ const PACES = {
   punchy: { open: 4, base: 2, close: 6, clip: [1.4, 3], label: 'punchy, on the beat' },
   steady: { open: 4, base: 4, close: 6, clip: [2, 3.6], label: 'steady pace' },
   mixed: { open: 4, base: 3, close: 6, clip: [1.6, 3.4], label: 'quick teaser, then steady' },
+  journal: { open: 6, base: 5, close: 6, clip: [1.6, 2.8], label: 'unhurried, photo by photo' },
 };
-const STORIES = { arc: 'builds to the best moment', energy: 'grows in energy', chapters: 'one chapter per stop', days: 'day by day', daynight: 'day into night', tease: 'teaser, then the full trip' };
+const STORIES = { arc: 'builds to the best moment', energy: 'grows in energy', chapters: 'one chapter per stop', days: 'day by day', daynight: 'day into night', tease: 'teaser, then the full trip', journal: 'a page for each day and place' };
 
 function reelBpm(P, music) {
   const st = P.settings; if (st.style === 'own' && st.songBpm) return st.songBpm;
@@ -132,6 +148,7 @@ const OPENERS = {
   street: (s, it, q) => 0.5 * q + 0.55 * s.city + 0.15 * s.night + (it.type === 'video' ? 0.1 * clamp((it.motion || 0) * 14, 0, 1) : 0) - 0.15 * s.people,
   best: (s, it, q) => q + (it.type === 'video' ? 0.06 : 0) + 0.05 * s.people,
   peaks: (s, it, q) => q + 0.05 * s.people,
+  family: (s, it, q) => 0.4 * q + 0.5 * s.group + 0.35 * s.smile + 0.3 * s.people - (it.type === 'video' ? 0.05 : 0),
 };
 const ENDINGS = {
   wide: (s, it, q) => 0.4 * q + 0.35 * s.sky + 0.25 * s.golden + 0.2 * Math.max(s.mountain, s.nature) - 0.2 * s.people,
@@ -141,7 +158,7 @@ const ENDINGS = {
   lights: (s, it, q) => 0.4 * q + 0.45 * s.night + 0.25 * s.city + 0.15 * s.golden,
   golden: (s, it, q) => 0.4 * q + 0.35 * s.golden + 0.15 * s.night + 0.15 * s.group,
 };
-const OPEN_TEXT = { reveal: 'a slow reveal of the view', laugh: 'a candid moment', setoff: 'where the trip set off', colour: 'the brightest view', street: 'the city', best: 'the strongest shot', peaks: 'a flash-forward of the best moments' };
+const OPEN_TEXT = { reveal: 'a slow reveal of the view', laugh: 'a candid moment', setoff: 'where the trip set off', colour: 'the brightest view', street: 'the city', best: 'the strongest shot', family: 'the family together', peaks: 'a flash-forward of the best moments' };
 
 const argmax = (list, f) => { let b = null, bs = -Infinity; for (const x of list) { const v = f(x); if (v > bs) { bs = v; b = x; } } return b; };
 const phaseOf = it => { const s = sceneOf(it), h = new Date(it.time || 0).getUTCHours(); return s.night || h >= 20 || h < 4 ? 2 : s.golden || h >= 17 ? 1 : 0; };
@@ -187,7 +204,7 @@ function planReel(P, seed = 1, o = {}) {
     const share = budget * Math.sqrt(l.length) / wsum; let t = 0, vt = 0;
     for (const it of l) {
       if (!it.locked && t >= share - 0.4) continue;
-      if (!it.locked && it.type === 'video' && (vt > share * 0.6 || clipVal(it) < 0.15) && l.some(x => x.type === 'photo' && !chosen.has(x))) continue;
+      if (!it.locked && it.type === 'video' && (vt > share * (E.clipShare ?? 0.6) || clipVal(it) < 0.15) && l.some(x => x.type === 'photo' && !chosen.has(x))) continue;
       chosen.add(it); t += est(it); if (it.type === 'video') vt += est(it);
     }
   });
@@ -228,6 +245,9 @@ function planReel(P, seed = 1, o = {}) {
   } else if (E.story === 'daynight') {
     mid.sort((a, b) => phaseOf(a) - phaseOf(b) || byTime(a, b));
   }
+  // no run of near-identical shots back to back (same spot, same framing, minutes apart): move the repeat further on
+  const simShot = (a, b) => { const x = a.m?.sig, y = b.m?.sig; if (!x || !y || x.length !== y.length || Math.abs((a.time || 0) - (b.time || 0)) > 6e5) return false; let d = 0; for (let k = 0; k < x.length; k++) d += Math.abs(x[k] - y[k]); return d / x.length < 14; };
+  for (let k = 1; k < mid.length; k++) if (simShot(mid[k - 1], mid[k])) { const j = mid.findIndex((y, q) => q > k && !simShot(mid[k - 1], y) && !simShot(mid[k], y) && y._day === mid[k]._day); if (j > k) { const [y] = mid.splice(j, 1); mid.splice(k, 0, y); } }
   let seq = [...teasers.map(it => ({ it, tease: true })), { it: opener, open: true }, ...mid.map(it => ({ it })), ...(closer ? [{ it: closer, close: true }] : [])];
 
   // ---- durations in beats, so cuts land on the music
@@ -257,30 +277,49 @@ function planReel(P, seed = 1, o = {}) {
       const beats = beatsOf(x, k, n, tb); tb += beats;
       const g = { id: it.id, dur: Math.round(beats * B * 100) / 100, in: 0 };
       if (it.type === 'video') { const len = Math.min(g.dur, it.dur || g.dur), c = it.trim ? it.trim.in : clamp((it.seg?.in ?? 0) + (it.seg?.len ?? 0) / 2 - len / 2, 0, Math.max(0, (it.dur || len) - len)); g.in = Math.round(c * 100) / 100; if (it.trim) g.dur = Math.min(g.dur, it.trim.len); }
-      look(g, x, k, ch, stop, it); return g;
+      look(g, x, k, ch, stop, it); g.why = whyOf(x, it); return g;
     });
   };
   // ---- the look of each cut: transition in, camera move, crop
   const look = (g, x, k, ch, stop, it) => {
     const s = sceneOf(it), wideP = it.type === 'photo' && s.wide, st = standouts.has(it);
     const set = (tr, trd, mv, extra) => Object.assign(g, { tr, trd, mv }, extra || {});
-    switch (key) {
+    switch (E.look || key) {
       case 'summit': set(ch === 'place' || ch === 'day' ? 'dip' : 'fade', it.type === 'video' ? 0.5 : 0.9, x.open ? 'reveal' : wideP ? (k % 2 ? 'panL' : 'panR') : (k % 2 ? 'in' : 'out'), { zm: 0.07 }); if (x.open) Object.assign(g, { tr: 'cut', fill: 1 }); break;
       case 'laugh': set(x.tease ? 'flash' : st || k % 6 === 5 ? 'flash' : 'cut', 0.28, s.people ? 'punch' : 'in', { fill: 1, z: s.people && !s.group ? 1.18 : 1, zm: 0.12 }); break;
       case 'stops': set(x.chapter && k > 0 ? 'whip' : 'cut', 0.32, wideP ? (stop % 2 ? 'panL' : 'panR') : 'in', { zm: 0.08 }); break;
       case 'breeze': set(ch === 'day' ? 'dipw' : 'fade', 0.6, wideP ? 'panR' : 'drift'); break;
       case 'pulse': set(k % 2 ? 'zoom' : 'cut', 0.28, s.people ? 'punch' : k % 2 ? 'in' : 'drift', { fill: 1, zm: 0.1 }); break;
       case 'teaser': set(x.tease ? 'flash' : x.open ? 'dip' : 'fade', x.tease ? 0.22 : 0.45, x.tease ? 'punch' : k % 2 ? 'in' : 'out', x.tease ? { fill: 1, z: 1.15 } : null); break;
+      case 'family': set(ch === 'day' ? 'dipw' : 'fade', 0.7, wideP ? 'panR' : k % 2 ? 'in' : 'drift', { zm: 0.06 }); break;
+      case 'journal': set(ch ? 'dip' : 'fade', 0.6, wideP ? (k % 2 ? 'panL' : 'panR') : 'in', { zm: 0.05 }); break;
+      case 'social': set(x.tease || st ? 'flash' : k % 2 ? 'zoom' : 'cut', 0.24, s.people ? 'punch' : 'in', { fill: 1, zm: 0.12, z: s.people && !s.group ? 1.12 : 1 }); break;
       default: set('fade', 0.4, k % 2 ? 'out' : 'in');
     }
     if (k === 0 && g.tr !== 'cut') g.tr = 'cut';
     // captions where the story needs them (worked out when drawn, so renamed days and places show)
     if (E.story === 'days' && ch === 'day') g.cap = { k: 'day', day: it._day };
+    if (E.story === 'journal' && !x.open && (ch === 'day' || ch === 'place')) g.cap = ch === 'place' && it._dest ? { k: 'place', dest: it._dest, day: it._day } : { k: 'day', day: it._day };
     if (E.story === 'chapters' && x.chapter && !x.open) g.cap = { k: 'stop', n: stop, dest: it._dest || null, day: it._day };
     if (E.story === 'arc' && ch === 'place') g.cap = { k: 'place', dest: it._dest, day: it._day };
     if (E.story === 'daynight' && ch === 'mood' && phaseOf(it) === 2 && !daynightCap) { g.cap = { k: 'text', t: 'After dark' }; daynightCap = true; }
   };
   let daynightCap = false;
+  // a short reason for each shot, shown when the person taps it (worded as a guess where the app may be wrong)
+  const whyOf = (x, it) => {
+    const s = sceneOf(it), mo = it.type === 'video' && (it.motion || 0) > 0.03;
+    if (it.locked) return 'You marked this must-include';
+    if (x.tease) return 'Flash-forward to a big moment';
+    if (x.open) return 'Chosen to open this edit';
+    if (x.close) return 'Chosen to end this edit';
+    if (x.chapter) return 'Starts a new stop';
+    if (it.type === 'video') return s.people && mo ? 'Clip with people moving, adds life' : mo ? 'Clip with movement a photo can’t show' : 'Short clip from this moment';
+    if (s.group) return 'Looks like the whole group is in it';
+    if (s.smile > 0.5) return 'Looks like a natural smile';
+    if (standouts.has(it)) return 'One of the strongest shots of the trip';
+    if (s.wide && (s.sky || s.water)) return 'Wide view that sets the scene';
+    return it._why || 'Sharp and well lit';
+  };
   let segs = build(seq);
   // the group reel ends on who filmed it
   const credit = () => { const last = segs[segs.length - 1]; if (P.group && people.length > 1 && last && !last.cap) last.cap = { k: 'text', t: 'Filmed by', s: people.slice(0, 6).map(p => P.groupNames?.[p] || p).join(' · ') }; };
