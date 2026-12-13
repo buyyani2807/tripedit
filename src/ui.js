@@ -45,7 +45,7 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, join: viewJoin })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, ftpick: viewFtPick, join: viewJoin })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -53,7 +53,7 @@ A.go = d => go(d.v);
 let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
-  const st = { v, p: S.project?.id || null, g: v === 'friends' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
+  const st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
   if (v === 'join') return;
   const same = history.state && history.state.v === v && history.state.p === st.p;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
@@ -67,6 +67,7 @@ addEventListener('popstate', async e => {
     else if (st.v === 'vlog') { S.project = null; go('vlog'); }
     else if (st.v === 'plans') go('plans');
     else if (st.v === 'friends' && st.g) { if (S.ft?.rec.id === st.g) { S.project = null; go('friends'); } else await openFriends(st.g); }
+    else if (st.v === 'ftpick' && st.g) { if (S.ft?.rec.id === st.g && S.ft.G) { S.project = null; go('ftpick'); } else await openFriends(st.g); }
     else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
     else if (S.project) go(st.v === 'edit' && !S.edit ? 'review' : st.v);
     else go('home');
