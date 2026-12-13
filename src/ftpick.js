@@ -147,7 +147,7 @@ function ftDirHTML(P) {
     <div class="ftdirs">${FT_DIRS.map(([k, n, d]) => `<button class="ftd ${cur.edit === k ? 'on' : ''}" data-act="ftDir" data-k="${k}"><b>${n}</b><span class="small muted">${d}</span></button>`).join('')}</div>
     ${cur.approved ? `<p class="note">✓ This is the approved reel. New photos and votes won’t change it. Make a new version to use them.</p>`
       : ap ? `<p class="small muted">✓ Approved: version ${cuts.indexOf(ap) + 1} · ${esc(ap.name || 'Classic')}.</p>` : ''}
-    ${rec?.owner && !cur.approved && cur.segs?.length ? `<button class="btn sm teal" data-act="ftApproveCut">✓ Approve this version as our reel</button>` : !rec?.owner ? '<p class="small muted">The organiser approves the group’s reel. Versions you make here are yours.</p>' : ''}</div>`;
+    ${rec?.owner && cur.segs?.length ? `<div class="row">${!cur.approved ? '<button class="btn sm teal" data-act="ftApproveCut">✓ Approve this version as our reel</button>' : ''}<button class="btn sm" data-act="ftShareDraft">${cur.draftId ? 'Share again with the group' : 'Share this draft with the group'}</button></div><p class="small muted">The group previews drafts on the trip page, reacts to shots and suggests changes. Nothing changes until you accept.</p>` : !rec?.owner ? '<p class="small muted">The organiser approves the group’s reel. Versions you make here are yours.</p>' : ''}</div>`;
 }
 A.ftDir = d => {
   const P = S.project; if (!P?.reel) return; stopPreview();
@@ -162,9 +162,89 @@ A.ftDir = d => {
 A.ftApproveCut = async () => {
   const P = S.project, rec = ftRecOf(P), cuts = reelCuts(P), cur = P.reel; if (!rec?.owner || !cur) return;
   try {
-    const n = cuts.indexOf(cur) + 1, ap = { name: cur.name || 'Classic', n, summary: cur.summary || '', len: Math.round(reelLength(P)), shots: cur.segs.length };
+    const dr = await ftApi({ action: 'shareDraft', ...ftWho(rec), draft: ftDraftOf(P) }); cur.draftId = dr.id; // the group can preview the approved reel
+    const n = cuts.indexOf(cur) + 1, ap = { name: cur.name || 'Classic', n, summary: cur.summary || '', len: Math.round(reelLength(P)), shots: cur.segs.length, draft: dr.id };
     await ftApi({ action: 'approveReel', ...ftWho(rec), reel: ap });
     cuts.forEach(c => { c.approved = false; }); cur.approved = true; cur.approvedAt = Date.now(); saveProject(); refreshKeep();
     toast('Approved. Everyone in the trip can see which version is the reel.');
+  } catch (e) { toast(e.message); }
+};
+
+/* ---------- drafts for the group: the organiser shares a version's shot list; everyone previews it, reacts to shots and
+   suggests changes. The organiser accepts (cut -> Out, add -> In: used by the next version) or ignores them. ---------- */
+const FT_EMOJI = ['😂', '❤️', '🔥', '😮', '👏'];
+function ftDraftOf(P) {
+  const segs = (P.reel?.segs || []).map(g => { const it = itemById(g.id); return it?.groupItem ? { i: it.groupItem, d: g.dur, ...(g.cap ? { c: capText(P, g.cap).t } : {}) } : null; }).filter(Boolean);
+  return { n: reelCuts(P).indexOf(P.reel) + 1, name: P.reel?.name || 'Classic', summary: P.reel?.summary || '', music: STYLES[P.reel?.music]?.name || '', segs };
+}
+A.ftShareDraft = async () => {
+  const P = S.project, rec = ftRecOf(P); if (!rec?.owner || !P.reel) return;
+  try { const r = await ftApi({ action: 'shareDraft', ...ftWho(rec), draft: ftDraftOf(P) }); P.reel.draftId = r.id; saveProject(); refreshKeep(); toast('Shared with the group. They can preview it and react on the trip page.'); } catch (e) { toast(e.message); }
+};
+/* the trip page: newest draft first, with a simple preview, the shot list, reactions and suggestions */
+S.ftDraft = null; // { id, at (shot index), playing, timer }
+function ftDraftsHTML(G, F) {
+  const D = G.drafts || []; if (!D.length) return '';
+  const st = S.ftDraft && D.find(d => d.id === S.ftDraft.id) ? S.ftDraft : (S.ftDraft = { id: (D.find(d => G.trip.approved?.draft === d.id) || D[0]).id, at: 0, sel: null });
+  const d = D.find(x => x.id === st.id), own = ftpOwner(G), fb = (G.feedback || []).filter(f => f.draft === d.id), sel = st.sel;
+  const reacts = item => { const n = {}; for (const f of fb) if (f.kind === 'react' && f.item === item) n[f.emoji] = (n[f.emoji] || 0) + 1; return Object.entries(n).map(([e, k]) => `${e}${k > 1 ? k : ''}`).join(' '); };
+  const sugg = fb.filter(f => f.kind !== 'react'), open = sugg.filter(f => f.state === 'open');
+  const sText = f => f.kind === 'cut' ? 'Cut this shot' : f.kind === 'add' ? 'Add this moment' : `“${esc(f.text)}”`;
+  const cur = d.plan.segs[Math.min(st.at, d.plan.segs.length - 1)], ci = G.items.find(i => i.id === cur?.i);
+  return `<div class="card ftdraft" id="ftDraft"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Reel drafts</h2>
+      ${D.length > 1 ? `<select data-chg="ftDraftPick" aria-label="Draft">${D.map(x => `<option value="${x.id}" ${x.id === d.id ? 'selected' : ''}>${G.trip.approved?.draft === x.id ? '✓ ' : ''}Version ${x.n} · ${esc(x.name)} · ${fmtDate(x.at)}</option>`).join('')}</select>` : ''}</div>
+    <p class="small muted"><b data-noi18n>${esc(d.name)}</b>${G.trip.approved?.draft === d.id ? ' <span class="ftok">✓ approved reel</span>' : ''} · ${d.plan.len} s · ${d.plan.segs.length} shots${d.summary ? ' · ' + esc(d.summary) : ''}. ${own ? 'Shared by you.' : `Tap a shot to react or suggest a change. <b data-noi18n>${esc(ftNick(G, G.trip.owner))}</b> decides.`}</p>
+    <div class="ftstage">${ci ? (ci.kind === 'video' ? `<video id="ftStageV" muted playsinline preload="metadata" poster="${ftUrl(F.rec, ci.id, 'thumb')}"></video>` : `<img src="${ftUrl(F.rec, ci.id, 'file')}" alt="">`) : ''}${cur?.c ? `<span class="ftcapt" data-noi18n>${esc(cur.c)}</span>` : ''}
+      <button class="btn primary pp" data-act="ftDraftPlay">${st.playing ? 'Pause' : 'Play draft'}</button><span class="ftpos small">${st.at + 1} / ${d.plan.segs.length}</span></div>
+    <div class="ftstrip">${d.plan.segs.map((g, k) => { const it = G.items.find(i => i.id === g.i); return `<button class="ftsh ${k === st.at ? 'on' : ''}" data-act="ftShot" data-k="${k}" aria-label="Shot ${k + 1}">${it ? `<img src="${ftUrl(F.rec, it.id, 'thumb')}" alt="" loading="lazy">` : ''}<small>${g.d.toFixed(1)}s</small>${reacts(g.i) ? `<span class="re">${reacts(g.i)}</span>` : ''}</button>`; }).join('')}</div>
+    ${sel != null && d.plan.segs[sel] ? (() => { const g = d.plan.segs[sel], mine = fb.find(f => f.kind === 'react' && f.item === g.i && f.member === G.me); return `<div class="ftshot"><p class="small"><b>Shot ${sel + 1}</b> · by <span data-noi18n>${esc(ftNick(G, G.items.find(i => i.id === g.i)?.member))}</span></p>
+      <div class="row">${FT_EMOJI.map(e => `<button class="chip" data-act="ftReact" data-e="${e}" aria-pressed="${mine?.emoji === e}">${e}</button>`).join('')}${own ? '' : '<button class="chip" data-act="ftSuggest" data-k="cut">✂ Suggest cutting it</button>'}</div></div>`; })() : ''}
+    ${own ? '' : `<div class="row" style="margin-top:8px"><button class="btn sm" data-act="ftSuggest" data-k="add">+ Suggest a moment to add</button><button class="btn sm" data-act="ftSuggest" data-k="note">Write a suggestion</button></div>`}
+    ${sugg.length ? `<h3 style="margin:14px 0 6px">Suggestions ${open.length ? `<span class="muted small">(${open.length} open)</span>` : ''}</h3><div class="ftsugg">${sugg.map(f => { const it = f.item && G.items.find(i => i.id === f.item); return `<div class="ftsg ${f.state}">${it ? `<img src="${ftUrl(F.rec, it.id, 'thumb')}" alt="">` : ''}<div><p class="small" style="margin:0"><b data-noi18n>${esc(ftNick(G, f.member))}</b>: ${sText(f)}</p><p class="small muted" style="margin:0">${f.state === 'accepted' ? 'Accepted' + (f.kind === 'cut' ? ' · left out of new versions' : f.kind === 'add' ? ' · in new versions' : '') : f.state === 'ignored' ? 'Not used' : 'Waiting for the organiser'}</p></div>
+      <div class="row">${own && f.state === 'open' ? `<button class="btn sm teal" data-act="ftSettle" data-id="${f.id}" data-s="accepted">Accept</button><button class="btn sm ghost" data-act="ftSettle" data-id="${f.id}" data-s="ignored">Ignore</button>` : own ? `<button class="btn sm ghost" data-act="ftSettle" data-id="${f.id}" data-s="open">Undo</button>` : f.member === G.me ? `<button class="btn sm ghost" data-act="ftSettle" data-id="${f.id}" data-s="delete">Take back</button>` : ''}</div></div>`; }).join('')}</div>
+      ${own && sugg.some(f => f.state === 'accepted' && f.kind !== 'note') ? '<p class="small muted">Accepted cuts and additions are used by the next version you make (Make our reel, then pick a direction). Your approved reel doesn’t change by itself.</p>' : ''}` : ''}
+  </div>`;
+}
+const ftDraftNow = () => { const G = S.ft?.G, st = S.ftDraft; return G && st && (G.drafts || []).find(d => d.id === st.id); };
+function ftDraftPaint() { const el = $('#ftDraft'), F = S.ft; if (el && F?.G) { el.outerHTML = ftDraftsHTML(F.G, F); ftDraftMedia(); } }
+function ftDraftMedia() { // a clip in the preview: load it (blob, so iPhone can seek) and play the shot's seconds
+  const v = $('#ftStageV'), d = ftDraftNow(); if (!v || !d) return; const g = d.plan.segs[S.ftDraft.at], F = S.ft;
+  fetch(ftUrl(F.rec, g.i, 'file')).then(r => r.blob()).then(b => { if ($('#ftStageV') !== v) return; v.src = URL.createObjectURL(b); v.onloadeddata = () => { if (S.ftDraft.playing) v.play().catch(() => { }); }; }).catch(() => { });
+}
+function ftDraftStop() { const st = S.ftDraft; if (st) { st.playing = false; clearTimeout(st.timer); } }
+A.ftDraftPlay = () => {
+  const st = S.ftDraft, d = ftDraftNow(); if (!d) return;
+  if (st.playing) { ftDraftStop(); return ftDraftPaint(); }
+  st.playing = true; if (st.at >= d.plan.segs.length - 1) st.at = 0;
+  const step = () => { if (!st.playing || S.view !== 'friends' || ftDraftNow() !== d) return ftDraftStop(); ftDraftPaint(); st.timer = setTimeout(() => { if (st.at >= d.plan.segs.length - 1) { st.playing = false; return ftDraftPaint(); } st.at++; step(); }, d.plan.segs[st.at].d * 1000); };
+  step();
+};
+A.ftShot = d => { ftDraftStop(); S.ftDraft.at = +d.k; S.ftDraft.sel = S.ftDraft.sel === +d.k ? null : +d.k; ftDraftPaint(); };
+A.ftDraftPick = (d, el) => { ftDraftStop(); S.ftDraft = { id: el.value, at: 0, sel: null }; ftDraftPaint(); };
+async function ftFeedback(body) {
+  const F = S.ft, d = ftDraftNow(); if (!d) return;
+  try { await ftApi({ action: 'feedback', ...ftWho(F.rec), draft: d.id, ...body }); await ftLoad(true); } catch (e) { toast(e.message); }
+}
+A.ftReact = d => { const g = ftDraftNow()?.plan.segs[S.ftDraft.sel]; if (g) ftFeedback({ kind: 'react', item: g.i, emoji: d.e }); };
+A.ftSuggest = async d => {
+  const F = S.ft, G = F.G, dr = ftDraftNow(); if (!dr) return;
+  if (d.k === 'cut') { const g = dr.plan.segs[S.ftDraft.sel]; if (g) { await ftFeedback({ kind: 'cut', item: g.i }); toast('Suggested. The organiser decides.'); } return; }
+  if (d.k === 'note') { const t = await askText('Your suggestion for the reel', ''); if (t) { await ftFeedback({ kind: 'note', text: t }); toast('Sent to the organiser'); } return; }
+  const inDraft = new Set(dr.plan.segs.map(g => g.i)), list = G.items.filter(i => !inDraft.has(i.id));
+  if (!list.length) return toast('Everything in the trip is already in this draft');
+  const dl = dialog(`<h3>Suggest a moment to add</h3><p class="small muted">Tap a photo or clip from the trip that should be in the reel.</p><div class="grid ftg">${list.map(i => `<button class="fti" data-id="${i.id}"><img src="${ftUrl(F.rec, i.id, 'thumb')}" alt="" loading="lazy"><span class="by" data-noi18n style="--c:${ftColor(G, i.member)}">${esc(ftNick(G, i.member))}</span></button>`).join('')}</div><div class="row"><button class="btn" id="ftAddNo">Cancel</button></div>`);
+  $('#ftAddNo').onclick = () => { dl.hidden = true; };
+  dl.querySelectorAll('.fti').forEach(b => b.onclick = async () => { dl.hidden = true; await ftFeedback({ kind: 'add', item: b.dataset.id }); toast('Suggested. The organiser decides.'); });
+};
+A.ftSettle = async d => {
+  const F = S.ft, G = F.G, f = (G.feedback || []).find(x => x.id === d.id); if (!f) return;
+  try {
+    await ftApi({ action: 'settle', ...ftWho(F.rec), id: f.id, state: d.s });
+    // an accepted cut or addition becomes the organiser's Out / In pick, so the next version uses it
+    if (ftpOwner(G) && f.item && (f.kind === 'cut' || f.kind === 'add') && (d.s === 'accepted' || d.s === 'open')) {
+      const pick = d.s === 'open' ? null : f.kind === 'cut' ? 'out' : 'in';
+      await ftApi({ action: 'pick', ...ftWho(F.rec), items: [f.item], pick });
+    }
+    await ftLoad(true);
   } catch (e) { toast(e.message); }
 };

@@ -104,7 +104,7 @@ async function ftLoad(quiet) {
 function viewFriends() {
   if (!S.ft) return go('home');
   main.innerHTML = `<section class="band"><div class="wrap" style="max-width:980px" id="ftWrap"></div></section>`; ftPaint();
-  clearInterval(S.ftPoll); S.ftPoll = setInterval(() => { if (S.view !== 'friends') return clearInterval(S.ftPoll); if (!document.hidden && !S.ftq.some(q => q.st === 'up')) ftLoad(true); }, 20000);
+  clearInterval(S.ftPoll); S.ftPoll = setInterval(() => { if (S.view !== 'friends') return clearInterval(S.ftPoll); if (!document.hidden && !S.ftq.some(q => q.st === 'up') && !S.ftDraft?.playing && !$('#dlg:not([hidden])')) ftLoad(true); }, 20000);
 }
 function ftPaint() {
   const el = $('#ftWrap'), F = S.ft; if (!el || !F) return;
@@ -132,10 +132,12 @@ function ftPaint() {
       <button class="btn" data-act="ftPicks">${STAR} ${isOwner ? 'Review picks' : 'Pick favourites'}</button></div>` : ''}
     <div class="card ftreel"><div><h2>Make our reel</h2>${G.trip.approved ? `<p class="ftok">✓ Approved reel: <b data-noi18n>${esc(G.trip.approved.name)}</b> (version ${G.trip.approved.n}) · ${G.trip.approved.len} s · approved ${fmtDate(G.trip.approved.at)} by <span data-noi18n>${esc(ftNick(G, G.trip.approved.by))}</span></p>` : ''}<p class="small muted">${G.items.length ? `Everyone’s ${plural(ph, 'photo')} and ${plural(cl, 'clip')} go into one highlight reel and album, made on your phone. It downloads about ${Math.max(1, Math.round(mb))} MB.` : 'Once people add photos and clips, anyone can make one reel from all of it.'}</p></div>
       <button class="btn primary big" data-act="ftReel" ${G.items.length ? '' : 'disabled'}>${ico('studio', 20)} Make our reel</button></div>
+    ${ftDraftsHTML(G, F)}
     ${G.members.length > 1 && G.items.length ? `<div class="row" style="margin:16px 0 8px" role="group" aria-label="Show"><button class="chip" data-act="ftFilter" data-v="" aria-pressed="${!S.ftFilter}">Everyone</button>${G.members.filter(m => G.items.some(i => i.member === m.id)).map(m => `<button class="chip" data-act="ftFilter" data-v="${m.id}" aria-pressed="${S.ftFilter === m.id}" data-noi18n>${esc(m.nick)}</button>`).join('')}</div>` : ''}
     ${items.length ? `<div class="grid ftg">${items.map(i => `<button class="fti" data-act="ftView" data-id="${i.id}" aria-label="Open"><img src="${ftUrl(rec, i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}<span class="by" data-noi18n style="--c:${ftColor(G, i.member)}">${esc(ftNick(G, i.member))}</span>${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}${i.votes?.length ? `<span class="stars">★ ${i.votes.length}</span>` : ''}</button>`).join('')}</div>` : `<p class="empty">No photos or clips yet. Add yours, and invite the group.</p>`}
     <div class="card" style="margin-top:18px"><h2>Privacy</h2><p class="small muted">Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on ${fmtDate(G.trip.expires)}. Anyone with the invite link can see them. Save the reel and photos you want to keep. The person who added a photo, or the person who made the trip, can remove it.</p>
       <div class="row">${isOwner ? '<button class="btn danger" data-act="ftDrop">Delete this trip for everyone</button>' : '<button class="btn" data-act="ftLeave">Leave this trip</button>'}</div></div>`;
+  ftDraftMedia();
 }
 A.ftFilter = d => { S.ftFilter = d.v; ftPaint(); };
 A.ftInvite = async d => {
