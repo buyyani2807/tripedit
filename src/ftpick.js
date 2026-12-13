@@ -134,3 +134,37 @@ A.ftApprove = async () => {
 };
 const ftRepaint = () => { if (S.view === 'ftpick') ftpPaint(); else if (S.view === 'friends') ftPaint(); };
 Object.assign(window.TripEdit, { ftpPlan }); // handy for testing
+
+/* ---------- the group reel: creative directions, versions, and the one approved reel ----------
+   Every direction makes a new version beside the others (nothing is replaced). The organiser approves one: it is
+   marked on the trip for everyone, and it never changes by itself when people add photos or vote; new picks go into
+   new versions. */
+const FT_DIRS = [['gRecap', 'Cinematic recap', 'slow reveal, builds to the best moment'], ['gFunny', 'Funny friends edit', 'candid laughs, quick cuts on the beat'], ['gChrono', 'Trip story', 'day by day, start to finish'], ['gSocial', 'Fast social reel', '20 s teaser for Reels and Shorts']];
+const ftRecOf = P => ftAll()[P.group] || null;
+function ftDirHTML(P) {
+  const rec = ftRecOf(P), cuts = reelCuts(P), ap = cuts.find(c => c.approved), cur = P.reel || {};
+  return `<div class="ftdir"><p class="small"><b>New version in a creative direction</b> <span class="muted">(your other versions stay)</span></p>
+    <div class="ftdirs">${FT_DIRS.map(([k, n, d]) => `<button class="ftd ${cur.edit === k ? 'on' : ''}" data-act="ftDir" data-k="${k}"><b>${n}</b><span class="small muted">${d}</span></button>`).join('')}</div>
+    ${cur.approved ? `<p class="note">✓ This is the approved reel. New photos and votes won’t change it. Make a new version to use them.</p>`
+      : ap ? `<p class="small muted">✓ Approved: version ${cuts.indexOf(ap) + 1} · ${esc(ap.name || 'Classic')}.</p>` : ''}
+    ${rec?.owner && !cur.approved && cur.segs?.length ? `<button class="btn sm teal" data-act="ftApproveCut">✓ Approve this version as our reel</button>` : !rec?.owner ? '<p class="small muted">The organiser approves the group’s reel. Versions you make here are yours.</p>' : ''}</div>`;
+}
+A.ftDir = d => {
+  const P = S.project; if (!P?.reel) return; stopPreview();
+  const cuts = reelCuts(P), seed = Math.max(...cuts.map(c => c.seed || 1)) + 1 + Math.floor(Math.random() * 50);
+  const avoidOpen = cuts.filter(c => c.edit === d.k).flatMap(c => [c.open, c.segs[0]?.id]).filter(Boolean);
+  const r = planReel(P, seed, { edit: d.k, avoidOpen }); if (!r.segs.length) return toast('Add more photos or clips first');
+  const same = cuts.find(c => cutChanges(c, r).length === 0); if (same) { setReel(P, same, cuts.indexOf(same)); saveProject(); refreshKeep(); return toast('That version is already here'); }
+  r.changes = cutChanges(P.reel, r); cuts.push(r);
+  if (cuts.length > MAX_CUTS) { const drop = cuts.findIndex(c => c !== P.reel && c !== r && !c.approved); if (drop >= 0) cuts.splice(drop, 1); }
+  setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep(); toast(`New version: ${r.name}`);
+};
+A.ftApproveCut = async () => {
+  const P = S.project, rec = ftRecOf(P), cuts = reelCuts(P), cur = P.reel; if (!rec?.owner || !cur) return;
+  try {
+    const n = cuts.indexOf(cur) + 1, ap = { name: cur.name || 'Classic', n, summary: cur.summary || '', len: Math.round(reelLength(P)), shots: cur.segs.length };
+    await ftApi({ action: 'approveReel', ...ftWho(rec), reel: ap });
+    cuts.forEach(c => { c.approved = false; }); cur.approved = true; cur.approvedAt = Date.now(); saveProject(); refreshKeep();
+    toast('Approved. Everyone in the trip can see which version is the reel.');
+  } catch (e) { toast(e.message); }
+};

@@ -32,6 +32,7 @@ export async function onRequestPost({ request, env }) {
   if (a === 'vote') { const item = cleanItemId(b.item); if (!item) return json({ error: 'Unknown photo' }, 400); return out(await tripCall(env, 'vote', { ...await who(), item, on: !!b.on })); }
   if (a === 'pick') return out(await tripCall(env, 'pick', { ...await who(), items: [].concat(b.items || []).map(cleanItemId).filter(Boolean), pick: b.pick ?? null }));
   if (a === 'approve') return out(await tripCall(env, 'approve', await who()));
+  if (a === 'approveReel') return out(await tripCall(env, 'approveReel', { ...await who(), reel: b.reel }));
   if (a === 'meta') { const m = {}; for (const [k, v] of Object.entries(b.metas || {})) if (cleanItemId(k)) m[k] = v; return out(await tripCall(env, 'meta', { ...await who(), metas: m })); }
   if (a === 'metas') return out(await tripCall(env, 'metas', base));
   if (a === 'drop') { const r = await tripCall(env, 'drop', await who()); if (r.ok) await dropFiles(env.TRIPS, trip); return out(r); }
