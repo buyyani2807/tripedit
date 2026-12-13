@@ -1,13 +1,26 @@
 /* ---------- Edit photos (no album or reel) and the Collage maker ---------- */
 /* Both use a light "photos" project: the same storage, editor, Premium and AI tools as trips, without curation. */
-let photoNext = 'photos';
-A.photoEdit = () => { photoNext = 'photos'; $('#photoPicker').click(); };
-A.collageNew = () => { photoNext = 'collage'; $('#photoPicker').click(); };
-A.photosAdd = () => { photoNext = S.view === 'collage' ? 'collage' : 'photos'; $('#photoPicker').click(); };
+let photoNext = 'photos', photoFresh = false;
+A.photoEdit = () => { photoNext = 'photos'; photoFresh = false; $('#photoPicker').click(); };
+// a new collage always starts its own project, also from "Done. Make another?" inside a collage (it used to add the photos to the open one)
+A.collageNew = () => { photoNext = 'collage'; photoFresh = true; $('#photoPicker').click(); };
+A.photosAdd = () => { photoNext = S.view === 'collage' ? 'collage' : 'photos'; photoFresh = false; $('#photoPicker').click(); };
+/* the same photos picked again for a new collage / photo set: reopen the saved one instead of saving a copy.
+   Name + size only: iPhone Safari gives picked photos a new "last modified" time on every pick. */
+const photoKey = f => f.name + '|' + f.size;
+const sameSetKey = list => list.map(photoKey).sort().join('\n');
+async function findSamePhotos(files, collage) {
+  const want = sameSetKey(files);
+  return (await DB.all('projects').catch(() => [])).filter(p => p.kind === 'photos' && !!p.collage === collage && p.items?.length === files.length && sameSetKey(p.items) === want)
+    .sort((a, b) => (b.updated || b.created) - (a.updated || a.created))[0] || null;
+}
 $('#photoPicker').onchange = async e => {
   const files = [...e.target.files].filter(isMediaFile).filter(f => !isVideoFile(f)); e.target.value = '';
   if (!files.length) return toast('Choose one or more photos');
-  if (!S.project || S.project.kind !== 'photos') {
+  const fresh = photoFresh; photoFresh = false;
+  if (fresh || !S.project || S.project.kind !== 'photos') {
+    const same = await findSamePhotos(files, photoNext === 'collage');
+    if (same) { await openProject(same.id, photoNext); return toast(photoNext === 'collage' ? 'You already have a collage with these photos, so it’s opened here.' : 'These photos are already in a saved project, so it’s opened here.', 4500); }
     const P = newProject(); P.kind = 'photos'; P.title = photoNext === 'collage' ? 'My collage' : 'Photo edits'; P.settings.enhance = false;
     S.project = P; S.thumbs.clear(); S.orig.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist();
   }
@@ -332,4 +345,4 @@ A.collageSave = async () => { const bz = $('#busy'); if (bz) { bz.hidden = false
 A.collageShare = async () => { const b = await collageRender(); if (b) shareFiles([{ blob: b, name: `${slug(S.project.title)}-collage.jpg` }], S.project.title); };
 /* trips can make a collage from their album too */
 A.tripCollage = () => { const P = S.project, c = collageState(P); if (!c.ids.length) c.ids = (P._picks || []).slice(0, 6).map(i => i.id); go('collage'); };
-Object.assign(window.TripEdit, { renderPhoto, collageRender, collageLayouts, STYLES_P, PFX, drawFx, colorPass, defEdit }); // handy for testing
+Object.assign(window.TripEdit, { DB, projectCopies, renderPhoto, collageRender, collageLayouts, STYLES_P, PFX, drawFx, colorPass, defEdit }); // handy for testing

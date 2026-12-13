@@ -8,11 +8,20 @@ let saveT = null;
 function saveProject(now) {
   const P = S.project; if (!P) return;
   // a project is only kept once it has at least one photo or video, so New trip / Edit photos / Collage don't leave empty entries behind
+  P.updated = Date.now();
   const go = () => !P.items.length ? DB.del('projects', P.id).catch(() => { }) : DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).catch(e => console.warn(e));
   if (now) { clearTimeout(saveT); saveT = null; return go(); }
   if (!saveT) saveT = setTimeout(() => { saveT = null; go(); }, 400);
 }
 async function getBlob(it) { return S.files.get(it.id) || await DB.get('blobs', S.project.id + ':' + it.id); }
+// collages and photo sets were renamed "Family trip · <month>" by older versions: give them back their own name
+function fixPhotoTitle(P) { if (P.kind === 'photos' && !P.titleEdited && /^Family trip · /.test(P.title || '')) P.title = P.collage ? 'My collage' : 'Photo edits'; return P; }
+/* projects made from exactly the same photos and videos (same kind): the newest-worked-on one is kept, the rest are copies */
+const copyKey = p => [p.kind || 'trip', p.collage ? 'c' : '', p.group || '', ...p.items.map(i => i.name + '|' + i.size).sort()].join('\n');
+function projectCopies(list) {
+  const by = new Map(); for (const p of list) { const k = copyKey(p); by.has(k) ? by.get(k).push(p) : by.set(k, [p]); }
+  return [...by.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => (b.updated || b.created) - (a.updated || a.created)));
+}
 function newProject() {
   return { id: 'p' + uid(), title: 'Our family trip', created: Date.now(), items: [], names: { day: {}, dest: {} }, settings: { reelLen: 45, sound: 'music', style: 'sunny', titles: true, gps: false, enhance: true }, albumOrder: [], coverId: null, carouselIds: null, reel: null, highlights: false, titleEdited: false };
 }
@@ -202,7 +211,7 @@ function regroup(P) {
   P._dests = dests.map((d, i) => ({ ...d, name: P.names.dest[d.id] || `Place ${i + 1}` }));
   P._destName = new Map(P._dests.map(d => [d.id, d.name]));
   for (const d of P._days) { const c = new Map(); d.items.forEach(i => i._dest && c.set(i._dest, (c.get(i._dest) || 0) + 1)); d.dests = [...c.keys()]; d.main = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; }
-  if (!P.titleEdited && items.length) { const first = items.reduce((a, b) => a.time < b.time ? a : b); P.title = `Family trip · ${fmtMonth(first.time)}`; }
+  if (!P.titleEdited && items.length && P.kind !== 'photos') { const first = items.reduce((a, b) => a.time < b.time ? a : b); P.title = `Family trip · ${fmtMonth(first.time)}`; }
 }
 const dayLabel = (P, key) => P.names.day[key] || `Day ${P._dayOf?.get(key)?.idx ?? '?'}`;
 const destLine = (P, d) => d.dests.map(id => P._destName.get(id)).join(' → ');
