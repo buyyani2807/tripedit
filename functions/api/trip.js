@@ -5,6 +5,7 @@ import { TRIP, tripCall, tripKeyHash, memberHash, tripIp, newSecret, cleanId, cl
 //   peek / join { nick } / list    -> what the invite link shows / join with a nickname / the album
 //   remove { item } / rename { title } / drop (owner deletes the trip and its files)
 //   details { title, start, end, place, cover } (owner) / caption { item, caption } (who added it, or the owner)
+//   shareDraft { draft } (organiser) / feedback { draft, kind: react|cut|add|note, item, emoji, text } / settle { id, state }
 //   vote { item, on } (anyone) / pick { items, pick: 'in'|'out'|null } and approve (owner) / meta { metas } and metas (shared photo analysis)
 export const tripsOn = env => !!(env.TRIPS && env.TRIPS_DB);
 export async function onRequestPost({ request, env }) {
@@ -32,6 +33,9 @@ export async function onRequestPost({ request, env }) {
   if (a === 'vote') { const item = cleanItemId(b.item); if (!item) return json({ error: 'Unknown photo' }, 400); return out(await tripCall(env, 'vote', { ...await who(), item, on: !!b.on })); }
   if (a === 'pick') return out(await tripCall(env, 'pick', { ...await who(), items: [].concat(b.items || []).map(cleanItemId).filter(Boolean), pick: b.pick ?? null }));
   if (a === 'approve') return out(await tripCall(env, 'approve', await who()));
+  if (a === 'shareDraft') return out(await tripCall(env, 'shareDraft', { ...await who(), draft: b.draft }));
+  if (a === 'feedback') return out(await tripCall(env, 'feedback', { ...await who(), draft: String(b.draft || '').slice(0, 8), kind: b.kind, item: b.item ? cleanItemId(b.item) : null, emoji: b.emoji, text: b.text }));
+  if (a === 'settle') return out(await tripCall(env, 'settle', { ...await who(), id: String(b.id || '').slice(0, 10), state: b.state }));
   if (a === 'approveReel') return out(await tripCall(env, 'approveReel', { ...await who(), reel: b.reel }));
   if (a === 'meta') { const m = {}; for (const [k, v] of Object.entries(b.metas || {})) if (cleanItemId(k)) m[k] = v; return out(await tripCall(env, 'meta', { ...await who(), metas: m })); }
   if (a === 'metas') return out(await tripCall(env, 'metas', base));

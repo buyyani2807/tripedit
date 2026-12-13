@@ -526,6 +526,30 @@ test('friends trips: votes from anyone, in/out and approval by the organiser onl
   assert.deepEqual(JSON.parse((await tPost(env, { action: 'metas', trip: c.id, key: c.key })).j.metas[i1]), { m: { mean: 120 } });
   assert.equal((await tPost(env, { action: 'remove', ...O, item: i2 })).status, 200);
 });
+test('friends trips: shared drafts, reactions and suggestions; only the organiser settles them', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'create', title: 'Ooty', nick: 'Riya' })).j, O = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  const a = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j, A1 = { trip: c.id, key: c.key, member: a.member, token: a.token };
+  const i1 = (await tUp(env, A1)).j.item, i2 = (await tUp(env, O)).j.item;
+  const plan = { n: 2, name: 'Funny friends edit', summary: 'Opens on a candid moment', segs: [{ i: i1, d: 2.5, c: 'Day 1' }, { i: i2, d: 3 }, { i: 'zzzzzzzzzzzz', d: 2 }] };
+  assert.equal((await tPost(env, { action: 'shareDraft', ...A1, draft: plan })).status, 403);
+  const d = (await tPost(env, { action: 'shareDraft', ...O, draft: plan })).j; assert.ok(d.id);
+  let l = (await tPost(env, { action: 'list', ...A1 })).j; assert.equal(l.drafts.length, 1); assert.equal(l.drafts[0].plan.segs.length, 2, 'unknown shots are dropped'); assert.equal(l.drafts[0].plan.len, 6);
+  const fb = (kind, extra, who = A1) => tPost(env, { action: 'feedback', ...who, draft: d.id, kind, ...extra });
+  assert.equal((await fb('react', { item: i1, emoji: '😂' })).status, 200);
+  assert.equal((await fb('react', { item: i1, emoji: '🔥' })).status, 200); // replaces the first
+  assert.equal((await fb('react', { item: i1, emoji: '💩' })).status, 400);
+  const cut = (await fb('cut', { item: i2 })).j.id; assert.equal((await fb('note', { text: '  ' })).status, 400);
+  const note = (await fb('note', { text: 'End on the bonfire!' })).j.id;
+  l = (await tPost(env, { action: 'list', ...O })).j; assert.deepEqual(l.feedback.filter(f => f.kind === 'react').map(f => f.emoji), ['🔥']); assert.equal(l.feedback.length, 3);
+  assert.equal((await tPost(env, { action: 'settle', ...A1, id: cut, state: 'accepted' })).status, 403);
+  assert.equal((await tPost(env, { action: 'settle', ...O, id: cut, state: 'accepted' })).status, 200);
+  assert.equal((await tPost(env, { action: 'settle', ...O, id: note, state: 'ignored' })).status, 200);
+  assert.equal((await tPost(env, { action: 'settle', ...A1, id: note, state: 'delete' })).status, 200, 'the writer can take it back');
+  l = (await tPost(env, { action: 'list', ...O })).j; assert.equal(l.feedback.find(f => f.id === cut).state, 'accepted'); assert.equal(l.feedback.length, 2);
+  for (let k = 0; k < TRIP.maxDrafts; k++) await tPost(env, { action: 'shareDraft', ...O, draft: plan });
+  l = (await tPost(env, { action: 'list', ...O })).j; assert.equal(l.drafts.length, TRIP.maxDrafts); assert.ok(!l.drafts.some(x => x.id === d.id)); assert.equal(l.feedback.length, 0, 'feedback goes with its draft');
+});
 test('join links: the app is served at /join with an invite preview for chat apps', async () => {
   const html = '<!DOCTYPE html><html><head><title>T</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://tripedit.tripedit.workers.dev/"><style></style></head><body></body></html>';
   const env = { ASSETS: { fetch: async req => { assert.equal(new URL(req.url).pathname, '/'); return new Response(html, { headers: { 'content-type': 'text/html' } }); } } };
