@@ -325,12 +325,19 @@ function vPaintOpts() {
     ${sel('model', Object.fromEntries(Object.entries(VMODEL).map(([k, v]) => [k, `${v[0]} captions (${v[2]} download)`])), 'Caption engine')}
     </div><div class="row vchecks">${chk('fillers', 'Cut “umm”, “uh” and long pauses')}${chk('cut', 'B-roll cutaways over long lines')}${chk('punch', 'Punch-in zoom on jump cuts')}${chk('intro', 'Quick B-roll cold open')}${chk('subsEn', 'Add English subtitle line')}${chk('fit', 'Fit wide shots (no crop)')}</div>`;
 }
+/* versions of this reel: tap to preview, Try another edit adds one, the selected one is exported */
+function vCutsBar() {
+  vCutsSync(); const cuts = V.cuts, cur = cuts[V.cutAt]; if (!cur) return '';
+  const ch = cur.changes ? ` Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${cur.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
+  return `<div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="vCutPick" data-i="${i}" aria-selected="${i === V.cutAt}">${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name)}</button>`).join('')}<button class="btn sm teal" data-act="vTryEdit" id="vTryEdit">↻ Try another edit</button></div>
+    <p class="small muted cutsum">${esc(cur.summary)}.${ch}</p>${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="vCutKeep">Keep only this edit</button></p>` : ''}`;
+}
 function vPaintRight() {
   const el = $('#vright'); if (!el) return; const P = V.plan, pre = VPRESET[V.opt.preset], wide = pre.w > pre.h;
   const k = 640 / Math.max(pre.w, pre.h), cw = Math.round(pre.w * k), ch = Math.round(pre.h * k);
   const stats = P ? (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
   el.innerHTML = `<div class="player ${wide ? 'wide' : ''}" style="aspect-ratio:${pre.w}/${pre.h};width:min(100%,calc(62vh * ${(pre.w / pre.h).toFixed(4)}))"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas>${P ? `<button class="btn sm pp" data-act="vPlay" id="vPlayBtn">Play</button>` : ''}</div>
-    ${P ? `${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
+    ${P ? `${vCutsBar()}${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp"><h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
       ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
       ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>${tplCarouselCard()}
@@ -562,6 +569,22 @@ A.vOpt = (d, el) => {
 };
 A.vGuides = (d, el) => { V.guides = el.checked; vPoster(); };
 A.vCapEdit = (d, el) => { V.edits[d.key] = el.value.trim(); V.cap = vCaptionTrack(V.plan); vPoster(); };
+function vShowCut(i) {
+  const c = V.cuts[i]; if (!c) return; if (V.player) { V.player.stop(); V.player = null; }
+  Object.assign(V.opt, c.opt); V.cutAt = i; V.manual = false; V.sel = -1; V.tool = null;
+  // a version made before clips were removed is planned again with its own choices
+  V.plan = c.plan.shots.every(sh => vClip(sh.clip)) ? c.plan : (c.plan = vPlan()); c.plan = V.plan;
+  vTplLayers(V.plan); vStoryLayers(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; vPaintStyles(); vPaintOpts(); vPaintRight();
+}
+A.vTryEdit = () => {
+  if (!V.plan || V.busy) return; if (V.player) { V.player.stop(); V.player = null; }
+  const r = vNextCut(); if (!r) return toast('These clips have no more clearly different edits. Add more clips or change the length.');
+  if (V.cuts.length >= 5) { const drop = V.cuts.findIndex((c, i) => i !== V.cutAt); V.cuts.splice(drop, 1); if (drop < V.cutAt) V.cutAt--; toast('Kept your 5 latest edits'); }
+  Object.assign(V.opt, r.over); const cut = vCutOf(r.plan); cut.changes = r.changes; V.cuts.push(cut);
+  vShowCut(V.cuts.length - 1); toast(`New edit: ${cut.name} · new ${r.changes.map(c => CHANGE_TEXT[c]).join(', ')}`);
+};
+A.vCutPick = d => { const i = +d.i; if (i !== V.cutAt) vShowCut(i); };
+A.vCutKeep = () => { V.cuts = [V.cuts[V.cutAt]]; V.cutAt = 0; vPaintRight(); toast('Kept this edit'); };
 A.vRemix = () => { V.manual = false; V.sel = -1; V.opt.seed++; vRebuild(); };
 let vRebuildT = 0;
 function vRebuild() { if (!V.plan) return; clearTimeout(vRebuildT); vRebuildT = setTimeout(() => A.vMake({ quiet: 1 }), 250); }
@@ -595,7 +618,8 @@ A.vMake = async (d = {}) => {
         }
       }
     }
-    V.plan = V.manual && V.plan ? vFlatten(V.plan) : (V.hist = [], V.sel = -1, vPlan()); if (!V.manual) vTplLayers(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null;
+    if (!d.quiet && !V.manual) { V.opt.edit = null; V.opt.avoid = null; V.cuts = []; } // a fresh reel: the edit is chosen from the footage again
+    V.plan = V.manual && V.plan ? vFlatten(V.plan) : (V.hist = [], V.sel = -1, vPlan()); if (!V.manual) { vTplLayers(V.plan); vStoryLayers(V.plan); } V.cap = vCaptionTrack(V.plan); V.out = null; vCutsSync();
     if (!V.opt.hook && V.cap.lines.length) V.opt.hook = '';
     vPaintRight(); if (!d.quiet && innerWidth < 900) $('#vright')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     vNote(V.plan.shots.length ? 'Ready. Play it, tweak anything above, then export.' : 'Nothing usable yet: add a clip with picture.');
@@ -684,4 +708,4 @@ A.vSample = async () => {
     await vAddFiles([a, b, c2]); vPaintClips(); vNote('Sample clips ready. Tap “Make my reel”.');
   } catch (e) { vNote('Couldn’t make sample clips here: ' + e.message); }
 };
-Object.assign(window.TripEdit, { ReelPlayerT: ReelPlayer, STYLES, vMixAudio, vFlatten, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing
+Object.assign(window.TripEdit, { vCutChanges, ReelPlayerT: ReelPlayer, STYLES, vMixAudio, vFlatten, renderMusic, vTags, vPostCopy, vSwapTags,  V, vPlan, vFindSpeech, vCaptionTrack, DV, vDetectBeat, VlogPlayer }); // handy for testing

@@ -120,3 +120,19 @@ clip('VID_2001.webm', dt.datetime(2026, 11, 20, 11, 5), True)
 clip('VID_2002.webm', dt.datetime(2026, 11, 21, 12, 30), True)
 clip('VID_2003.webm', dt.datetime(2026, 11, 21, 15, 0), False)
 print('mixed ready')
+
+# Reel Studio montages: silent travel clips (a slow pan across a scene, so there is motion) and a few photos per trip
+def studio(name, fn, kinds, start, lat, lon):
+    D = os.path.join(OUT, 'studio-' + name); os.makedirs(D, exist_ok=True); rng = random.Random(name)
+    for k, kind in enumerate(kinds):
+        when = start + dt.timedelta(hours=k * 1.5 if kind not in ('night', 'nightpeople', 'sunset', 'golden') else 11 + k * 0.2)
+        img = finish(fn(1280, 540, rng, kind), rng); src = os.path.join(OUT, '_s.png'); img.save(src)
+        if k % 3 == 2:  # a photo
+            p = os.path.join(D, f'IMG_{3000 + k}.jpg'); save(finish(fn(1600, 1200, rng, kind), rng), p, when, lat, lon); continue
+        p = os.path.join(D, f'VID_{3000 + k}.webm')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-loop', '1', '-i', src, '-vf', "crop=960:540:x='t*50':y=0,scale=640:360", '-t', '6', '-r', '25', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-b:v', '700k', '-an', p], check=True)
+        os.utime(p, (when.timestamp(), when.timestamp()))
+studio('beach', beach, ['plain', 'people', 'palm', 'group', 'plain', 'people', 'sunset', 'group', 'sunset'], dt.datetime(2026, 11, 20, 9), 15.55, 73.75)
+studio('mountain', mountain, ['plain', 'plain', 'people', 'plain', 'group', 'plain', 'golden', 'plain', 'golden'], dt.datetime(2026, 10, 5, 7), 32.24, 77.19)
+studio('city', city, ['plain', 'people', 'plain', 'plain', 'people', 'plain', 'night', 'nightpeople', 'night'], dt.datetime(2026, 9, 12, 10), 18.92, 72.83)
+print('studio clips ready')

@@ -43,7 +43,7 @@ const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish'
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
-const vSaveOpt = () => { try { const { hook, seed, ...keep } = V.opt; localStorage.setItem('tripedit:studio', JSON.stringify(keep)); } catch (e) { } };
+const vSaveOpt = () => { try { const { hook, seed, edit, avoid, ...keep } = V.opt; localStorage.setItem('tripedit:studio', JSON.stringify(keep)); } catch (e) { } };
 
 /* ---------- import and analysis ---------- */
 async function vAddFiles(files) {
@@ -60,7 +60,7 @@ async function vAnalyze(c) {
   try {
     if (c.kind === 'photo') {
       const im = await decodeImage(c.file); c.w = srcW(im); c.h = srcH(im); c.dur = 0;
-      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); c.still = scaled(im, 2200); if (im.close) im.close();
+      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); { const sm = scaled(t, 256); c.m = analyzeCanvas(sm); freeCanvas(sm); } c.still = scaled(im, 2200); if (im.close) im.close(); // c.m: the scene, for edits around the footage
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
     const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time; if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
@@ -86,11 +86,12 @@ async function vVisual(c) {
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
     let mot = 0; if (prev) { for (let i = 0; i < g.length; i++) mot += Math.abs(g[i] - prev[i]); mot /= g.length * 255; }
     prev = g; S2.push({ t, mean, sharp: Math.sqrt(lap), mot });
-    if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); }
+    if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
   const mx = Math.max(1, ...S2.map(s => s.sharp));
   S2.forEach(s => { s.score = 0.55 * s.sharp / mx + 0.3 * (1 - Math.abs(s.mean - 125) / 125) + 0.25 * Math.min(1, s.mot * 10) - (s.mot > 0.2 ? 0.35 : 0) - (s.mean < 35 ? 0.4 : 0); });
   c.wins = S2.map(s => ({ t: s.t, score: s.score })).sort((a, b) => b.score - a.score);
+  c.motion = Math.round(S2.reduce((a, s) => a + s.mot, 0) / S2.length * 1000) / 1000;
   c.exposure = clamp(Math.sqrt(120 / Math.max(25, S2.reduce((a, s) => a + s.mean, 0) / S2.length)), 0.9, 1.2);
   v.removeAttribute('src'); v.load();
 }
@@ -257,7 +258,7 @@ function vPlan() {
     if (best) { const l = used.get(best.clip) || []; l.push([best.in, best.in + best.dur]); used.set(best.clip, l); }
     return best;
   }
-  const segs = []; let t = 0; const notes = [];
+  const segs = []; let t = 0, story = null; const notes = [];
   const montage = !talk.length || (st.montage && !talk.length), tp = montage ? vTpl() : null;
   // 1) optional cold open: quick beat-cut B-roll before the first line
   if (talk.length && o.intro && roll.length) {
@@ -305,15 +306,13 @@ function vPlan() {
     }
   } else {
     if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
-    const target = pre.max ? Math.min(o.len, pre.max) : o.len, pat = st.montage || [2, 2, 1, 1, 2, 4]; let k = 0; t = off > 0.05 ? off : 0;
-    if (t) segs.push({ kind: 'roll', ...(takeRoll(t, null) || {}), dur: t, start: 0 });
-    let fails = 0;
-    while (t < target - beat * 0.5 && fails < 3) {
-      const d = pat[k++ % pat.length] * beat * (o.pace === 'fast' ? 0.5 : o.pace === 'relaxed' ? 2 : 1);
-      const want = Math.min(d, target - t); let r = null;
-      for (const f of [1, 0.5, 0.25]) { if (want * f < 0.3) break; r = takeRoll(want * f, null, segs[segs.length - 1]?.clip); if (r) break; }
-      if (!r) { used.clear(); fails++; continue; } fails = 0;
-      segs.push({ kind: 'roll', ...r, dur: Math.min(d, r.dur), start: t }); t += Math.min(d, r.dur);
+    const target = pre.max ? Math.min(o.len, pre.max) : o.len;
+    // edited around the footage (vstory.js): the approach, opener, order, pacing and ending come from what was shot
+    t = off > 0.05 ? off : 0;
+    const sm = vStoryMontage(roll, { beat, off, target: target - t, seed: o.seed, edit: o.edit, prefer: o.style === 'cine' ? 'summit' : null, avoidOpen: o.avoid });
+    if (sm) {
+      if (t) { const r = takeRoll(t, null); if (r) segs.push({ kind: 'roll', ...r, dur: t, start: 0 }); }
+      sm.segs.forEach(g => { g.start += t; segs.push(g); }); t += sm.total; story = sm.meta;
     }
   }
   let total = t;
@@ -321,7 +320,7 @@ function vPlan() {
   for (const s of segs) for (const c of s.cuts || []) c.at = c.start - s.start;
   const tpt = !montage && vTpl(); if (tpt?.look) for (const s of segs) s.look = s.look || tpt.look; // talking reels keep their cuts and take the template's look
   const raw = talk.reduce((a, c) => a + c.dur, 0);
-  return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0 });
+  return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0, story, tpl: montage && tp ? tp.id : '' });
 }
 /* lay the segments end to end and flatten them into visual shots. Each segment: dur = time on the reel, in = source start,
    sp = speed (source seconds per reel second), rev = played backwards; cutaways sit at an offset (at) inside their segment */
