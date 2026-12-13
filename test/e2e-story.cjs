@@ -15,7 +15,7 @@ const OUT = process.env.OUT || '/tmp/story-out', EXPORT = process.env.EXPORT !==
     const P = TripEdit.S.project, R = P.reel, I = TripEdit.itemById;
     return { edit: R.edit, name: R.name, story: R.story, pace: R.pace, avg: R.avg, open: I(R.segs[0].id).name, titleAt: R.titleAt, n: R.segs.length, len: Math.round(TripEdit.reelLength(P)), summary: R.summary, music: P.settings.style,
       order: R.segs.map(s => I(s.id).name), trs: [...new Set(R.segs.map(s => s.tr))].join(','), mvs: [...new Set(R.segs.map(s => s.mv))].join(','), caps: R.segs.filter(s => s.cap).length,
-      clips: R.segs.filter(s => I(s.id).type === 'video').map(s => I(s.id).name), profile: R.profile, changes: R.changes || null, cuts: P.cuts.length };
+      clips: R.segs.filter(s => I(s.id).type === 'video').map(s => I(s.id).name), profile: R.profile, title: P.title, places: P._dests.map(d => d.name), changes: R.changes || null, cuts: P.cuts.length };
   });
   const firsts = {};
   for (const album of ['beach', 'mountain', 'city', 'mixed']) {
@@ -29,6 +29,10 @@ const OUT = process.env.OUT || '/tmp/story-out', EXPORT = process.env.EXPORT !==
     await page.waitForFunction(() => TripEdit.S.view === 'review' && TripEdit.S.project.reel?.segs.length, null, { timeout: 10000 });
     const a = await reelInfo(); firsts[album] = a;
     console.log(`\n${album}: ${a.name} (${a.edit}) · ${a.n} shots, ${a.len}s, avg ${a.avg}s · opens ${a.open} · music ${a.music} · tr ${a.trs} · mv ${a.mvs} · captions ${a.caps}\n  ${a.summary}\n  profile ${JSON.stringify(a.profile)}`);
+    console.log(`  title "${a.title}" · places ${a.places.join(' → ')}`);
+    const wantTitle = { beach: /^North Goa (weekend|trip) · Nov 2026$/, mountain: /^(Himachal|Manali)/, city: /^Mumbai/, mixed: /^North Goa/ }[album];
+    if (!wantTitle.test(a.title)) fail(`${album}: title should come from the trip, got "${a.title}"`);
+    if (a.places.some(n => /^Place \d/.test(n))) fail(`${album}: places left unnamed: ${a.places.join(', ')}`);
     if (a.len < 25) fail(`${album}: reel only ${a.len}s`);
     if (album === 'mixed' && a.clips.length < 2) fail('mixed: lively clips should be used, got ' + a.clips.join(','));
     if (album === 'mixed') console.log('  clips used: ' + a.clips.join(', '));

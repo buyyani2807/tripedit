@@ -742,7 +742,8 @@
   "Moved out · thanks for fixing it": "తీసేశాం · సరిచేసినందుకు ధన్యవాదాలు",
   "Joined as one person": "ఒకే వ్యక్తిగా కలిపాం",
   "Has one of your favourite people": "ఇందులో మీకు ఇష్టమైనవారిలో ఒకరు ఉన్నారు",
-  "Makes sure everyone in the trip is in the album": "ట్రిప్‌లోని అందరూ ఆల్బమ్‌లో ఉండేలా"
+  "Makes sure everyone in the trip is in the album": "ట్రిప్‌లోని అందరూ ఆల్బమ్‌లో ఉండేలా",
+  "Clear portrait": "స్పష్టమైన పోర్ట్రెయిట్"
  },
  "prefixes": [
   [
@@ -1158,6 +1159,14 @@
   [
    "^Has (.+), one of your favourite people$",
    "ఇందులో $1 ఉన్నారు, మీకు ఇష్టమైనవారు"
+  ],
+  [
+   "^Only group photo from Day (\\d+)$",
+   "$1వ రోజు ఏకైక గ్రూప్ ఫోటో"
+  ],
+  [
+   "^Best group photo from Day (\\d+)$",
+   "$1వ రోజు బెస్ట్ గ్రూప్ ఫోటో"
   ]
  ]
 }

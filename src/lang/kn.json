@@ -742,7 +742,8 @@
   "Moved out · thanks for fixing it": "ತೆಗೆಯಲಾಗಿದೆ · ಸರಿಪಡಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದ",
   "Joined as one person": "ಒಬ್ಬರೇ ವ್ಯಕ್ತಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ",
   "Has one of your favourite people": "ಇದರಲ್ಲಿ ನಿಮ್ಮ ಮೆಚ್ಚಿನವರಲ್ಲಿ ಒಬ್ಬರಿದ್ದಾರೆ",
-  "Makes sure everyone in the trip is in the album": "ಪ್ರವಾಸದ ಎಲ್ಲರೂ ಆಲ್ಬಮ್‌ನಲ್ಲಿ ಇರುವಂತೆ"
+  "Makes sure everyone in the trip is in the album": "ಪ್ರವಾಸದ ಎಲ್ಲರೂ ಆಲ್ಬಮ್‌ನಲ್ಲಿ ಇರುವಂತೆ",
+  "Clear portrait": "ಸ್ಪಷ್ಟ ಪೋರ್ಟ್ರೇಟ್"
  },
  "prefixes": [
   [
@@ -1158,6 +1159,14 @@
   [
    "^Has (.+), one of your favourite people$",
    "ಇದರಲ್ಲಿ $1 ಇದ್ದಾರೆ, ನಿಮ್ಮ ಮೆಚ್ಚಿನವರು"
+  ],
+  [
+   "^Only group photo from Day (\\d+)$",
+   "ದಿನ $1 ರ ಏಕೈಕ ಗ್ರೂಪ್ ಫೋಟೋ"
+  ],
+  [
+   "^Best group photo from Day (\\d+)$",
+   "ದಿನ $1 ರ ಅತ್ಯುತ್ತಮ ಗ್ರೂಪ್ ಫೋಟೋ"
   ]
  ]
 }

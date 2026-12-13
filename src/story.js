@@ -158,7 +158,7 @@ const ENDINGS = {
   lights: (s, it, q) => 0.4 * q + 0.45 * s.night + 0.25 * s.city + 0.15 * s.golden,
   golden: (s, it, q) => 0.4 * q + 0.35 * s.golden + 0.15 * s.night + 0.15 * s.group,
 };
-const OPEN_TEXT = { reveal: 'a slow reveal of the view', laugh: 'a candid moment', setoff: 'where the trip set off', colour: 'the brightest view', street: 'the city', best: 'the strongest shot', family: 'the family together', peaks: 'a flash-forward of the best moments' };
+const OPEN_TEXT = { reveal: 'a slow reveal of the view', laugh: 'a candid moment', setoff: 'where the trip set off', colour: 'the brightest view', street: 'the city', best: 'the strongest shot', family: 'everyone together', peaks: 'a flash-forward of the best moments' };
 
 const argmax = (list, f) => { let b = null, bs = -Infinity; for (const x of list) { const v = f(x); if (v > bs) { bs = v; b = x; } } return b; };
 const phaseOf = it => { const s = sceneOf(it), h = new Date(it.time || 0).getUTCHours(); return s.night || h >= 20 || h < 4 ? 2 : s.golden || h >= 17 ? 1 : 0; };

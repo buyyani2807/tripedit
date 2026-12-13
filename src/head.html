@@ -122,6 +122,7 @@ button.chip{cursor:pointer;min-height:32px}
 .chip.lock{background:var(--coral);border-color:var(--coral);color:var(--coralInk)}
 .privacy{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);margin-top:16px}
 .privacy svg{flex:none;margin-top:2px}
+.dirmore{margin:10px 0}.dirmore>summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .cta{position:sticky;bottom:0;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .review{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.review+.cta{justify-content:flex-end}.review{grid-template-columns:380px minmax(0,1fr)}.reelcol{position:sticky;top:72px;align-self:start;max-height:calc(100vh - 80px);overflow:auto}}
@@ -532,7 +533,10 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
   .top .studio-btn,.top .prem{display:none}
   body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
   .cta{bottom:84px}
-  .toast{bottom:100px}
+  .toast{bottom:calc(160px + env(safe-area-inset-bottom))}
+  .titleIn{font-size:22px}
+  .review+.cta{position:static}
+  .player:not(.wide){width:min(100%,calc(48vh * 9 / 16))}
 }
 /* install + language buttons (header) and their small dialog */
 .inst-btn,.lang-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

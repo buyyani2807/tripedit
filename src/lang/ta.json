@@ -742,7 +742,8 @@
   "Moved out · thanks for fixing it": "நீக்கப்பட்டது · சரிசெய்ததற்கு நன்றி",
   "Joined as one person": "ஒரே நபராகச் சேர்க்கப்பட்டது",
   "Has one of your favourite people": "உங்களுக்குப் பிடித்தவர்களில் ஒருவர் இதில் இருக்கிறார்",
-  "Makes sure everyone in the trip is in the album": "பயணத்தில் உள்ள அனைவரும் ஆல்பத்தில் இருக்க"
+  "Makes sure everyone in the trip is in the album": "பயணத்தில் உள்ள அனைவரும் ஆல்பத்தில் இருக்க",
+  "Clear portrait": "தெளிவான போர்ட்ரெய்ட்"
  },
  "prefixes": [
   [
@@ -1158,6 +1159,14 @@
   [
    "^Has (.+), one of your favourite people$",
    "இதில் $1 இருக்கிறார், உங்களுக்குப் பிடித்தவர்"
+  ],
+  [
+   "^Only group photo from Day (\\d+)$",
+   "நாள் $1-இன் ஒரே குழுப் புகைப்படம்"
+  ],
+  [
+   "^Best group photo from Day (\\d+)$",
+   "நாள் $1-இன் சிறந்த குழுப் புகைப்படம்"
   ]
  ]
 }

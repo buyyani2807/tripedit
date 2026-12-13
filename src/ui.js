@@ -295,11 +295,11 @@ function reelPanel(P) {
   const cuts = reelCuts(P), R = P.reel || {}, from = R.changes ? `Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${R.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
   return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
   ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
+  ${fmtPreviewHTML(P)}
   <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
-  ${P.group ? ftDirHTML(P) : dirHTML(P)}
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
   ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutDel">Remove this version</button> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
-  ${fmtPreviewHTML(P)}
+  ${P.group ? ftDirHTML(P) : `<details class="dirmore"><summary class="small"><b>Pick a story direction</b> <span class="muted">· ${DIRECTIONS.map(([k]) => EDITS[k].name).join(", ")}</span></summary>${dirHTML(P)}</details>`}
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
@@ -649,7 +649,7 @@ const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'sndPlay', 'vPlay', 'vExport',
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
-window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts }; // handy for testing
+window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup }; // handy for testing
 (async () => {
   /* a fresh visit (new tab, app relaunch) opens on Home; only a reload of the same tab returns to the open project.
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
