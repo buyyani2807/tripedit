@@ -641,7 +641,43 @@
   "Sharp and well lit": "साफ़ और अच्छी रोशनी में",
   "↻ Try another edit": "↻ दूसरा एडिट आज़माओ",
   "Preview each edit; the one selected is the one exported.": "हर एडिट का प्रीव्यू देखो; जो चुना है वही एक्सपोर्ट होगा।",
-  "Keep only this edit": "सिर्फ़ यह एडिट रखो"
+  "Keep only this edit": "सिर्फ़ यह एडिट रखो",
+  "Sound moments": "आवाज़ वाले पल",
+  "listening…": "सुन रहे हैं…",
+  "none found": "कोई नहीं मिला",
+  "Sounds like laughter": "हँसी जैसी आवाज़",
+  "Sounds like someone speaking": "कोई बोल रहा है, ऐसा लगता है",
+  "Sounds like a cheer or crowd": "तालियाँ या भीड़ जैसी आवाज़",
+  "Sounds like waves or wind": "लहरें या हवा जैसी आवाज़",
+  "Other sound": "दूसरी आवाज़",
+  "Keeps a moment that sounds like laughter": "इसमें हँसी जैसा पल है",
+  "Keeps a moment that sounds like someone speaking": "इसमें कोई बोलता हुआ सुनाई देता है",
+  "Keeps a moment that sounds like a cheer": "इसमें तालियों/जोश जैसा पल है",
+  "Keeps the sound of the place (waves or wind)": "जगह की आवाज़ रखता है (लहरें या हवा)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "आपकी क्लिप्स में साफ़ हँसी, आवाज़ें या समुंदर की आवाज़ नहीं मिली।",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "फिर भी पूरी क्लिप की आवाज़ रख सकते हो: Sound में “Music + clip sound” चुनो।",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "यह इसी फ़ोन पर पता लगाया गया। ये अंदाज़े हैं: नाम बदलो, सुनो या कोई भी बंद करो। रील में इनके चलते समय म्यूज़िक धीमा हो जाता है।",
+  "Play kept moments’ own sound in the reel": "रखे गए पलों की अपनी आवाज़ रील में चलाओ",
+  "Listen": "सुनो",
+  "What this sound is": "यह आवाज़ क्या है",
+  "Music level under sound moments": "आवाज़ वाले पलों के नीचे म्यूज़िक का लेवल",
+  "Sound moment level": "आवाज़ वाले पल का लेवल",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "आवाज़ साफ़ करो (कम गड़गड़ाहट और हवा, साफ़ आवाज़ें, बराबर लेवल)",
+  "Not supported in this browser": "इस ब्राउज़र में नहीं चलता",
+  "Press Play preview to hear the mix.": "मिक्स सुनने के लिए Play preview दबाओ।",
+  "Moment kept in the reel": "पल रील में रखा",
+  "Moment muted · switch it back on any time": "पल म्यूट किया · कभी भी वापस चालू कर सकते हो",
+  "Voice cleanup on": "आवाज़ साफ़ करना चालू",
+  "Voice cleanup off": "आवाज़ साफ़ करना बंद",
+  "This clip isn’t available on this device": "यह क्लिप इस डिवाइस पर नहीं है",
+  "This clip can’t play here": "यह क्लिप यहाँ नहीं चल सकती",
+  "😂 Laughter": "😂 हँसी",
+  "💬 Someone speaking": "💬 कोई बोल रहा है",
+  "🙌 Cheer or crowd": "🙌 तालियाँ या भीड़",
+  "🌊 Waves or wind": "🌊 लहरें या हवा",
+  "🔊 Other sound": "🔊 दूसरी आवाज़",
+  "Our guess": "हमारा अंदाज़ा",
+  "Our guess, not sure": "हमारा अंदाज़ा, पक्का नहीं"
  },
  "prefixes": [
   [
@@ -989,6 +1025,26 @@
   [
    "^Showing your (.+) version\\. Tap it again for another take\\.$",
    "आपका $1 वर्ज़न दिख रहा है। दूसरा वर्ज़न बनाने के लिए फिर टैप करो।"
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 में से $1 रखे"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "हँसी, आवाज़ों और समुंदर की आवाज़ के लिए क्लिप्स सुन रहे हैं… $2 में से $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 क्लिप यहाँ पढ़ी नहीं जा सकी।"
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "पलों के नीचे म्यूज़िक · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "पल की आवाज़ · $1%"
   ]
  ]
 }

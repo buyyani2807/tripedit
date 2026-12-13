@@ -641,7 +641,43 @@
   "Sharp and well lit": "स्पष्ट आणि चांगल्या प्रकाशात",
   "↻ Try another edit": "↻ दुसरे एडिट करून पाहा",
   "Preview each edit; the one selected is the one exported.": "प्रत्येक एडिटचा प्रिव्ह्यू पाहा; निवडलेलेच एक्सपोर्ट होईल.",
-  "Keep only this edit": "फक्त हे एडिट ठेवा"
+  "Keep only this edit": "फक्त हे एडिट ठेवा",
+  "Sound moments": "आवाजाचे क्षण",
+  "listening…": "ऐकत आहे…",
+  "none found": "काहीही सापडले नाही",
+  "Sounds like laughter": "हसण्यासारखा आवाज",
+  "Sounds like someone speaking": "कोणी बोलत असल्यासारखे वाटते",
+  "Sounds like a cheer or crowd": "जल्लोष किंवा गर्दीसारखा आवाज",
+  "Sounds like waves or wind": "लाटा किंवा वाऱ्यासारखा आवाज",
+  "Other sound": "इतर आवाज",
+  "Keeps a moment that sounds like laughter": "यात हसण्यासारखा क्षण आहे",
+  "Keeps a moment that sounds like someone speaking": "यात कोणी बोलत असल्याचा क्षण आहे",
+  "Keeps a moment that sounds like a cheer": "यात जल्लोषासारखा क्षण आहे",
+  "Keeps the sound of the place (waves or wind)": "ठिकाणाचा आवाज ठेवते (लाटा किंवा वारा)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "तुमच्या क्लिप्समध्ये स्पष्ट हसू, बोलणे किंवा समुद्राचा आवाज सापडला नाही.",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "तरीही क्लिपचा सगळा आवाज ठेवू शकता: Sound मध्ये “Music + clip sound” निवडा.",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "याच फोनवर शोधले. हे अंदाज आहेत: नाव बदला, ऐका किंवा कोणतेही बंद करा. रीलमध्ये हे वाजताना संगीत हळू होते.",
+  "Play kept moments’ own sound in the reel": "ठेवलेल्या क्षणांचा स्वतःचा आवाज रीलमध्ये वाजवा",
+  "Listen": "ऐका",
+  "What this sound is": "हा आवाज कसला आहे",
+  "Music level under sound moments": "आवाजाच्या क्षणांखाली संगीताची पातळी",
+  "Sound moment level": "आवाजाच्या क्षणाची पातळी",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "आवाज स्वच्छ करा (कमी घरघर व वारा, स्पष्ट आवाज, समान पातळी)",
+  "Not supported in this browser": "या ब्राउझरमध्ये चालत नाही",
+  "Press Play preview to hear the mix.": "मिक्स ऐकण्यासाठी Play preview दाबा.",
+  "Moment kept in the reel": "क्षण रीलमध्ये ठेवला",
+  "Moment muted · switch it back on any time": "क्षण म्यूट केला · कधीही परत सुरू करू शकता",
+  "Voice cleanup on": "आवाज स्वच्छता सुरू",
+  "Voice cleanup off": "आवाज स्वच्छता बंद",
+  "This clip isn’t available on this device": "ही क्लिप या डिव्हाइसवर नाही",
+  "This clip can’t play here": "ही क्लिप इथे चालू शकत नाही",
+  "😂 Laughter": "😂 हसू",
+  "💬 Someone speaking": "💬 कोणी बोलत आहे",
+  "🙌 Cheer or crowd": "🙌 जल्लोष किंवा गर्दी",
+  "🌊 Waves or wind": "🌊 लाटा किंवा वारा",
+  "🔊 Other sound": "🔊 इतर आवाज",
+  "Our guess": "आमचा अंदाज",
+  "Our guess, not sure": "आमचा अंदाज, खात्री नाही"
  },
  "prefixes": [
   [
@@ -989,6 +1025,26 @@
   [
    "^Showing your (.+) version\\. Tap it again for another take\\.$",
    "तुमचे $1 व्हर्जन दाखवत आहे. आणखी एकासाठी पुन्हा टॅप करा."
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 पैकी $1 ठेवले"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "हसू, बोलणे आणि समुद्राच्या आवाजासाठी क्लिप्स ऐकत आहे… $2 पैकी $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 क्लिप इथे वाचता आल्या नाहीत."
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "क्षणांखाली संगीत · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "क्षणाचा आवाज · $1%"
   ]
  ]
 }

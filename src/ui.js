@@ -280,7 +280,7 @@ function viewReview() {
     </div>
     <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
   </div></section>`;
-  bindPlayer();
+  bindPlayer(); runSoundCheck(P);
 }
 function tile(i, dim) {
   return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
@@ -302,6 +302,7 @@ function reelPanel(P) {
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
+  ${sndHTML(P)}
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
@@ -319,7 +320,7 @@ function bindPlayer() {
 A.playPv = async () => {
   const b = $('#ppBtn'); if (S.player) { S.player.stop(); S.player = null; b.textContent = 'Play preview'; return; }
   const P = S.project; if (!P.reel?.segs.length) return toast('Nothing to play yet');
-  const pl = S.player = new ReelPlayer($('#pv'), P); b.textContent = 'Stop';
+  sndStop(); const pl = S.player = new ReelPlayer($('#pv'), P); b.textContent = 'Stop';
   const segBtns = $$('#segs button');
   await pl.play({ onSeg: i => segBtns.forEach((x, k) => x.classList.toggle('on', k === i)) }).catch(e => toast('Preview failed: ' + e.message));
   if (S.player === pl) { S.player = null; b.textContent = 'Play preview'; }
@@ -530,7 +531,7 @@ function viewShare() {
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    <div class="card"><h2>Highlight reel</h2>${(P.cuts?.length || 0) > 1 ? `<div class="cuts" role="tablist" aria-label="Edit to export">${reelCuts(P).map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${i + 1} · ${esc(c.name || 'Classic')}</button>`).join('')}</div>` : ''}
-     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
       : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
@@ -624,7 +625,7 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
+const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });

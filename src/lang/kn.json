@@ -641,7 +641,43 @@
   "Sharp and well lit": "ಸ್ಪಷ್ಟ ಮತ್ತು ಚೆನ್ನಾದ ಬೆಳಕು",
   "↻ Try another edit": "↻ ಬೇರೆ ಎಡಿಟ್ ಪ್ರಯತ್ನಿಸಿ",
   "Preview each edit; the one selected is the one exported.": "ಪ್ರತಿ ಎಡಿಟ್ ಮುನ್ನೋಟ ನೋಡಿ; ಆಯ್ಕೆ ಮಾಡಿದ್ದೇ ರಫ್ತಾಗುತ್ತದೆ.",
-  "Keep only this edit": "ಈ ಎಡಿಟ್ ಮಾತ್ರ ಇರಿಸಿ"
+  "Keep only this edit": "ಈ ಎಡಿಟ್ ಮಾತ್ರ ಇರಿಸಿ",
+  "Sound moments": "ಧ್ವನಿ ಕ್ಷಣಗಳು",
+  "listening…": "ಕೇಳುತ್ತಿದೆ…",
+  "none found": "ಯಾವುದೂ ಸಿಗಲಿಲ್ಲ",
+  "Sounds like laughter": "ನಗುವಿನಂತೆ ಕೇಳುತ್ತದೆ",
+  "Sounds like someone speaking": "ಯಾರೋ ಮಾತನಾಡುತ್ತಿರುವಂತೆ ಕೇಳುತ್ತದೆ",
+  "Sounds like a cheer or crowd": "ಹರ್ಷೋದ್ಗಾರ ಅಥವಾ ಜನಸಂದಣಿಯಂತೆ ಕೇಳುತ್ತದೆ",
+  "Sounds like waves or wind": "ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿಯಂತೆ ಕೇಳುತ್ತದೆ",
+  "Other sound": "ಇತರ ಧ್ವನಿ",
+  "Keeps a moment that sounds like laughter": "ನಗುವಿನಂತೆ ಕೇಳುವ ಕ್ಷಣ ಇದೆ",
+  "Keeps a moment that sounds like someone speaking": "ಯಾರೋ ಮಾತನಾಡುವಂತೆ ಕೇಳುವ ಕ್ಷಣ ಇದೆ",
+  "Keeps a moment that sounds like a cheer": "ಹರ್ಷೋದ್ಗಾರದಂತೆ ಕೇಳುವ ಕ್ಷಣ ಇದೆ",
+  "Keeps the sound of the place (waves or wind)": "ಸ್ಥಳದ ಧ್ವನಿ ಉಳಿಸುತ್ತದೆ (ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿ)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "ನಿಮ್ಮ ಕ್ಲಿಪ್‌ಗಳಲ್ಲಿ ಸ್ಪಷ್ಟ ನಗು, ಮಾತು ಅಥವಾ ಸಮುದ್ರದ ಧ್ವನಿ ಸಿಗಲಿಲ್ಲ.",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "ಆದರೂ ಕ್ಲಿಪ್‌ನ ಎಲ್ಲಾ ಧ್ವನಿ ಉಳಿಸಬಹುದು: Sound ನಲ್ಲಿ “Music + clip sound” ಆಯ್ಕೆಮಾಡಿ.",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "ಈ ಸಾಧನದಲ್ಲೇ ಕಂಡುಹಿಡಿಯಲಾಗಿದೆ. ಇವು ಅಂದಾಜುಗಳು: ಹೆಸರು ಬದಲಿಸಿ, ಕೇಳಿ ಅಥವಾ ಯಾವುದನ್ನಾದರೂ ಆಫ್ ಮಾಡಿ. ರೀಲ್‌ನಲ್ಲಿ ಇವು ಕೇಳುವಾಗ ಸಂಗೀತ ತಗ್ಗುತ್ತದೆ.",
+  "Play kept moments’ own sound in the reel": "ಉಳಿಸಿದ ಕ್ಷಣಗಳ ಸ್ವಂತ ಧ್ವನಿಯನ್ನು ರೀಲ್‌ನಲ್ಲಿ ಪ್ಲೇ ಮಾಡಿ",
+  "Listen": "ಕೇಳಿ",
+  "What this sound is": "ಈ ಧ್ವನಿ ಏನು",
+  "Music level under sound moments": "ಧ್ವನಿ ಕ್ಷಣಗಳ ಕೆಳಗೆ ಸಂಗೀತದ ಮಟ್ಟ",
+  "Sound moment level": "ಧ್ವನಿ ಕ್ಷಣದ ಮಟ್ಟ",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "ಧ್ವನಿ ಸ್ವಚ್ಛತೆ (ಕಡಿಮೆ ಗುರುಗುಟ್ಟುವಿಕೆ, ಗಾಳಿ; ಸ್ಪಷ್ಟ ಧ್ವನಿ; ಸಮ ಮಟ್ಟ)",
+  "Not supported in this browser": "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಬೆಂಬಲವಿಲ್ಲ",
+  "Press Play preview to hear the mix.": "ಮಿಕ್ಸ್ ಕೇಳಲು Play preview ಒತ್ತಿ.",
+  "Moment kept in the reel": "ಕ್ಷಣ ರೀಲ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ",
+  "Moment muted · switch it back on any time": "ಕ್ಷಣ ಮ್ಯೂಟ್ ಆಗಿದೆ · ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಆನ್ ಮಾಡಿ",
+  "Voice cleanup on": "ಧ್ವನಿ ಸ್ವಚ್ಛತೆ ಆನ್",
+  "Voice cleanup off": "ಧ್ವನಿ ಸ್ವಚ್ಛತೆ ಆಫ್",
+  "This clip isn’t available on this device": "ಈ ಕ್ಲಿಪ್ ಈ ಸಾಧನದಲ್ಲಿ ಇಲ್ಲ",
+  "This clip can’t play here": "ಈ ಕ್ಲಿಪ್ ಇಲ್ಲಿ ಪ್ಲೇ ಆಗುವುದಿಲ್ಲ",
+  "😂 Laughter": "😂 ನಗು",
+  "💬 Someone speaking": "💬 ಯಾರೋ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ",
+  "🙌 Cheer or crowd": "🙌 ಹರ್ಷೋದ್ಗಾರ ಅಥವಾ ಜನಸಂದಣಿ",
+  "🌊 Waves or wind": "🌊 ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿ",
+  "🔊 Other sound": "🔊 ಇತರ ಧ್ವನಿ",
+  "Our guess": "ನಮ್ಮ ಅಂದಾಜು",
+  "Our guess, not sure": "ನಮ್ಮ ಅಂದಾಜು, ಖಚಿತವಿಲ್ಲ"
  },
  "prefixes": [
   [
@@ -989,6 +1025,26 @@
   [
    "^Showing your (.+) version\\. Tap it again for another take\\.$",
    "ನಿಮ್ಮ $1 ಆವೃತ್ತಿ ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಇನ್ನೊಂದಕ್ಕಾಗಿ ಮತ್ತೆ ಟ್ಯಾಪ್ ಮಾಡಿ."
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 ರಲ್ಲಿ $1 ಉಳಿಸಲಾಗಿದೆ"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "ನಗು, ಮಾತು, ಸಮುದ್ರದ ಧ್ವನಿಗಾಗಿ ಕ್ಲಿಪ್‌ಗಳನ್ನು ಕೇಳುತ್ತಿದೆ… $2 ರಲ್ಲಿ $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 ಕ್ಲಿಪ್‌ಗಳನ್ನು ಇಲ್ಲಿ ಓದಲಾಗಲಿಲ್ಲ."
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "ಕ್ಷಣಗಳ ಕೆಳಗೆ ಸಂಗೀತ · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "ಕ್ಷಣದ ಧ್ವನಿ · $1%"
   ]
  ]
 }

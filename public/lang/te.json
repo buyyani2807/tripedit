@@ -641,7 +641,43 @@
   "Sharp and well lit": "స్పష్టంగా, మంచి వెలుతురుతో",
   "↻ Try another edit": "↻ మరో ఎడిట్ ప్రయత్నించండి",
   "Preview each edit; the one selected is the one exported.": "ప్రతి ఎడిట్‌ని ప్రివ్యూ చూడండి; ఎంచుకున్నదే ఎక్స్‌పోర్ట్ అవుతుంది.",
-  "Keep only this edit": "ఈ ఎడిట్ మాత్రమే ఉంచండి"
+  "Keep only this edit": "ఈ ఎడిట్ మాత్రమే ఉంచండి",
+  "Sound moments": "శబ్ద క్షణాలు",
+  "listening…": "వింటున్నాం…",
+  "none found": "ఏమీ దొరకలేదు",
+  "Sounds like laughter": "నవ్వులా వినిపిస్తోంది",
+  "Sounds like someone speaking": "ఎవరో మాట్లాడుతున్నట్టు ఉంది",
+  "Sounds like a cheer or crowd": "హర్షధ్వానాలు లేదా జనం శబ్దంలా ఉంది",
+  "Sounds like waves or wind": "అలలు లేదా గాలిలా వినిపిస్తోంది",
+  "Other sound": "ఇతర శబ్దం",
+  "Keeps a moment that sounds like laughter": "నవ్వులా వినిపించే క్షణం ఉంది",
+  "Keeps a moment that sounds like someone speaking": "ఎవరో మాట్లాడుతున్నట్టు వినిపించే క్షణం ఉంది",
+  "Keeps a moment that sounds like a cheer": "హర్షధ్వానంలా వినిపించే క్షణం ఉంది",
+  "Keeps the sound of the place (waves or wind)": "ఆ చోటి శబ్దాన్ని ఉంచుతుంది (అలలు లేదా గాలి)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "మీ క్లిప్‌లలో స్పష్టమైన నవ్వు, మాటలు లేదా సముద్ర శబ్దం దొరకలేదు.",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "అయినా క్లిప్ శబ్దం అంతా ఉంచవచ్చు: Sound లో “Music + clip sound” ఎంచుకోండి.",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "ఈ ఫోన్‌లోనే కనుగొన్నాం. ఇవి అంచనాలు: పేరు మార్చండి, వినండి, లేదా ఏదైనా ఆపేయండి. రీల్‌లో ఇవి వినిపించేటప్పుడు మ్యూజిక్ తగ్గుతుంది.",
+  "Play kept moments’ own sound in the reel": "ఉంచిన క్షణాల సొంత శబ్దాన్ని రీల్‌లో వినిపించండి",
+  "Listen": "వినండి",
+  "What this sound is": "ఈ శబ్దం ఏమిటి",
+  "Music level under sound moments": "శబ్ద క్షణాల కింద మ్యూజిక్ స్థాయి",
+  "Sound moment level": "శబ్ద క్షణం స్థాయి",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "వాయిస్ క్లీనప్ (తక్కువ గరగర, గాలి; స్పష్టమైన మాటలు; సమాన స్థాయి)",
+  "Not supported in this browser": "ఈ బ్రౌజర్‌లో పని చేయదు",
+  "Press Play preview to hear the mix.": "మిక్స్ వినడానికి Play preview నొక్కండి.",
+  "Moment kept in the reel": "క్షణం రీల్‌లో ఉంచాం",
+  "Moment muted · switch it back on any time": "క్షణం మ్యూట్ చేశాం · ఎప్పుడైనా మళ్ళీ ఆన్ చేయవచ్చు",
+  "Voice cleanup on": "వాయిస్ క్లీనప్ ఆన్",
+  "Voice cleanup off": "వాయిస్ క్లీనప్ ఆఫ్",
+  "This clip isn’t available on this device": "ఈ క్లిప్ ఈ పరికరంలో లేదు",
+  "This clip can’t play here": "ఈ క్లిప్ ఇక్కడ ప్లే కాదు",
+  "😂 Laughter": "😂 నవ్వు",
+  "💬 Someone speaking": "💬 ఎవరో మాట్లాడుతున్నారు",
+  "🙌 Cheer or crowd": "🙌 హర్షధ్వానం లేదా జనం",
+  "🌊 Waves or wind": "🌊 అలలు లేదా గాలి",
+  "🔊 Other sound": "🔊 ఇతర శబ్దం",
+  "Our guess": "మా అంచనా",
+  "Our guess, not sure": "మా అంచనా, ఖచ్చితం కాదు"
  },
  "prefixes": [
   [
@@ -989,6 +1025,26 @@
   [
    "^Showing your (.+) version\\. Tap it again for another take\\.$",
    "మీ $1 వెర్షన్ చూపిస్తున్నాం. మరొకటి కోసం మళ్ళీ నొక్కండి."
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 లో $1 ఉంచాం"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "నవ్వు, మాటలు, సముద్ర శబ్దాల కోసం క్లిప్‌లు వింటున్నాం… $2 లో $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 క్లిప్‌లు ఇక్కడ చదవలేకపోయాం."
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "క్షణాల కింద మ్యూజిక్ · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "క్షణం శబ్దం · $1%"
   ]
  ]
 }

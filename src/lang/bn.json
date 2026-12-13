@@ -641,7 +641,43 @@
   "Sharp and well lit": "স্পষ্ট আর ভালো আলোয়",
   "↻ Try another edit": "↻ অন্য এডিট দেখুন",
   "Preview each edit; the one selected is the one exported.": "প্রতিটি এডিট প্রিভিউ করুন; যেটি বাছা আছে সেটিই এক্সপোর্ট হবে।",
-  "Keep only this edit": "শুধু এই এডিট রাখুন"
+  "Keep only this edit": "শুধু এই এডিট রাখুন",
+  "Sound moments": "শব্দের মুহূর্ত",
+  "listening…": "শুনছি…",
+  "none found": "কিছু পাওয়া যায়নি",
+  "Sounds like laughter": "হাসির মতো শোনাচ্ছে",
+  "Sounds like someone speaking": "কেউ কথা বলছে মনে হচ্ছে",
+  "Sounds like a cheer or crowd": "উল্লাস বা ভিড়ের মতো শোনাচ্ছে",
+  "Sounds like waves or wind": "ঢেউ বা হাওয়ার মতো শোনাচ্ছে",
+  "Other sound": "অন্য শব্দ",
+  "Keeps a moment that sounds like laughter": "হাসির মতো শোনানো একটি মুহূর্ত আছে",
+  "Keeps a moment that sounds like someone speaking": "কেউ কথা বলছে এমন একটি মুহূর্ত আছে",
+  "Keeps a moment that sounds like a cheer": "উল্লাসের মতো শোনানো একটি মুহূর্ত আছে",
+  "Keeps the sound of the place (waves or wind)": "জায়গার শব্দ রাখে (ঢেউ বা হাওয়া)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "আপনার ক্লিপে স্পষ্ট হাসি, কথা বা সমুদ্রের শব্দ পাওয়া যায়নি।",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "তবুও পুরো ক্লিপের শব্দ রাখতে পারেন: Sound-এ “Music + clip sound” বাছুন।",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "এই ফোনেই খোঁজা হয়েছে। এগুলো অনুমান: নাম বদলান, শুনুন বা যেকোনোটা বন্ধ করুন। রিলে এগুলো বাজার সময় মিউজিক কমে যায়।",
+  "Play kept moments’ own sound in the reel": "রাখা মুহূর্তগুলোর নিজের শব্দ রিলে বাজান",
+  "Listen": "শুনুন",
+  "What this sound is": "এই শব্দটা কী",
+  "Music level under sound moments": "শব্দের মুহূর্তের নিচে মিউজিকের মাত্রা",
+  "Sound moment level": "শব্দের মুহূর্তের মাত্রা",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "ভয়েস পরিষ্কার (কম গুমগুম ও হাওয়া, স্পষ্ট কণ্ঠ, সমান মাত্রা)",
+  "Not supported in this browser": "এই ব্রাউজারে চলে না",
+  "Press Play preview to hear the mix.": "মিক্স শুনতে Play preview চাপুন।",
+  "Moment kept in the reel": "মুহূর্তটি রিলে রাখা হলো",
+  "Moment muted · switch it back on any time": "মুহূর্তটি মিউট · যেকোনো সময় আবার চালু করুন",
+  "Voice cleanup on": "ভয়েস পরিষ্কার চালু",
+  "Voice cleanup off": "ভয়েস পরিষ্কার বন্ধ",
+  "This clip isn’t available on this device": "এই ক্লিপ এই ডিভাইসে নেই",
+  "This clip can’t play here": "এই ক্লিপ এখানে চলবে না",
+  "😂 Laughter": "😂 হাসি",
+  "💬 Someone speaking": "💬 কেউ কথা বলছে",
+  "🙌 Cheer or crowd": "🙌 উল্লাস বা ভিড়",
+  "🌊 Waves or wind": "🌊 ঢেউ বা হাওয়া",
+  "🔊 Other sound": "🔊 অন্য শব্দ",
+  "Our guess": "আমাদের অনুমান",
+  "Our guess, not sure": "আমাদের অনুমান, নিশ্চিত নই"
  },
  "prefixes": [
   [
@@ -989,6 +1025,26 @@
   [
    "^Showing your (.+) version\\. Tap it again for another take\\.$",
    "আপনার $1 ভার্সন দেখানো হচ্ছে। আরেকটির জন্য আবার ট্যাপ করুন।"
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2টির মধ্যে $1টি রাখা"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "হাসি, কথা আর সমুদ্রের শব্দের জন্য ক্লিপ শুনছি… $2টির মধ্যে $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1টি ক্লিপ এখানে পড়া যায়নি।"
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "মুহূর্তের নিচে মিউজিক · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "মুহূর্তের শব্দ · $1%"
   ]
  ]
 }
