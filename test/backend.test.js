@@ -507,6 +507,25 @@ test('friends trips: a store made before Dec 13 gets the new columns and keeps i
   const obj = new Trips({ storage: { sql } }, {}); new Trips({ storage: { sql } }, {}); // twice: adding columns again is harmless
   const v = obj.store.view(obj.store.trip('abcdefghjk', 'h', Date.now()), null); assert.equal(v.trip.title, 'Old trip'); assert.equal(v.items[0].caption, null); assert.equal(v.trip.place, '');
 });
+test('friends trips: votes from anyone, in/out and approval by the organiser only, shared photo analysis', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'create', title: 'Hampi', nick: 'Riya' })).j, O = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  const a = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j, A1 = { trip: c.id, key: c.key, member: a.member, token: a.token };
+  const i1 = (await tUp(env, A1)).j.item, i2 = (await tUp(env, O)).j.item;
+  assert.deepEqual((await tPost(env, { action: 'vote', ...A1, item: i2, on: true })).j.votes, [a.member]);
+  await tPost(env, { action: 'vote', ...O, item: i2, on: true }); await tPost(env, { action: 'vote', ...O, item: i2, on: true }); // twice counts once
+  assert.equal((await tPost(env, { action: 'vote', ...A1, item: i2, on: false })).j.votes.length, 1);
+  assert.equal((await tPost(env, { action: 'pick', ...A1, items: [i1], pick: 'out' })).status, 403, 'friends can’t decide');
+  assert.equal((await tPost(env, { action: 'pick', ...O, items: [i1], pick: 'maybe' })).status, 400);
+  assert.equal((await tPost(env, { action: 'pick', ...O, items: [i1], pick: 'out' })).status, 200);
+  assert.equal((await tPost(env, { action: 'approve', ...A1 })).status, 403);
+  const ap = (await tPost(env, { action: 'approve', ...O })).j; assert.ok(ap.selAt > 0);
+  assert.equal((await tPost(env, { action: 'meta', ...A1, metas: { [i1]: JSON.stringify({ m: { mean: 120 } }), [i2]: 'not json', ['x'.repeat(12)]: '{}' } })).j.saved, 1);
+  const l = (await tPost(env, { action: 'list', ...A1 })).j, x1 = l.items.find(i => i.id === i1), x2 = l.items.find(i => i.id === i2);
+  assert.equal(x1.pick, 'out'); assert.equal(x1.hasMeta, true); assert.equal(x2.hasMeta, false); assert.deepEqual(x2.votes, [c.member]); assert.equal(l.trip.selAt, ap.selAt);
+  assert.deepEqual(JSON.parse((await tPost(env, { action: 'metas', trip: c.id, key: c.key })).j.metas[i1]), { m: { mean: 120 } });
+  assert.equal((await tPost(env, { action: 'remove', ...O, item: i2 })).status, 200);
+});
 test('join links: the app is served at /join with an invite preview for chat apps', async () => {
   const html = '<!DOCTYPE html><html><head><title>T</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://tripedit.tripedit.workers.dev/"><style></style></head><body></body></html>';
   const env = { ASSETS: { fetch: async req => { assert.equal(new URL(req.url).pathname, '/'); return new Response(html, { headers: { 'content-type': 'text/html' } }); } } };
