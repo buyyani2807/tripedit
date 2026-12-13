@@ -742,7 +742,8 @@
   "Moved out · thanks for fixing it": "काढले · दुरुस्त केल्याबद्दल धन्यवाद",
   "Joined as one person": "एकच व्यक्ती म्हणून जोडले",
   "Has one of your favourite people": "यात तुमच्या आवडत्या लोकांपैकी एक आहे",
-  "Makes sure everyone in the trip is in the album": "ट्रिपमधील प्रत्येकजण अल्बममध्ये असावा म्हणून"
+  "Makes sure everyone in the trip is in the album": "ट्रिपमधील प्रत्येकजण अल्बममध्ये असावा म्हणून",
+  "Clear portrait": "स्पष्ट पोर्ट्रेट"
  },
  "prefixes": [
   [
@@ -1158,6 +1159,14 @@
   [
    "^Has (.+), one of your favourite people$",
    "यात $1 आहेत, तुमच्या आवडत्यांपैकी"
+  ],
+  [
+   "^Only group photo from Day (\\d+)$",
+   "दिवस $1 चा एकमेव ग्रुप फोटो"
+  ],
+  [
+   "^Best group photo from Day (\\d+)$",
+   "दिवस $1 चा सर्वोत्तम ग्रुप फोटो"
   ]
  ]
 }

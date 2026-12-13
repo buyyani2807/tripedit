@@ -26,7 +26,7 @@ const OUT = process.env.OUT || '/tmp/dir-out';
     const first = await page.evaluate(() => JSON.stringify(TripEdit.S.project.cuts[0].segs));
     const keys = ['dCine', 'dFunny', 'dFamily', 'dJournal', 'dSocial'], info = [];
     for (const k of keys) {
-      await page.click(`[data-act=dirPick][data-k=${k}]`); await page.waitForTimeout(150);
+      await page.evaluate(() => document.querySelectorAll('details.dirmore').forEach(d => d.open = true)); await page.click(`[data-act=dirPick][data-k=${k}]`); await page.waitForTimeout(150);
       info.push(await page.evaluate(k => {
         const P = TripEdit.S.project, R = P.reel, I = TripEdit.itemById;
         return { k, edit: R.edit, name: R.name, story: R.story, pace: R.pace, n: R.segs.length, avg: R.avg, len: Math.round(TripEdit.reelLength(P)), open: I(R.segs[0].id).name, trs: [...new Set(R.segs.map(s => s.tr))].join(','), caps: R.segs.filter(s => s.cap).length, clips: R.segs.filter(s => I(s.id).type === 'video').length, why: R.segs.filter(s => s.why).length, cuts: P.cuts.length, summary: R.summary };
@@ -45,10 +45,10 @@ const OUT = process.env.OUT || '/tmp/dir-out';
     if (first !== after) fail(`${album}: the first version changed`);
     if (album === 'mixed') {
       // tapping a direction that already has a version shows it; tapping it again makes a second take of it
-      await page.click('[data-act=cutPick][data-i="1"]'); await page.click('[data-act=dirPick][data-k=dSocial]');
+      await page.click('[data-act=cutPick][data-i="1"]'); await page.evaluate(() => document.querySelectorAll('details.dirmore').forEach(d => d.open = true)); await page.click('[data-act=dirPick][data-k=dSocial]');
       const re = await page.evaluate(() => [TripEdit.S.project.reel.edit, TripEdit.S.project.cuts.length]);
       if (re[0] !== 'dSocial' || re[1] !== 6) fail('re-tapping a direction made a new version instead of showing it: ' + re);
-      await page.click('[data-act=dirPick][data-k=dSocial]'); await page.waitForTimeout(100);
+      await page.evaluate(() => document.querySelectorAll('details.dirmore').forEach(d => d.open = true)); await page.click('[data-act=dirPick][data-k=dSocial]'); await page.waitForTimeout(100);
       const re2 = await page.evaluate(() => [TripEdit.S.project.reel.edit, TripEdit.S.project.cuts.length]);
       console.log(`  second fast social take: ${re2[1] === 7 ? 'made' : 'none different enough (ok)'}`);
       // a shot's reason shows in its sheet
@@ -69,7 +69,7 @@ const OUT = process.env.OUT || '/tmp/dir-out';
       // reload: versions survive
       await page.evaluate(() => TripEdit.saveProject && TripEdit.saveProject()); await page.waitForTimeout(800);
       await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${OUT}/directions.png`, fullPage: false });
-      await page.evaluate(() => document.querySelector('.ftdir').scrollIntoView()); await page.screenshot({ path: `${OUT}/directions-row.png` });
+      await page.evaluate(() => document.querySelectorAll('details.dirmore').forEach(d => d.open = true)); await page.evaluate(() => document.querySelector('.ftdir').scrollIntoView()); await page.screenshot({ path: `${OUT}/directions-row.png` });
       // preview plays
       await page.click('#ppBtn'); await page.waitForTimeout(2500); await page.screenshot({ path: `${OUT}/preview.png` }); await page.click('#ppBtn');
     }

@@ -25,7 +25,7 @@ function saveProject(now) {
 }
 async function getBlob(it) { return S.files.get(it.id) || await DB.get('blobs', S.project.id + ':' + it.id); }
 // collages and photo sets were renamed "Family trip · <month>" by older versions: give them back their own name
-function fixPhotoTitle(P) { if (P.kind === 'photos' && !P.titleEdited && /^Family trip · /.test(P.title || '')) P.title = P.collage ? 'My collage' : 'Photo edits'; return P; }
+function fixPhotoTitle(P) { if (P.kind === 'photos' && !P.titleEdited && /^(Family trip|Our trip|New trip) · /.test(P.title || '')) P.title = P.collage ? 'My collage' : 'Photo edits'; return P; }
 /* projects made from exactly the same photos and videos (same kind): the newest-worked-on one is kept, the rest are copies */
 const copyKey = p => [p.kind || 'trip', p.collage ? 'c' : '', p.group || '', ...p.items.map(i => i.name + '|' + i.size).sort()].join('\n');
 function projectCopies(list) {
@@ -33,7 +33,7 @@ function projectCopies(list) {
   return [...by.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => (b.updated || b.created) - (a.updated || a.created)));
 }
 function newProject() {
-  return { id: 'p' + uid(), title: 'Our family trip', created: Date.now(), items: [], names: { day: {}, dest: {} }, settings: { reelLen: 45, sound: 'music', style: 'sunny', titles: true, gps: false, enhance: true }, albumOrder: [], coverId: null, carouselIds: null, reel: null, highlights: false, titleEdited: false };
+  return { id: 'p' + uid(), title: 'New trip', created: Date.now(), items: [], names: { day: {}, dest: {} }, settings: { reelLen: 45, sound: 'music', style: 'sunny', titles: true, gps: false, enhance: true }, albumOrder: [], coverId: null, carouselIds: null, reel: null, highlights: false, titleEdited: false };
 }
 
 /* ---------- import ("upload" into this device's private storage) ---------- */
@@ -214,16 +214,18 @@ function regroup(P) {
   for (const it of geo) {
     let d = dests.find(d => haversine(d.lat, d.lon, it.lat, it.lon) < 30);
     if (!d) { let id = 'g' + Math.round(it.lat * 5) + '_' + Math.round(it.lon * 5); while (dests.some(x => x.id === id)) id += 'x'; d = { id, lat: it.lat, lon: it.lon, n: 0 }; dests.push(d); }
-    d.n++; it._dest = d.id;
+    d.n++; it._dest = d.id; if (d.t0 == null) d.t0 = it.time;
   }
   for (const it of items) if (it.lat == null) {
     let best = null, bd = 12 * H; for (const g of geo) { const dd = Math.abs(g.time - it.time); if (dd < bd) { bd = dd; best = g; } }
     it._dest = best ? best._dest : null;
   }
-  P._dests = dests.map((d, i) => ({ ...d, name: P.names.dest[d.id] || `Place ${i + 1}` }));
+  P._dests = dests.map((d, i) => { const place = placeAt(d.lat, d.lon); return { ...d, place, name: P.names.dest[d.id] || place?.name || `Place ${i + 1}` }; });
+  // two stops in the same named place get told apart
+  for (const d of P._dests) if (!P.names.dest[d.id] && d.place) { const same = P._dests.filter(x => !P.names.dest[x.id] && x.place?.name === d.place.name); if (same.length > 1) d.name = `${d.place.name} ${same.indexOf(d) + 1}`; }
   P._destName = new Map(P._dests.map(d => [d.id, d.name]));
   for (const d of P._days) { const c = new Map(); d.items.forEach(i => i._dest && c.set(i._dest, (c.get(i._dest) || 0) + 1)); d.dests = [...c.keys()]; d.main = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; }
-  if (!P.titleEdited && items.length && P.kind !== 'photos') { const first = items.reduce((a, b) => a.time < b.time ? a : b); P.title = `Family trip · ${fmtMonth(first.time)}`; }
+  if (!P.titleEdited && items.length && P.kind !== 'photos') { P.title = autoTitle(P); }
 }
 const dayLabel = (P, key) => P.names.day[key] || `Day ${P._dayOf?.get(key)?.idx ?? '?'}`;
 const destLine = (P, d) => d.dests.map(id => P._destName.get(id)).join(' → ');
@@ -236,7 +238,7 @@ function category(m) {
   if (m.sharpC > 2.2 * (m.sharpE + 1) && m.sharpC > 60) return 'detail';
   return 'scenery';
 }
-const CAT = { portrait: 'family portrait', candid: 'candid moment', scenery: 'scenery', detail: 'small detail' };
+const CAT = { portrait: 'portrait', candid: 'candid moment', scenery: 'scenery', detail: 'small detail' };
 function scoreItems(list) {
   const rank = (key, out) => { const s = [...list].sort((a, b) => a.m[key] - b.m[key]); s.forEach((it, i) => it._r[out] = s.length > 1 ? i / (s.length - 1) : 0.6); };
   list.forEach(i => i._r = {}); rank('sharp', 'sh'); rank('color', 'co'); rank('contrast', 'ct');
@@ -305,12 +307,12 @@ function curate(P) {
     if (p.locked) p._why = 'You marked this must-include';
     else if (pplWhy(P, p)) p._why = pplWhy(P, p);
     else if (p._onlyWho) p._why = 'Makes sure everyone in the trip is in the album';
-    else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only family photo from ${dl}`;
-    else if (p._people && !dayPicks.some(x => x !== p && x._people)) p._why = `Best family photo from ${dl}`;
+    else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only group photo from ${dl}`;
+    else if (p._people && !dayPicks.some(x => x !== p && x._people)) p._why = `Best group photo from ${dl}`;
     else if (p._onlyDest) p._why = `Only pick from ${P._destName.get(p._dest)}`;
     else if (p._clWhy) p._why = p._clWhy;
     else if (p._people && p._r.sh < 0.35) p._why = 'Family moment — kept though slightly soft';
-    else p._why = { portrait: 'Clear family portrait', candid: 'Natural candid moment', scenery: p._r.ex > 0.7 ? 'Well-lit scenery' : 'Scenery', detail: 'Sharp close-up detail' }[p._cat] ;
+    else p._why = { portrait: 'Clear portrait', candid: 'Natural candid moment', scenery: p._r.ex > 0.7 ? 'Well-lit scenery' : 'Scenery', detail: 'Sharp close-up detail' }[p._cat] ;
   }
   for (const i of items) if (i.excluded) { i._pick = false; i._skip = 'You skipped this'; }
   for (const v of vids) if (!v.excluded) { v._pick = true; v._why = v.locked ? 'You marked this must-include' : `Best ${v.seg?.len?.toFixed(1)}s of this clip`; }

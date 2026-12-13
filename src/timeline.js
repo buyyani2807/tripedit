@@ -14,11 +14,11 @@ function fmtPreviewHTML(P) {
   if (k === 'carousel') return `${chips}<p class="small muted"><span>Photo carousel · 4:5</span> · <span>${plural((P._carousel || []).length, 'photo')}</span> · <span>Each is cropped around the people or the main subject. Tap one to adjust its crop.</span></p>
     <div class="crops" id="crops">${(P._carousel || []).map(id => `<button data-act="cropFromShare" data-id="${id}" aria-label="Adjust crop"><canvas data-id="${id}"></canvas></button>`).join('')}</div>
     <p><button class="btn sm" data-act="fmtCarousel">Save the carousel in Share</button></p>`;
-  const sf = F.safe && S.safeGuide !== false ? `<div class="safe" aria-hidden="true">${F.safe.t ? `<i style="top:0;height:${F.safe.t * 100}%"></i>` : ''}<i style="bottom:0;height:${F.safe.b * 100}%"></i>${F.safe.r ? `<i style="right:0;top:${F.safe.t * 100}%;bottom:${F.safe.b * 100}%;width:${F.safe.r * 100}%"></i>` : ''}</div>` : '';
+  const sf = F.safe && S.safeGuide === true ? `<div class="safe" aria-hidden="true">${F.safe.t ? `<i style="top:0;height:${F.safe.t * 100}%"></i>` : ''}<i style="bottom:0;height:${F.safe.b * 100}%"></i>${F.safe.r ? `<i style="right:0;top:${F.safe.t * 100}%;bottom:${F.safe.b * 100}%;width:${F.safe.r * 100}%"></i>` : ''}</div>` : '';
   const len = Math.round(reelLength(P)), over = len > F.max;
   return `${chips}<p class="small muted"><span>${F.note}</span>${over ? ` · <b>Your reel is ${len} s; it will be cut to ${F.max} s there.</b>` : ''}</p>
   <div class="player ${wide ? 'wide' : ''}"><canvas id="pv" width="${wide ? 960 : 540}" height="${wide ? 540 : 960}" aria-label="Reel preview"></canvas>${sf}<button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
-  ${F.safe ? `<label class="sw sm"><input type="checkbox" data-chg="safeGuide" ${S.safeGuide !== false ? 'checked' : ''}> Show where the app’s buttons go (not in the video)</label>` : ''}`;
+  ${F.safe ? `<label class="sw sm"><input type="checkbox" data-chg="safeGuide" ${S.safeGuide === true ? 'checked' : ''}> Show where the app’s buttons go (not in the video)</label>` : ''}`;
 }
 A.fmtPick = d => { stopPreview(); S.fmt = d.v; if (d.v !== 'carousel') S.expFmt = d.v; dropRendered(); refreshKeep(); };
 A.safeGuide = (d, el) => { S.safeGuide = el.checked; refreshKeep(); };
