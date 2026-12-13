@@ -7,6 +7,10 @@ Turns a family trip's photos and videos into a curated album and a 30–60 secon
 
 Without the backend (opened as a file, or as the claude.ai preview) the app runs in **test mode**: "Start Premium" unlocks for free on that device.
 
+## Best shots (before the trip reel)
+
+After **Create my highlights**, photos that are copies, burst frames or repeated takes of the same shot are grouped and the best take of each is picked (`src/best.js`). Grouping uses a 12×12 brightness grid (shift-tolerant correlation, stricter the further apart in time) plus where the people stand, so a candid at the same spot stays its own moment. Faces are read on the device with MediaPipe (face detector over overlapping tiles so small faces in group shots are found, then the face landmarker per face): eyes open, smile, facing the camera, face sharpness and light. In a group shot the score leans on the worst-off faces, so one great smile can't outweigh several blinks. Without people: sharpness, exposure, framing. The **Best shots** screen lets the person swap in any other take or keep extra takes; only the picks go into the album and reel. Originals are never changed or deleted. Test: `python3 test/make_bestshot.py FACES /tmp/bestshot` then `node test/e2e-bestshot.cjs`.
+
 ## Reel Studio (for creators)
 
 Open from the home page or `/#studio`. Raw vlog clips in, a post-ready reel out, all in the browser (`src/vlog.js`, `src/vlog-ui.js`):

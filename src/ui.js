@@ -27,7 +27,7 @@ const ICON = {
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function tabbar() {
   const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
-  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : 'Trip') : 'New trip', 'trip', ['upload', 'review', 'share', 'edit', 'photos', 'collage'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
   el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
 }
 A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.kind === 'photos' ? 'photos' : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
@@ -35,7 +35,7 @@ function steps() {
   tabbar();
   const P = S.project, el = $('#steps');
   if (!P || S.view === 'home' || P.kind === 'photos' || S.view === 'collage') { el.innerHTML = ''; return; }
-  const st = [['upload', 'Upload'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
+  const st = [['upload', 'Upload'], ['best', 'Best<span class="wide"> shots</span>'], ['review', 'Review'], ['share', 'Share']], cur = st.findIndex(s => s[0] === S.view);
   el.innerHTML = st.map(([v, l], i) => `<button data-act="go" data-v="${v}" ${i === cur ? 'aria-current="step"' : ''} class="${i < cur ? 'done' : ''}" ${i > 0 && !P.highlights ? 'disabled' : ''}><i>${i < cur ? '✓' : i + 1}</i>${l}</button>`).join('');
 }
 function refresh(partial) {
@@ -43,8 +43,9 @@ function refresh(partial) {
   if (partial && S.view === 'review' && !S.running) return;
   if (partial && S.view === 'review') { const r = $('#bgprog'); if (r) r.innerHTML = bgProgress(); return; }
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
+  if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, join: viewJoin })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, join: viewJoin })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -230,7 +231,10 @@ A.retryAll = () => { S.project.items.forEach(i => { if (i.status === 'error' && 
 A.dropFailed = () => { const P = S.project; const gone = P.items.filter(i => i.status === 'error'); P.items = P.items.filter(i => i.status !== 'error'); gone.forEach(i => { DB.del('blobs', P.id + ':' + i.id); }); saveProject(); refresh(); };
 A.renameDest = async d => { const P = S.project, cur = P._destName.get(d.id); const v = await askText('Name this place', cur); if (v) { P.names.dest[d.id] = v; saveProject(); if (P.highlights) curate(P); else regroup(P); refresh(); } };
 A.create = () => {
-  const P = S.project; P.highlights = true; curate(P); P.reel = planReel(P, 1); P.reelStale = false; saveProject(true); go('review');
+  const P = S.project; P.highlights = true; curate(P);
+  // duplicates or repeated takes to sort out first: show the Best shots step, then make the reel from the picks
+  if (P._groups.length || needFaces(P).length) { saveProject(true); go('best'); return; }
+  P.reel = planReel(P, 1); P.reelStale = false; saveProject(true); go('review');
   toast(`Picked ${P._picks.length} photos${P._picks.length ? ` and planned a ${Math.round(reelLength(P))}s reel` : ''}`);
 };
 
@@ -238,12 +242,14 @@ A.create = () => {
 function bgProgress() { const c = counts(S.project); return c.queued ? `<div class="note">Still importing ${c.queued} more files… picks update when they finish. <div class="bar" style="margin-top:6px"><span style="width:${Math.round(c.done / c.total * 100)}%"></span></div></div>` : ''; }
 function viewReview() {
   const P = S.project; if (!P._picks) curate(P);
+  if (!P.reel) { P.reel = planReel(P, 1); P.reelStale = false; saveProject(); } // e.g. opened from the steps bar before Best shots made one
   const ph = ready(P).filter(i => i.type === 'photo').length, vd = ready(P).filter(i => i.type === 'video').length;
   const secs = albumSections(P), skipped = ready(P).filter(i => i.type === 'photo' && !i._pick);
   main.innerHTML = `<section class="band"><div class="wrap">
     <div id="bgprog">${bgProgress()}</div>
     <input class="titleIn" data-inp="title" value="${esc(P.title)}" aria-label="Album title">
     <p class="muted">${tripRange(P)} · ${plural(P._picks.length, 'photo')} picked from ${ph}${vd ? `, ${plural(vd, 'clip')}` : ''} · ${plural(P._days.length, 'day')}${P._dests.length ? `, ${plural(P._dests.length, 'place')}` : ''}. Tap any photo to swap, lock, enhance or crop it.</p>
+    ${P._groups?.length ? `<p><button class="btn sm" data-act="go" data-v="best">${STAR} Best shots · ${plural(P._groups.length, 'group')} of similar photos</button></p>` : ''}
     <div class="review">
       <div class="reelcol">${reelPanel(P)}</div>
       <div>
@@ -327,12 +333,13 @@ A.lock = d => { const it = itemById(d.id); it.locked = !it.locked; if (it.locked
 A.restore = d => { const it = itemById(d.id); it.excluded = false; it.locked = true; it.restored = true; changed('Restored and marked must-include'); refreshKeep(); };
 A.skip = d => { const it = itemById(d.id); it.excluded = true; it.locked = false; it.restored = false; changed('Skipped'); refreshKeep(); closeSheet(); };
 A.swap = d => {
-  const P = S.project, cur = itemById(d.id), alt = itemById(d.alt);
-  alt.locked = true; alt.excluded = false; alt.restored = !!cur.restored; cur.excluded = true; cur.locked = false; cur.restored = false;
-  const swapId = a => a === cur.id ? alt.id : a;
-  P.albumOrder = P.albumOrder.map(swapId); if (P.coverId === cur.id) P.coverId = alt.id; if (P.carouselIds) P.carouselIds = P.carouselIds.map(swapId);
-  if (P.reel) P.reel.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; });
-  changed('Swapped · your choice is locked in'); closeSheet(); refreshKeep();
+  const P = S.project, cur = itemById(d.id), alt = itemById(d.alt), g = P._groups?.find(x => x.items.includes(cur));
+  if (g && !g.keep.includes(cur)) useTake(P, g, alt);
+  else { // a take kept in addition to the pick: hand its place to the other take
+    alt.gkeep = true; alt.excluded = false; cur.gkeep = false; if (cur.locked) { alt.locked = true; cur.locked = false; }
+    if (P.reel) P.reel.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; });
+  }
+  changed('Swapped · your choice is kept'); closeSheet(); refreshKeep();
 };
 A.cover = d => { S.project.coverId = d.id; curate(S.project); saveProject(); toast('Cover updated'); closeSheet(); refreshKeep(); };
 A.carousel = d => { const P = S.project; const l = [...P._carousel]; const i = l.indexOf(d.id); if (i >= 0) l.splice(i, 1); else l.push(d.id); P.carouselIds = l; curate(P); saveProject(); openSheet(d.id); refreshKeep(); };
