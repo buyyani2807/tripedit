@@ -5,11 +5,21 @@ const isMediaFile = f => /^(image|video)\//.test(f.type) || /\.(heic|heif|jpe?g|
 const itemById = id => S.project?.items.find(i => i.id === id);
 const ready = P => P.items.filter(i => i.status === 'done');
 let saveT = null;
+/* a change that couldn't be stored (phone storage full, private browsing): say so once, instead of losing it quietly */
+function saveFailed(e) {
+  if (S.saveErr) return; S.saveErr = e || true;
+  const full = /quota|space|full/i.test(String(e?.name || '') + String(e?.message || ''));
+  toast(full ? 'Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.' : 'The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.', 8000);
+}
+/* save straight away when TripEdit goes to the background or closes, so a change made just before isn't lost */
+const flushSave = () => { if (saveT) saveProject(true); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushSave(); if (S.rendering) S.renderHidden = true; } });
+addEventListener('pagehide', flushSave);
 function saveProject(now) {
   const P = S.project; if (!P) return;
   // a project is only kept once it has at least one photo or video, so New trip / Edit photos / Collage don't leave empty entries behind
   P.updated = Date.now();
-  const go = () => !P.items.length ? DB.del('projects', P.id).catch(() => { }) : DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).catch(e => console.warn(e));
+  const go = () => !P.items.length ? DB.del('projects', P.id).catch(() => { }) : DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).then(() => { S.saveErr = null; }, e => { console.warn(e); saveFailed(e); });
   if (now) { clearTimeout(saveT); saveT = null; return go(); }
   if (!saveT) saveT = setTimeout(() => { saveT = null; go(); }, 400);
 }
