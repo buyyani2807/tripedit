@@ -298,10 +298,11 @@ function reelPanel(P) {
   ${P.group ? ftDirHTML(P) : dirHTML(P)}
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
   ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutDel">Remove this version</button> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
-  <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
+  ${fmtPreviewHTML(P)}
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
+  ${timelineHTML(P)}
   ${sndHTML(P)}
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
@@ -312,15 +313,16 @@ function reelPanel(P) {
   </div>`;
 }
 function bindPlayer() {
-  const c = $('#pv'); if (!c) return; const P = S.project;
+  const P = S.project; if (S.fmt === 'carousel') return paintCrops(P._carousel || [], 4 / 5);
+  const c = $('#pv'); if (!c) return;
   const it = P.reel?.segs[0] && itemById(P.reel.segs[0].id);
   const ctx = c.getContext('2d'); ctx.fillStyle = '#141722'; ctx.fillRect(0, 0, c.width, c.height);
-  if (it) { const im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, 9 / 16, { fx: it.m.fx, fy: it.m.fy }); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
+  if (it) { const im = new Image(); im.onload = () => { const cr = it.crop || { fx: it.m.fx, fy: it.m.fy }, r = cropRect(im.naturalWidth, im.naturalHeight, c.width / c.height, cr); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
 }
 A.playPv = async () => {
   const b = $('#ppBtn'); if (S.player) { S.player.stop(); S.player = null; b.textContent = 'Play preview'; return; }
   const P = S.project; if (!P.reel?.segs.length) return toast('Nothing to play yet');
-  sndStop(); const pl = S.player = new ReelPlayer($('#pv'), P); b.textContent = 'Stop';
+  sndStop(); const pl = S.player = new ReelPlayer($('#pv'), P, { ty: fmtOf(S.fmt).ty }); b.textContent = 'Stop';
   const segBtns = $$('#segs button');
   await pl.play({ onSeg: i => segBtns.forEach((x, k) => x.classList.toggle('on', k === i)) }).catch(e => toast('Preview failed: ' + e.message));
   if (S.player === pl) { S.player = null; b.textContent = 'Play preview'; }
@@ -417,12 +419,12 @@ A.move = d => {
 A.moveDay = (d, el) => { const it = itemById(d.id); it.dayOverride = el.value || null; changed('Moved to ' + (el.value ? dayLabel(S.project, el.value) : 'its original day')); openSheet(d.id); refreshKeep(); };
 A.enh = (d, el) => { const it = itemById(d.id); it.enhOff = !el.checked; saveProject(); };
 A.cc = (d, el) => { const it = itemById(d.id); it.ccOff = !el.checked; saveProject(); };
-A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
-A.segDel = d => { const P = S.project; P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
-A.segAdd = d => { const P = S.project, it = itemById(d.id); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
+A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; tlSnap(P); [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
+A.segDel = d => { const P = S.project; tlSnap(P); P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
+A.segAdd = d => { const P = S.project, it = itemById(d.id); tlSnap(P); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
 A.trim = (d, el) => {
   const P = S.project, it = itemById(d.id); const tin = +$('#trIn').value, tl = +$('#trLen').value;
-  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl };
+  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl }; if (P.reel) P.reel.edited = true;
   P.reel?.segs.forEach(s => { if (s.id === it.id) { s.in = it.trim.in; s.dur = it.trim.len; } });
   $('#trTxt').textContent = `${it.trim.in.toFixed(1)}s – ${(it.trim.in + it.trim.len).toFixed(1)}s`; const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
 };
@@ -478,7 +480,7 @@ A.restoreS = d => { A.restore(d); openSheet(d.id); };
 A.cropEdit = d => cropEditor(d.id, S.cropAspect || 4 / 5);
 function cropEditor(id, aspect) {
   const it = itemById(id); const s = $('#sheet');
-  const asp = [[4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16 reel'], [0, 'Original']];
+  const asp = [[4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16 reel'], [16 / 9, '16:9 wide'], [0, 'Original']];
   s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Adjust crop"><div class="row" style="justify-content:space-between"><h3>Adjust crop</h3><button class="btn ghost sm" data-act="sheet" data-id="${id}">Done</button></div>
     <p class="small muted">Drag the photo to move the frame. The same focus point is used for every shape.</p>
     <div class="seg3" role="group" style="margin-bottom:10px">${asp.map(([a, l]) => `<button data-act="cropAsp" data-id="${id}" data-a="${a}" aria-pressed="${a === aspect}">${l}</button>`).join('')}</div>
@@ -531,9 +533,10 @@ function viewShare() {
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    <div class="card"><h2>Highlight reel</h2>${(P.cuts?.length || 0) > 1 ? `<div class="cuts" role="tablist" aria-label="Edit to export">${reelCuts(P).map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${i + 1} · ${esc(c.name || 'Classic')}</button>`).join('')}</div>` : ''}
-     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${expChoiceHTML(P)}
+     <p class="small muted">${expDims().w}×${expDims().h}, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
-      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
+      : `<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
    <div class="card"><h2>Photos</h2>
@@ -553,7 +556,7 @@ function viewShare() {
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><p class="small muted">Back up this trip to iCloud Drive, Google Drive or Files, so you can get it back on another phone or if the browser clears it.</p><div class="row"><button class="btn" data-act="bkMake" data-id="${P.id}">Back up this trip</button><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div></div>
   </div></section>`;
   paintCrops(ids, aspect);
-  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px ' + FONT_DISPLAY + ''; x.fillText('Ready to render', 90, 960); }
+  if (!o.reel && $('#rc')) { const c = $('#rc'), x = c.getContext('2d'), u = Math.min(c.width, c.height); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `700 ${Math.round(u * 0.06)}px ` + FONT_DISPLAY; x.fillText('Ready to render', u * 0.08, c.height / 2); }
 }
 function paintCrops(ids, aspect) {
   for (const c of $$('#crops canvas')) {
@@ -582,10 +585,10 @@ A.makeReel = async () => {
   const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
-    const pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn() });
+    const xf = expFmt(), pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: fmtOf(xf).ty, vbr: EXPQ[S.expQ || 'best'].vb, maxLen: fmtOf(xf).max });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
+    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-${xf === 'land' ? 'landscape' : xf}${S.expQ && S.expQ !== 'best' ? '-' + EXPQ[S.expQ].p + 'p' : ''}${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
     toast('Video ready'); growAfterExport();
   } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
   finally { try { lock?.release(); } catch (e) { } }

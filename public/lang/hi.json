@@ -677,7 +677,48 @@
   "🌊 Waves or wind": "🌊 लहरें या हवा",
   "🔊 Other sound": "🔊 दूसरी आवाज़",
   "Our guess": "हमारा अंदाज़ा",
-  "Our guess, not sure": "हमारा अंदाज़ा, पक्का नहीं"
+  "Our guess, not sure": "हमारा अंदाज़ा, पक्का नहीं",
+  "Reels": "रील्स",
+  "Stories": "स्टोरीज़",
+  "Shorts": "शॉर्ट्स",
+  "Landscape": "चौड़ा",
+  "Instagram Reels · 9:16": "इंस्टाग्राम रील्स · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "इंस्टाग्राम और व्हाट्सऐप स्टोरीज़ · 9:16 · 60 सेकंड तक",
+  "YouTube Shorts · 9:16": "यूट्यूब शॉर्ट्स · 9:16",
+  "TV, YouTube and laptops · 16:9": "टीवी, यूट्यूब और लैपटॉप · 16:9",
+  "Photo carousel · 4:5": "फ़ोटो कैरोसेल · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "हर फ़ोटो लोगों या मुख्य चीज़ के हिसाब से क्रॉप है। क्रॉप बदलने के लिए टैप करो।",
+  "Save the carousel in Share": "शेयर में कैरोसेल सेव करो",
+  "Show where the app’s buttons go (not in the video)": "दिखाओ ऐप के बटन कहाँ आते हैं (वीडियो में नहीं)",
+  "Timeline": "टाइमलाइन",
+  "reorder, trim, crop, timing, titles": "क्रम, ट्रिम, क्रॉप, समय, टाइटल",
+  "· edited by you": "· आपने बदला",
+  "↶ Undo": "↶ पहले जैसा करो",
+  "Back to the automatic edit": "ऑटोमैटिक एडिट पर वापस",
+  "Clip": "क्लिप",
+  "Trip title": "ट्रिप का टाइटल",
+  "Title on this shot (optional)": "इस शॉट पर टाइटल (ज़रूरी नहीं)",
+  "Title on this shot": "इस शॉट पर टाइटल",
+  "Shorter": "छोटा",
+  "Longer": "लंबा",
+  "Earlier": "पहले",
+  "Later": "बाद में",
+  "Crop": "क्रॉप",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "यहाँ के बदलाव सिर्फ़ इस वर्ज़न के हैं। आपकी फ़ोटो और क्लिप कभी नहीं बदलतीं।",
+  "Undone": "पहले जैसा कर दिया",
+  "Go back to the automatic edit?": "ऑटोमैटिक एडिट पर वापस जाएँ?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "इस वर्ज़न की टाइमलाइन के आपके बदलाव उसी अंदाज़ के नए ऑटोमैटिक एडिट से बदल जाएँगे। इसे वापस ले सकते हो।",
+  "Go back": "वापस जाओ",
+  "That’s the end of the clip. Trim it to use another part.": "क्लिप यहीं खत्म होती है। दूसरा हिस्सा लेने के लिए ट्रिम करो।",
+  "That’s the longest a photo can stay": "फ़ोटो इससे ज़्यादा देर नहीं रुक सकती",
+  "That’s the shortest a shot can be": "शॉट इससे छोटा नहीं हो सकता",
+  "A reel needs at least one shot": "रील में कम से कम एक शॉट चाहिए",
+  "Removed from this version · Undo brings it back": "इस वर्ज़न से हटाया · Undo से वापस आएगा",
+  "Titles switched on": "टाइटल चालू किए",
+  "16:9 wide": "16:9 चौड़ा",
+  "Preview format": "प्रीव्यू फ़ॉर्मैट",
+  "Video format": "वीडियो फ़ॉर्मैट",
+  "Quality and file size": "क्वालिटी और फ़ाइल साइज़"
  },
  "prefixes": [
   [
@@ -1045,6 +1086,34 @@
   [
    "^Moment sound · (\\d+)%$",
    "पल की आवाज़ · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "आपकी रील $1 सेकंड की है; वहाँ $2 सेकंड पर कट जाएगी।"
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "म्यूज़िक की आवाज़ · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "शॉट $1 की जानकारी"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "बेस्ट · $1p · $2 MB तक"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "छोटी फ़ाइल · $1p · $2 MB तक"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "सबसे छोटी · $1p · $2 MB तक"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "आपकी रील $1 सेकंड की है। $2 में $3 सेकंड तक चलती है, वीडियो वहीं रुकेगा।"
   ]
  ]
 }

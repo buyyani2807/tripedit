@@ -407,5 +407,7 @@ function setReel(P, r, at) {
 function remakeReel(P) {
   const cuts = reelCuts(P);
   if (!cuts.length) return setReel(P, planReel(P, 1));
-  P.cuts = cuts.map(c => c.approved ? c : replanCut(P, c)); P.reel = P.cuts[P.cutAt]; P.reelStale = false; applyCutMusic(P); dropRendered(); // an approved version never changes by itself
+  // an approved version never changes by itself, and one edited by hand keeps the person's changes (left-out picks show under "Not in this version")
+  const keepEdited = c => { const segs = c.segs.filter(g => { const it = itemById(g.id); return it && !it.excluded; }); return segs.length ? Object.assign(c, { segs }) : replanCut(P, c); };
+  P.cuts = cuts.map(c => c.approved ? c : c.edited ? keepEdited(c) : replanCut(P, c)); P.reel = P.cuts[P.cutAt]; P.reelStale = false; applyCutMusic(P); dropRendered(); // an approved version never changes by itself
 }

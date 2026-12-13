@@ -677,7 +677,48 @@
   "🌊 Waves or wind": "🌊 అలలు లేదా గాలి",
   "🔊 Other sound": "🔊 ఇతర శబ్దం",
   "Our guess": "మా అంచనా",
-  "Our guess, not sure": "మా అంచనా, ఖచ్చితం కాదు"
+  "Our guess, not sure": "మా అంచనా, ఖచ్చితం కాదు",
+  "Reels": "రీల్స్",
+  "Stories": "స్టోరీస్",
+  "Shorts": "షార్ట్స్",
+  "Landscape": "అడ్డం",
+  "Instagram Reels · 9:16": "ఇన్‌స్టాగ్రామ్ రీల్స్ · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "ఇన్‌స్టాగ్రామ్, వాట్సాప్ స్టోరీస్ · 9:16 · 60 సెకన్ల వరకు",
+  "YouTube Shorts · 9:16": "యూట్యూబ్ షార్ట్స్ · 9:16",
+  "TV, YouTube and laptops · 16:9": "టీవీ, యూట్యూబ్, ల్యాప్‌టాప్ · 16:9",
+  "Photo carousel · 4:5": "ఫోటో కరౌసెల్ · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "ప్రతిదీ మనుషులు లేదా ముఖ్య విషయం చుట్టూ క్రాప్ చేశాం. మార్చడానికి నొక్కండి.",
+  "Save the carousel in Share": "షేర్‌లో కరౌసెల్ సేవ్ చేయండి",
+  "Show where the app’s buttons go (not in the video)": "యాప్ బటన్లు ఎక్కడ వస్తాయో చూపించు (వీడియోలో కాదు)",
+  "Timeline": "టైమ్‌లైన్",
+  "reorder, trim, crop, timing, titles": "క్రమం, ట్రిమ్, క్రాప్, సమయం, టైటిల్స్",
+  "· edited by you": "· మీరు మార్చారు",
+  "↶ Undo": "↶ రద్దు చేయి",
+  "Back to the automatic edit": "ఆటోమేటిక్ ఎడిట్‌కి తిరిగి",
+  "Clip": "క్లిప్",
+  "Trip title": "ట్రిప్ టైటిల్",
+  "Title on this shot (optional)": "ఈ షాట్‌పై టైటిల్ (ఐచ్ఛికం)",
+  "Title on this shot": "ఈ షాట్‌పై టైటిల్",
+  "Shorter": "తక్కువ",
+  "Longer": "ఎక్కువ",
+  "Earlier": "ముందుకు",
+  "Later": "వెనక్కి",
+  "Crop": "క్రాప్",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "ఇక్కడి మార్పులు ఈ వెర్షన్‌కే. మీ ఫోటోలు, క్లిప్‌లు ఎప్పుడూ మారవు.",
+  "Undone": "రద్దు చేశాం",
+  "Go back to the automatic edit?": "ఆటోమేటిక్ ఎడిట్‌కి తిరిగి వెళ్ళాలా?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "ఈ వెర్షన్ టైమ్‌లైన్ మార్పులు అదే శైలిలో కొత్త ఆటోమేటిక్ ఎడిట్‌తో మారతాయి. దీన్ని రద్దు చేయవచ్చు.",
+  "Go back": "తిరిగి వెళ్ళు",
+  "That’s the end of the clip. Trim it to use another part.": "క్లిప్ ఇక్కడే ముగుస్తుంది. వేరే భాగం కోసం ట్రిమ్ చేయండి.",
+  "That’s the longest a photo can stay": "ఫోటో ఇంతకంటే ఎక్కువసేపు ఉండదు",
+  "That’s the shortest a shot can be": "షాట్ ఇంతకంటే తక్కువ ఉండదు",
+  "A reel needs at least one shot": "రీల్‌కి కనీసం ఒక షాట్ కావాలి",
+  "Removed from this version · Undo brings it back": "ఈ వెర్షన్ నుంచి తీసేశాం · రద్దుతో మళ్ళీ వస్తుంది",
+  "Titles switched on": "టైటిల్స్ ఆన్ చేశాం",
+  "16:9 wide": "16:9 అడ్డం",
+  "Preview format": "ప్రివ్యూ ఫార్మాట్",
+  "Video format": "వీడియో ఫార్మాట్",
+  "Quality and file size": "క్వాలిటీ, ఫైల్ సైజ్"
  },
  "prefixes": [
   [
@@ -1045,6 +1086,34 @@
   [
    "^Moment sound · (\\d+)%$",
    "క్షణం శబ్దం · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "మీ రీల్ $1 సెకన్లు; అక్కడ $2 సెకన్లకు కట్ అవుతుంది."
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "మ్యూజిక్ వాల్యూమ్ · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "షాట్ $1 వివరాలు"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "బెస్ట్ · $1p · $2 MB వరకు"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "చిన్నది · $1p · $2 MB వరకు"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "అతి చిన్నది · $1p · $2 MB వరకు"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "మీ రీల్ $1 సెకన్లు. $2 లో $3 సెకన్ల వరకే, వీడియో అక్కడ ఆగుతుంది."
   ]
  ]
 }
