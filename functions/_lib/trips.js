@@ -26,10 +26,21 @@ const KEEP_IP_DAYS = 3;
 export const cleanId = s => typeof s === 'string' && /^[a-z2-9]{10}$/.test(s) ? s : null;
 export const cleanItemId = s => typeof s === 'string' && /^[a-z2-9]{12}$/.test(s) ? s : null;
 export const cleanNick = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+export const cleanDay = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) ? s : null;
+export const cleanPlace = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+export const cleanCaption = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+export const cleanFp = s => typeof s === 'string' && /^[0-9a-f]{16,64}$/.test(s) ? s : null;
 export const cleanTitle = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
 const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
 export const objKey = (trip, item, part) => `t/${trip}/${item}/${part}`;
 
+/* trip dates: both optional, end never before start, at most a year apart */
+export function tripDays(start, end) {
+  let a = cleanDay(start), b = cleanDay(end); if (!a && b) [a, b] = [b, null];
+  if (a && b && b < a) [a, b] = [b, a];
+  if (a && b && Date.parse(b) - Date.parse(a) > 366 * 864e5) b = null;
+  return { start: a, end: b };
+}
 /* The logic, given a Durable Object SQL handle. Every method is synchronous, so two calls can't interleave. */
 export class TripStore {
   constructor(sql, rand = n => crypto.getRandomValues(new Uint8Array(n))) {
@@ -37,6 +48,11 @@ export class TripStore {
     sql.exec(`CREATE TABLE IF NOT EXISTS trip (id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, bytes INTEGER NOT NULL DEFAULT 0)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS member (trip TEXT NOT NULL, id TEXT NOT NULL, nick TEXT NOT NULL, token_hash TEXT NOT NULL, joined INTEGER NOT NULL, PRIMARY KEY (trip, id))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS item (trip TEXT NOT NULL, id TEXT NOT NULL, member TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, w INTEGER, h INTEGER, dur REAL, time INTEGER, added INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (trip, id))`);
+    // Dec 13 additions (older trips get the columns empty): trip dates, place and cover; a note on each item; a fingerprint
+    // of the original file so the same photo isn't shared twice
+    for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT']]) {
+      try { sql.exec(`ALTER TABLE ${tb} ADD COLUMN ${col}`); } catch (e) { } // already there
+    }
     sql.exec(`CREATE TABLE IF NOT EXISTS ip_day (day TEXT NOT NULL, ip TEXT NOT NULL, creates INTEGER NOT NULL DEFAULT 0, joins INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, ip))`);
   }
   rows(q, ...b) { return [...this.sql.exec(q, ...b)]; }
@@ -52,18 +68,19 @@ export class TripStore {
   }
   view(t, me) {
     const members = this.rows(`SELECT id, nick, joined FROM member WHERE trip = ? ORDER BY joined`, t.id);
-    const items = this.rows(`SELECT id, member, kind, bytes, w, h, dur, time, added FROM item WHERE trip = ? AND ok = 1 ORDER BY COALESCE(time, added), added`, t.id);
-    return { ok: true, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes }, members, items, me: me || null, limits: { maxItems: TRIP.maxItems, maxItemsPerMember: TRIP.maxItemsPerMember, maxMembers: TRIP.maxMembers } };
+    const items = this.rows(`SELECT id, member, kind, bytes, w, h, dur, time, added, caption, fp FROM item WHERE trip = ? AND ok = 1 ORDER BY COALESCE(time, added), added`, t.id);
+    return { ok: true, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null }, members, items, me: me || null, limits: { maxItems: TRIP.maxItems, maxItemsPerMember: TRIP.maxItemsPerMember, maxMembers: TRIP.maxMembers } };
   }
 
   /* make a trip; the person who makes it is its first member and its owner */
-  create({ day, ip, now, keyHash, tokenHash, title, nick }) {
+  create({ day, ip, now, keyHash, tokenHash, title, nick, start, end, place }) {
     title = cleanTitle(title) || 'Our trip'; nick = cleanNick(nick); if (!nick) return { ok: false, error: 'Add your name first', status: 400 };
     const r = this.ipRow(day, ip); if (r.creates >= TRIP.ipCreatesPerDay) return { ok: false, error: 'Too many new trips from this network today. Try again tomorrow.', status: 429 };
     this.sql.exec(`UPDATE ip_day SET creates = creates + 1 WHERE day = ? AND ip = ?`, day, ip);
     let id; do id = this.code(10); while (this.rows(`SELECT 1 FROM trip WHERE id = ?`, id).length);
     const member = this.code(6);
-    this.sql.exec(`INSERT INTO trip (id, key_hash, title, owner, created, expires) VALUES (?, ?, ?, ?, ?, ?)`, id, keyHash, title, member, now, now + TRIP.days * 864e5);
+    const d = tripDays(start, end);
+    this.sql.exec(`INSERT INTO trip (id, key_hash, title, owner, created, expires, start_day, end_day, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, keyHash, title, member, now, now + TRIP.days * 864e5, d.start, d.end, cleanPlace(place) || null);
     this.sql.exec(`INSERT INTO member (trip, id, nick, token_hash, joined) VALUES (?, ?, ?, ?, ?)`, id, member, nick, tokenHash, now);
     this.sql.exec(`DELETE FROM ip_day WHERE day < ?`, dayKey(now - KEEP_IP_DAYS * 864e5));
     return { ...this.view(this.trip(id, keyHash, now), member), id, member };
@@ -71,7 +88,7 @@ export class TripStore {
   /* what an invite link shows before joining */
   peek({ trip, keyHash, now }) {
     const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip link has expired or isn’t valid. Ask your friend for a new one.', status: 404 };
-    const v = this.view(t); return { ok: true, trip: v.trip, members: v.members.map(m => ({ nick: m.nick })), photos: v.items.filter(i => i.kind === 'photo').length, clips: v.items.filter(i => i.kind === 'video').length };
+    const v = this.view(t); return { ok: true, trip: v.trip, organiser: v.members.find(m => m.id === t.owner)?.nick || '', members: v.members.map(m => ({ nick: m.nick })), photos: v.items.filter(i => i.kind === 'photo').length, clips: v.items.filter(i => i.kind === 'video').length };
   }
   join({ day, ip, now, trip, keyHash, tokenHash, nick }) {
     const t = this.trip(trip, keyHash, now); if (!t) return this.peek({ trip, keyHash, now });
@@ -87,12 +104,14 @@ export class TripStore {
     const m = member && this.member(trip, member, tokenHash); return this.view(t, m ? m.id : null);
   }
   /* before an upload: check the limits and hold space for it */
-  reserve({ trip, keyHash, now, member, tokenHash, kind, bytes, thumbBytes, w, h, dur, time, totalGB }) {
+  reserve({ trip, keyHash, now, member, tokenHash, kind, bytes, thumbBytes, w, h, dur, time, totalGB, fp }) {
     const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
     if (!this.member(trip, member, tokenHash)) return { ok: false, error: 'Join this trip first', status: 403 };
     if (kind !== 'photo' && kind !== 'video') return { ok: false, error: 'Only photos and clips can be added', status: 400 };
     const max = kind === 'photo' ? TRIP.maxPhotoBytes : TRIP.maxVideoBytes;
     if (!(bytes > 0) || bytes > max || !(thumbBytes > 0) || thumbBytes > TRIP.maxThumbBytes) return { ok: false, error: 'This file is too big to share', status: 413 };
+    fp = cleanFp(fp);
+    if (fp) { const d = this.rows(`SELECT id, member FROM item WHERE trip = ? AND fp = ?`, trip, fp)[0]; if (d) return { ok: false, error: 'Already in the trip', status: 409, dup: d.id, by: d.member }; }
     const all = this.rows(`SELECT COUNT(*) AS n, COALESCE(SUM(member = ?), 0) AS mine FROM item WHERE trip = ?`, member, trip)[0];
     if (all.n >= TRIP.maxItems) return { ok: false, error: `This trip is full (${TRIP.maxItems} photos and clips).`, status: 409 };
     if (all.mine >= TRIP.maxItemsPerMember) return { ok: false, error: `You’ve added ${TRIP.maxItemsPerMember}, the most one person can add.`, status: 409 };
@@ -100,8 +119,8 @@ export class TripStore {
     if (t.bytes + size > TRIP.maxTripBytes) return { ok: false, error: 'This trip is out of space (1 GB).', status: 409 };
     if (this.totalBytes() + size > (totalGB || TRIP.totalGB) * 1073741824) return { ok: false, error: 'Shared trips are out of space right now. Please try again in a few days.', status: 507 };
     let id; do id = this.code(12); while (this.rows(`SELECT 1 FROM item WHERE trip = ? AND id = ?`, trip, id).length);
-    this.sql.exec(`INSERT INTO item (trip, id, member, kind, bytes, w, h, dur, time, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, trip, id, member, kind, size,
-      Math.round(num(w, 1e5)) || null, Math.round(num(h, 1e5)) || null, num(dur, 3600) || null, Math.round(num(time, 4e12)) || null, now);
+    this.sql.exec(`INSERT INTO item (trip, id, member, kind, bytes, w, h, dur, time, added, fp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, trip, id, member, kind, size,
+      Math.round(num(w, 1e5)) || null, Math.round(num(h, 1e5)) || null, num(dur, 3600) || null, Math.round(num(time, 4e12)) || null, now, fp);
     this.sql.exec(`UPDATE trip SET bytes = bytes + ? WHERE id = ?`, size, trip);
     return { ok: true, item: id };
   }
@@ -114,12 +133,33 @@ export class TripStore {
     const it = this.rows(`SELECT * FROM item WHERE trip = ? AND id = ?`, trip, item)[0]; if (!it) return { ok: true, keys: [] };
     if (it.member !== m.id && t.owner !== m.id) return { ok: false, error: 'Only the person who added it, or the trip’s owner, can remove it', status: 403 };
     this.sql.exec(`DELETE FROM item WHERE trip = ? AND id = ?`, trip, item); this.sql.exec(`UPDATE trip SET bytes = MAX(0, bytes - ?) WHERE id = ?`, it.bytes, trip);
+    if (t.cover === item) this.sql.exec(`UPDATE trip SET cover = NULL WHERE id = ?`, trip);
     return { ok: true, keys: [objKey(trip, item, 'file'), objKey(trip, item, 'thumb')] };
   }
-  rename({ trip, keyHash, now, member, tokenHash, title }) {
+  /* the trip's name, dates, place and cover: only the person who made it changes them */
+  details({ trip, keyHash, now, member, tokenHash, title, start, end, place, cover }) {
     const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
     if (!this.member(trip, member, tokenHash)) return { ok: false, error: 'Join this trip first', status: 403 };
-    title = cleanTitle(title); if (title) this.sql.exec(`UPDATE trip SET title = ? WHERE id = ?`, title, trip); return { ok: true, title: title || t.title };
+    if (t.owner !== member) return { ok: false, error: 'Only the person who made this trip can change its details', status: 403 };
+    title = cleanTitle(title); if (title) this.sql.exec(`UPDATE trip SET title = ? WHERE id = ?`, title, trip);
+    if (start !== undefined || end !== undefined) { const d = tripDays(start, end); this.sql.exec(`UPDATE trip SET start_day = ?, end_day = ? WHERE id = ?`, d.start, d.end, trip); }
+    if (place !== undefined) this.sql.exec(`UPDATE trip SET place = ? WHERE id = ?`, cleanPlace(place) || null, trip);
+    if (cover !== undefined) {
+      const c = cover === null || cover === '' ? null : this.rows(`SELECT id FROM item WHERE trip = ? AND id = ? AND ok = 1 AND kind = 'photo'`, trip, String(cover))[0]?.id;
+      if (cover && !c) return { ok: false, error: 'That photo isn’t in the trip any more', status: 404 };
+      this.sql.exec(`UPDATE trip SET cover = ? WHERE id = ?`, c || null, trip);
+    }
+    return { ok: true, ...this.view(this.trip(trip, keyHash, now), member) };
+  }
+  rename(b) { return this.details({ ...b, start: undefined, end: undefined, place: undefined, cover: undefined }); }
+  /* a short caption or moment note on a photo or clip: by the person who added it (or the trip's owner) */
+  caption({ trip, keyHash, now, member, tokenHash, item, caption }) {
+    const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
+    const m = this.member(trip, member, tokenHash); if (!m) return { ok: false, error: 'Join this trip first', status: 403 };
+    const it = this.rows(`SELECT member FROM item WHERE trip = ? AND id = ? AND ok = 1`, trip, item)[0]; if (!it) return { ok: false, error: 'That photo isn’t in the trip any more', status: 404 };
+    if (it.member !== m.id && t.owner !== m.id) return { ok: false, error: 'Only the person who added it can write its note', status: 403 };
+    caption = cleanCaption(caption); this.sql.exec(`UPDATE item SET caption = ? WHERE trip = ? AND id = ?`, caption || null, trip, item);
+    return { ok: true, caption };
   }
   /* the owner deletes the whole trip; the Worker then deletes the files */
   drop({ trip, keyHash, now, member, tokenHash }) {
@@ -145,7 +185,7 @@ export async function dropFiles(bucket, trip) {
   do { const l = await bucket.list({ prefix: `t/${trip}/`, cursor, limit: 1000 }); if (l.objects.length) await bucket.delete(l.objects.map(o => o.key)); cursor = l.truncated ? l.cursor : null; } while (cursor);
 }
 
-const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'drop', 'stats'];
+const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'drop', 'stats'];
 export class Trips {
   constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; this.store = new TripStore(ctx.storage.sql); }
   async fetch(request) {
