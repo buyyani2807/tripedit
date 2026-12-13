@@ -101,7 +101,7 @@ input[type=text],select{min-height:44px;border:1px solid var(--line);border-radi
 .hero .mock span:nth-child(2n){background:linear-gradient(180deg,#9fe0f0,#2aa3b8 55%,#e8d6a6 56%)}
 .hero .mock span:nth-child(3n){background:linear-gradient(200deg,#cfe8b4,#3c8f5a 50%,#173d33)}
 .hero .mock span.reel{grid-row:span 2;aspect-ratio:auto;background:linear-gradient(170deg,#173d4d,#0f7474 50%,#ff6a4d)}
-@media(max-width:480px){.steps button{padding:6px;font-size:15px;gap:4px}.steps i{display:none}.brand{font-size:18px}.top{gap:6px}}
+@media(max-width:480px){.steps .wide{display:none}.steps button{padding:6px 5px;font-size:14px;gap:4px;white-space:nowrap}.steps i{display:none}.brand{font-size:18px}.top{gap:6px}}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.hero .mock{max-width:360px}}
 .cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .card{background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--line)}
@@ -164,6 +164,18 @@ button.chip{cursor:pointer;min-height:32px}
 .tile .tb button{width:40px;height:40px;border-radius:50%;border:0;background:rgba(8,24,30,.6);color:#fff;cursor:pointer;display:grid;place-items:center}
 .tile .tb button[aria-pressed=true]{background:var(--coral);color:var(--coralInk)}
 .tile .est{position:absolute;left:6px;top:6px}
+.bgrps{display:grid;gap:14px;margin-top:12px}
+.bmain{position:relative;display:block;width:100%;border:0;padding:0;margin-top:10px;background:var(--bg);border-radius:12px;overflow:hidden;cursor:pointer}
+.bmain img{display:block;width:100%;max-height:58vh;object-fit:contain}
+.bmain .chip{position:absolute;left:8px;top:8px}
+.bstrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+.bt{flex:0 0 108px;display:grid;gap:4px;justify-items:center;scroll-snap-align:start}
+.bt .bimg{width:108px;height:108px;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--bg);cursor:pointer}
+.bt .bimg img{width:100%;height:100%;object-fit:cover;display:block}
+.bt.on .bimg{border-color:var(--coral)}.bt.kept .bimg{border-color:var(--teal)}
+.bt small{font-size:12px;line-height:1.25;color:var(--mute);text-align:center;min-height:30px}
+.bt.on small{color:var(--coral);font-weight:600}.bt.kept small{color:var(--teal)}
+.bt .bkeep[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
 .tile.dim img{filter:grayscale(.6) brightness(.85)}
 details.skipped{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}
 details.skipped summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}

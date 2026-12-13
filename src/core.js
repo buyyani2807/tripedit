@@ -206,7 +206,7 @@ function analyzeCanvas(c) {
   const w = c.width, h = c.height; const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const n = w * h, L = new Float32Array(n), hist = new Uint32Array(256);
   let sum = 0, hi = 0, lo = 0, skin = 0, sx = 0, sy = 0, rgS = 0, ybS = 0, rgQ = 0, ybQ = 0, wr = 0, wg = 0, wb = 0, wn = 0, sumSq = 0;
-  const sig = new Float32Array(27), sigN = new Float32Array(9);
+  const sig = new Float32Array(27), sigN = new Float32Array(9), tgS = new Float32Array(144), tgN = new Float32Array(144);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
     const l = 0.299 * r + 0.587 * g + 0.114 * b; L[i] = l; sum += l; sumSq += l * l; hist[l | 0]++;
@@ -218,6 +218,7 @@ function analyzeCanvas(c) {
     const rg = r - g, yb = 0.5 * (r + g) - b; rgS += rg; ybS += yb; rgQ += rg * rg; ybQ += yb * yb;
     const cell = Math.min(2, (y * 3 / h) | 0) * 3 + Math.min(2, (x * 3 / w) | 0);
     sig[cell * 3] += r; sig[cell * 3 + 1] += g; sig[cell * 3 + 2] += b; sigN[cell]++;
+    const tc = Math.min(11, (y * 12 / h) | 0) * 12 + Math.min(11, (x * 12 / w) | 0); tgS[tc] += l; tgN[tc]++;
   }
   const mean = sum / n;
   // sharpness: variance of the Laplacian in a 4x4 grid of tiles; the subject only needs to be sharp somewhere
@@ -250,6 +251,7 @@ function analyzeCanvas(c) {
     fx: r2(clamp(fx, 0.05, 0.95)), fy: r2(clamp(fy, 0.05, 0.95)),
     wb: wn ? [r2(wr / wn), r2(wg / wn), r2(wb / wn)] : [128, 128, 128],
     h1, h2, sig: [...sig].map((v, i) => Math.round(v / sigN[(i / 3) | 0])),
+    tg: [...tgS].map((v, i) => Math.round(tgN[i] ? v / tgN[i] : 0)), // 12x12 brightness grid: finds near-identical frames (best.js)
   };
 }
 const pop = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0xF0F0F0F) * 0x1010101) >>> 24; };

@@ -76,7 +76,11 @@ async function runQueue() {
     }
     await Promise.all(live);
   } finally { S.running = false; }
-  if (S.project === P) { if (P.highlights) { curate(P); if (!P.reel) P.reel = planReel(P, 1); } saveProject(true); refresh(); }
+  if (S.project === P) {
+    if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') P.reel = planReel(P, 1); }
+    saveProject(true); refresh();
+    if (P.kind !== 'photos') runBestCheck(P); // check faces in similar photos now, so Best shots is ready by the time it's opened
+  }
 }
 async function processItem(P, it) {
   it.status = 'working';
@@ -226,31 +230,21 @@ function curate(P) {
   regroup(P);
   const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
   scoreItems(photos); scoreItems(vids);
-  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; });
-  // 1. group duplicates, bursts and near-identical scenes
-  const s = [...photos].sort((a, b) => a.time - b.time), parent = s.map((_, i) => i), kind = s.map(() => '');
-  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
-  const join = (a, b, k) => { const ra = find(a), rb = find(b), ks = [kind[ra], kind[rb], k]; parent[rb] = ra; kind[ra] = ks.includes('burst') ? 'burst' : ks.includes('similar') ? 'similar' : 'dup'; };
-  for (let a = 0; a < s.length; a++) for (let b = a + 1; b < s.length && s[b].time - s[a].time <= 15 * MIN; b++) {
-    const gap = s[b].time - s[a].time, hd = ham(s[a], s[b]), sd = sigDist(s[a], s[b]);
-    if (hd <= 3 && sd < 0.025) join(a, b, 'dup');
-    else if (gap <= 3e3 && (hd <= 22 && sd < 0.12)) join(a, b, 'burst');
-    else if (gap <= 90e3 && hd <= 14 && sd < 0.1) join(a, b, 'similar');
-    else if (hd <= 8 && sd < 0.06) join(a, b, 'similar');
-  }
-  const groups = new Map(); s.forEach((it, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(it); });
-  const cands = [];
-  for (const [r, g] of groups) {
-    const id = 'c' + g[0].id; g.forEach(i => { i._cl = g.length > 1 ? id : null; i._clKind = kind[r] || 'similar'; i._clSize = g.length; });
+  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; });
+  // 1. group duplicates, bursts and repeated takes of the same shot (best.js), and keep the best take of each
+  const groups = groupSimilar(photos), cands = [];
+  P._groups = [];
+  for (const { items: g, kind } of groups) {
+    const id = 'c' + g[0].id; g.forEach(i => { i._cl = g.length > 1 ? id : null; i._clKind = kind; i._clSize = g.length; i._bs = null; i._flaws = []; });
     const open = g.filter(i => !i.excluded); if (!open.length) continue;
-    const locked = open.filter(i => i.locked);
-    if (locked.length) { cands.push(...locked); open.filter(i => !i.locked).forEach(i => i._skip = 'Similar to your must-include pick'); continue; }
-    const best = open.reduce((a, b) => b._q > a._q ? b : a); cands.push(best);
-    for (const i of open) if (i !== best) i._skip = i._clKind === 'dup' ? 'Duplicate of a picked photo' : i._clKind === 'burst' ? `Burst shot — a stronger frame was picked` : 'Nearly identical to a picked shot';
-    if (g.length > 1) {
-      const sharpest = open.every(i => i === best || i.m.sharp <= best.m.sharp), bestExp = open.every(i => i === best || i._r.ex <= best._r.ex);
-      best._clWhy = sharpest ? `Sharpest of ${g.length} similar photos` : bestExp ? `Best exposed of ${g.length} similar photos` : `Best of ${g.length} similar photos`;
-    } else best._clWhy = '';
+    if (g.length === 1) { cands.push(...open); g[0]._clWhy = ''; continue; }
+    const ranked = rankGroup(open), mine = open.find(i => i.gpick), locked = open.filter(i => i.locked);
+    const best = mine || locked[0] || ranked[0], keep = open.filter(i => i !== best && (i.gkeep || i.locked));
+    cands.push(best, ...keep);
+    for (const i of open) if (i !== best && !keep.includes(i)) i._skip = (kind === 'dup' ? 'Duplicate of a picked photo' : kind === 'burst' ? 'Burst shot — a stronger frame was picked' : 'Another take of a picked shot') + (i._flaws.length ? ' · ' + i._flaws.join(', ') : '');
+    best._clWhy = mine ? `Your pick of ${g.length} similar photos` : `Best of ${g.length} similar photos · ${whyText(ranked[0]._bwhy).toLowerCase()}`;
+    keep.forEach(i => i._clWhy = 'You kept this take too');
+    P._groups.push({ id, kind, items: g, best, keep, auto: ranked[0] });
   }
   // 2. balance quality with variety across days, places, people and kinds of shot
   const target = clamp(Math.round(photos.length * 0.2), Math.min(photos.length, 12), 80);
@@ -258,8 +252,8 @@ function curate(P) {
   const W = [...byDay.values()].reduce((a, l) => a + Math.sqrt(l.length), 0) || 1;
   const picks = [];
   for (const [day, list] of byDay) {
-    const quota = Math.max(Math.min(2, list.length), Math.round(target * Math.sqrt(list.length) / W)) + list.filter(i => i.restored).length; // restoring adds, never bumps
-    const chosen = list.filter(i => i.locked), pool = list.filter(i => !i.locked);
+    const quota = Math.max(Math.min(2, list.length), Math.round(target * Math.sqrt(list.length) / W)) + list.filter(i => i.restored || i.gkeep).length; // restoring or keeping an extra take adds, never bumps
+    const chosen = list.filter(i => i.locked || i.gkeep || i.gpick), pool = list.filter(i => !chosen.includes(i));
     while (chosen.length < quota && pool.length) {
       let bi = -1, bs = -9;
       pool.forEach((c, i) => {
