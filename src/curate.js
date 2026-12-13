@@ -99,6 +99,7 @@ async function runQueue() {
     if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') remakeReel(P); }
     saveProject(true); refresh();
     if (P.kind !== 'photos') runBestCheck(P); // check faces in similar photos now, so Best shots is ready by the time it's opened
+    runPeopleCheck(P); // then see who is who (waits for the face check above)
     runSoundCheck(P); // and listen to the clips for laughter, voices and sea sounds
   }
 }
@@ -250,8 +251,8 @@ function scoreItems(list) {
 function curate(P) {
   regroup(P);
   const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
-  scoreItems(photos); scoreItems(vids);
-  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; });
+  scoreItems(photos); scoreItems(vids); peopleOf(P); // who is in each photo (people.js), from faces matched on this device
+  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; i._onlyWho = null; });
   // 1. group duplicates, bursts and repeated takes of the same shot (best.js), and keep the best take of each
   const groups = groupSimilar(photos), cands = [];
   P._groups = [];
@@ -283,6 +284,7 @@ function curate(P) {
         if (c._dest && !chosen.some(x => x._dest === c._dest)) sc += 0.12;
         if (c._people && !chosen.some(x => x._people)) sc += 0.15;
         const gap = chosen.length ? Math.min(...chosen.map(x => Math.abs(x.time - c.time))) : 3 * H; sc += 0.12 * Math.min(1, gap / (90 * MIN));
+        sc += pplScore(P, c, picks.concat(chosen)); // favourite people, everyone included, no one person everywhere
         if (sc > bs) { bs = sc; bi = i; }
       });
       const c = pool[bi]; if (c._q < 0.2 && !(c._people && c._q > 0.14)) break;
@@ -294,11 +296,15 @@ function curate(P) {
   }
   // every place gets at least one photo
   for (const d of P._dests) if (!picks.some(p => p._dest === d.id)) { const c = cands.filter(c => c._dest === d.id && !picks.includes(c)).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyDest = true; } }
+  // every person seen in more than one photo appears at least once (passers-by and hidden people don't count)
+  for (const o of pplShown(P)) if (o.n >= 2 && !picks.some(p => p._who?.includes(o.id))) { const c = cands.filter(c => c._who?.includes(o.id) && !picks.includes(c) && c._q >= 0.18).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyWho = o.id; } }
   // 3. reasons people can read
   for (const p of picks) {
     p._pick = true; p._skip = '';
     const dl = dayLabel(P, p._day), dayPicks = picks.filter(x => x._day === p._day), dayAll = P._dayOf.get(p._day).items;
     if (p.locked) p._why = 'You marked this must-include';
+    else if (pplWhy(P, p)) p._why = pplWhy(P, p);
+    else if (p._onlyWho) p._why = 'Makes sure everyone in the trip is in the album';
     else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only family photo from ${dl}`;
     else if (p._people && !dayPicks.some(x => x !== p && x._people)) p._why = `Best family photo from ${dl}`;
     else if (p._onlyDest) p._why = `Only pick from ${P._destName.get(p._dest)}`;

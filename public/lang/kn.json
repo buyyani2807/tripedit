@@ -722,7 +722,27 @@
   "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ಫೋನ್ ಸಂಗ್ರಹಣೆ ತುಂಬಿದೆ, ಇತ್ತೀಚಿನ ಬದಲಾವಣೆಗಳು ಉಳಿಯಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಜಾಗ ಖಾಲಿ ಮಾಡಿ, ಅಥವಾ ಹಂಚಿಕೆಯಿಂದ ಈ ಪ್ರವಾಸದ ಬ್ಯಾಕಪ್ ತೆಗೆಯಿರಿ.",
   "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "ಇತ್ತೀಚಿನ ಬದಲಾವಣೆಗಳನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ. TripEdit ತೆರೆದಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit ಹಿನ್ನೆಲೆಗೆ ಹೋದ ಕಾರಣ ವೀಡಿಯೊ ನಿಂತಿತು. ನಿಮ್ಮ ಎಡಿಟ್ ಉಳಿದಿದೆ: Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಈ ಪರದೆ ತೆರೆದಿಡಿ.",
-  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit ಮುಚ್ಚಿದ್ದರಿಂದ ಅಥವಾ ಹಿನ್ನೆಲೆಯಲ್ಲಿದ್ದರಿಂದ ನಿಮ್ಮ ಕೊನೆಯ ವೀಡಿಯೊ ಮುಗಿಯಲಿಲ್ಲ. ನಿಮ್ಮ ಎಡಿಟ್ ಸುರಕ್ಷಿತ. Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಪರದೆ ತೆರೆದಿಡಿ."
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit ಮುಚ್ಚಿದ್ದರಿಂದ ಅಥವಾ ಹಿನ್ನೆಲೆಯಲ್ಲಿದ್ದರಿಂದ ನಿಮ್ಮ ಕೊನೆಯ ವೀಡಿಯೊ ಮುಗಿಯಲಿಲ್ಲ. ನಿಮ್ಮ ಎಡಿಟ್ ಸುರಕ್ಷಿತ. Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಪರದೆ ತೆರೆದಿಡಿ.",
+  "People": "ಜನರು",
+  "looking…": "ಹುಡುಕುತ್ತಿದೆ…",
+  "Name": "ಹೆಸರು",
+  "Not them": "ಇವರಲ್ಲ",
+  "Show them again": "ಮತ್ತೆ ತೋರಿಸಿ",
+  "★ Favourite": "★ ಮೆಚ್ಚಿನವರು",
+  "☆ Make a favourite": "☆ ಮೆಚ್ಚಿನವರನ್ನಾಗಿ ಮಾಡಿ",
+  "Not part of our trip · hide": "ನಮ್ಮ ಪ್ರವಾಸದವರಲ್ಲ · ಮರೆಮಾಡಿ",
+  "Same person as someone else? Tap them to join the two.": "ಬೇರೊಬ್ಬರು ಮತ್ತು ಇವರು ಒಬ್ಬರೇ? ಇಬ್ಬರನ್ನೂ ಸೇರಿಸಲು ಅವರನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ.",
+  "Finding the people in your trip on this device…": "ಈ ಸಾಧನದಲ್ಲೇ ನಿಮ್ಮ ಪ್ರವಾಸದ ಜನರನ್ನು ಗುರುತಿಸುತ್ತಿದೆ…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "ಈ ಸಾಧನದಲ್ಲಿ ಜನರ ಗುರುತಿಸುವಿಕೆ ಲೋಡ್ ಆಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಆಯ್ಕೆಗಳು ಫೋಟೋದಲ್ಲಿ ಯಾರಿದ್ದಾರೆ ಎಂಬುದನ್ನು ಬಳಸುವುದಿಲ್ಲ.",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "ಮುಖಗಳಿಂದ ಈ ಸಾಧನದಲ್ಲೇ ಹೊಂದಿಸಲಾಗಿದೆ. ಇದು ನಮ್ಮ ಊಹೆ: ಹೆಸರು ಕೊಡಲು, ಮೆಚ್ಚಿನವರಿಗೆ ಸ್ಟಾರ್ ಹಾಕಲು ಅಥವಾ ತಪ್ಪು ಹೊಂದಾಣಿಕೆ ಸರಿಪಡಿಸಲು ಯಾರನ್ನಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ. ಮೆಚ್ಚಿನವರಿಗೆ ಆಲ್ಬಮ್ ಮತ್ತು ರೀಲ್‌ನಲ್ಲಿ ಹೆಚ್ಚು ಜಾಗ; ಯಾರೂ ಒಬ್ಬರೇ ಎಲ್ಲವನ್ನೂ ತುಂಬುವುದಿಲ್ಲ.",
+  "Starred: they’ll get more of the album and your next edits": "ಸ್ಟಾರ್ ಹಾಕಲಾಗಿದೆ: ಆಲ್ಬಮ್ ಮತ್ತು ಮುಂದಿನ ಎಡಿಟ್‌ಗಳಲ್ಲಿ ಇವರಿಗೆ ಹೆಚ್ಚು ಜಾಗ",
+  "Not a favourite any more": "ಇನ್ನು ಮೆಚ್ಚಿನವರಲ್ಲ",
+  "Hidden from People · they no longer count when picking": "ಜನರಿಂದ ಮರೆಮಾಡಲಾಗಿದೆ · ಆಯ್ಕೆಯಲ್ಲಿ ಇನ್ನು ಲೆಕ್ಕಕ್ಕಿಲ್ಲ",
+  "Everyone is shown again": "ಎಲ್ಲರೂ ಮತ್ತೆ ಕಾಣುತ್ತಿದ್ದಾರೆ",
+  "Moved out · thanks for fixing it": "ತೆಗೆಯಲಾಗಿದೆ · ಸರಿಪಡಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದ",
+  "Joined as one person": "ಒಬ್ಬರೇ ವ್ಯಕ್ತಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ",
+  "Has one of your favourite people": "ಇದರಲ್ಲಿ ನಿಮ್ಮ ಮೆಚ್ಚಿನವರಲ್ಲಿ ಒಬ್ಬರಿದ್ದಾರೆ",
+  "Makes sure everyone in the trip is in the album": "ಪ್ರವಾಸದ ಎಲ್ಲರೂ ಆಲ್ಬಮ್‌ನಲ್ಲಿ ಇರುವಂತೆ"
  },
  "prefixes": [
   [
@@ -1118,6 +1138,26 @@
   [
    "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
    "ನಿಮ್ಮ ರೀಲ್ $1 ಸೆಕೆಂಡು. $2 ನಲ್ಲಿ $3 ಸೆಕೆಂಡು ವರೆಗೆ, ವೀಡಿಯೊ ಅಲ್ಲೇ ನಿಲ್ಲುತ್ತದೆ."
+  ],
+  [
+   "^Person (\\d+)$",
+   "ವ್ಯಕ್ತಿ $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 ಜನರು · ★ ನಿಮ್ಮ ಮೆಚ್ಚಿನವರು"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "ಮರೆಮಾಡಿದವರು: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 ಫೋಟೋಗಳಲ್ಲಿ. ಇವರದಲ್ಲದ ಮುಖದ ಮೇಲೆ “ಇವರಲ್ಲ” ಟ್ಯಾಪ್ ಮಾಡಿ."
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "ಇದರಲ್ಲಿ $1 ಇದ್ದಾರೆ, ನಿಮ್ಮ ಮೆಚ್ಚಿನವರು"
   ]
  ]
 }

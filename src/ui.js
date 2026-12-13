@@ -269,6 +269,7 @@ function viewReview() {
     <div class="review">
       <div class="reelcol">${reelPanel(P)}</div>
       <div>
+        ${pplHTML(P)}
         <div class="cover">${P._cover ? `<button class="open" data-act="sheet" data-id="${P._cover}" style="border:0;padding:0;width:100%;cursor:pointer;background:none">${img(P._cover, 'Album cover')}</button><span class="chip lbl">Cover · tap a photo and choose “Make cover” to change</span>` : '<p class="empty">No photos picked yet.</p>'}</div>
         <h2>Carousel <span class="muted small">(${P._carousel.length} for social posts)</span></h2>
         <div class="carousel">${P._carousel.map(id => `<button data-act="sheet" data-id="${id}">${img(id)}</button>`).join('')}</div>
@@ -280,7 +281,7 @@ function viewReview() {
     </div>
     <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
   </div></section>`;
-  bindPlayer(); runSoundCheck(P);
+  bindPlayer(); runSoundCheck(P); paintFaces(main); runPeopleCheck(P);
 }
 function tile(i, dim) {
   return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
@@ -428,7 +429,12 @@ A.trim = (d, el) => {
   P.reel?.segs.forEach(s => { if (s.id === it.id) { s.in = it.trim.in; s.dur = it.trim.len; } });
   $('#trTxt').textContent = `${it.trim.in.toFixed(1)}s – ${(it.trim.in + it.trim.len).toFixed(1)}s`; const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
 };
-function refreshKeep() { const y = scrollY; const open = $('details.skipped')?.open; refresh(); if (open && $('details.skipped')) $('details.skipped').open = true; scrollTo(0, y); }
+// re-render in place: keeps the scroll position and any section the person has open (a background check, like People
+// finishing, can refresh the screen while they're reading another panel)
+function refreshKeep() {
+  const y = scrollY, key = d => d.id || d.className, open = new Set([...document.querySelectorAll('#main details[open]')].map(key));
+  refresh(); for (const d of document.querySelectorAll('#main details')) if (open.has(key(d))) d.open = true; scrollTo(0, y);
+}
 
 /* ---------- item sheet ---------- */
 function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }

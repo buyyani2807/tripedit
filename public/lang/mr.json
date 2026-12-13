@@ -722,7 +722,27 @@
   "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "फोनचे स्टोरेज भरले आहे, त्यामुळे नवीन बदल सेव्ह झाले नाहीत. थोडी जागा मोकळी करा, किंवा शेअरमधून या ट्रिपचा बॅकअप घ्या.",
   "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "नवीन बदल या डिव्हाइसवर सेव्ह होऊ शकले नाहीत. TripEdit उघडे ठेवा आणि पुन्हा प्रयत्न करा.",
   "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit बॅकग्राउंडमध्ये गेल्याने व्हिडिओ थांबला. तुमचे एडिट सेव्ह आहे: Create video दाबा आणि पूर्ण होईपर्यंत ही स्क्रीन उघडी ठेवा.",
-  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit बंद किंवा बॅकग्राउंडमध्ये असल्याने तुमचा मागचा व्हिडिओ पूर्ण झाला नाही. तुमचे एडिट सुरक्षित आहे. Create video दाबा आणि पूर्ण होईपर्यंत स्क्रीन उघडी ठेवा."
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit बंद किंवा बॅकग्राउंडमध्ये असल्याने तुमचा मागचा व्हिडिओ पूर्ण झाला नाही. तुमचे एडिट सुरक्षित आहे. Create video दाबा आणि पूर्ण होईपर्यंत स्क्रीन उघडी ठेवा.",
+  "People": "लोक",
+  "looking…": "शोधत आहोत…",
+  "Name": "नाव",
+  "Not them": "हे नाहीत",
+  "Show them again": "पुन्हा दाखवा",
+  "★ Favourite": "★ आवडते",
+  "☆ Make a favourite": "☆ आवडते करा",
+  "Not part of our trip · hide": "आमच्या ट्रिपमधले नाहीत · लपवा",
+  "Same person as someone else? Tap them to join the two.": "दुसरं कोणी आणि हे एकच व्यक्ती आहेत? दोघांना जोडण्यासाठी त्यांच्यावर टॅप करा.",
+  "Finding the people in your trip on this device…": "याच डिव्हाइसवर तुमच्या ट्रिपमधील लोक ओळखत आहोत…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "या डिव्हाइसवर लोक ओळखणे लोड झाले नाही, त्यामुळे निवडीत फोटोत कोण आहे ते पाहिले गेले नाही.",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "चेहऱ्यांवरून याच डिव्हाइसवर जुळवले. हा आमचा अंदाज आहे: नाव देण्यासाठी, आवडत्याला स्टार देण्यासाठी किंवा चुकीची जुळणी दुरुस्त करण्यासाठी कोणावरही टॅप करा. आवडत्यांना अल्बम आणि रीलमध्ये जास्त जागा मिळते, आणि कोणीही एकटा सगळी जागा घेत नाही.",
+  "Starred: they’ll get more of the album and your next edits": "स्टार दिला: अल्बम आणि पुढच्या एडिटमध्ये यांना जास्त जागा मिळेल",
+  "Not a favourite any more": "आता आवडते नाहीत",
+  "Hidden from People · they no longer count when picking": "लोकांमधून लपवले · निवडताना आता मोजले जाणार नाहीत",
+  "Everyone is shown again": "सगळे पुन्हा दिसत आहेत",
+  "Moved out · thanks for fixing it": "काढले · दुरुस्त केल्याबद्दल धन्यवाद",
+  "Joined as one person": "एकच व्यक्ती म्हणून जोडले",
+  "Has one of your favourite people": "यात तुमच्या आवडत्या लोकांपैकी एक आहे",
+  "Makes sure everyone in the trip is in the album": "ट्रिपमधील प्रत्येकजण अल्बममध्ये असावा म्हणून"
  },
  "prefixes": [
   [
@@ -1118,6 +1138,26 @@
   [
    "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
    "तुमची रील $1 सेकंदांची आहे. $2 मध्ये $3 सेकंदांपर्यंत, व्हिडिओ तिथे थांबेल."
+  ],
+  [
+   "^Person (\\d+)$",
+   "व्यक्ती $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 लोक · ★ तुमचे आवडते"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "लपवलेले: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 फोटोंमध्ये. जो चेहरा यांचा नाही त्यावर “हे नाहीत” टॅप करा."
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "यात $1 आहेत, तुमच्या आवडत्यांपैकी"
   ]
  ]
 }
