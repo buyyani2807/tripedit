@@ -641,7 +641,43 @@
   "Sharp and well lit": "தெளிவான, நல்ல வெளிச்சம்",
   "↻ Try another edit": "↻ வேறு எடிட் முயற்சி",
   "Preview each edit; the one selected is the one exported.": "ஒவ்வொரு எடிட்டையும் முன்னோட்டம் பாருங்கள்; தேர்ந்தெடுத்ததே ஏற்றுமதி ஆகும்.",
-  "Keep only this edit": "இந்த எடிட்டை மட்டும் வை"
+  "Keep only this edit": "இந்த எடிட்டை மட்டும் வை",
+  "Sound moments": "ஒலித் தருணங்கள்",
+  "listening…": "கேட்கிறது…",
+  "none found": "எதுவும் இல்லை",
+  "Sounds like laughter": "சிரிப்பு போல் கேட்கிறது",
+  "Sounds like someone speaking": "யாரோ பேசுவது போல் கேட்கிறது",
+  "Sounds like a cheer or crowd": "ஆரவாரம் அல்லது கூட்டம் போல் கேட்கிறது",
+  "Sounds like waves or wind": "அலைகள் அல்லது காற்று போல் கேட்கிறது",
+  "Other sound": "வேறு ஒலி",
+  "Keeps a moment that sounds like laughter": "சிரிப்பு போல் கேட்கும் தருணம் உள்ளது",
+  "Keeps a moment that sounds like someone speaking": "யாரோ பேசுவது போல் கேட்கும் தருணம் உள்ளது",
+  "Keeps a moment that sounds like a cheer": "ஆரவாரம் போல் கேட்கும் தருணம் உள்ளது",
+  "Keeps the sound of the place (waves or wind)": "இடத்தின் ஒலியை வைக்கிறது (அலைகள் அல்லது காற்று)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "உங்கள் கிளிப்களில் தெளிவான சிரிப்பு, குரல்கள் அல்லது கடல் ஒலி இல்லை.",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "இருந்தாலும் கிளிப் ஒலி முழுவதையும் வைக்கலாம்: Sound-இல் “Music + clip sound” தேர்வு செய்யுங்கள்.",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "இந்தச் சாதனத்திலேயே கண்டறியப்பட்டது. இவை ஊகங்கள்: பெயர் மாற்றலாம், கேட்கலாம், அல்லது எதையும் அணைக்கலாம். ரீலில் இவை ஒலிக்கும்போது இசை குறையும்.",
+  "Play kept moments’ own sound in the reel": "வைத்த தருணங்களின் சொந்த ஒலியை ரீலில் ஒலிக்கச் செய்",
+  "Listen": "கேள்",
+  "What this sound is": "இந்த ஒலி என்ன",
+  "Music level under sound moments": "ஒலித் தருணங்களின் கீழ் இசை அளவு",
+  "Sound moment level": "ஒலித் தருண அளவு",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "குரல் சுத்தம் (குறைந்த இரைச்சல், காற்று; தெளிவான குரல்; சீரான அளவு)",
+  "Not supported in this browser": "இந்த உலாவியில் இல்லை",
+  "Press Play preview to hear the mix.": "கலவையைக் கேட்க Play preview அழுத்துங்கள்.",
+  "Moment kept in the reel": "தருணம் ரீலில் வைக்கப்பட்டது",
+  "Moment muted · switch it back on any time": "தருணம் ஒலி அணைக்கப்பட்டது · எப்போது வேண்டுமானாலும் மீண்டும் இயக்கலாம்",
+  "Voice cleanup on": "குரல் சுத்தம் இயக்கப்பட்டது",
+  "Voice cleanup off": "குரல் சுத்தம் அணைக்கப்பட்டது",
+  "This clip isn’t available on this device": "இந்தக் கிளிப் இந்தச் சாதனத்தில் இல்லை",
+  "This clip can’t play here": "இந்தக் கிளிப் இங்கே ஓடாது",
+  "😂 Laughter": "😂 சிரிப்பு",
+  "💬 Someone speaking": "💬 யாரோ பேசுகிறார்",
+  "🙌 Cheer or crowd": "🙌 ஆரவாரம் அல்லது கூட்டம்",
+  "🌊 Waves or wind": "🌊 அலைகள் அல்லது காற்று",
+  "🔊 Other sound": "🔊 வேறு ஒலி",
+  "Our guess": "எங்கள் ஊகம்",
+  "Our guess, not sure": "எங்கள் ஊகம், உறுதியில்லை"
  },
  "prefixes": [
   [
@@ -989,6 +1025,26 @@
   [
    "^Showing your (.+) version\\. Tap it again for another take\\.$",
    "உங்கள் $1 பதிப்பு காட்டப்படுகிறது. இன்னொன்றுக்கு மீண்டும் தட்டவும்."
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2-இல் $1 வைக்கப்பட்டது"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "சிரிப்பு, குரல்கள், கடல் ஒலிக்காக கிளிப்களைக் கேட்கிறது… $2-இல் $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 கிளிப்களை இங்கே படிக்க முடியவில்லை."
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "தருணங்களின் கீழ் இசை · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "தருண ஒலி · $1%"
   ]
  ]
 }

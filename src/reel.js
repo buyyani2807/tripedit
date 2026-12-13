@@ -7,7 +7,7 @@ class ReelPlayer {
     // with music, every cut lands on the beat of the chosen track (built-in or the creator's own song)
     const st = P.settings, withMusic = st.sound === 'music' || st.sound === 'mix', beat = !withMusic ? 0 : st.style === 'own' ? (st.songBpm ? 60 / st.songBpm : 0) : 60 / (STYLES[st.style] || STYLES.sunny).bpm;
     const snapDur = d => beat ? Math.max(beat, Math.round(d / beat) * beat) : d;
-    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; return o; }); this.total = t;
+    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; o.snd = itemById(s.id)?.type === 'video' ? sndLevelAt(P, s.id, s.in || 0, (s.in || 0) + o.dur) : 0; return o; }); this.total = t;
     this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
   }
   seg(i) {
@@ -49,7 +49,7 @@ class ReelPlayer {
     v.currentTime = seg.in || 0; await once(v, 'seeked', 8000).catch(() => { });
     const fit = !seg.fill && v.videoWidth / v.videoHeight > 1.15;
     let bg = null; if (fit) { bg = canvasOf(W, H); softDraw(bg.getContext('2d'), v, cropRect(v.videoWidth, v.videoHeight, 9 / 16, {}), 0, 0, W, H, 0.4); }
-    let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; src.connect(gain); gain.connect(this.out); } catch (e) { } }
+    let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; voiceChain(this.ac, src, this.P.settings.voiceClean).connect(gain); gain.connect(this.out); } catch (e) { } }
     return { kind: 'video', v, url, bg, fit, gain, fx: it.m?.fx ?? 0.5, fy: it.m?.fy ?? 0.5, filter: it.ccOff ? 'none' : videoFilter(it.m) };
   }
   drawSeg(r, seg, lt, idx) {
@@ -90,8 +90,10 @@ class ReelPlayer {
     if (i !== this.cur) {
       if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
       this.cur = i; for (let k = 1; k <= (IOS ? 2 : 3); k++) this.seg(i + k);
-      if (r.v) { if (Math.abs(r.v.currentTime - (seg.in || 0)) > 0.1) r.v.currentTime = seg.in || 0; r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); if (r.gain) r.gain.gain.setTargetAtTime(1, this.ac.currentTime, 0.05); }
-      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime((r.v ? 0.3 : 1) * (this.opt.musicLevel ?? 1), this.ac.currentTime, 0.15);
+      // clip sound: everywhere in clip/mix mode, only over kept sound moments otherwise; music dips under moments (ducking)
+      const st = this.P.settings, mv = st.momVol ?? 1;
+      if (r.v) { if (Math.abs(r.v.currentTime - (seg.in || 0)) > 0.1) r.v.currentTime = seg.in || 0; r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); if (r.gain) r.gain.gain.setTargetAtTime(seg.snd ? mv : this.opt.momOnly ? 0 : 1, this.ac.currentTime, 0.05); }
+      if (this.musicGain && this.opt.duck) this.musicGain.gain.setTargetAtTime((r.v ? (seg.snd ? st.duck ?? 0.25 : this.opt.momOnly ? 1 : 0.3) : 1) * (this.opt.musicLevel ?? 1), this.ac.currentTime, 0.15);
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     // transition into this shot, as the edit chose it (reels made before edits had a 0.4 s cross-fade everywhere)
@@ -126,9 +128,12 @@ class ReelPlayer {
   async play({ record = false, onTick, onSeg } = {}) {
     await fontsFor(this.P.title || '');
     // musicLevel: 1 = as chosen, 0.3 = quiet under the clip sound, 0 = no music (the creator adds a song in Instagram)
+    // sound moments: with music only, kept moments still play their own sound (with no music, only they do)
     const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = P.settings.sound; this.cur = null;
-    if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? 'none' : mode;
-    this.opt.clipAudio = mode === 'clip' || mode === 'mix'; this.opt.duck = mode === 'mix';
+    const mom = mode !== 'none' && P.settings.moments !== false && this.tl.some(s => s.snd);
+    if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? (mom ? 'mom' : 'none') : mode;
+    this.opt.momOnly = mode === 'music' || mode === 'mom';
+    this.opt.clipAudio = mode === 'clip' || mode === 'mix' || mode === 'mom' || (mode === 'music' && mom); this.opt.duck = mode === 'mix' || (mode === 'music' && mom);
     if (mode !== 'none') {
       this.ac = takeAC(); this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);

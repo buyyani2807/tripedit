@@ -173,7 +173,8 @@ function planReel(P, seed = 1, o = {}) {
   const base = { seed, segs: [], photoOnly, edit: key, name: E.name, story: E.story, pace: E.pace, music, bars: E.bars || 0, titleAt: 0 };
   if (!all.length) return base;
   // clips earn their place when motion or people (voices, laughter) add something a photo can't
-  const clipVal = v => { const s = sceneOf(v); return 0.6 * clamp((v.motion || 0) * 14, 0, 1) + 0.35 * s.people + (P.settings.sound !== 'music' ? 0.15 : 0); };
+  // a kept sound moment (laughter, a spoken line, a cheer, the sea) makes a clip worth more: a photo can't carry it
+  const clipVal = v => { const s = sceneOf(v), e = sndKey(P, v); return 0.6 * clamp((v.motion || 0) * 14, 0, 1) + 0.35 * s.people + (P.settings.sound !== 'music' ? 0.15 : 0) + (e ? (e.k === 'nature' ? 0.15 : 0.3) : 0); };
   const sc = new Map(all.map(i => [i, (i._q || 0) + (i.locked ? 5 : 0) + E.bias(sceneOf(i), i) + (i.type === 'video' ? 0.25 * clipVal(i) - (clipVal(i) < 0.2 ? 0.15 : 0) : 0) + rnd() * 0.14]));
   // Friends trip: share the screen between everyone who added shots. Each person's shots are ranked, and every further
   // shot from the same person counts a little less, so one prolific phone (or one burst) can't fill the reel.
@@ -192,7 +193,7 @@ function planReel(P, seed = 1, o = {}) {
   const teasers = E.story === 'tease' ? rest0.filter(i => !avoidO.has(i.id)).slice(0, 3).sort(() => rnd() - 0.5) : [];
 
   // ---- choose what goes in: every day (or stop) gets screen time, weighted by how much was shot
-  const clipLen = it => { const [a, b] = pace.clip; return clamp(it.trim?.len ?? Math.max(it.seg?.len ?? 3, a), a, Math.min(b, it.dur || b)); };
+  const clipLen = it => { const [a, b] = pace.clip, e = !it.trim && sndKey(P, it), bb = e && e.k !== 'nature' ? Math.max(b, Math.min(e.d + 0.3, 6)) : b; return clamp(it.trim?.len ?? Math.max(it.seg?.len ?? 3, a, e && e.k !== 'nature' ? e.d + 0.2 : 0), a, Math.min(bb, it.dur || bb)); };
   const est = it => it.type === 'video' ? clipLen(it) : pace.base * B * (standouts.has(it) && E.pace === 'slow' ? 1.4 : 1);
   const used = new Set([opener, closer].filter(Boolean));
   const groupKey = i => E.story === 'chapters' && P._dests.length > 1 ? (i._dest || i._day) : i._day;
@@ -276,7 +277,12 @@ function planReel(P, seed = 1, o = {}) {
       if (E.story === 'chapters' && !x.tease && (x.open || ch === 'place' || (ch === 'day' && !(P._dests.length > 1)))) { x.chapter = true; stop++; }
       const beats = beatsOf(x, k, n, tb); tb += beats;
       const g = { id: it.id, dur: Math.round(beats * B * 100) / 100, in: 0 };
-      if (it.type === 'video') { const len = Math.min(g.dur, it.dur || g.dur), c = it.trim ? it.trim.in : clamp((it.seg?.in ?? 0) + (it.seg?.len ?? 0) / 2 - len / 2, 0, Math.max(0, (it.dur || len) - len)); g.in = Math.round(c * 100) / 100; if (it.trim) g.dur = Math.min(g.dur, it.trim.len); }
+      if (it.type === 'video') {
+        // the window holds the clip's sound moment when it has one (a laugh or a line isn't cut off), else its best-looking part
+        const len = Math.min(g.dur, it.dur || g.dur), e = !it.trim && sndKey(P, it), mid = e ? e.t + e.d / 2 : (it.seg?.in ?? 0) + (it.seg?.len ?? 0) / 2;
+        let c = it.trim ? it.trim.in : clamp(mid - len / 2, 0, Math.max(0, (it.dur || len) - len)); if (e && e.d <= len) c = clamp(Math.min(c, e.t), Math.max(0, e.t + e.d - len), Math.max(0, (it.dur || len) - len));
+        g.in = Math.round(c * 100) / 100; if (it.trim) g.dur = Math.min(g.dur, it.trim.len);
+      }
       look(g, x, k, ch, stop, it); g.why = whyOf(x, it); return g;
     });
   };
@@ -313,6 +319,8 @@ function planReel(P, seed = 1, o = {}) {
     if (x.open) return 'Chosen to open this edit';
     if (x.close) return 'Chosen to end this edit';
     if (x.chapter) return 'Starts a new stop';
+    const se = it.type === 'video' && sndKey(P, it);
+    if (se && SND_WHY[se.k]) return SND_WHY[se.k];
     if (it.type === 'video') return s.people && mo ? 'Clip with people moving, adds life' : mo ? 'Clip with movement a photo can’t show' : 'Short clip from this moment';
     if (s.group) return 'Looks like the whole group is in it';
     if (s.smile > 0.5) return 'Looks like a natural smile';

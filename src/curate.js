@@ -89,6 +89,7 @@ async function runQueue() {
     if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') remakeReel(P); }
     saveProject(true); refresh();
     if (P.kind !== 'photos') runBestCheck(P); // check faces in similar photos now, so Best shots is ready by the time it's opened
+    runSoundCheck(P); // and listen to the clips for laughter, voices and sea sounds
   }
 }
 async function processItem(P, it) {
