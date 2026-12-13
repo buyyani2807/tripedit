@@ -55,12 +55,15 @@ export function previewPage(html, origin) {
   const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin).split(OLD_HOME).join(origin));
   return `<!DOCTYPE html>\n<html lang="en"><head>\n${tags.join('\n')}\n</head><body><h1>TripEdit</h1><p>Turn your trip's photos and videos into a curated album and a ready-to-post reel in one tap.</p></body></html>\n`;
 }
-const JOIN_TITLE = 'Join our trip on TripEdit';
-const JOIN_DESC = 'Add your photos and clips to our shared trip album. TripEdit makes one reel from everyone’s videos.';
-export function joinPreview(html, origin) {
-  return html.replace(/(<meta[^>]+property="og:title"[^>]+content=")[^"]*/i, '$1' + JOIN_TITLE).replace(/(<meta[^>]+name="twitter:title"[^>]+content=")[^"]*/i, '$1' + JOIN_TITLE)
-    .replace(/(<meta[^>]+property="og:description"[^>]+content=")[^"]*/i, '$1' + JOIN_DESC).replace(/(<meta[^>]+name="(?:twitter:)?description"[^>]+content=")[^"]*/gi, '$1' + JOIN_DESC)
-    .replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + origin + '/join');
+const SHARED = {
+  '/join': ['Join our trip on TripEdit', 'Add your photos and clips to our shared trip album. TripEdit makes one reel from everyone’s videos.'],
+  '/album': ['Our trip album on TripEdit', 'The photos and clips our group picked from the trip, in one album.'],
+};
+export function joinPreview(html, origin, path = '/join') {
+  const [T, D] = SHARED[path];
+  return html.replace(/(<meta[^>]+property="og:title"[^>]+content=")[^"]*/i, '$1' + T).replace(/(<meta[^>]+name="twitter:title"[^>]+content=")[^"]*/i, '$1' + T)
+    .replace(/(<meta[^>]+property="og:description"[^>]+content=")[^"]*/i, '$1' + D).replace(/(<meta[^>]+name="(?:twitter:)?description"[^>]+content=")[^"]*/gi, '$1' + D)
+    .replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + origin + path);
 }
 export const ADMIN_HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
@@ -79,9 +82,9 @@ export default {
     }
     // Owner-only usage dashboard: not linked anywhere, never indexed, and it shows nothing without the ADMIN_TOKEN password.
     if (path === '/admin') return new Response(request.method === 'HEAD' ? null : ADMIN_HTML, { headers: ADMIN_HEADERS });
-    // Friends trip invite links (/join#<trip>.<key>): the app itself, with a link preview that says it's an invite.
-    // The key is after the #, so it never reaches the server or the preview bots.
-    const join = path === '/join';
+    // Friends trip invite links (/join#<trip>.<key>) and view-only album links (/album#<trip>.<key>): the app itself, with a
+    // link preview that says what it is. The key is after the #, so it never reaches the server or the preview bots.
+    const join = SHARED[path] ? path : null;
     let res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);
     if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
     const lang = !join && (path === '' || path === '/index.html') ? homeLang(url) : null; // the home page in another language (/?lang=hi...)
@@ -89,7 +92,7 @@ export default {
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
     if (PREVIEW_BOT.test(request.headers.get('user-agent') || '')) {
       let body = previewPage(await res.text(), url.origin);
-      if (join) body = joinPreview(body, url.origin);
+      if (join) body = joinPreview(body, url.origin, join);
       if (lang) body = localizeTags(body, lang);
       const headers = { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' };
       if (join) headers['x-robots-tag'] = 'noindex';
@@ -99,9 +102,9 @@ export default {
     const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
     let rw = new HTMLRewriter()
       .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
-      .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', JOIN_TITLE); } })
-      .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', JOIN_DESC); } })
-      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + '/join'); } });
+      .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', SHARED[join][0]); } })
+      .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', SHARED[join][1]); } })
+      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + join); } });
     // Search engines: the localized home page gets its own title, description and canonical (worker/seo.js).
     if (lang) rw = localizeHome(rw, lang);
     res = rw.transform(res);

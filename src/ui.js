@@ -45,7 +45,7 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, ftpick: viewFtPick, join: viewJoin })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -54,7 +54,7 @@ let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
   const st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
-  if (v === 'join') return;
+  if (v === 'join' || v === 'album') return;
   const same = history.state && history.state.v === v && history.state.p === st.p;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
   navInit = true;
@@ -572,6 +572,13 @@ A.gps = (d, el) => { S.project.settings.gps = el.checked; S.out.photos = null; s
 const slug = s => (s || 'trip').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
 A.makeReel = async () => {
   const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty');
+  if (P.group) { // a group reel: say so before saving a version that isn't the one the group approved
+    const cuts = reelCuts(P), ap = cuts.find(c => c.approved);
+    if (ap && ap !== P.reel) {
+      const ch = await new Promise(res => { const d = dialog(`<h3>This isn’t the approved reel</h3><p>The group’s approved reel is version ${cuts.indexOf(ap) + 1} (${esc(ap.name || 'Classic')}). Which one do you want to save?</p><div class="row"><button class="btn primary" id="apY">Save the approved reel</button><button class="btn" id="apN">Save this version</button></div>`); $('#apY').onclick = () => { d.hidden = true; res('ap'); }; $('#apN').onclick = () => { d.hidden = true; res('this'); }; });
+      if (ch === 'ap') { stopPreview(); setReel(P, ap, cuts.indexOf(ap)); saveProject(); refresh(); }
+    }
+  }
   if (S.out.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; refresh(); }
   const pw = needsPaywall(P.reel.segs.map(s => s.id)); let strip = false;
   if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
