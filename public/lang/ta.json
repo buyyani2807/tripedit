@@ -288,7 +288,7 @@
   "With music": "இசையுடன்",
   "My own song…": "என் சொந்தப் பாட்டு…",
   "No music (add a trending sound in the app)": "இசை இல்லை (ஆப்பில் டிரெண்டிங் சவுண்ட் சேர்க்கவும்)",
-  "Music volume": "இசை ஒலி அளவு",
+  "Music volume": "இசை ஒலியளவு",
   "Post to": "எங்கே போஸ்ட்",
   "Instagram post (4:5)": "Instagram போஸ்ட் (4:5)",
   "Square post (1:1)": "சதுர போஸ்ட் (1:1)",
@@ -677,7 +677,48 @@
   "🌊 Waves or wind": "🌊 அலைகள் அல்லது காற்று",
   "🔊 Other sound": "🔊 வேறு ஒலி",
   "Our guess": "எங்கள் ஊகம்",
-  "Our guess, not sure": "எங்கள் ஊகம், உறுதியில்லை"
+  "Our guess, not sure": "எங்கள் ஊகம், உறுதியில்லை",
+  "Reels": "ரீல்ஸ்",
+  "Stories": "ஸ்டோரீஸ்",
+  "Shorts": "ஷார்ட்ஸ்",
+  "Landscape": "அகலம்",
+  "Instagram Reels · 9:16": "இன்ஸ்டாகிராம் ரீல்ஸ் · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "இன்ஸ்டாகிராம், வாட்ஸ்அப் ஸ்டோரீஸ் · 9:16 · 60 விநாடி வரை",
+  "YouTube Shorts · 9:16": "யூடியூப் ஷார்ட்ஸ் · 9:16",
+  "TV, YouTube and laptops · 16:9": "டிவி, யூடியூப், லேப்டாப் · 16:9",
+  "Photo carousel · 4:5": "புகைப்பட கரோசல் · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "ஒவ்வொன்றும் மக்கள் அல்லது முக்கியப் பொருளைச் சுற்றி வெட்டப்பட்டுள்ளது. மாற்றத் தட்டவும்.",
+  "Save the carousel in Share": "பகிர்வில் கரோசலைச் சேமி",
+  "Show where the app’s buttons go (not in the video)": "ஆப் பொத்தான்கள் எங்கு வரும் எனக் காட்டு (வீடியோவில் இல்லை)",
+  "Timeline": "டைம்லைன்",
+  "reorder, trim, crop, timing, titles": "வரிசை, டிரிம், கிராப், நேரம், தலைப்புகள்",
+  "· edited by you": "· நீங்கள் திருத்தியது",
+  "↶ Undo": "↶ செயல்தவிர்",
+  "Back to the automatic edit": "தானியங்கி எடிட்டுக்குத் திரும்பு",
+  "Clip": "கிளிப்",
+  "Trip title": "பயணத் தலைப்பு",
+  "Title on this shot (optional)": "இந்த ஷாட்டில் தலைப்பு (விருப்பம்)",
+  "Title on this shot": "இந்த ஷாட்டில் தலைப்பு",
+  "Shorter": "குறைவாக",
+  "Longer": "நீளமாக",
+  "Earlier": "முன்னால்",
+  "Later": "பின்னால்",
+  "Crop": "கிராப்",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "இங்குள்ள மாற்றங்கள் இந்தப் பதிப்புக்கு மட்டுமே. உங்கள் படங்கள், கிளிப்கள் மாறாது.",
+  "Undone": "செயல்தவிர்க்கப்பட்டது",
+  "Go back to the automatic edit?": "தானியங்கி எடிட்டுக்குத் திரும்பவா?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "இந்தப் பதிப்பின் டைம்லைன் மாற்றங்கள் அதே பாணியில் புதிய தானியங்கி எடிட்டால் மாற்றப்படும். இதைச் செயல்தவிர்க்கலாம்.",
+  "Go back": "திரும்பு",
+  "That’s the end of the clip. Trim it to use another part.": "கிளிப் இங்கே முடிகிறது. வேறு பகுதிக்கு டிரிம் செய்யுங்கள்.",
+  "That’s the longest a photo can stay": "ஒரு புகைப்படம் இதைவிட நீளமாக இருக்க முடியாது",
+  "That’s the shortest a shot can be": "ஷாட் இதைவிடக் குறைவாக இருக்க முடியாது",
+  "A reel needs at least one shot": "ரீலுக்குக் குறைந்தது ஒரு ஷாட் தேவை",
+  "Removed from this version · Undo brings it back": "இந்தப் பதிப்பிலிருந்து நீக்கப்பட்டது · செயல்தவிர் மீண்டும் கொண்டுவரும்",
+  "Titles switched on": "தலைப்புகள் இயக்கப்பட்டன",
+  "16:9 wide": "16:9 அகலம்",
+  "Preview format": "முன்னோட்ட வடிவம்",
+  "Video format": "வீடியோ வடிவம்",
+  "Quality and file size": "தரம், கோப்பு அளவு"
  },
  "prefixes": [
   [
@@ -1045,6 +1086,34 @@
   [
    "^Moment sound · (\\d+)%$",
    "தருண ஒலி · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "உங்கள் ரீல் $1 விநாடி; அங்கு $2 விநாடியில் நிற்கும்."
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "இசை ஒலியளவு · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "ஷாட் $1 விவரங்கள்"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "சிறந்தது · $1p · $2 MB வரை"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "சிறியது · $1p · $2 MB வரை"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "மிகச் சிறியது · $1p · $2 MB வரை"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "உங்கள் ரீல் $1 விநாடி. $2 $3 விநாடி வரை மட்டும், வீடியோ அங்கே நிற்கும்."
   ]
  ]
 }

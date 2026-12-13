@@ -288,7 +288,7 @@
   "With music": "ಸಂಗೀತದೊಂದಿಗೆ",
   "My own song…": "ನನ್ನ ಸ್ವಂತ ಹಾಡು…",
   "No music (add a trending sound in the app)": "ಸಂಗೀತ ಬೇಡ (ಆ್ಯಪ್‌ನಲ್ಲಿ ಟ್ರೆಂಡಿಂಗ್ ಸೌಂಡ್ ಸೇರಿಸಿ)",
-  "Music volume": "ಸಂಗೀತದ ವಾಲ್ಯೂಮ್",
+  "Music volume": "ಸಂಗೀತದ ಧ್ವನಿ",
   "Post to": "ಎಲ್ಲಿ ಪೋಸ್ಟ್",
   "Instagram post (4:5)": "Instagram ಪೋಸ್ಟ್ (4:5)",
   "Square post (1:1)": "ಚೌಕ ಪೋಸ್ಟ್ (1:1)",
@@ -677,7 +677,48 @@
   "🌊 Waves or wind": "🌊 ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿ",
   "🔊 Other sound": "🔊 ಇತರ ಧ್ವನಿ",
   "Our guess": "ನಮ್ಮ ಅಂದಾಜು",
-  "Our guess, not sure": "ನಮ್ಮ ಅಂದಾಜು, ಖಚಿತವಿಲ್ಲ"
+  "Our guess, not sure": "ನಮ್ಮ ಅಂದಾಜು, ಖಚಿತವಿಲ್ಲ",
+  "Reels": "ರೀಲ್ಸ್",
+  "Stories": "ಸ್ಟೋರೀಸ್",
+  "Shorts": "ಶಾರ್ಟ್ಸ್",
+  "Landscape": "ಅಡ್ಡ",
+  "Instagram Reels · 9:16": "ಇನ್‌ಸ್ಟಾಗ್ರಾಮ್ ರೀಲ್ಸ್ · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "ಇನ್‌ಸ್ಟಾಗ್ರಾಮ್ ಮತ್ತು ವಾಟ್ಸಾಪ್ ಸ್ಟೋರೀಸ್ · 9:16 · 60 ಸೆಕೆಂಡು ವರೆಗೆ",
+  "YouTube Shorts · 9:16": "ಯೂಟ್ಯೂಬ್ ಶಾರ್ಟ್ಸ್ · 9:16",
+  "TV, YouTube and laptops · 16:9": "ಟಿವಿ, ಯೂಟ್ಯೂಬ್, ಲ್ಯಾಪ್‌ಟಾಪ್ · 16:9",
+  "Photo carousel · 4:5": "ಫೋಟೋ ಕ್ಯಾರೊಸೆಲ್ · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "ಪ್ರತಿಯೊಂದೂ ಜನರು ಅಥವಾ ಮುಖ್ಯ ವಿಷಯದ ಸುತ್ತ ಕ್ರಾಪ್ ಆಗಿದೆ. ಬದಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ.",
+  "Save the carousel in Share": "ಹಂಚಿಕೆಯಲ್ಲಿ ಕ್ಯಾರೊಸೆಲ್ ಉಳಿಸಿ",
+  "Show where the app’s buttons go (not in the video)": "ಆ್ಯಪ್ ಬಟನ್‌ಗಳು ಎಲ್ಲಿ ಬರುತ್ತವೆ ತೋರಿಸಿ (ವೀಡಿಯೊದಲ್ಲಿ ಅಲ್ಲ)",
+  "Timeline": "ಟೈಮ್‌ಲೈನ್",
+  "reorder, trim, crop, timing, titles": "ಕ್ರಮ, ಟ್ರಿಮ್, ಕ್ರಾಪ್, ಸಮಯ, ಶೀರ್ಷಿಕೆಗಳು",
+  "· edited by you": "· ನೀವು ಬದಲಿಸಿದ್ದು",
+  "↶ Undo": "↶ ರದ್ದುಮಾಡಿ",
+  "Back to the automatic edit": "ಸ್ವಯಂ ಎಡಿಟ್‌ಗೆ ಹಿಂತಿರುಗಿ",
+  "Clip": "ಕ್ಲಿಪ್",
+  "Trip title": "ಪ್ರವಾಸದ ಶೀರ್ಷಿಕೆ",
+  "Title on this shot (optional)": "ಈ ಶಾಟ್ ಮೇಲೆ ಶೀರ್ಷಿಕೆ (ಐಚ್ಛಿಕ)",
+  "Title on this shot": "ಈ ಶಾಟ್ ಮೇಲೆ ಶೀರ್ಷಿಕೆ",
+  "Shorter": "ಕಡಿಮೆ",
+  "Longer": "ಹೆಚ್ಚು",
+  "Earlier": "ಮುಂದೆ",
+  "Later": "ನಂತರ",
+  "Crop": "ಕ್ರಾಪ್",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "ಇಲ್ಲಿನ ಬದಲಾವಣೆಗಳು ಈ ಆವೃತ್ತಿಗೆ ಮಾತ್ರ. ನಿಮ್ಮ ಫೋಟೋ, ಕ್ಲಿಪ್‌ಗಳು ಬದಲಾಗುವುದಿಲ್ಲ.",
+  "Undone": "ರದ್ದುಮಾಡಲಾಗಿದೆ",
+  "Go back to the automatic edit?": "ಸ್ವಯಂ ಎಡಿಟ್‌ಗೆ ಹಿಂತಿರುಗಬೇಕೆ?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "ಈ ಆವೃತ್ತಿಯ ಟೈಮ್‌ಲೈನ್ ಬದಲಾವಣೆಗಳು ಅದೇ ಶೈಲಿಯ ಹೊಸ ಸ್ವಯಂ ಎಡಿಟ್‌ನಿಂದ ಬದಲಾಗುತ್ತವೆ. ಇದನ್ನು ರದ್ದುಮಾಡಬಹುದು.",
+  "Go back": "ಹಿಂತಿರುಗಿ",
+  "That’s the end of the clip. Trim it to use another part.": "ಕ್ಲಿಪ್ ಇಲ್ಲೇ ಮುಗಿಯುತ್ತದೆ. ಬೇರೆ ಭಾಗಕ್ಕೆ ಟ್ರಿಮ್ ಮಾಡಿ.",
+  "That’s the longest a photo can stay": "ಫೋಟೋ ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ಸಮಯ ಇರಲಾಗದು",
+  "That’s the shortest a shot can be": "ಶಾಟ್ ಇದಕ್ಕಿಂತ ಚಿಕ್ಕದಾಗಲಾರದು",
+  "A reel needs at least one shot": "ರೀಲ್‌ಗೆ ಕನಿಷ್ಠ ಒಂದು ಶಾಟ್ ಬೇಕು",
+  "Removed from this version · Undo brings it back": "ಈ ಆವೃತ್ತಿಯಿಂದ ತೆಗೆಯಲಾಗಿದೆ · ರದ್ದುಮಾಡಿದರೆ ಮರಳುತ್ತದೆ",
+  "Titles switched on": "ಶೀರ್ಷಿಕೆಗಳು ಆನ್ ಆಗಿವೆ",
+  "16:9 wide": "16:9 ಅಡ್ಡ",
+  "Preview format": "ಮುನ್ನೋಟ ಸ್ವರೂಪ",
+  "Video format": "ವೀಡಿಯೊ ಸ್ವರೂಪ",
+  "Quality and file size": "ಗುಣಮಟ್ಟ ಮತ್ತು ಫೈಲ್ ಗಾತ್ರ"
  },
  "prefixes": [
   [
@@ -1045,6 +1086,34 @@
   [
    "^Moment sound · (\\d+)%$",
    "ಕ್ಷಣದ ಧ್ವನಿ · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "ನಿಮ್ಮ ರೀಲ್ $1 ಸೆಕೆಂಡು; ಅಲ್ಲಿ $2 ಸೆಕೆಂಡಿಗೆ ಕತ್ತರಿಸಲಾಗುತ್ತದೆ."
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "ಸಂಗೀತದ ಧ್ವನಿ · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "ಶಾಟ್ $1 ವಿವರಗಳು"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "ಅತ್ಯುತ್ತಮ · $1p · $2 MB ವರೆಗೆ"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "ಚಿಕ್ಕದು · $1p · $2 MB ವರೆಗೆ"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "ಅತಿ ಚಿಕ್ಕದು · $1p · $2 MB ವರೆಗೆ"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "ನಿಮ್ಮ ರೀಲ್ $1 ಸೆಕೆಂಡು. $2 ನಲ್ಲಿ $3 ಸೆಕೆಂಡು ವರೆಗೆ, ವೀಡಿಯೊ ಅಲ್ಲೇ ನಿಲ್ಲುತ್ತದೆ."
   ]
  ]
 }
