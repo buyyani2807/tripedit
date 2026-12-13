@@ -78,4 +78,4 @@ function expChoiceHTML(P) {
 }
 A.expFmtPick = d => { S.expFmt = d.v; dropRendered(); refresh(); };
 A.expQPick = d => { S.expQ = d.v; dropRendered(); refresh(); };
-Object.assign(window.TripEdit, { remakeReel, tlSnap, FORMATS }); // handy for testing
+Object.assign(window.TripEdit, { remakeReel, tlSnap, FORMATS, saveProjectSoon: () => saveProject() }); // handy for testing

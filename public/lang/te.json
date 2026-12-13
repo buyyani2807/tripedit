@@ -718,7 +718,11 @@
   "16:9 wide": "16:9 అడ్డం",
   "Preview format": "ప్రివ్యూ ఫార్మాట్",
   "Video format": "వీడియో ఫార్మాట్",
-  "Quality and file size": "క్వాలిటీ, ఫైల్ సైజ్"
+  "Quality and file size": "క్వాలిటీ, ఫైల్ సైజ్",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ఫోన్ స్టోరేజ్ నిండిపోయింది, తాజా మార్పులు సేవ్ కాలేదు. కొంత స్థలం ఖాళీ చేయండి, లేదా షేర్ నుంచి ఈ ట్రిప్ బ్యాకప్ తీసుకోండి.",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "తాజా మార్పులు ఈ పరికరంలో సేవ్ కాలేదు. TripEdit తెరిచి ఉంచి మళ్ళీ ప్రయత్నించండి.",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit బ్యాక్‌గ్రౌండ్‌కి వెళ్ళడంతో వీడియో ఆగిపోయింది. మీ ఎడిట్ సేవ్ అయింది: Create video నొక్కి, పూర్తయ్యే వరకు ఈ స్క్రీన్ తెరిచి ఉంచండి.",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit మూసివేయడం లేదా బ్యాక్‌గ్రౌండ్‌లో ఉండడం వల్ల మీ చివరి వీడియో పూర్తి కాలేదు. మీ ఎడిట్ సురక్షితం. Create video నొక్కి, పూర్తయ్యే వరకు స్క్రీన్ తెరిచి ఉంచండి."
  },
  "prefixes": [
   [

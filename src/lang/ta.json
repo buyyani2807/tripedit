@@ -718,7 +718,11 @@
   "16:9 wide": "16:9 அகலம்",
   "Preview format": "முன்னோட்ட வடிவம்",
   "Video format": "வீடியோ வடிவம்",
-  "Quality and file size": "தரம், கோப்பு அளவு"
+  "Quality and file size": "தரம், கோப்பு அளவு",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "போனின் சேமிப்பகம் நிரம்பியுள்ளது, சமீபத்திய மாற்றங்கள் சேமிக்கப்படவில்லை. இடத்தைக் காலி செய்யுங்கள், அல்லது பகிர்வில் இந்தப் பயணத்தை பேக்கப் எடுங்கள்.",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "சமீபத்திய மாற்றங்களை இந்தச் சாதனத்தில் சேமிக்க முடியவில்லை. TripEdit-ஐத் திறந்து வைத்து மீண்டும் முயலுங்கள்.",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit பின்னணிக்குச் சென்றதால் வீடியோ உறைந்தது. உங்கள் எடிட் சேமிக்கப்பட்டது: Create video தட்டி, முடியும் வரை இந்தத் திரையைத் திறந்து வையுங்கள்.",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit மூடப்பட்டதால் அல்லது பின்னணியில் இருந்ததால் கடைசி வீடியோ முடியவில்லை. உங்கள் எடிட் பாதுகாப்பாக உள்ளது. Create video தட்டி, முடியும் வரை திரையைத் திறந்து வையுங்கள்."
  },
  "prefixes": [
   [

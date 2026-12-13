@@ -718,7 +718,11 @@
   "16:9 wide": "16:9 চওড়া",
   "Preview format": "প্রিভিউ ফরম্যাট",
   "Video format": "ভিডিও ফরম্যাট",
-  "Quality and file size": "মান ও ফাইলের আকার"
+  "Quality and file size": "মান ও ফাইলের আকার",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ফোনের স্টোরেজ ভরে গেছে, তাই নতুন বদল সেভ হয়নি। কিছু জায়গা খালি করুন, বা শেয়ার থেকে এই ট্রিপের ব্যাকআপ নিন।",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "নতুন বদল এই ডিভাইসে সেভ করা যায়নি। TripEdit খোলা রেখে আবার চেষ্টা করুন।",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit ব্যাকগ্রাউন্ডে চলে যাওয়ায় ভিডিও আটকে গেছে। আপনার এডিট সেভ আছে: Create video চাপুন এবং শেষ না হওয়া পর্যন্ত এই স্ক্রিন খোলা রাখুন।",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit বন্ধ বা ব্যাকগ্রাউন্ডে থাকায় আপনার শেষ ভিডিও শেষ হয়নি। আপনার এডিট নিরাপদ। Create video চাপুন এবং শেষ না হওয়া পর্যন্ত স্ক্রিন খোলা রাখুন।"
  },
  "prefixes": [
   [

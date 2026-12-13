@@ -718,7 +718,11 @@
   "16:9 wide": "16:9 आडवे",
   "Preview format": "प्रिव्ह्यू फॉरमॅट",
   "Video format": "व्हिडिओ फॉरमॅट",
-  "Quality and file size": "गुणवत्ता आणि फाइल आकार"
+  "Quality and file size": "गुणवत्ता आणि फाइल आकार",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "फोनचे स्टोरेज भरले आहे, त्यामुळे नवीन बदल सेव्ह झाले नाहीत. थोडी जागा मोकळी करा, किंवा शेअरमधून या ट्रिपचा बॅकअप घ्या.",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "नवीन बदल या डिव्हाइसवर सेव्ह होऊ शकले नाहीत. TripEdit उघडे ठेवा आणि पुन्हा प्रयत्न करा.",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit बॅकग्राउंडमध्ये गेल्याने व्हिडिओ थांबला. तुमचे एडिट सेव्ह आहे: Create video दाबा आणि पूर्ण होईपर्यंत ही स्क्रीन उघडी ठेवा.",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit बंद किंवा बॅकग्राउंडमध्ये असल्याने तुमचा मागचा व्हिडिओ पूर्ण झाला नाही. तुमचे एडिट सुरक्षित आहे. Create video दाबा आणि पूर्ण होईपर्यंत स्क्रीन उघडी ठेवा."
  },
  "prefixes": [
   [

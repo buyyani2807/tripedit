@@ -718,7 +718,11 @@
   "16:9 wide": "16:9 ಅಡ್ಡ",
   "Preview format": "ಮುನ್ನೋಟ ಸ್ವರೂಪ",
   "Video format": "ವೀಡಿಯೊ ಸ್ವರೂಪ",
-  "Quality and file size": "ಗುಣಮಟ್ಟ ಮತ್ತು ಫೈಲ್ ಗಾತ್ರ"
+  "Quality and file size": "ಗುಣಮಟ್ಟ ಮತ್ತು ಫೈಲ್ ಗಾತ್ರ",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ಫೋನ್ ಸಂಗ್ರಹಣೆ ತುಂಬಿದೆ, ಇತ್ತೀಚಿನ ಬದಲಾವಣೆಗಳು ಉಳಿಯಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಜಾಗ ಖಾಲಿ ಮಾಡಿ, ಅಥವಾ ಹಂಚಿಕೆಯಿಂದ ಈ ಪ್ರವಾಸದ ಬ್ಯಾಕಪ್ ತೆಗೆಯಿರಿ.",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "ಇತ್ತೀಚಿನ ಬದಲಾವಣೆಗಳನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ. TripEdit ತೆರೆದಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit ಹಿನ್ನೆಲೆಗೆ ಹೋದ ಕಾರಣ ವೀಡಿಯೊ ನಿಂತಿತು. ನಿಮ್ಮ ಎಡಿಟ್ ಉಳಿದಿದೆ: Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಈ ಪರದೆ ತೆರೆದಿಡಿ.",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit ಮುಚ್ಚಿದ್ದರಿಂದ ಅಥವಾ ಹಿನ್ನೆಲೆಯಲ್ಲಿದ್ದರಿಂದ ನಿಮ್ಮ ಕೊನೆಯ ವೀಡಿಯೊ ಮುಗಿಯಲಿಲ್ಲ. ನಿಮ್ಮ ಎಡಿಟ್ ಸುರಕ್ಷಿತ. Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಪರದೆ ತೆರೆದಿಡಿ."
  },
  "prefixes": [
   [
