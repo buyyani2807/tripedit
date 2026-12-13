@@ -180,6 +180,11 @@ function planReel(P, seed = 1, o = {}) {
   // shot from the same person counts a little less, so one prolific phone (or one burst) can't fill the reel.
   const who = i => i.byId || i.by || '', people = [...new Set(all.map(who).filter(Boolean))];
   if (P.group && people.length > 1) for (const p of people) all.filter(i => who(i) === p).sort((a, b) => sc.get(b) - sc.get(a)).forEach((i, k) => sc.set(i, sc.get(i) - 0.07 * k * Math.sqrt(people.length / 2)));
+  // people in the photos: favourites earn more screen time; anyone else's 2nd, 3rd... shot counts a little less, so
+  // one person can't fill the reel (favourites fade more slowly)
+  const favs = pplFavs(P), known = pplShown(P).filter(o => !o.hide);
+  for (const it of all) if (it._who?.some(p => favs.has(p))) sc.set(it, sc.get(it) + 0.28);
+  if (known.length > 1) for (const o of known) all.filter(i => i._who?.includes(o.id)).sort((a, b) => sc.get(b) - sc.get(a)).forEach((i, k) => sc.set(i, sc.get(i) - (favs.has(o.id) ? 0.025 : 0.05) * k));
   const t0 = Math.min(...all.map(i => i.time || 0)), t1 = Math.max(...all.map(i => i.time || 0)), tr = i => t1 > t0 ? ((i.time || 0) - t0) / (t1 - t0) : 0;
   const avoidO = new Set(o.avoidOpen || []), avoidC = new Set(o.avoidClose || []);
   const open = E.open === 'peaks' ? 'best' : E.open;
@@ -315,6 +320,7 @@ function planReel(P, seed = 1, o = {}) {
   const whyOf = (x, it) => {
     const s = sceneOf(it), mo = it.type === 'video' && (it.motion || 0) > 0.03;
     if (it.locked) return 'You marked this must-include';
+    const pw = pplWhy(P, it); if (pw && !x.open && !x.close) return pw;
     if (x.tease) return 'Flash-forward to a big moment';
     if (x.open) return 'Chosen to open this edit';
     if (x.close) return 'Chosen to end this edit';

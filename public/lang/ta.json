@@ -722,7 +722,27 @@
   "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "போனின் சேமிப்பகம் நிரம்பியுள்ளது, சமீபத்திய மாற்றங்கள் சேமிக்கப்படவில்லை. இடத்தைக் காலி செய்யுங்கள், அல்லது பகிர்வில் இந்தப் பயணத்தை பேக்கப் எடுங்கள்.",
   "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "சமீபத்திய மாற்றங்களை இந்தச் சாதனத்தில் சேமிக்க முடியவில்லை. TripEdit-ஐத் திறந்து வைத்து மீண்டும் முயலுங்கள்.",
   "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit பின்னணிக்குச் சென்றதால் வீடியோ உறைந்தது. உங்கள் எடிட் சேமிக்கப்பட்டது: Create video தட்டி, முடியும் வரை இந்தத் திரையைத் திறந்து வையுங்கள்.",
-  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit மூடப்பட்டதால் அல்லது பின்னணியில் இருந்ததால் கடைசி வீடியோ முடியவில்லை. உங்கள் எடிட் பாதுகாப்பாக உள்ளது. Create video தட்டி, முடியும் வரை திரையைத் திறந்து வையுங்கள்."
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit மூடப்பட்டதால் அல்லது பின்னணியில் இருந்ததால் கடைசி வீடியோ முடியவில்லை. உங்கள் எடிட் பாதுகாப்பாக உள்ளது. Create video தட்டி, முடியும் வரை திரையைத் திறந்து வையுங்கள்.",
+  "People": "நபர்கள்",
+  "looking…": "தேடுகிறது…",
+  "Name": "பெயர்",
+  "Not them": "இவர் இல்லை",
+  "Show them again": "மீண்டும் காட்டு",
+  "★ Favourite": "★ பிடித்தவர்",
+  "☆ Make a favourite": "☆ பிடித்தவராக்கு",
+  "Not part of our trip · hide": "எங்கள் பயணத்தில் இல்லை · மறை",
+  "Same person as someone else? Tap them to join the two.": "வேறொருவரும் இவரும் ஒரே நபரா? இருவரையும் சேர்க்க அவரைத் தட்டுங்கள்.",
+  "Finding the people in your trip on this device…": "இந்தச் சாதனத்திலேயே உங்கள் பயணத்தின் நபர்களைக் கண்டறிகிறது…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "இந்தச் சாதனத்தில் நபர் பொருத்தம் ஏற்றப்படவில்லை, அதனால் தேர்வுகள் ஒவ்வொரு படத்திலும் யார் என்பதைப் பயன்படுத்தவில்லை.",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "முகங்களைக் கொண்டு இந்தச் சாதனத்திலேயே பொருத்தப்பட்டது. இது எங்கள் யூகம்: பெயரிட, பிடித்தவருக்கு நட்சத்திரம் இட, அல்லது தவறான பொருத்தத்தைச் சரிசெய்ய ஒருவரைத் தட்டுங்கள். பிடித்தவர்களுக்கு ஆல்பம், ரீலில் அதிக இடம் கிடைக்கும்; யாரும் தனியாக முழுவதையும் நிரப்ப மாட்டார்கள்.",
+  "Starred: they’ll get more of the album and your next edits": "நட்சத்திரம் இடப்பட்டது: ஆல்பத்திலும் அடுத்த எடிட்களிலும் இவருக்கு அதிக இடம்",
+  "Not a favourite any more": "இனி பிடித்தவர் இல்லை",
+  "Hidden from People · they no longer count when picking": "நபர்களிலிருந்து மறைக்கப்பட்டது · தேர்வில் இனி கணக்கில் இல்லை",
+  "Everyone is shown again": "அனைவரும் மீண்டும் காட்டப்படுகின்றனர்",
+  "Moved out · thanks for fixing it": "நீக்கப்பட்டது · சரிசெய்ததற்கு நன்றி",
+  "Joined as one person": "ஒரே நபராகச் சேர்க்கப்பட்டது",
+  "Has one of your favourite people": "உங்களுக்குப் பிடித்தவர்களில் ஒருவர் இதில் இருக்கிறார்",
+  "Makes sure everyone in the trip is in the album": "பயணத்தில் உள்ள அனைவரும் ஆல்பத்தில் இருக்க"
  },
  "prefixes": [
   [
@@ -1118,6 +1138,26 @@
   [
    "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
    "உங்கள் ரீல் $1 விநாடி. $2 $3 விநாடி வரை மட்டும், வீடியோ அங்கே நிற்கும்."
+  ],
+  [
+   "^Person (\\d+)$",
+   "நபர் $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 நபர்கள் · ★ உங்களுக்குப் பிடித்தவர்கள்"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "மறைக்கப்பட்டவர்: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 படங்களில். இவர் இல்லாத முகத்தில் “இவர் இல்லை” என்பதைத் தட்டுங்கள்."
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "இதில் $1 இருக்கிறார், உங்களுக்குப் பிடித்தவர்"
   ]
  ]
 }

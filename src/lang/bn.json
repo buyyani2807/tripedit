@@ -722,7 +722,27 @@
   "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ফোনের স্টোরেজ ভরে গেছে, তাই নতুন বদল সেভ হয়নি। কিছু জায়গা খালি করুন, বা শেয়ার থেকে এই ট্রিপের ব্যাকআপ নিন।",
   "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "নতুন বদল এই ডিভাইসে সেভ করা যায়নি। TripEdit খোলা রেখে আবার চেষ্টা করুন।",
   "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit ব্যাকগ্রাউন্ডে চলে যাওয়ায় ভিডিও আটকে গেছে। আপনার এডিট সেভ আছে: Create video চাপুন এবং শেষ না হওয়া পর্যন্ত এই স্ক্রিন খোলা রাখুন।",
-  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit বন্ধ বা ব্যাকগ্রাউন্ডে থাকায় আপনার শেষ ভিডিও শেষ হয়নি। আপনার এডিট নিরাপদ। Create video চাপুন এবং শেষ না হওয়া পর্যন্ত স্ক্রিন খোলা রাখুন।"
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit বন্ধ বা ব্যাকগ্রাউন্ডে থাকায় আপনার শেষ ভিডিও শেষ হয়নি। আপনার এডিট নিরাপদ। Create video চাপুন এবং শেষ না হওয়া পর্যন্ত স্ক্রিন খোলা রাখুন।",
+  "People": "মানুষ",
+  "looking…": "খুঁজছি…",
+  "Name": "নাম",
+  "Not them": "ইনি নন",
+  "Show them again": "আবার দেখান",
+  "★ Favourite": "★ প্রিয়",
+  "☆ Make a favourite": "☆ প্রিয় করুন",
+  "Not part of our trip · hide": "আমাদের ট্রিপের কেউ নন · লুকান",
+  "Same person as someone else? Tap them to join the two.": "অন্য কারও সঙ্গে একই মানুষ? দুজনকে এক করতে তাঁকে ট্যাপ করুন।",
+  "Finding the people in your trip on this device…": "এই ডিভাইসেই আপনার ট্রিপের মানুষদের চিনছি…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "এই ডিভাইসে মানুষ চেনা লোড হয়নি, তাই বাছাইয়ে ছবিতে কে আছেন তা দেখা হয়নি।",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "মুখ দেখে এই ডিভাইসেই মেলানো হয়েছে। এটা আমাদের অনুমান: নাম দিতে, প্রিয়কে স্টার দিতে বা ভুল মিল ঠিক করতে কাউকে ট্যাপ করুন। প্রিয়রা অ্যালবাম ও রিলে বেশি জায়গা পান, আর কেউ একা পুরোটা জুড়ে থাকেন না।",
+  "Starred: they’ll get more of the album and your next edits": "স্টার দেওয়া হল: অ্যালবাম ও পরের এডিটে এঁরা বেশি জায়গা পাবেন",
+  "Not a favourite any more": "আর প্রিয় নন",
+  "Hidden from People · they no longer count when picking": "মানুষ থেকে লুকানো হল · বাছাইয়ে আর গোনা হবে না",
+  "Everyone is shown again": "সবাইকে আবার দেখানো হচ্ছে",
+  "Moved out · thanks for fixing it": "সরানো হল · ঠিক করার জন্য ধন্যবাদ",
+  "Joined as one person": "একজন মানুষ হিসেবে এক করা হল",
+  "Has one of your favourite people": "এতে আপনার প্রিয় একজন আছেন",
+  "Makes sure everyone in the trip is in the album": "যাতে ট্রিপের সবাই অ্যালবামে থাকেন"
  },
  "prefixes": [
   [
@@ -1118,6 +1138,26 @@
   [
    "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
    "আপনার রিল $1 সেকেন্ড। $2-এ $3 সেকেন্ড পর্যন্ত চলে, ভিডিও সেখানে থামবে।"
+  ],
+  [
+   "^Person (\\d+)$",
+   "মানুষ $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 জন · ★ আপনার প্রিয়"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "লুকানো: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1টি ছবিতে। যে মুখ এঁর নয়, তাতে “ইনি নন” ট্যাপ করুন।"
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "এতে $1 আছেন, আপনার প্রিয় একজন"
   ]
  ]
 }

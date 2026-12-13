@@ -722,7 +722,27 @@
   "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ఫోన్ స్టోరేజ్ నిండిపోయింది, తాజా మార్పులు సేవ్ కాలేదు. కొంత స్థలం ఖాళీ చేయండి, లేదా షేర్ నుంచి ఈ ట్రిప్ బ్యాకప్ తీసుకోండి.",
   "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "తాజా మార్పులు ఈ పరికరంలో సేవ్ కాలేదు. TripEdit తెరిచి ఉంచి మళ్ళీ ప్రయత్నించండి.",
   "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit బ్యాక్‌గ్రౌండ్‌కి వెళ్ళడంతో వీడియో ఆగిపోయింది. మీ ఎడిట్ సేవ్ అయింది: Create video నొక్కి, పూర్తయ్యే వరకు ఈ స్క్రీన్ తెరిచి ఉంచండి.",
-  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit మూసివేయడం లేదా బ్యాక్‌గ్రౌండ్‌లో ఉండడం వల్ల మీ చివరి వీడియో పూర్తి కాలేదు. మీ ఎడిట్ సురక్షితం. Create video నొక్కి, పూర్తయ్యే వరకు స్క్రీన్ తెరిచి ఉంచండి."
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit మూసివేయడం లేదా బ్యాక్‌గ్రౌండ్‌లో ఉండడం వల్ల మీ చివరి వీడియో పూర్తి కాలేదు. మీ ఎడిట్ సురక్షితం. Create video నొక్కి, పూర్తయ్యే వరకు స్క్రీన్ తెరిచి ఉంచండి.",
+  "People": "వ్యక్తులు",
+  "looking…": "వెతుకుతోంది…",
+  "Name": "పేరు",
+  "Not them": "వీరు కాదు",
+  "Show them again": "మళ్ళీ చూపించు",
+  "★ Favourite": "★ ఇష్టమైనవారు",
+  "☆ Make a favourite": "☆ ఇష్టమైనవారిగా చేయండి",
+  "Not part of our trip · hide": "మా ట్రిప్‌లో లేరు · దాచు",
+  "Same person as someone else? Tap them to join the two.": "వేరొకరు, వీరు ఒకరేనా? ఇద్దరినీ కలపడానికి వారిని ట్యాప్ చేయండి.",
+  "Finding the people in your trip on this device…": "ఈ పరికరంలోనే మీ ట్రిప్‌లోని వ్యక్తులను గుర్తిస్తోంది…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "ఈ పరికరంలో వ్యక్తుల గుర్తింపు లోడ్ కాలేదు, కాబట్టి ఎంపికలు ఫోటోలో ఎవరున్నారో చూడవు.",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "ముఖాల ఆధారంగా ఈ పరికరంలోనే సరిపోల్చాం. ఇది మా అంచనా: పేరు పెట్టడానికి, ఇష్టమైనవారికి స్టార్ ఇవ్వడానికి, లేదా తప్పు సరిపోలికను సరిచేయడానికి ఎవరినైనా ట్యాప్ చేయండి. ఇష్టమైనవారికి ఆల్బమ్, రీల్‌లో ఎక్కువ చోటు; ఎవరూ ఒక్కరే మొత్తం నింపరు.",
+  "Starred: they’ll get more of the album and your next edits": "స్టార్ ఇచ్చారు: ఆల్బమ్‌లో, తర్వాతి ఎడిట్‌లలో వీరికి ఎక్కువ చోటు",
+  "Not a favourite any more": "ఇక ఇష్టమైనవారు కాదు",
+  "Hidden from People · they no longer count when picking": "వ్యక్తుల నుంచి దాచాం · ఎంపికలో ఇక లెక్కలోకి రారు",
+  "Everyone is shown again": "అందరూ మళ్ళీ కనిపిస్తున్నారు",
+  "Moved out · thanks for fixing it": "తీసేశాం · సరిచేసినందుకు ధన్యవాదాలు",
+  "Joined as one person": "ఒకే వ్యక్తిగా కలిపాం",
+  "Has one of your favourite people": "ఇందులో మీకు ఇష్టమైనవారిలో ఒకరు ఉన్నారు",
+  "Makes sure everyone in the trip is in the album": "ట్రిప్‌లోని అందరూ ఆల్బమ్‌లో ఉండేలా"
  },
  "prefixes": [
   [
@@ -1118,6 +1138,26 @@
   [
    "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
    "మీ రీల్ $1 సెకన్లు. $2 లో $3 సెకన్ల వరకే, వీడియో అక్కడ ఆగుతుంది."
+  ],
+  [
+   "^Person (\\d+)$",
+   "వ్యక్తి $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 మంది · ★ మీకు ఇష్టమైనవారు"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "దాచినవారు: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 ఫోటోలలో. వీరు కాని ముఖంపై “వీరు కాదు” ట్యాప్ చేయండి."
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "ఇందులో $1 ఉన్నారు, మీకు ఇష్టమైనవారు"
   ]
  ]
 }

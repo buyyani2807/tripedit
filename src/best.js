@@ -29,7 +29,7 @@ function faceNms(list) {
 }
 /* Small faces in group photos vanish when the whole frame is shrunk to the detector's input, so the photo is also
    searched in overlapping tiles (about 2x2, then 3x3), stopping as soon as the faces found are big enough that smaller ones would be bystanders. */
-async function faceScan(c, skin) {
+async function faceScan(c, skin, pts) {
   const { det, lm } = await faceTools();
   const W = c.width, H = c.height, M = Math.max(W, H), raw = [], tile = canvasOf(8, 8), tx = tile.getContext('2d', { willReadFrequently: true });
   // a coarse map of skin-coloured areas: tiles with no skin at all are skipped (most of a landscape, sky, sea)
@@ -80,12 +80,15 @@ async function faceScan(c, skin) {
     for (let y = 1; y < fh - 1; y++) for (let x = 1; x < fw - 1; x++) { const i = y * fw + x, q = 4 * Y[i] - Y[i - 1] - Y[i + 1] - Y[i - fw] - Y[i + fw]; v += q * q; vm += q; vn++; }
     face.fs = r3(vn ? (v / vn - (vm / vn) ** 2) / Math.max(25, ss / Y.length) : 0); face.lu = Math.round(mu); freeCanvas(fc);
     out.push(face);
+    // eye and mouth centres in this canvas, for matching the same person across photos (people.js); kept out of it.fa
+    if (pts) { const av = ix => { let x = 0, y = 0; for (const i of ix) { x += L[i].x; y += L[i].y; } return [ox + x / ix.length * side, oy + y / ix.length * side]; };
+      pts.push(L ? [av([33, 133, 159, 145]), av([362, 263, 386, 374]), av([13, 14, 61, 291])] : null); }
   }
   freeCanvas(crop);
   return out;
 }
 /* read faces (and the framing grid, for trips imported before it existed) for one photo; stored with the trip so it runs once */
-async function analyzeFaces(it) {
+async function analyzeFaces(it, people) {
   const blob = await getBlob(it).catch(() => null);
   let src = null;
   try { src = blob ? await decodeImage(blob) : null; } catch (e) { }
@@ -94,8 +97,9 @@ async function analyzeFaces(it) {
   const c = scaled(src, FACE_MAX); if (src.close) src.close();
   try {
     if (!it.m.tg) { const sm = scaled(c, 256); it.m.tg = analyzeCanvas(sm).tg; freeCanvas(sm); }
-    const f = await faceScan(c, it.m.skin || 0);
+    const pts = people ? [] : null, f = await faceScan(c, it.m.skin || 0, pts);
     it.fa = { v: FACE_V, f };
+    if (people) await faceDescs(it, c, f, pts);
     const big = mainFaces(it.fa).length; if (big > (it.m.faces || 0)) it.m.faces = big;
   } finally { freeCanvas(c); }
 }
