@@ -34,6 +34,7 @@ A.install = async () => {
   const d = $('#langDlg'); if (!d) return;
   d.innerHTML = `<div class="ldlg-card" role="dialog" aria-modal="true" aria-labelledby="instT"><h3 id="instT">Add TripEdit to your Home Screen</h3>
     <ol class="ios-steps"><li>Tap the Share button <span class="ios-share" aria-hidden="true">⬆︎</span> at the bottom of Safari.</li><li>Scroll down and tap “Add to Home Screen”.</li><li>Tap “Add”. TripEdit opens full screen, like an app.</li></ol>
+    <p class="small muted">Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.</p>
     <button class="btn primary" data-act="langClose">Got it</button></div>`;
   d.hidden = false;
 };
