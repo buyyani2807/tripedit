@@ -213,6 +213,8 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--teal)}
 video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .note{font-size:14px;background:var(--card);border-radius:12px;padding:10px 12px;border-left:4px solid var(--teal)}
 .note.warn{border-left-color:var(--warn)}
+.keepn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}.keepn>div:first-child{flex:1 1 260px}.keepn p{margin:4px 0 0}
+.bkl{margin:2px 0 10px}.bkl b{font-weight:600}
 .dupn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}.dupn span{flex:1 1 220px}
 .sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .sw input{width:22px;height:22px;accent-color:var(--teal)}
@@ -546,5 +548,6 @@ button.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}button.chip
 <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb03a"/><stop offset=".55" stop-color="#ff4f7b"/><stop offset="1" stop-color="#a35bff"/></linearGradient></defs></svg>
 <input type="file" id="picker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
+<input type="file" id="bkPicker" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <input type="file" id="photoPicker" multiple accept="image/*,.heic,.heif" hidden>
 <input type="file" id="repicker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
