@@ -77,7 +77,7 @@ async function runQueue() {
     await Promise.all(live);
   } finally { S.running = false; }
   if (S.project === P) {
-    if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') P.reel = planReel(P, 1); }
+    if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') remakeReel(P); }
     saveProject(true); refresh();
     if (P.kind !== 'photos') runBestCheck(P); // check faces in similar photos now, so Best shots is ready by the time it's opened
   }
@@ -306,37 +306,5 @@ function albumSections(P) {
   return P._days.map(d => ({ day: d, items: P._picks.filter(p => p._day === d.key).sort((a, b) => (ord.has(a.id) && ord.has(b.id)) ? ord.get(a.id) - ord.get(b.id) : a.time - b.time) })).filter(s => s.items.length);
 }
 
-/* ---------- reel plan: strong opener, every place on screen, memorable close ---------- */
-function planReel(P, seed) {
-  const rnd = mulberry32(seed * 9973 + 7), L = P.settings.reelLen;
-  const vids = ready(P).filter(i => i.type === 'video' && !i.excluded), photos = P._picks || [];
-  const photoOnly = !vids.length, pd = photoOnly ? 2.4 : 2.0;
-  const dur = it => it.type === 'video' ? clamp(it.trim?.len ?? it.seg?.len ?? 3, 1.2, 8) : pd;
-  const sc = new Map([...vids, ...photos].map(i => [i, i._q + (i.locked ? 5 : 0) + rnd() * 0.12]));
-  const all = [...sc.keys()]; if (!all.length) return { seed, segs: [] };
-  const opener = all.reduce((a, b) => (sc.get(b) + (b.type === 'video' ? 0.06 : 0) + (b._people ? 0.05 : 0)) > (sc.get(a) + (a.type === 'video' ? 0.06 : 0) + (a._people ? 0.05 : 0)) ? b : a);
-  const lastDays = new Set(P._days.slice(-2).map(d => d.key));
-  const closePool = all.filter(i => i !== opener && lastDays.has(i._day)); const cp = closePool.length ? closePool : all.filter(i => i !== opener);
-  const closer = cp.length ? cp.reduce((a, b) => (sc.get(b) + 0.25 * (b._r?.co || 0)) > (sc.get(a) + 0.25 * (a._r?.co || 0)) ? b : a) : null;
-  // every day (and so every place) gets screen time, weighted by how much was shot
-  const groups = P._days.map(d => ({ key: d.key, days: [d.key] }));
-  const used = new Set([opener, closer].filter(Boolean));
-  let budget = L - dur(opener) - (closer ? dur(closer) : 0);
-  const gItems = groups.map(g => all.filter(i => !used.has(i) && g.days.includes(i._day)).sort((a, b) => sc.get(b) - sc.get(a)));
-  const wsum = gItems.reduce((s, l) => s + Math.sqrt(l.length || 0), 0) || 1;
-  const chosen = new Set();
-  gItems.forEach(l => { const share = budget * Math.sqrt(l.length) / wsum; let t = 0, vt = 0; for (const it of l) { if (!it.locked && t >= share - 0.5) continue; if (!it.locked && it.type === 'video' && vt > share * 0.6 && l.some(x => x.type === 'photo' && !chosen.has(x))) continue; chosen.add(it); t += dur(it); if (it.type === 'video') vt += dur(it); } });
-  let total = [...chosen, ...used].reduce((s, i) => s + dur(i), 0);
-  const rest = all.filter(i => !used.has(i) && !chosen.has(i)).sort((a, b) => sc.get(b) - sc.get(a));
-  while (total < L - 0.5 && rest.length) { const it = rest.shift(); chosen.add(it); total += dur(it); }
-  const mid = [...chosen].sort((a, b) => a.time - b.time);
-  const segs = [opener, ...mid, closer].filter(Boolean).map(it => ({ id: it.id, dur: dur(it), in: it.type === 'video' ? (it.trim?.in ?? it.seg?.in ?? 0) : 0 }));
-  // fit the length: stretch photos when short, tighten when locked picks push it long
-  const sum = () => segs.reduce((s, g) => s + g.dur, 0); const ph = segs.filter(g => itemById(g.id).type === 'photo');
-  if (sum() < Math.min(30, L) && ph.length) { const add = (Math.min(30, L) - sum()) / ph.length; ph.forEach(g => g.dur = Math.min(3.6, g.dur + add)); }
-  const cap = Math.min(60, L + 2); if (sum() > cap && ph.length) { const cut = (sum() - cap) / ph.length; ph.forEach(g => g.dur = Math.max(1.5, g.dur - cut)); }
-  segs.forEach(g => g.dur = Math.round(g.dur * 100) / 100);
-  let lastDay = null; segs.forEach((g, i) => { const it = itemById(g.id); if (i > 0 && it._day !== lastDay) g.title = true; lastDay = it._day; });
-  return { seed, segs, photoOnly };
-}
+/* ---------- reel plan: see story.js (planReel, tryAnotherEdit) ---------- */
 const reelLength = P => (P.reel?.segs || []).reduce((s, g) => s + g.dur, 0);

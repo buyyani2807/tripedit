@@ -310,7 +310,7 @@ function useTake(P, g, alt) {
   if (cur.locked) { alt.locked = true; cur.locked = false; }
   if (!cur.gkeep) { const swapId = a => a === cur.id ? alt.id : a;
     P.albumOrder = P.albumOrder.map(swapId); if (P.coverId === cur.id) P.coverId = alt.id; if (P.carouselIds) P.carouselIds = P.carouselIds.map(swapId);
-    if (P.reel) P.reel.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; }); }
+    allCuts(P).forEach(c => c.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; })); }
 }
 A.bestUse = d => {
   const P = S.project, g = P._groups.find(x => x.id === d.g), alt = itemById(d.id); if (!g || !alt) return;
@@ -318,7 +318,7 @@ A.bestUse = d => {
 };
 A.bestKeep = d => { const P = S.project, it = itemById(d.id); it.gkeep = !it.gkeep; if (it.gkeep) it.excluded = false; curate(P); if (P.reel) P.reelStale = true; saveProject(); bestRefresh(); toast(it.gkeep ? 'Kept this take too' : 'Left this take out'); };
 A.bestDone = () => {
-  const P = S.project; curate(P); P.reel = planReel(P, P.reel?.seed || 1); P.reelStale = false; saveProject(true); go('review');
+  const P = S.project; curate(P); remakeReel(P); saveProject(true); go('review');
   toast(`Picked ${P._picks.length} photos and planned a ${Math.round(reelLength(P))}s reel`);
 };
 Object.assign(window.TripEdit, { groupSimilar, rankGroup, frameSim, analyzeFaces, runBestCheck, needFaces, getBlob }); // handy for testing

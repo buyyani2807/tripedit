@@ -234,7 +234,7 @@ A.create = () => {
   const P = S.project; P.highlights = true; curate(P);
   // duplicates or repeated takes to sort out first: show the Best shots step, then make the reel from the picks
   if (P._groups.length || needFaces(P).length) { saveProject(true); go('best'); return; }
-  P.reel = planReel(P, 1); P.reelStale = false; saveProject(true); go('review');
+  remakeReel(P); saveProject(true); go('review');
   toast(`Picked ${P._picks.length} photos${P._picks.length ? ` and planned a ${Math.round(reelLength(P))}s reel` : ''}`);
 };
 
@@ -242,7 +242,8 @@ A.create = () => {
 function bgProgress() { const c = counts(S.project); return c.queued ? `<div class="note">Still importing ${c.queued} more files… picks update when they finish. <div class="bar" style="margin-top:6px"><span style="width:${Math.round(c.done / c.total * 100)}%"></span></div></div>` : ''; }
 function viewReview() {
   const P = S.project; if (!P._picks) curate(P);
-  if (!P.reel) { P.reel = planReel(P, 1); P.reelStale = false; saveProject(); } // e.g. opened from the steps bar before Best shots made one
+  if (!P.reel) { remakeReel(P); saveProject(); } // e.g. opened from the steps bar before Best shots made one
+  reelCuts(P);
   const ph = ready(P).filter(i => i.type === 'photo').length, vd = ready(P).filter(i => i.type === 'video').length;
   const secs = albumSections(P), skipped = ready(P).filter(i => i.type === 'photo' && !i._pick);
   main.innerHTML = `<section class="band"><div class="wrap">
@@ -275,8 +276,12 @@ function tile(i, dim) {
 function reelPanel(P) {
   const segs = P.reel?.segs || [], len = reelLength(P), st = P.settings;
   const opt = (k, v, l) => `<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${l}</button>`;
-  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${P.reel?.photoOnly ? ' · slideshow' : ''}</span></h2>
-  ${P.reelStale ? '<p class="note">Your picks changed. Regenerate to update the reel; locked picks are kept.</p>' : ''}
+  const cuts = reelCuts(P), R = P.reel || {}, from = R.changes ? `Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${R.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
+  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
+  ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
+  <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
+  ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
+  ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
   <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
@@ -285,7 +290,7 @@ function reelPanel(P) {
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
     ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? 'My song: ' + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
     <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> Show trip, day and place titles</label>
-    <button class="btn teal" data-act="regen">Regenerate reel</button>
+    ${P.reelStale ? '<button class="btn teal" data-act="regen">Update with new picks</button>' : ''}
   </div>`;
 }
 function bindPlayer() {
@@ -302,12 +307,12 @@ A.playPv = async () => {
   await pl.play({ onSeg: i => segBtns.forEach((x, k) => x.classList.toggle('on', k === i)) }).catch(e => toast('Preview failed: ' + e.message));
   if (S.player === pl) { S.player = null; b.textContent = 'Play preview'; }
 };
-A.set = d => { const P = S.project; P.settings[d.k] = isNaN(+d.v) ? d.v : +d.v; if (d.k === 'reelLen') { P.reel = planReel(P, P.reel?.seed || 1); P.reelStale = false; } saveProject(); refresh(); };
+A.set = d => { const P = S.project; P.settings[d.k] = isNaN(+d.v) ? d.v : +d.v; if (d.k === 'reelLen') remakeReel(P); saveProject(); refresh(); };
 A.sound = (d, el) => { S.project.settings.sound = el.value; saveProject(); refresh(); };
 A.style = (d, el) => {
   const P = S.project, v = el.value;
   if (v === 'newsong' || (v === 'own' && !P.settings.songName)) { el.value = P.settings.style; const f = $('#songPick'); f.onchange = () => pickSong(f); f.click(); return; }
-  P.settings.style = v; saveProject(); refresh();
+  P.settings.style = v; P.settings.styleUser = true; saveProject(); refresh();
 };
 /* the creator's own song for the trip reel: kept on this device with the trip, beat found so cuts land on it */
 async function pickSong(input) {
@@ -327,7 +332,20 @@ async function songBuffer(P) {
 A.titles = (d, el) => { S.project.settings.titles = el.checked; saveProject(); };
 A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true; saveProject(); };
 A.dayName = (d, el) => { const P = S.project; const v = el.value.trim(); if (v) P.names.day[d.key] = v; else delete P.names.day[d.key]; saveProject(); };
-A.regen = () => { const P = S.project; P.reel = planReel(P, (P.reel?.seed || 1) + 1); P.reelStale = false; saveProject(); refresh(); toast('New reel generated · locked picks kept'); };
+A.regen = () => { const P = S.project; stopPreview(); remakeReel(P); saveProject(); refresh(); toast('Edits updated · locked picks kept'); };
+/* another cut of the same trip, beside the current one: different opener, order, pacing or story */
+const MAX_CUTS = 5;
+function stopPreview() { if (S.player) { S.player.stop(); S.player = null; } }
+A.tryEdit = () => {
+  const P = S.project; stopPreview(); const r = tryAnotherEdit(P);
+  if (!r) return toast('These photos have no more clearly different edits. Add more photos or clips, or change the length.');
+  const cuts = reelCuts(P); cuts.push(r);
+  if (cuts.length > MAX_CUTS) { const drop = cuts.findIndex(c => c !== P.reel); cuts.splice(drop, 1); toast('Kept your 5 latest edits'); }
+  setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep();
+  toast(`New edit: ${r.name} · new ${r.changes.map(c => CHANGE_TEXT[c]).join(', ')}`);
+};
+A.cutPick = d => { const P = S.project, cuts = reelCuts(P), i = +d.i; if (!cuts[i] || i === P.cutAt) return; stopPreview(); setReel(P, cuts[i], i); saveProject(); refreshKeep(); };
+A.cutKeep = () => { const P = S.project; stopPreview(); P.cuts = [P.reel]; P.cutAt = 0; saveProject(); refreshKeep(); toast('Kept this edit'); };
 function changed(msg) { const P = S.project; curate(P); P.reelStale = true; saveProject(); if (msg) toast(msg); }
 A.lock = d => { const it = itemById(d.id); it.locked = !it.locked; if (it.locked) it.excluded = false; changed(it.locked ? 'Marked must-include' : 'No longer must-include'); refreshKeep(); };
 A.restore = d => { const it = itemById(d.id); it.excluded = false; it.locked = true; it.restored = true; changed('Restored and marked must-include'); refreshKeep(); };
@@ -337,7 +355,7 @@ A.swap = d => {
   if (g && !g.keep.includes(cur)) useTake(P, g, alt);
   else { // a take kept in addition to the pick: hand its place to the other take
     alt.gkeep = true; alt.excluded = false; cur.gkeep = false; if (cur.locked) { alt.locked = true; cur.locked = false; }
-    if (P.reel) P.reel.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; });
+    allCuts(P).forEach(c => c.segs.forEach(s => { if (s.id === cur.id) s.id = alt.id; }));
   }
   changed('Swapped · your choice is kept'); closeSheet(); refreshKeep();
 };
@@ -464,7 +482,7 @@ function viewShare() {
   main.innerHTML = `<section class="band"><div class="wrap">
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
-   <div class="card"><h2>Highlight reel</h2>
+   <div class="card"><h2>Highlight reel</h2>${(P.cuts?.length || 0) > 1 ? `<div class="cuts" role="tablist" aria-label="Edit to export">${reelCuts(P).map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${i + 1} · ${esc(c.name || 'Classic')}</button>`).join('')}</div>` : ''}
      <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
       : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
@@ -563,7 +581,7 @@ const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'vPlay', 'vExport', 'vRec']);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
-window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections }; // handy for testing
+window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts }; // handy for testing
 (async () => {
   /* a fresh visit (new tab, app relaunch) opens on Home; only a reload of the same tab returns to the open project.
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
