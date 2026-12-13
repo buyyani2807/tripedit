@@ -607,7 +607,41 @@
   "The backup couldn’t be restored": "बैकअप वापस नहीं आ सका",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "शायद इस डिवाइस में जगह कम है, या फ़ाइल खराब है। थोड़ी जगह खाली करें और फिर कोशिश करें।",
   "This file wasn’t in the backup. Add it again to use it.": "यह फ़ाइल बैकअप में नहीं थी। इस्तेमाल के लिए इसे फिर से जोड़ें।",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari में बनाए प्रोजेक्ट होम स्क्रीन ऐप में अपने आप नहीं आते। पहले यहाँ उनका बैकअप लें, फिर ऐप में “बैकअप से वापस लाएं” दबाएं।"
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari में बनाए प्रोजेक्ट होम स्क्रीन ऐप में अपने आप नहीं आते। पहले यहाँ उनका बैकअप लें, फिर ऐप में “बैकअप से वापस लाएं” दबाएं।",
+  "Story direction": "स्टोरी का अंदाज़",
+  "· each one makes a new version; your saved versions stay": "· हर एक नया वर्ज़न बनाता है; आपके सेव किए वर्ज़न बने रहते हैं",
+  "Cinematic travel film": "सिनेमैटिक ट्रैवल फ़िल्म",
+  "Funny friends recap": "दोस्तों की मज़ेदार झलक",
+  "Family keepsake": "परिवार की यादगार",
+  "Photo journal": "फ़ोटो डायरी",
+  "Fast social reel": "तेज़ सोशल रील",
+  "Slow reveals, held views, letterbox": "धीरे खुलते नज़ारे, ठहरे शॉट, सिनेमा पट्टियाँ",
+  "Candid laughs, quick cuts on the beat": "सहज हँसी, बीट पर तेज़ कट",
+  "Everyone together, gentle, day by day": "सब साथ, सुकून भरा, दिन-ब-दिन",
+  "Photo by photo, with day and place titles": "एक-एक फ़ोटो, दिन और जगह के नाम के साथ",
+  "18 seconds, hook first, fast cuts": "18 सेकंड, पहले हुक, तेज़ कट",
+  "Remove this version": "यह वर्ज़न हटाओ",
+  "Version removed": "वर्ज़न हटा दिया",
+  "Remove the approved version?": "मंज़ूर किया वर्ज़न हटाएँ?",
+  "This is the approved reel. Your other versions stay.": "यह मंज़ूर की गई रील है। आपके बाकी वर्ज़न बने रहेंगे।",
+  "You have 8 versions. Remove one you don’t need to make another.": "आपके 8 वर्ज़न हैं। नया बनाने के लिए कोई गैर-ज़रूरी वर्ज़न हटाओ।",
+  "This trip has no other clearly different take in this direction yet.": "इस अंदाज़ में इस ट्रिप का अभी कोई और साफ़ अलग वर्ज़न नहीं बनता।",
+  "Why it’s in this edit:": "यह इस एडिट में क्यों है:",
+  "Flash-forward to a big moment": "एक बड़े पल की झलक पहले",
+  "Chosen to open this edit": "इस एडिट की शुरुआत के लिए चुना",
+  "Chosen to end this edit": "इस एडिट के अंत के लिए चुना",
+  "Starts a new stop": "नए पड़ाव की शुरुआत",
+  "Clip with people moving, adds life": "चलते-फिरते लोगों वाली क्लिप, जान डालती है",
+  "Clip with movement a photo can’t show": "ऐसी हलचल वाली क्लिप जो फ़ोटो में नहीं दिखती",
+  "Short clip from this moment": "इस पल की छोटी क्लिप",
+  "Looks like the whole group is in it": "लगता है पूरा ग्रुप इसमें है",
+  "Looks like a natural smile": "लगता है सहज मुस्कान है",
+  "One of the strongest shots of the trip": "ट्रिप के सबसे दमदार शॉट्स में से एक",
+  "Wide view that sets the scene": "चौड़ा नज़ारा जो माहौल बनाता है",
+  "Sharp and well lit": "साफ़ और अच्छी रोशनी में",
+  "↻ Try another edit": "↻ दूसरा एडिट आज़माओ",
+  "Preview each edit; the one selected is the one exported.": "हर एडिट का प्रीव्यू देखो; जो चुना है वही एक्सपोर्ट होगा।",
+  "Keep only this edit": "सिर्फ़ यह एडिट रखो"
  },
  "prefixes": [
   [
@@ -661,6 +695,10 @@
   [
    "Carousel failed: ",
    "कैरसेल नहीं बन पाया: "
+  ],
+  [
+   "New version: ",
+   "नया वर्ज़न: "
   ]
  ],
  "patterns": [
@@ -943,6 +981,14 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 डाउनलोड नहीं हो पाईं। फिर से कोशिश के लिए “हमारी रील बनाओ” दबाओ।"
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "इस वर्ज़न में नहीं ($1) · जोड़ने के लिए टैप करो"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "आपका $1 वर्ज़न दिख रहा है। दूसरा वर्ज़न बनाने के लिए फिर टैप करो।"
   ]
  ]
 }

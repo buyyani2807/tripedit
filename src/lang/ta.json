@@ -607,7 +607,41 @@
   "The backup couldn’t be restored": "பேக்அப்பை மீட்டெடுக்க முடியவில்லை",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "இந்தச் சாதனத்தில் இடம் குறைவாக இருக்கலாம், அல்லது ஃபைல் சேதமடைந்திருக்கலாம். கொஞ்சம் இடத்தைக் காலி செய்து மீண்டும் முயலுங்கள்.",
   "This file wasn’t in the backup. Add it again to use it.": "இந்த ஃபைல் பேக்அப்பில் இல்லை. பயன்படுத்த மீண்டும் சேருங்கள்.",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari-இல் உருவாக்கிய ப்ராஜெக்ட்கள் ஹோம் ஸ்கிரீன் ஆப்புக்குத் தானாக வராது. முதலில் இங்கே பேக்அப் செய்து, பிறகு ஆப்பில் “பேக்அப்பிலிருந்து மீட்டெடு” தட்டுங்கள்."
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari-இல் உருவாக்கிய ப்ராஜெக்ட்கள் ஹோம் ஸ்கிரீன் ஆப்புக்குத் தானாக வராது. முதலில் இங்கே பேக்அப் செய்து, பிறகு ஆப்பில் “பேக்அப்பிலிருந்து மீட்டெடு” தட்டுங்கள்.",
+  "Story direction": "கதை பாணி",
+  "· each one makes a new version; your saved versions stay": "· ஒவ்வொன்றும் புதிய பதிப்பை உருவாக்கும்; சேமித்த பதிப்புகள் அப்படியே இருக்கும்",
+  "Cinematic travel film": "சினிமா பாணி பயணப் படம்",
+  "Funny friends recap": "நண்பர்களின் கலகலப்பான தொகுப்பு",
+  "Family keepsake": "குடும்ப நினைவுப் பொக்கிஷம்",
+  "Photo journal": "புகைப்பட நாட்குறிப்பு",
+  "Fast social reel": "வேகமான சோஷியல் ரீல்",
+  "Slow reveals, held views, letterbox": "மெதுவாக விரியும் காட்சிகள், நிதான ஷாட்கள், சினிமா பட்டைகள்",
+  "Candid laughs, quick cuts on the beat": "இயல்பான சிரிப்பு, பீட்டில் வேக கட்கள்",
+  "Everyone together, gentle, day by day": "எல்லோரும் ஒன்றாக, மென்மையாக, நாள்தோறும்",
+  "Photo by photo, with day and place titles": "ஒவ்வொரு புகைப்படமாக, நாள் மற்றும் இடத் தலைப்புகளுடன்",
+  "18 seconds, hook first, fast cuts": "18 விநாடிகள், முதலில் ஹூக், வேக கட்கள்",
+  "Remove this version": "இந்தப் பதிப்பை நீக்கு",
+  "Version removed": "பதிப்பு நீக்கப்பட்டது",
+  "Remove the approved version?": "அனுமதித்த பதிப்பை நீக்கவா?",
+  "This is the approved reel. Your other versions stay.": "இது அனுமதிக்கப்பட்ட ரீல். மற்ற பதிப்புகள் அப்படியே இருக்கும்.",
+  "You have 8 versions. Remove one you don’t need to make another.": "உங்களிடம் 8 பதிப்புகள் உள்ளன. புதியது செய்ய தேவையில்லாத ஒன்றை நீக்குங்கள்.",
+  "This trip has no other clearly different take in this direction yet.": "இந்தப் பாணியில் இந்தப் பயணத்துக்கு இன்னும் தெளிவாக வேறுபட்ட பதிப்பு இல்லை.",
+  "Why it’s in this edit:": "இந்த எடிட்டில் ஏன் உள்ளது:",
+  "Flash-forward to a big moment": "ஒரு பெரிய தருணத்தின் முன்னோட்டம்",
+  "Chosen to open this edit": "இந்த எடிட்டைத் தொடங்கத் தேர்ந்தெடுக்கப்பட்டது",
+  "Chosen to end this edit": "இந்த எடிட்டை முடிக்கத் தேர்ந்தெடுக்கப்பட்டது",
+  "Starts a new stop": "புதிய நிறுத்தத்தின் தொடக்கம்",
+  "Clip with people moving, adds life": "மக்கள் அசையும் கிளிப், உயிரோட்டம் தரும்",
+  "Clip with movement a photo can’t show": "புகைப்படத்தில் காட்ட முடியாத அசைவுள்ள கிளிப்",
+  "Short clip from this moment": "இந்தத் தருணத்தின் சிறிய கிளிப்",
+  "Looks like the whole group is in it": "முழு குழுவும் இதில் இருப்பது போல் தெரிகிறது",
+  "Looks like a natural smile": "இயல்பான புன்னகை போல் தெரிகிறது",
+  "One of the strongest shots of the trip": "பயணத்தின் சிறந்த ஷாட்களில் ஒன்று",
+  "Wide view that sets the scene": "காட்சியை அமைக்கும் பரந்த பார்வை",
+  "Sharp and well lit": "தெளிவான, நல்ல வெளிச்சம்",
+  "↻ Try another edit": "↻ வேறு எடிட் முயற்சி",
+  "Preview each edit; the one selected is the one exported.": "ஒவ்வொரு எடிட்டையும் முன்னோட்டம் பாருங்கள்; தேர்ந்தெடுத்ததே ஏற்றுமதி ஆகும்.",
+  "Keep only this edit": "இந்த எடிட்டை மட்டும் வை"
  },
  "prefixes": [
   [
@@ -661,6 +695,10 @@
   [
    "Carousel failed: ",
    "கரோசல் உருவாக்க முடியவில்லை: "
+  ],
+  [
+   "New version: ",
+   "புதிய பதிப்பு: "
   ]
  ],
  "patterns": [
@@ -943,6 +981,14 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 பதிவிறக்க முடியவில்லை. மீண்டும் முயல “எங்கள் ரீலை உருவாக்கு” அழுத்துங்கள்."
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "இந்தப் பதிப்பில் இல்லை ($1) · சேர்க்கத் தட்டவும்"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "உங்கள் $1 பதிப்பு காட்டப்படுகிறது. இன்னொன்றுக்கு மீண்டும் தட்டவும்."
   ]
  ]
 }

@@ -607,7 +607,41 @@
   "The backup couldn’t be restored": "బ్యాకప్‌ను తిరిగి తేలేకపోయాం",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "ఈ పరికరంలో స్థలం తక్కువగా ఉండవచ్చు, లేదా ఫైల్ పాడై ఉండవచ్చు. కొంత స్థలం ఖాళీ చేసి మళ్లీ ప్రయత్నించండి.",
   "This file wasn’t in the backup. Add it again to use it.": "ఈ ఫైల్ బ్యాకప్‌లో లేదు. ఉపయోగించడానికి మళ్లీ జోడించండి.",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌లో చేసిన ప్రాజెక్ట్‌లు హోమ్ స్క్రీన్ యాప్‌కు ఆటోమేటిక్‌గా రావు. ముందుగా ఇక్కడ బ్యాకప్ చేసి, తర్వాత యాప్‌లో “బ్యాకప్ నుండి తిరిగి తెండి” నొక్కండి."
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌లో చేసిన ప్రాజెక్ట్‌లు హోమ్ స్క్రీన్ యాప్‌కు ఆటోమేటిక్‌గా రావు. ముందుగా ఇక్కడ బ్యాకప్ చేసి, తర్వాత యాప్‌లో “బ్యాకప్ నుండి తిరిగి తెండి” నొక్కండి.",
+  "Story direction": "కథ శైలి",
+  "· each one makes a new version; your saved versions stay": "· ప్రతి ఒక్కటీ కొత్త వెర్షన్ చేస్తుంది; సేవ్ చేసిన వెర్షన్లు అలాగే ఉంటాయి",
+  "Cinematic travel film": "సినిమాటిక్ ట్రావెల్ ఫిల్మ్",
+  "Funny friends recap": "స్నేహితుల సరదా రీక్యాప్",
+  "Family keepsake": "కుటుంబ జ్ఞాపకం",
+  "Photo journal": "ఫోటో డైరీ",
+  "Fast social reel": "ఫాస్ట్ సోషల్ రీల్",
+  "Slow reveals, held views, letterbox": "నెమ్మదిగా తెరుచుకునే దృశ్యాలు, నిలకడ షాట్లు, సినిమా బార్లు",
+  "Candid laughs, quick cuts on the beat": "సహజ నవ్వులు, బీట్‌పై వేగమైన కట్‌లు",
+  "Everyone together, gentle, day by day": "అందరూ కలిసి, మృదువుగా, రోజు వారీగా",
+  "Photo by photo, with day and place titles": "ఫోటో వెంట ఫోటో, రోజు మరియు స్థలం పేర్లతో",
+  "18 seconds, hook first, fast cuts": "18 సెకన్లు, ముందు హుక్, వేగమైన కట్‌లు",
+  "Remove this version": "ఈ వెర్షన్ తీసేయండి",
+  "Version removed": "వెర్షన్ తీసేశాం",
+  "Remove the approved version?": "ఆమోదించిన వెర్షన్ తీసేయాలా?",
+  "This is the approved reel. Your other versions stay.": "ఇది ఆమోదించిన రీల్. మిగతా వెర్షన్లు అలాగే ఉంటాయి.",
+  "You have 8 versions. Remove one you don’t need to make another.": "మీకు 8 వెర్షన్లు ఉన్నాయి. కొత్తది చేయడానికి అవసరం లేనిది ఒకటి తీసేయండి.",
+  "This trip has no other clearly different take in this direction yet.": "ఈ శైలిలో ఈ ట్రిప్‌కి ఇంకా స్పష్టంగా వేరే వెర్షన్ లేదు.",
+  "Why it’s in this edit:": "ఈ ఎడిట్‌లో ఎందుకు ఉంది:",
+  "Flash-forward to a big moment": "పెద్ద క్షణం ముందుగా ఒక చూపు",
+  "Chosen to open this edit": "ఈ ఎడిట్ ప్రారంభానికి ఎంచుకున్నది",
+  "Chosen to end this edit": "ఈ ఎడిట్ ముగింపుకి ఎంచుకున్నది",
+  "Starts a new stop": "కొత్త మజిలీ ప్రారంభం",
+  "Clip with people moving, adds life": "మనుషులు కదిలే క్లిప్, జీవం ఇస్తుంది",
+  "Clip with movement a photo can’t show": "ఫోటోలో చూపలేని కదలిక ఉన్న క్లిప్",
+  "Short clip from this moment": "ఈ క్షణం నుంచి చిన్న క్లిప్",
+  "Looks like the whole group is in it": "గ్రూప్ అంతా ఇందులో ఉన్నట్టు ఉంది",
+  "Looks like a natural smile": "సహజమైన నవ్వులా ఉంది",
+  "One of the strongest shots of the trip": "ట్రిప్‌లోని బలమైన షాట్లలో ఒకటి",
+  "Wide view that sets the scene": "సన్నివేశాన్ని పరిచయం చేసే విశాల దృశ్యం",
+  "Sharp and well lit": "స్పష్టంగా, మంచి వెలుతురుతో",
+  "↻ Try another edit": "↻ మరో ఎడిట్ ప్రయత్నించండి",
+  "Preview each edit; the one selected is the one exported.": "ప్రతి ఎడిట్‌ని ప్రివ్యూ చూడండి; ఎంచుకున్నదే ఎక్స్‌పోర్ట్ అవుతుంది.",
+  "Keep only this edit": "ఈ ఎడిట్ మాత్రమే ఉంచండి"
  },
  "prefixes": [
   [
@@ -661,6 +695,10 @@
   [
    "Carousel failed: ",
    "క్యారసెల్ తయారు కాలేదు: "
+  ],
+  [
+   "New version: ",
+   "కొత్త వెర్షన్: "
   ]
  ],
  "patterns": [
@@ -943,6 +981,14 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 డౌన్‌లోడ్ కాలేదు. మళ్లీ ప్రయత్నించడానికి “మా రీల్ చేయండి” నొక్కండి."
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "ఈ వెర్షన్‌లో లేనివి ($1) · జోడించడానికి నొక్కండి"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "మీ $1 వెర్షన్ చూపిస్తున్నాం. మరొకటి కోసం మళ్ళీ నొక్కండి."
   ]
  ]
 }

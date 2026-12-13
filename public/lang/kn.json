@@ -607,7 +607,41 @@
   "The backup couldn’t be restored": "ಬ್ಯಾಕಪ್ ಮರಳಿ ತರಲಾಗಲಿಲ್ಲ",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "ಈ ಸಾಧನದಲ್ಲಿ ಜಾಗ ಕಡಿಮೆ ಇರಬಹುದು, ಅಥವಾ ಫೈಲ್ ಹಾಳಾಗಿರಬಹುದು. ಸ್ವಲ್ಪ ಜಾಗ ಖಾಲಿ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "This file wasn’t in the backup. Add it again to use it.": "ಈ ಫೈಲ್ ಬ್ಯಾಕಪ್‌ನಲ್ಲಿ ಇರಲಿಲ್ಲ. ಬಳಸಲು ಮತ್ತೆ ಸೇರಿಸಿ.",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌ನಲ್ಲಿ ಮಾಡಿದ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು ಹೋಮ್ ಸ್ಕ್ರೀನ್ ಆ್ಯಪ್‌ಗೆ ತಾನಾಗಿ ಬರುವುದಿಲ್ಲ. ಮೊದಲು ಇಲ್ಲಿ ಬ್ಯಾಕಪ್ ಮಾಡಿ, ನಂತರ ಆ್ಯಪ್‌ನಲ್ಲಿ “ಬ್ಯಾಕಪ್‌ನಿಂದ ಮರಳಿ ತನ್ನಿ” ಒತ್ತಿ."
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌ನಲ್ಲಿ ಮಾಡಿದ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು ಹೋಮ್ ಸ್ಕ್ರೀನ್ ಆ್ಯಪ್‌ಗೆ ತಾನಾಗಿ ಬರುವುದಿಲ್ಲ. ಮೊದಲು ಇಲ್ಲಿ ಬ್ಯಾಕಪ್ ಮಾಡಿ, ನಂತರ ಆ್ಯಪ್‌ನಲ್ಲಿ “ಬ್ಯಾಕಪ್‌ನಿಂದ ಮರಳಿ ತನ್ನಿ” ಒತ್ತಿ.",
+  "Story direction": "ಕಥೆಯ ಶೈಲಿ",
+  "· each one makes a new version; your saved versions stay": "· ಪ್ರತಿಯೊಂದೂ ಹೊಸ ಆವೃತ್ತಿ ಮಾಡುತ್ತದೆ; ಉಳಿಸಿದ ಆವೃತ್ತಿಗಳು ಹಾಗೆಯೇ ಇರುತ್ತವೆ",
+  "Cinematic travel film": "ಸಿನಿಮೀಯ ಪ್ರವಾಸ ಚಿತ್ರ",
+  "Funny friends recap": "ಗೆಳೆಯರ ತಮಾಷೆ ನೋಟ",
+  "Family keepsake": "ಕುಟುಂಬದ ನೆನಪು",
+  "Photo journal": "ಫೋಟೋ ದಿನಚರಿ",
+  "Fast social reel": "ವೇಗದ ಸೋಷಿಯಲ್ ರೀಲ್",
+  "Slow reveals, held views, letterbox": "ನಿಧಾನವಾಗಿ ತೆರೆದುಕೊಳ್ಳುವ ದೃಶ್ಯಗಳು, ನಿಲ್ಲುವ ಶಾಟ್‌ಗಳು, ಸಿನಿಮಾ ಪಟ್ಟಿಗಳು",
+  "Candid laughs, quick cuts on the beat": "ಸಹಜ ನಗು, ಬೀಟ್‌ಗೆ ವೇಗದ ಕಟ್‌ಗಳು",
+  "Everyone together, gentle, day by day": "ಎಲ್ಲರೂ ಒಟ್ಟಿಗೆ, ಮೃದುವಾಗಿ, ದಿನದಿಂದ ದಿನಕ್ಕೆ",
+  "Photo by photo, with day and place titles": "ಒಂದೊಂದೇ ಫೋಟೋ, ದಿನ ಮತ್ತು ಸ್ಥಳದ ಶೀರ್ಷಿಕೆಗಳೊಂದಿಗೆ",
+  "18 seconds, hook first, fast cuts": "18 ಸೆಕೆಂಡು, ಮೊದಲು ಹುಕ್, ವೇಗದ ಕಟ್‌ಗಳು",
+  "Remove this version": "ಈ ಆವೃತ್ತಿ ತೆಗೆದುಹಾಕಿ",
+  "Version removed": "ಆವೃತ್ತಿ ತೆಗೆಯಲಾಗಿದೆ",
+  "Remove the approved version?": "ಅನುಮೋದಿತ ಆವೃತ್ತಿ ತೆಗೆಯಬೇಕೆ?",
+  "This is the approved reel. Your other versions stay.": "ಇದು ಅನುಮೋದಿತ ರೀಲ್. ನಿಮ್ಮ ಉಳಿದ ಆವೃತ್ತಿಗಳು ಹಾಗೆಯೇ ಇರುತ್ತವೆ.",
+  "You have 8 versions. Remove one you don’t need to make another.": "ನಿಮ್ಮ ಬಳಿ 8 ಆವೃತ್ತಿಗಳಿವೆ. ಹೊಸದು ಮಾಡಲು ಬೇಡದ ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.",
+  "This trip has no other clearly different take in this direction yet.": "ಈ ಶೈಲಿಯಲ್ಲಿ ಈ ಪ್ರವಾಸಕ್ಕೆ ಇನ್ನೂ ಸ್ಪಷ್ಟವಾಗಿ ಬೇರೆ ಆವೃತ್ತಿ ಇಲ್ಲ.",
+  "Why it’s in this edit:": "ಈ ಎಡಿಟ್‌ನಲ್ಲಿ ಏಕೆ ಇದೆ:",
+  "Flash-forward to a big moment": "ದೊಡ್ಡ ಕ್ಷಣದ ಮುನ್ನೋಟ",
+  "Chosen to open this edit": "ಈ ಎಡಿಟ್ ಆರಂಭಕ್ಕೆ ಆಯ್ಕೆಯಾದದ್ದು",
+  "Chosen to end this edit": "ಈ ಎಡಿಟ್ ಮುಕ್ತಾಯಕ್ಕೆ ಆಯ್ಕೆಯಾದದ್ದು",
+  "Starts a new stop": "ಹೊಸ ನಿಲುಗಡೆಯ ಆರಂಭ",
+  "Clip with people moving, adds life": "ಜನರು ಚಲಿಸುವ ಕ್ಲಿಪ್, ಜೀವ ತುಂಬುತ್ತದೆ",
+  "Clip with movement a photo can’t show": "ಫೋಟೋದಲ್ಲಿ ತೋರಿಸಲಾಗದ ಚಲನೆಯ ಕ್ಲಿಪ್",
+  "Short clip from this moment": "ಈ ಕ್ಷಣದ ಸಣ್ಣ ಕ್ಲಿಪ್",
+  "Looks like the whole group is in it": "ಇಡೀ ಗುಂಪು ಇದರಲ್ಲಿ ಇರುವಂತೆ ತೋರುತ್ತದೆ",
+  "Looks like a natural smile": "ಸಹಜ ನಗುವಿನಂತೆ ತೋರುತ್ತದೆ",
+  "One of the strongest shots of the trip": "ಪ್ರವಾಸದ ಅತ್ಯುತ್ತಮ ಶಾಟ್‌ಗಳಲ್ಲಿ ಒಂದು",
+  "Wide view that sets the scene": "ದೃಶ್ಯವನ್ನು ಪರಿಚಯಿಸುವ ವಿಶಾಲ ನೋಟ",
+  "Sharp and well lit": "ಸ್ಪಷ್ಟ ಮತ್ತು ಚೆನ್ನಾದ ಬೆಳಕು",
+  "↻ Try another edit": "↻ ಬೇರೆ ಎಡಿಟ್ ಪ್ರಯತ್ನಿಸಿ",
+  "Preview each edit; the one selected is the one exported.": "ಪ್ರತಿ ಎಡಿಟ್ ಮುನ್ನೋಟ ನೋಡಿ; ಆಯ್ಕೆ ಮಾಡಿದ್ದೇ ರಫ್ತಾಗುತ್ತದೆ.",
+  "Keep only this edit": "ಈ ಎಡಿಟ್ ಮಾತ್ರ ಇರಿಸಿ"
  },
  "prefixes": [
   [
@@ -661,6 +695,10 @@
   [
    "Carousel failed: ",
    "ಕ್ಯಾರೊಸೆಲ್ ಮಾಡಲಾಗಲಿಲ್ಲ: "
+  ],
+  [
+   "New version: ",
+   "ಹೊಸ ಆವೃತ್ತಿ: "
   ]
  ],
  "patterns": [
@@ -943,6 +981,14 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 ಡೌನ್‌ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು “ನಮ್ಮ ರೀಲ್ ಮಾಡಿ” ಒತ್ತಿ."
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "ಈ ಆವೃತ್ತಿಯಲ್ಲಿ ಇಲ್ಲ ($1) · ಸೇರಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "ನಿಮ್ಮ $1 ಆವೃತ್ತಿ ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಇನ್ನೊಂದಕ್ಕಾಗಿ ಮತ್ತೆ ಟ್ಯಾಪ್ ಮಾಡಿ."
   ]
  ]
 }

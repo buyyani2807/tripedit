@@ -295,11 +295,12 @@ function reelPanel(P) {
   return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
   ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
   <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
-  ${P.group ? ftDirHTML(P) : ''}
+  ${P.group ? ftDirHTML(P) : dirHTML(P)}
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
-  ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
+  ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutDel">Remove this version</button> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
   <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
+  ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
@@ -350,13 +351,42 @@ A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true;
 A.dayName = (d, el) => { const P = S.project; const v = el.value.trim(); if (v) P.names.day[d.key] = v; else delete P.names.day[d.key]; saveProject(); };
 A.regen = () => { const P = S.project; stopPreview(); remakeReel(P); saveProject(); refresh(); toast('Edits updated · locked picks kept'); };
 /* another cut of the same trip, beside the current one: different opener, order, pacing or story */
-const MAX_CUTS = 5;
+const MAX_CUTS = 8;
+/* story directions the person picks: each makes its own version beside the saved ones */
+function dirHTML(P) {
+  const cur = P.reel || {};
+  return `<div class="ftdir"><p class="small"><b>Story direction</b> <span class="muted">· each one makes a new version; your saved versions stay</span></p>
+    <div class="ftdirs">${DIRECTIONS.map(([k, d]) => `<button class="ftd ${cur.edit === k ? 'on' : ''}" data-act="dirPick" data-k="${k}" aria-pressed="${cur.edit === k}"><b>${EDITS[k].name}</b><span class="small muted">${d}</span></button>`).join('')}</div></div>`;
+}
+const cutsFull = P => { if (reelCuts(P).length < MAX_CUTS) return false; toast(`You have ${MAX_CUTS} versions. Remove one you don’t need to make another.`); return true; };
+A.dirPick = d => {
+  const P = S.project; if (!P?.reel || !EDITS[d.k]) return; stopPreview();
+  const cuts = reelCuts(P), mine = cuts.filter(c => c.edit === d.k);
+  if (mine.length && P.reel.edit !== d.k) { const c = mine[mine.length - 1]; setReel(P, c, cuts.indexOf(c)); saveProject(); refreshKeep(); return toast(`Showing your ${EDITS[d.k].name} version. Tap it again for another take.`); }
+  if (cutsFull(P)) return;
+  // a new opener every time, and at least two of opening, order, pacing and structure different from every saved version
+  const seed0 = Math.max(...cuts.map(c => c.seed || 1)) + 1;
+  const avoidOpen = cuts.flatMap(c => [c.open, c.segs[0]?.id]).filter(Boolean), avoidClose = cuts.map(c => c.close).filter(Boolean);
+  let r = null, best = -1;
+  for (let t = 0; t < 6; t++) {
+    const q = planReel(P, seed0 + t * 37, { edit: d.k, avoidOpen, avoidClose }); if (!q.segs.length) return toast('Add more photos or clips first');
+    const m = Math.min(...cuts.map(c => cutChanges(c, q).length)); if (m > best) { best = m; r = q; } if (m >= 2) break;
+  }
+  if (best < (mine.length ? 2 : 1)) return toast('This trip has no other clearly different take in this direction yet.');
+  Object.assign(r, { changes: cutChanges(P.reel, r), avoidOpen, avoidClose }); cuts.push(r);
+  setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep(); toast(`New version: ${r.name}`);
+};
+A.cutDel = async () => {
+  const P = S.project, cuts = reelCuts(P), cur = P.reel; if (cuts.length < 2) return;
+  if (cur.approved && !(await confirmDlg('Remove the approved version?', 'This is the approved reel. Your other versions stay.', 'Remove'))) return;
+  stopPreview(); cuts.splice(P.cutAt, 1); setReel(P, cuts[Math.max(0, P.cutAt - 1)], Math.max(0, P.cutAt - 1)); saveProject(); refreshKeep(); toast('Version removed');
+};
 function stopPreview() { if (S.player) { S.player.stop(); S.player = null; } }
 A.tryEdit = () => {
   const P = S.project; stopPreview(); const r = tryAnotherEdit(P);
+  if (cutsFull(P)) return;
   if (!r) return toast('These photos have no more clearly different edits. Add more photos or clips, or change the length.');
   const cuts = reelCuts(P); cuts.push(r);
-  if (cuts.length > MAX_CUTS) { const drop = cuts.findIndex(c => c !== P.reel && c !== r && !c.approved); if (drop >= 0) { cuts.splice(drop, 1); toast('Kept your 5 latest edits'); } }
   setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep();
   toast(`New edit: ${r.name} · new ${r.changes.map(c => CHANGE_TEXT[c]).join(', ')}`);
 };
@@ -415,6 +445,7 @@ function openSheet(id, seg) {
     ${it.type === 'photo' ? `<div class="cmp" id="cmp"><img id="cmpA" src="${S.orig.get(id) || thumb(id)}" alt=""><canvas class="after" id="cmpB"></canvas><span class="split" id="cmpS"></span><span class="tag" style="left:8px">Original</span><span class="tag" style="right:8px">${it.edit ? 'Edited' : 'Enhanced'}</span></div>
       <input type="range" min="0" max="100" value="50" id="cmpR" aria-label="Compare original and enhanced">` : `<video id="sheetVid" class="out" controls playsinline muted preload="metadata"></video>`}
     <p style="margin-top:10px">${status}</p>
+    ${sk >= 0 && P.reel.segs[sk]?.why ? `<p class="small"><b>Why it’s in this edit:</b> <span>${esc(P.reel.segs[sk].why)}</span></p>` : ''}
     ${alts.length ? `<h3>Similar shots (${alts.length})</h3><p class="small muted">Prefer another one? Tap it to swap. Your choice is locked in when the reel regenerates.</p><div class="alts">${alts.sort((a, b) => a.time - b.time).map(a => `<button data-act="swap" data-id="${id}" data-alt="${a.id}" aria-label="Use this shot instead">${img(a.id)}</button>`).join('')}</div>` : ''}
     <div class="acts">
       ${it._pick || it.locked ? `<button class="btn ${it.locked ? 'primary' : ''}" data-act="lockS" data-id="${id}" aria-pressed="${!!it.locked}">${STAR} ${it.locked ? 'Must-include (on)' : 'Must include'}</button>` : `<button class="btn primary" data-act="restoreS" data-id="${id}">↺ Restore this ${it.type}</button>`}

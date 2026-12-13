@@ -607,7 +607,41 @@
   "The backup couldn’t be restored": "ব্যাকআপ ফেরত আনা গেল না",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "হয়তো এই ডিভাইসে জায়গা কম, বা ফাইলটা নষ্ট। কিছু জায়গা খালি করে আবার চেষ্টা করুন।",
   "This file wasn’t in the backup. Add it again to use it.": "এই ফাইলটা ব্যাকআপে ছিল না। ব্যবহার করতে আবার যোগ করুন।",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari-তে বানানো প্রজেক্ট হোম স্ক্রিন অ্যাপে নিজে থেকে আসে না। আগে এখানে সেগুলোর ব্যাকআপ নিন, তারপর অ্যাপে “ব্যাকআপ থেকে ফেরত আনুন” চাপুন।"
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari-তে বানানো প্রজেক্ট হোম স্ক্রিন অ্যাপে নিজে থেকে আসে না। আগে এখানে সেগুলোর ব্যাকআপ নিন, তারপর অ্যাপে “ব্যাকআপ থেকে ফেরত আনুন” চাপুন।",
+  "Story direction": "গল্পের ধরন",
+  "· each one makes a new version; your saved versions stay": "· প্রতিটি একটি নতুন ভার্সন বানায়; আপনার সেভ করা ভার্সনগুলো থাকে",
+  "Cinematic travel film": "সিনেম্যাটিক ট্রাভেল ফিল্ম",
+  "Funny friends recap": "বন্ধুদের মজার ঝলক",
+  "Family keepsake": "পরিবারের স্মৃতি",
+  "Photo journal": "ছবির ডায়েরি",
+  "Fast social reel": "দ্রুত সোশ্যাল রিল",
+  "Slow reveals, held views, letterbox": "ধীরে খোলা দৃশ্য, থেমে থাকা শট, সিনেমার পট্টি",
+  "Candid laughs, quick cuts on the beat": "স্বাভাবিক হাসি, বিটে দ্রুত কাট",
+  "Everyone together, gentle, day by day": "সবাই একসাথে, কোমল, দিন ধরে",
+  "Photo by photo, with day and place titles": "একটা একটা ছবি, দিন ও জায়গার নাম সহ",
+  "18 seconds, hook first, fast cuts": "18 সেকেন্ড, শুরুতে হুক, দ্রুত কাট",
+  "Remove this version": "এই ভার্সন সরান",
+  "Version removed": "ভার্সন সরানো হয়েছে",
+  "Remove the approved version?": "অনুমোদিত ভার্সন সরাবেন?",
+  "This is the approved reel. Your other versions stay.": "এটি অনুমোদিত রিল। আপনার বাকি ভার্সন থাকবে।",
+  "You have 8 versions. Remove one you don’t need to make another.": "আপনার 8টি ভার্সন আছে। নতুন বানাতে অপ্রয়োজনীয় একটি সরান।",
+  "This trip has no other clearly different take in this direction yet.": "এই ধরনে এই ট্রিপের এখনও স্পষ্টভাবে আলাদা আর কোনো ভার্সন হয় না।",
+  "Why it’s in this edit:": "এই এডিটে কেন আছে:",
+  "Flash-forward to a big moment": "বড় মুহূর্তের আগাম ঝলক",
+  "Chosen to open this edit": "এই এডিট শুরু করতে বাছা হয়েছে",
+  "Chosen to end this edit": "এই এডিট শেষ করতে বাছা হয়েছে",
+  "Starts a new stop": "নতুন গন্তব্যের শুরু",
+  "Clip with people moving, adds life": "মানুষ চলাফেরা করা ক্লিপ, প্রাণ আনে",
+  "Clip with movement a photo can’t show": "এমন নড়াচড়ার ক্লিপ যা ছবিতে দেখানো যায় না",
+  "Short clip from this moment": "এই মুহূর্তের ছোট ক্লিপ",
+  "Looks like the whole group is in it": "মনে হচ্ছে পুরো দল এতে আছে",
+  "Looks like a natural smile": "মনে হচ্ছে স্বাভাবিক হাসি",
+  "One of the strongest shots of the trip": "ট্রিপের সেরা শটগুলোর একটি",
+  "Wide view that sets the scene": "চওড়া দৃশ্য যা পরিবেশ তৈরি করে",
+  "Sharp and well lit": "স্পষ্ট আর ভালো আলোয়",
+  "↻ Try another edit": "↻ অন্য এডিট দেখুন",
+  "Preview each edit; the one selected is the one exported.": "প্রতিটি এডিট প্রিভিউ করুন; যেটি বাছা আছে সেটিই এক্সপোর্ট হবে।",
+  "Keep only this edit": "শুধু এই এডিট রাখুন"
  },
  "prefixes": [
   [
@@ -661,6 +695,10 @@
   [
    "Carousel failed: ",
    "ক্যারোসেল বানানো গেল না: "
+  ],
+  [
+   "New version: ",
+   "নতুন ভার্সন: "
   ]
  ],
  "patterns": [
@@ -943,6 +981,14 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1টি ডাউনলোড হয়নি। আবার চেষ্টা করতে “আমাদের রিল বানাও” চাপুন।"
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "এই ভার্সনে নেই ($1) · যোগ করতে ট্যাপ করুন"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "আপনার $1 ভার্সন দেখানো হচ্ছে। আরেকটির জন্য আবার ট্যাপ করুন।"
   ]
  ]
 }
