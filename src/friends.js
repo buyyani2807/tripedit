@@ -76,7 +76,7 @@ A.ftDetails = () => {
   };
   $('#ftGo').onclick = () => save({}); if ($('#ftCvX')) $('#ftCvX').onclick = () => save({ cover: null });
 };
-function ftGot(F, G) { F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now() }); ftPut(F.rec); if (S.view === 'friends' && S.ft === F) ftPaint(); }
+function ftGot(F, G) { F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now() }); ftPut(F.rec); if (S.ft === F) ftRepaint(); }
 /* "18–20 Dec 2026" or "Dec 18 – 20, 2026", as the phone's language writes date ranges */
 function ftRange(t) {
   if (!t.start) return '';
@@ -127,10 +127,13 @@ function ftPaint() {
         <button class="btn primary" data-act="ftPick">${ico('plus', 18)} Add photos and clips</button>${mine ? `<span class="small muted" style="margin-left:8px">You added ${mine}</span>` : ''}
         <div id="ftq">${ftQueueHTML()}</div></div>
     </div>
+    ${G.items.length > 1 ? `<div class="card ftpickc"><div><h2>Pick the best together</h2><p class="small muted">Compare similar shots from everyone side by side and star your favourites.${isOwner ? ' You decide what goes in the reel.' : ` <b data-noi18n>${esc(ftNick(G, G.trip.owner))}</b> decides what goes in the reel.`}</p>
+      <p class="small">${plural(G.items.reduce((s, i) => s + i.votes.length, 0), 'star')} so far${isOwner && G.items.some(i => i.pick) ? ` · ${G.items.filter(i => i.pick === 'in').length} in, ${G.items.filter(i => i.pick === 'out').length} out` : ''}${isOwner && G.trip.selAt && G.items.some(i => i.added > G.trip.selAt) ? ` · <b>${plural(G.items.filter(i => i.added > G.trip.selAt).length, 'new item')} to review</b>` : ''}</p></div>
+      <button class="btn" data-act="ftPicks">${STAR} ${isOwner ? 'Review picks' : 'Pick favourites'}</button></div>` : ''}
     <div class="card ftreel"><div><h2>Make our reel</h2><p class="small muted">${G.items.length ? `Everyone’s ${plural(ph, 'photo')} and ${plural(cl, 'clip')} go into one highlight reel and album, made on your phone. It downloads about ${Math.max(1, Math.round(mb))} MB.` : 'Once people add photos and clips, anyone can make one reel from all of it.'}</p></div>
       <button class="btn primary big" data-act="ftReel" ${G.items.length ? '' : 'disabled'}>${ico('studio', 20)} Make our reel</button></div>
     ${G.members.length > 1 && G.items.length ? `<div class="row" style="margin:16px 0 8px" role="group" aria-label="Show"><button class="chip" data-act="ftFilter" data-v="" aria-pressed="${!S.ftFilter}">Everyone</button>${G.members.filter(m => G.items.some(i => i.member === m.id)).map(m => `<button class="chip" data-act="ftFilter" data-v="${m.id}" aria-pressed="${S.ftFilter === m.id}" data-noi18n>${esc(m.nick)}</button>`).join('')}</div>` : ''}
-    ${items.length ? `<div class="grid ftg">${items.map(i => `<button class="fti" data-act="ftView" data-id="${i.id}" aria-label="Open"><img src="${ftUrl(rec, i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}<span class="by" data-noi18n style="--c:${ftColor(G, i.member)}">${esc(ftNick(G, i.member))}</span>${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}</button>`).join('')}</div>` : `<p class="empty">No photos or clips yet. Add yours, and invite the group.</p>`}
+    ${items.length ? `<div class="grid ftg">${items.map(i => `<button class="fti" data-act="ftView" data-id="${i.id}" aria-label="Open"><img src="${ftUrl(rec, i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}<span class="by" data-noi18n style="--c:${ftColor(G, i.member)}">${esc(ftNick(G, i.member))}</span>${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}${i.votes?.length ? `<span class="stars">★ ${i.votes.length}</span>` : ''}</button>`).join('')}</div>` : `<p class="empty">No photos or clips yet. Add yours, and invite the group.</p>`}
     <div class="card" style="margin-top:18px"><h2>Privacy</h2><p class="small muted">Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on ${fmtDate(G.trip.expires)}. Anyone with the invite link can see them. Save the reel and photos you want to keep. The person who added a photo, or the person who made the trip, can remove it.</p>
       <div class="row">${isOwner ? '<button class="btn danger" data-act="ftDrop">Delete this trip for everyone</button>' : '<button class="btn" data-act="ftLeave">Leave this trip</button>'}</div></div>`;
 }
@@ -164,13 +167,13 @@ A.ftView = async d => {
   const close = () => {
     dl2.hidden = true; if (blobUrl) URL.revokeObjectURL(blobUrl);
     const c = $('#ftCap')?.value.trim(); // a changed note is saved on close
-    if (can && c != null && c !== (i.caption || '')) ftApi({ action: 'caption', ...ftWho(F.rec), item: i.id, caption: c }).then(r => { i.caption = r.caption; ftPaint(); toast('Note saved'); }, e => toast(e.message));
+    if (can && c != null && c !== (i.caption || '')) ftApi({ action: 'caption', ...ftWho(F.rec), item: i.id, caption: c }).then(r => { i.caption = r.caption; ftRepaint(); toast('Note saved'); }, e => toast(e.message));
   };
   if ($('#ftCap')) $('#ftCap').onkeydown = e => { if (e.key === 'Enter') close(); };
   if ($('#ftCover')) $('#ftCover').onclick = async () => { try { ftGot(F, await ftApi({ action: 'details', ...ftWho(F.rec), cover: i.id })); close(); toast('Cover updated'); } catch (e) { toast(e.message); } };
   $('#ftClose').onclick = close;
   $('#ftSave').onclick = async () => { try { const b = await (await fetch(url)).blob(); saveFile(b, `${slug(G.trip.title)}-${i.id}.${i.kind === 'video' ? (b.type.includes('mp4') ? 'mp4' : 'webm') : 'jpg'}`); } catch (e) { toast('Couldn’t download it'); } };
-  if (can) $('#ftRm').onclick = async () => { try { await ftApi({ action: 'remove', ...ftWho(F.rec), item: i.id }); G.items = G.items.filter(x => x.id !== i.id); close(); ftPaint(); toast('Removed'); } catch (e) { toast(e.message); } };
+  if (can) $('#ftRm').onclick = async () => { try { await ftApi({ action: 'remove', ...ftWho(F.rec), item: i.id }); G.items = G.items.filter(x => x.id !== i.id); close(); ftRepaint(); toast('Removed'); } catch (e) { toast(e.message); } };
 };
 
 /* ---------- adding photos and clips: made small and private on the phone, then uploaded one by one ---------- */
@@ -295,12 +298,17 @@ function ftUpload(rec, kind, p, onP) {
 /* ---------- make our reel: everything goes into a normal trip on this phone, then the usual album + reel steps ---------- */
 A.ftReel = async () => {
   const F = S.ft, G = F.G; if (!G?.items.length) return;
+  // the organiser sees new arrivals before they can reach the reel
+  const fresh = G.trip.owner === G.me && G.trip.selAt ? G.items.filter(i => i.added > G.trip.selAt).length : 0;
+  if (fresh && await confirmDlg(`${plural(fresh, 'new photo or clip', 'new photos and clips')} since you approved the picks`, 'Review them first? Otherwise TripEdit treats them like everything you haven’t decided on.', 'Review first')) { S.ftp && (S.ftp.filter = 'new'); return go('ftpick'); }
+  const eff = await ftpForReel(); // what the group's picks put in or leave out
   const all = await DB.all('projects'); let P = all.find(p => p.group === F.rec.id);
   if (!P) { P = newProject(); Object.assign(P, { group: F.rec.id, title: G.trip.title, titleEdited: true }); }
   S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null };
   if (P.items.length) await openProject(P.id, 'upload'); else { await saveProject(true); go('upload'); }
-  const have = new Set(P.items.map(i => i.groupItem)), todo = G.items.filter(i => !have.has(i.id));
-  if (!todo.length) { toast('Everything is already in your copy of the trip'); if (P.items.some(i => i.status === 'done')) go(P.highlights ? 'review' : 'upload'); return; }
+  const sync = () => ftSyncPicks(P, G, eff); sync();
+  const have = new Set(P.items.map(i => i.groupItem)), todo = G.items.filter(i => !have.has(i.id) && eff.get(i.id) !== 'out');
+  if (!todo.length) { saveProject(); toast('Your copy is up to date with the group’s picks'); if (P.items.some(i => i.status === 'done')) go(P.highlights ? 'review' : 'upload'); return; }
   toast(`Downloading ${plural(todo.length, 'photo and clip', 'photos and clips')}…`, 4000);
   let n = 0;
   for (let k = 0; k < todo.length; k += 4) { // a few at a time: fast on Wi-Fi, gentle on a weak connection
@@ -309,12 +317,29 @@ A.ftReel = async () => {
     const files = [];
     for (const g of got) { if (!g || !g.b.size) continue; const ext = g.i.kind === 'video' ? (g.b.type.includes('mp4') ? 'mp4' : 'webm') : 'jpg'; const f = new File([g.b], `${slug(ftNick(G, g.i.member))}-${g.i.id}.${ext}`, { type: g.b.type, lastModified: g.i.time || g.i.added }); files.push(f); S.ftMeta = S.ftMeta || new Map(); S.ftMeta.set(f.name, g.i); }
     n += files.length; if (files.length) await addFiles(files);
-    for (const it of P.items) { const g = S.ftMeta?.get(it.name); if (g && !it.groupItem) { it.groupItem = g.id; it.by = ftNick(G, g.member); it.groupTime = g.time || null; } }
-    saveProject();
+    for (const it of P.items) { const g = S.ftMeta?.get(it.name); if (g && !it.groupItem) { it.groupItem = g.id; it.by = ftNick(G, g.member); it.byId = g.member; it.groupTime = g.time || null; } }
+    sync(); saveProject();
   }
   if (n < todo.length) toast(`${todo.length - n} couldn’t be downloaded. Tap Make our reel again to retry.`, 5000);
   else toast('All downloaded. Tap “Create my highlights” when the import finishes.', 5000);
 };
+
+/* the group's decisions on this phone's copy: In = must include, Out (or another take of a group, or removed from the
+   shared trip) = skipped, stars kept for the reel. The originals in the copy are never deleted, so nothing is lost. */
+function ftSyncPicks(P, G, eff) {
+  const byId = new Map(G.items.map(i => [i.id, i])); let changed = false;
+  for (const it of P.items) {
+    if (!it.groupItem) continue;
+    const g = byId.get(it.groupItem), want = !g ? 'out' : g.pick === 'in' ? 'in' : eff.get(g.id) === 'out' ? 'out' : null;
+    const before = [!!it.excluded, !!it.locked];
+    if (want) Object.assign(it, { excluded: want === 'out', locked: want === 'in', ftSet: true });
+    else if (it.ftSet) Object.assign(it, { excluded: false, locked: false, ftSet: false }); // the group undecided it: back to TripEdit's choice (this phone's own choices stay)
+    if (before[0] !== !!it.excluded || before[1] !== !!it.locked) changed = true;
+    it.votes = g?.votes.length || 0; it.byId = g?.member || it.byId;
+  }
+  if (changed && P.reel) P.reelStale = true;
+  return changed;
+}
 
 /* ---------- joining from an invite link ---------- */
 function ftBoot() {

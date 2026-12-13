@@ -5,6 +5,7 @@ import { TRIP, tripCall, tripKeyHash, memberHash, tripIp, newSecret, cleanId, cl
 //   peek / join { nick } / list    -> what the invite link shows / join with a nickname / the album
 //   remove { item } / rename { title } / drop (owner deletes the trip and its files)
 //   details { title, start, end, place, cover } (owner) / caption { item, caption } (who added it, or the owner)
+//   vote { item, on } (anyone) / pick { items, pick: 'in'|'out'|null } and approve (owner) / meta { metas } and metas (shared photo analysis)
 export const tripsOn = env => !!(env.TRIPS && env.TRIPS_DB);
 export async function onRequestPost({ request, env }) {
   if (!tripsOn(env)) return json({ error: 'Friends trips aren’t switched on yet' }, 501);
@@ -28,6 +29,11 @@ export async function onRequestPost({ request, env }) {
     const r = await tripCall(env, 'remove', { ...await who(), item }); if (r.ok && r.keys?.length) await env.TRIPS.delete(r.keys);
     return out(r);
   }
+  if (a === 'vote') { const item = cleanItemId(b.item); if (!item) return json({ error: 'Unknown photo' }, 400); return out(await tripCall(env, 'vote', { ...await who(), item, on: !!b.on })); }
+  if (a === 'pick') return out(await tripCall(env, 'pick', { ...await who(), items: [].concat(b.items || []).map(cleanItemId).filter(Boolean), pick: b.pick ?? null }));
+  if (a === 'approve') return out(await tripCall(env, 'approve', await who()));
+  if (a === 'meta') { const m = {}; for (const [k, v] of Object.entries(b.metas || {})) if (cleanItemId(k)) m[k] = v; return out(await tripCall(env, 'meta', { ...await who(), metas: m })); }
+  if (a === 'metas') return out(await tripCall(env, 'metas', base));
   if (a === 'drop') { const r = await tripCall(env, 'drop', await who()); if (r.ok) await dropFiles(env.TRIPS, trip); return out(r); }
   return json({ error: 'Unknown action' }, 400);
 }

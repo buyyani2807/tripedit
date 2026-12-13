@@ -233,6 +233,7 @@ function scoreItems(list) {
     it._people = m.faces > 0 || m.skin > 0.015; it._cat = category(m);
     it._q = 0.36 * it._r.sh + 0.24 * e + 0.14 * it._r.co + 0.1 * it._r.ct + 0.16 * (it._people ? 1 : 0);
     if (it.type === 'video') it._q += 0.05 * clamp(it.motion * 15, 0, 1);
+    if (it.votes) it._q += 0.05 * Math.min(3, it.votes); // Friends trip: stars from the group
   }
 }
 function curate(P) {
