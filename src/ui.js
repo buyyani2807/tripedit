@@ -290,7 +290,8 @@ function reelPanel(P) {
   const cuts = reelCuts(P), R = P.reel || {}, from = R.changes ? `Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${R.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
   return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
   ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
-  <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
+  <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
+  ${P.group ? ftDirHTML(P) : ''}
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
   ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
   <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
@@ -351,12 +352,12 @@ A.tryEdit = () => {
   const P = S.project; stopPreview(); const r = tryAnotherEdit(P);
   if (!r) return toast('These photos have no more clearly different edits. Add more photos or clips, or change the length.');
   const cuts = reelCuts(P); cuts.push(r);
-  if (cuts.length > MAX_CUTS) { const drop = cuts.findIndex(c => c !== P.reel); cuts.splice(drop, 1); toast('Kept your 5 latest edits'); }
+  if (cuts.length > MAX_CUTS) { const drop = cuts.findIndex(c => c !== P.reel && c !== r && !c.approved); if (drop >= 0) { cuts.splice(drop, 1); toast('Kept your 5 latest edits'); } }
   setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep();
   toast(`New edit: ${r.name} · new ${r.changes.map(c => CHANGE_TEXT[c]).join(', ')}`);
 };
 A.cutPick = d => { const P = S.project, cuts = reelCuts(P), i = +d.i; if (!cuts[i] || i === P.cutAt) return; stopPreview(); setReel(P, cuts[i], i); saveProject(); refreshKeep(); };
-A.cutKeep = () => { const P = S.project; stopPreview(); P.cuts = [P.reel]; P.cutAt = 0; saveProject(); refreshKeep(); toast('Kept this edit'); };
+A.cutKeep = () => { const P = S.project; stopPreview(); const ap = P.cuts?.find(c => c.approved && c !== P.reel); P.cuts = ap ? [ap, P.reel] : [P.reel]; P.cutAt = P.cuts.indexOf(P.reel); saveProject(); refreshKeep(); toast(ap ? 'Kept this edit and the approved one' : 'Kept this edit'); };
 function changed(msg) { const P = S.project; curate(P); P.reelStale = true; saveProject(); if (msg) toast(msg); }
 A.lock = d => { const it = itemById(d.id); it.locked = !it.locked; if (it.locked) it.excluded = false; changed(it.locked ? 'Marked must-include' : 'No longer must-include'); refreshKeep(); };
 A.restore = d => { const it = itemById(d.id); it.excluded = false; it.locked = true; it.restored = true; changed('Restored and marked must-include'); refreshKeep(); };

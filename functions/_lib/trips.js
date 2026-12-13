@@ -50,7 +50,7 @@ export class TripStore {
     sql.exec(`CREATE TABLE IF NOT EXISTS item (trip TEXT NOT NULL, id TEXT NOT NULL, member TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, w INTEGER, h INTEGER, dur REAL, time INTEGER, added INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (trip, id))`);
     // Dec 13 additions (older trips get the columns empty): trip dates, place and cover; a note on each item; a fingerprint
     // of the original file so the same photo isn't shared twice
-    for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT'], ['item', 'pick TEXT'], ['item', 'meta TEXT'], ['trip', 'sel_at INTEGER']]) {
+    for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT'], ['item', 'pick TEXT'], ['item', 'meta TEXT'], ['trip', 'sel_at INTEGER'], ['trip', 'reel_ok TEXT']]) {
       try { sql.exec(`ALTER TABLE ${tb} ADD COLUMN ${col}`); } catch (e) { } // already there
     }
     sql.exec(`CREATE TABLE IF NOT EXISTS vote (trip TEXT NOT NULL, item TEXT NOT NULL, member TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (trip, item, member))`);
@@ -72,7 +72,7 @@ export class TripStore {
     const items = this.rows(`SELECT id, member, kind, bytes, w, h, dur, time, added, caption, fp, pick, meta IS NOT NULL AS hasMeta FROM item WHERE trip = ? AND ok = 1 ORDER BY COALESCE(time, added), added`, t.id);
     const votes = new Map(); for (const v of this.rows(`SELECT item, member FROM vote WHERE trip = ? ORDER BY at`, t.id)) { if (!votes.has(v.item)) votes.set(v.item, []); votes.get(v.item).push(v.member); }
     for (const i of items) { i.votes = votes.get(i.id) || []; i.hasMeta = !!i.hasMeta; }
-    return { ok: true, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null }, members, items, me: me || null, limits: { maxItems: TRIP.maxItems, maxItemsPerMember: TRIP.maxItemsPerMember, maxMembers: TRIP.maxMembers } };
+    return { ok: true, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null }, members, items, me: me || null, limits: { maxItems: TRIP.maxItems, maxItemsPerMember: TRIP.maxItemsPerMember, maxMembers: TRIP.maxMembers } };
   }
 
   /* make a trip; the person who makes it is its first member and its owner */
@@ -190,6 +190,14 @@ export class TripStore {
     if (!this.member(trip, member, tokenHash) || t.owner !== member) return { ok: false, error: 'Only the organiser approves the picks', status: 403 };
     this.sql.exec(`UPDATE trip SET sel_at = ? WHERE id = ?`, now, trip); return { ok: true, selAt: now };
   }
+  /* the organiser marks which version of the group reel is the approved one (its name and a short summary) */
+  approveReel({ trip, keyHash, now, member, tokenHash, reel }) {
+    const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
+    if (!this.member(trip, member, tokenHash) || t.owner !== member) return { ok: false, error: 'Only the organiser approves the reel', status: 403 };
+    const r = reel && typeof reel === 'object' ? reel : {}, txt = (v, n) => cleanCaption(String(v ?? '')).slice(0, n);
+    const ok = { name: txt(r.name, 40) || 'Reel', n: Math.round(num(r.n, 99)) || 1, summary: txt(r.summary, 140), len: Math.round(num(r.len, 600)), shots: Math.round(num(r.shots, 999)), at: now, by: member };
+    this.sql.exec(`UPDATE trip SET reel_ok = ? WHERE id = ?`, JSON.stringify(ok), trip); return { ok: true, approved: ok };
+  }
   /* what each photo looks like to the picking code (brightness grid, sharpness, faces...), worked out once on whichever
      phone first needs it and shared, so nobody else has to download the photos to compare them */
   meta({ trip, keyHash, now, member, tokenHash, metas }) {
@@ -232,7 +240,7 @@ export async function dropFiles(bucket, trip) {
   do { const l = await bucket.list({ prefix: `t/${trip}/`, cursor, limit: 1000 }); if (l.objects.length) await bucket.delete(l.objects.map(o => o.key)); cursor = l.truncated ? l.cursor : null; } while (cursor);
 }
 
-const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'vote', 'pick', 'approve', 'meta', 'metas', 'drop', 'stats'];
+const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'vote', 'pick', 'approve', 'approveReel', 'meta', 'metas', 'drop', 'stats'];
 export class Trips {
   constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; this.store = new TripStore(ctx.storage.sql); }
   async fetch(request) {
