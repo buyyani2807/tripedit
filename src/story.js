@@ -85,10 +85,22 @@ const EDITS = {
   teaser: { name: 'Flash forward', open: 'peaks', end: 'golden', story: 'tease', pace: 'mixed', music: () => 'bollypop',
     fit: pr => 0.4 + (pr.n >= 20 ? 0.12 : 0),
     bias: () => 0 },
+  // Friends trips: creative directions for the group reel (only offered there). Each changes the opening, structure,
+  // pacing and ending, and all of them share screen time fairly between the people who added shots (see planReel).
+  gRecap: { name: 'Cinematic recap', group: true, open: 'reveal', end: 'group', story: 'arc', pace: 'slow', bars: 1, music: pr => pr.golden > 0.3 ? 'nostalgia' : 'epic',
+    fit: pr => 0.75 + 0.2 * Math.max(pr.mountain, pr.beach, pr.nature), bias: s => 0.08 * s.wide + 0.06 * s.group + 0.05 * s.golden },
+  gFunny: { name: 'Funny friends edit', group: true, open: 'laugh', end: 'group', story: 'energy', pace: 'beat', music: (pr, seed) => seed % 2 ? 'dropit' : 'bollypop',
+    fit: pr => 0.6 + 0.5 * pr.people + 0.3 * pr.smile, bias: s => 0.16 * s.smile + 0.12 * s.people + 0.12 * s.energy },
+  gChrono: { name: 'Trip story', group: true, open: 'setoff', end: 'arrive', story: 'days', pace: 'steady', music: pr => pr.people > 0.5 ? 'gentle' : 'adventure',
+    fit: pr => 0.55 + (pr.days >= 2 ? 0.15 : 0), bias: s => 0.04 * s.wide },
+  gSocial: { name: 'Fast social reel', group: true, open: 'peaks', end: 'golden', story: 'tease', pace: 'punchy', len: 20, music: (pr, seed) => seed % 2 ? 'bollypop' : 'dropit',
+    fit: pr => 0.5 + 0.2 * pr.people, bias: s => 0.1 * s.energy + 0.05 * s.smile },
 };
+const GROUP_EDITS = ['gRecap', 'gFunny', 'gChrono', 'gSocial'];
 // approaches named after a kind of place need enough of that place; the others suit any trip with what they need
-const editSuits = (k, pr) => ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
-const rankEdits = pr => Object.entries(EDITS).map(([k, e]) => ({ k, fit: e.fit(pr) })).sort((a, b) => b.fit - a.fit);
+const editSuits = (k, pr, P) => EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
+// a Friends trip ranks the group directions first; other trips never get them
+const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.group || P?.group).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
 
 /* beats per shot: open, base, close; clip = min/max seconds for a clip */
 const PACES = {
@@ -136,9 +148,9 @@ const phaseOf = it => { const s = sceneOf(it), h = new Date(it.time || 0).getUTC
 
 function planReel(P, seed = 1, o = {}) {
   if (!P._days) regroup(P);
-  const rnd = mulberry32(seed * 9973 + 7), L = P.settings.reelLen;
+  const rnd = mulberry32(seed * 9973 + 7);
   const vids = ready(P).filter(i => i.type === 'video' && !i.excluded), photos = P._picks || [];
-  const prof = tripProfile(P), key = EDITS[o.edit] ? o.edit : rankEdits(prof)[0].k, E = EDITS[key], pace = PACES[E.pace];
+  const prof = tripProfile(P), key = EDITS[o.edit] ? o.edit : rankEdits(prof, P)[0].k, E = EDITS[key], pace = PACES[E.pace], L = E.len ? Math.min(E.len, P.settings.reelLen) : P.settings.reelLen;
   const music = E.music(prof, seed), B = 60 / reelBpm(P, music);
   const all = [...vids, ...photos].filter(i => i.m); const photoOnly = !vids.length;
   const base = { seed, segs: [], photoOnly, edit: key, name: E.name, story: E.story, pace: E.pace, music, bars: E.bars || 0, titleAt: 0 };
@@ -146,6 +158,10 @@ function planReel(P, seed = 1, o = {}) {
   // clips earn their place when motion or people (voices, laughter) add something a photo can't
   const clipVal = v => { const s = sceneOf(v); return 0.6 * clamp((v.motion || 0) * 14, 0, 1) + 0.35 * s.people + (P.settings.sound !== 'music' ? 0.15 : 0); };
   const sc = new Map(all.map(i => [i, (i._q || 0) + (i.locked ? 5 : 0) + E.bias(sceneOf(i), i) + (i.type === 'video' ? 0.25 * clipVal(i) - (clipVal(i) < 0.2 ? 0.15 : 0) : 0) + rnd() * 0.14]));
+  // Friends trip: share the screen between everyone who added shots. Each person's shots are ranked, and every further
+  // shot from the same person counts a little less, so one prolific phone (or one burst) can't fill the reel.
+  const who = i => i.byId || i.by || '', people = [...new Set(all.map(who).filter(Boolean))];
+  if (P.group && people.length > 1) for (const p of people) all.filter(i => who(i) === p).sort((a, b) => sc.get(b) - sc.get(a)).forEach((i, k) => sc.set(i, sc.get(i) - 0.07 * k * Math.sqrt(people.length / 2)));
   const t0 = Math.min(...all.map(i => i.time || 0)), t1 = Math.max(...all.map(i => i.time || 0)), tr = i => t1 > t0 ? ((i.time || 0) - t0) / (t1 - t0) : 0;
   const avoidO = new Set(o.avoidOpen || []), avoidC = new Set(o.avoidClose || []);
   const open = E.open === 'peaks' ? 'best' : E.open;
@@ -187,6 +203,10 @@ function planReel(P, seed = 1, o = {}) {
     for (const it of extra) { if (total >= budget - 0.4) break; if (!sc.has(it)) sc.set(it, (it._q || 0) - 0.1 + E.bias(sceneOf(it), it) + rnd() * 0.14); chosen.add(it); total += est(it); }
   }
   while (total < budget - 0.4 && stills.length) { const it = stills.shift(); chosen.add(it); total += est(it); }
+  if (P.group && people.length > 1) for (const p of people) {
+    if ([...chosen, ...used].some(i => who(i) === p)) continue; // everyone who added something is in the reel at least once
+    const best = argmax(all.filter(i => who(i) === p && !used.has(i) && !chosen.has(i)), i => sc.get(i)); if (best) { chosen.add(best); total += est(best); }
+  }
 
   // ---- order: the story structure
   const byTime = (a, b) => (a.time || 0) - (b.time || 0);
@@ -262,16 +282,19 @@ function planReel(P, seed = 1, o = {}) {
   };
   let daynightCap = false;
   let segs = build(seq);
+  // the group reel ends on who filmed it
+  const credit = () => { const last = segs[segs.length - 1]; if (P.group && people.length > 1 && last && !last.cap) last.cap = { k: 'text', t: 'Filmed by', s: people.slice(0, 6).map(p => P.groupNames?.[p] || p).join(' · ') }; };
   // ---- fit the chosen length: drop the weakest middle shots when long, hold photos longer when short
   const sum = () => segs.reduce((s, g) => s + g.dur, 0), cap = Math.min(62, L + 2);
   for (let guard = 0; sum() > cap && guard < 200; guard++) {
-    const cands = seq.filter(x => !x.open && !x.close && !x.tease && !x.it.locked && !x.chapter);
+    const only = x => P.group && people.length > 1 && seq.filter(y => who(y.it) === who(x.it)).length === 1;
+    const cands = seq.filter(x => !x.open && !x.close && !x.tease && !x.it.locked && !x.chapter && !only(x));
     if (!cands.length) break;
     const w = argmax(cands, x => -sc.get(x.it)); seq = seq.filter(x => x !== w); daynightCap = false; segs = build(seq);
   }
   const ph = segs.filter(g => itemById(g.id)?.type === 'photo' && g.tr !== 'flash');
   for (let guard = 0; sum() < Math.min(30, L) - B && ph.length && guard < 400; guard++) { const g = ph[guard % ph.length]; if (g.dur < 4.2) g.dur = Math.round((g.dur + B) * 100) / 100; else if (ph.every(x => x.dur >= 4.2)) break; }
-  segs.forEach(g => g.dur = Math.round(g.dur * 100) / 100);
+  segs.forEach(g => g.dur = Math.round(g.dur * 100) / 100); credit();
   const ti = seq.findIndex(x => x.open);
   const sAv = segs.reduce((a, g) => a + g.dur, 0) / segs.length;
   const oit = opener, os = sceneOf(oit);
@@ -283,7 +306,8 @@ function planReel(P, seed = 1, o = {}) {
   if (E.open === 'reveal' && os.mountain > 0.5) openTxt = 'a slow reveal of the peaks';
   const cs = closer && sceneOf(closer);
   const endTxt = !closer ? 'the opener' : cs.group ? 'everyone together' : cs.night ? (cs.city > 0.5 ? 'the lights after dark' : 'the evening') : cs.golden ? 'golden light' : cs.people ? 'a candid moment' : cs.sky || cs.wide ? 'a wide, calm view' : E.end === 'arrive' ? 'the last stop' : 'one last look';
-  const summary = `Opens on ${openTxt} · ${pace.label} · ${STORIES[E.story]} · ends on ${endTxt}`;
+  const nBy = P.group ? new Set(segs.map(g => who(itemById(g.id) || {})).filter(Boolean)).size : 0;
+  const summary = `Opens on ${openTxt} · ${pace.label} · ${STORIES[E.story]} · ends on ${endTxt}${nBy > 1 ? ` · shots from ${nBy} people` : ''}`;
   return { ...base, segs, titleAt: Math.max(0, ti), titleDelay: key === 'summit' ? 1.6 : 0, open: opener.id, close: closer?.id || null, avg: Math.round(sAv * 100) / 100, summary, profile: { beach: +prof.beach.toFixed(2), mountain: +prof.mountain.toFixed(2), city: +prof.city.toFixed(2), people: +prof.people.toFixed(2), places: prof.places } };
 }
 
@@ -311,7 +335,7 @@ function cutChanges(a, b) {
 }
 function tryAnotherEdit(P) {
   const cuts = reelCuts(P), cur = P.reel; if (!cur) return null;
-  const pr = tripProfile(P), used = new Set(cuts.map(c => c.edit || 'memories')), ranked = rankEdits(pr).map(r => r.k).filter(k => editSuits(k, pr) || k === cur.edit);
+  const pr = tripProfile(P), used = new Set(cuts.map(c => c.edit || 'memories')), ranked = rankEdits(pr, P).map(r => r.k).filter(k => editSuits(k, pr, P) || k === cur.edit);
   const order = [...ranked.filter(k => !used.has(k)), ...ranked.filter(k => used.has(k) && k !== cur.edit), cur.edit || 'memories'];
   const avoidOpen = cuts.flatMap(c => [c.open, c.segs[0]?.id]).filter(Boolean), avoidClose = cuts.map(c => c.close).filter(Boolean);
   const seed0 = Math.max(...cuts.map(c => c.seed || 1)) + 1;
@@ -336,5 +360,5 @@ function setReel(P, r, at) {
 function remakeReel(P) {
   const cuts = reelCuts(P);
   if (!cuts.length) return setReel(P, planReel(P, 1));
-  P.cuts = cuts.map(c => replanCut(P, c)); P.reel = P.cuts[P.cutAt]; P.reelStale = false; applyCutMusic(P); dropRendered();
+  P.cuts = cuts.map(c => c.approved ? c : replanCut(P, c)); P.reel = P.cuts[P.cutAt]; P.reelStale = false; applyCutMusic(P); dropRendered(); // an approved version never changes by itself
 }
