@@ -480,6 +480,33 @@ test('friends trips: per-network create limit and per-trip item limit', async ()
     assert.equal((await tUp(env, me)).status, 200); assert.equal((await tUp(env, me)).status, 200); assert.equal((await tUp(env, me)).status, 409);
   } finally { TRIP.maxItemsPerMember = keep; }
 });
+test('friends trips: dates, place and cover (owner only), notes on items, the same photo is not shared twice', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'create', title: 'Coorg', nick: 'Riya', start: '2026-12-20', end: '2026-12-18', place: ' Coorg,  Karnataka ' })).j, owner = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  assert.equal(c.trip.start, '2026-12-18'); assert.equal(c.trip.end, '2026-12-20'); assert.equal(c.trip.place, 'Coorg, Karnataka'); assert.equal(c.trip.cover, null);
+  const a = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j, A1 = { trip: c.id, key: c.key, member: a.member, token: a.token };
+  const up = async (who, fp) => { const f = new FormData(); for (const [k, v] of Object.entries({ ...who, kind: 'photo', w: 10, h: 10, fp })) f.set(k, String(v)); f.set('file', new File([new Uint8Array(100)], 'f', { type: 'image/jpeg' })); f.set('thumb', new File([new Uint8Array(5)], 't', { type: 'image/jpeg' })); const r = await tripUpload.onRequestPost({ request: new Request('https://x.example/api/trip/upload', { method: 'POST', body: f }), env }); return { status: r.status, j: await r.json() }; };
+  const p1 = await up(A1, 'ab'.repeat(16)); assert.equal(p1.status, 200);
+  const dup = await up(owner, 'ab'.repeat(16)); assert.equal(dup.status, 409); assert.equal(dup.j.dup, p1.j.item); assert.equal(dup.j.by, a.member);
+  assert.equal((await up(owner, 'cd'.repeat(16))).status, 200);
+  assert.equal((await tPost(env, { action: 'details', ...A1, place: 'Ooty' })).status, 403);
+  const d = (await tPost(env, { action: 'details', ...owner, place: 'Madikeri', cover: p1.j.item, start: '', end: '' })).j;
+  assert.equal(d.trip.place, 'Madikeri'); assert.equal(d.trip.cover, p1.j.item); assert.equal(d.trip.start, null);
+  assert.equal((await tPost(env, { action: 'caption', ...owner, item: p1.j.item, caption: 'Sunrise at <Raja’s Seat>' })).status, 200); // the owner may tidy notes
+  const B = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Bo' })).j;
+  assert.equal((await tPost(env, { action: 'caption', trip: c.id, key: c.key, member: B.member, token: B.token, item: p1.j.item, caption: 'x' })).status, 403);
+  const l = (await tPost(env, { action: 'list', ...A1 })).j; assert.equal(l.items.find(i => i.id === p1.j.item).caption, 'Sunrise at Raja’s Seat');
+  assert.equal((await tPost(env, { action: 'remove', ...A1, item: p1.j.item })).status, 200);
+  assert.equal((await tPost(env, { action: 'list', ...owner })).j.trip.cover, null, 'removing the cover photo clears the cover');
+});
+test('friends trips: a store made before Dec 13 gets the new columns and keeps its trips', async () => {
+  const db = new DatabaseSync(':memory:'), sql = { exec: (q, ...b) => { const st = db.prepare(q); return /^\s*(SELECT)/i.test(q) ? st.all(...b) : (st.run(...b), []); } };
+  db.exec(`CREATE TABLE trip (id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, title TEXT NOT NULL, owner TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, bytes INTEGER NOT NULL DEFAULT 0)`);
+  db.exec(`CREATE TABLE item (trip TEXT NOT NULL, id TEXT NOT NULL, member TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, w INTEGER, h INTEGER, dur REAL, time INTEGER, added INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (trip, id))`);
+  db.exec(`INSERT INTO trip VALUES ('abcdefghjk', 'h', 'Old trip', 'm1', 1, ${Date.now() + 1e9}, 0)`); db.exec(`INSERT INTO item VALUES ('abcdefghjk', 'i1', 'm1', 'photo', 10, 1, 1, null, null, 1, 1)`);
+  const obj = new Trips({ storage: { sql } }, {}); new Trips({ storage: { sql } }, {}); // twice: adding columns again is harmless
+  const v = obj.store.view(obj.store.trip('abcdefghjk', 'h', Date.now()), null); assert.equal(v.trip.title, 'Old trip'); assert.equal(v.items[0].caption, null); assert.equal(v.trip.place, '');
+});
 test('join links: the app is served at /join with an invite preview for chat apps', async () => {
   const html = '<!DOCTYPE html><html><head><title>T</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://tripedit.tripedit.workers.dev/"><style></style></head><body></body></html>';
   const env = { ASSETS: { fetch: async req => { assert.equal(new URL(req.url).pathname, '/'); return new Response(html, { headers: { 'content-type': 'text/html' } }); } } };
