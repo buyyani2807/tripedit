@@ -14,10 +14,11 @@ const ftApi = (body, ms = 20000) => Promise.race([api('trip', body), sleep(ms).t
 async function ftCfg() { if (S.cfg) return; try { const c = await Promise.race([api('config'), sleep(8000).then(() => null)]); if (c) S.cfg = c; } catch (e) { } }
 const ftLink = rec => `${location.origin}/join#${rec.id}.${rec.key}`;
 const ftWho = rec => ({ trip: rec.id, key: rec.key, member: rec.member, token: rec.token });
-const ftUrl = (rec, item, part) => `/api/trip/file?t=${rec.id}&k=${rec.key}&i=${item}&p=${part}`;
+// the member token goes along so files still load after the organiser turns the old invite link off
+const ftUrl = (rec, item, part) => `/api/trip/file?t=${rec.id}&k=${rec.key}&m=${rec.member}&s=${rec.token}&i=${item}&p=${part}`;
 const FT_COLORS = ['#ff5f7e', '#2fe0c2', '#ffb347', '#8b5cf6', '#4aa8ff', '#7bd389', '#ff8a4c', '#f06bd0'];
 const ftColor = (G, id) => FT_COLORS[Math.max(0, G.members.findIndex(m => m.id === id)) % FT_COLORS.length];
-const ftNick = (G, id) => G.members.find(m => m.id === id)?.nick || 'Someone';
+const ftNick = (G, id) => G.members.find(m => m.id === id)?.nick || G.past?.find(m => m.id === id)?.nick || 'Someone';
 const fmtDate = ms => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 S.ft = null; S.ftq = []; S.ftFilter = '';
 
@@ -28,8 +29,8 @@ function ftHomeHTML() {
   return `<section class="band" style="padding-top:0"><div class="wrap"><h2>Friends trips</h2><div class="cards">${list.map(r => `<div class="card"><h3 data-noi18n>${esc(r.title)}</h3><p class="muted small">Shared album${r.owner ? ' · you made it' : ''}${r.expires ? ' · until ' + fmtDate(r.expires) : ''}</p><div class="row"><button class="btn teal sm" data-act="ftOpen" data-id="${r.id}">Open</button></div></div>`).join('')}</div></div></section>`;
 }
 const FT_HOW = `<div class="note fthow"><b>How a Friends trip works</b><ul>
-  <li><b>You organise it.</b> Only you can change the trip’s details, choose the cover and delete the trip.</li>
-  <li><b>Friends with the invite link</b> join with just their name (no app or account). They can see everything in the trip, add their own photos and clips, and add notes to what they added.</li>
+  <li><b>You organise it.</b> Only you change the trip’s details and cover, decide which photos go in, approve the reel, remove people, turn the invite link off and delete the trip.</li>
+  <li><b>Friends with the invite link</b> join with just their name (no app or account). They can see everything in the trip, add their own photos and clips with notes, star favourites, and react to reel drafts.</li>
   <li><b>Private by default.</b> Each phone makes photos smaller and removes their location before anything is uploaded. Nobody can see the trip without the link.</li>
   <li><b>30 days.</b> Shared photos, clips and drafts are deleted 30 days after the trip is made. Save what you want to keep.</li></ul></div>`;
 A.ftNew = async () => {
@@ -76,7 +77,7 @@ A.ftDetails = () => {
   };
   $('#ftGo').onclick = () => save({}); if ($('#ftCvX')) $('#ftCvX').onclick = () => save({ cover: null });
 };
-function ftGot(F, G) { F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now() }); ftPut(F.rec); if (S.ft === F) ftRepaint(); }
+function ftGot(F, G) { if (G.linkOld === undefined) G.linkOld = !!F.G?.linkOld; F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now() }); ftPut(F.rec); if (S.ft === F) ftRepaint(); }
 /* "18–20 Dec 2026" or "Dec 18 – 20, 2026", as the phone's language writes date ranges */
 function ftRange(t) {
   if (!t.start) return '';
@@ -96,7 +97,7 @@ async function ftLoad(quiet) {
     const G = await ftApi({ action: 'list', ...ftWho(F.rec) }); if (S.ft !== F) return;
     ftGot(F, G);
   } catch (e) {
-    if (e.status === 404) { ftDel(F.rec.id); if (S.ft === F) { S.ft = null; toast('This Friends trip has ended or was deleted.', 5000); go('home'); } return; }
+    if (e.status === 404 || e.status === 403) { ftDel(F.rec.id); if (S.ft === F) { S.ft = null; toast(e.status === 403 ? e.message : 'This Friends trip has ended or was deleted.', 6000); go('home'); } return; }
     if (!quiet) toast('Couldn’t load the trip: ' + e.message);
   }
 }
@@ -122,7 +123,7 @@ function ftPaint() {
     <div class="row ftmembers">${G.members.map(m => `<span class="chip ftm" style="--c:${ftColor(G, m.id)}"><i data-noi18n>${esc((m.nick[0] || '?').toUpperCase())}</i><b data-noi18n style="font-weight:600">${esc(m.nick)}</b>${m.id === T.owner ? ' <span>· organiser</span>' : ''}${m.id === G.me ? ' <span>(you)</span>' : ''}<span class="ftn">${count(m.id)}</span></span>`).join('')}</div>
     <div class="ftgrid2">
       <div class="card ${alone ? 'ftpulse' : ''}"><h2>Invite the group</h2><p class="small muted">${alone ? 'It’s just you so far. Send the link to the group chat, so everyone can add their photos and clips.' : 'Anyone with the link can join with their name. No app or account needed.'}</p>
-        <div class="row"><button class="btn teal" data-act="ftInvite" data-p="whatsapp" style="--c:#25d366">Invite on WhatsApp</button>${navigator.share ? '<button class="btn" data-act="ftInvite" data-p="share">Share link…</button>' : ''}<button class="btn ghost" data-act="ftInvite" data-p="copy">Copy link</button></div></div>
+        ${G.linkOld && !isOwner ? `<p class="note">The organiser turned off the old invite link. Ask <b data-noi18n>${esc(ftNick(G, T.owner))}</b> for the new one to invite more people.</p>` : `<div class="row"><button class="btn teal" data-act="ftInvite" data-p="whatsapp" style="--c:#25d366">Invite on WhatsApp</button>${navigator.share ? '<button class="btn" data-act="ftInvite" data-p="share">Share link…</button>' : ''}<button class="btn ghost" data-act="ftInvite" data-p="copy">Copy link</button></div>`}</div>
       <div class="card"><h2>Add your photos and clips</h2><p class="small muted">Photos are resized and clips trimmed to their best ${FT_MAX_CLIP} seconds on your phone first, so uploads stay small on mobile data. Location is removed. Your name shows on everything you add, and you can tap any of yours to add a note.</p>
         <button class="btn primary" data-act="ftPick">${ico('plus', 18)} Add photos and clips</button>${mine ? `<span class="small muted" style="margin-left:8px">You added ${mine}</span>` : ''}
         <div id="ftq">${ftQueueHTML()}</div></div>
@@ -135,10 +136,58 @@ function ftPaint() {
     ${ftDraftsHTML(G, F)}
     ${G.members.length > 1 && G.items.length ? `<div class="row" style="margin:16px 0 8px" role="group" aria-label="Show"><button class="chip" data-act="ftFilter" data-v="" aria-pressed="${!S.ftFilter}">Everyone</button>${G.members.filter(m => G.items.some(i => i.member === m.id)).map(m => `<button class="chip" data-act="ftFilter" data-v="${m.id}" aria-pressed="${S.ftFilter === m.id}" data-noi18n>${esc(m.nick)}</button>`).join('')}</div>` : ''}
     ${items.length ? `<div class="grid ftg">${items.map(i => `<button class="fti" data-act="ftView" data-id="${i.id}" aria-label="Open"><img src="${ftUrl(rec, i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}<span class="by" data-noi18n style="--c:${ftColor(G, i.member)}">${esc(ftNick(G, i.member))}</span>${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}${i.votes?.length ? `<span class="stars">★ ${i.votes.length}</span>` : ''}</button>`).join('')}</div>` : `<p class="empty">No photos or clips yet. Add yours, and invite the group.</p>`}
-    <div class="card" style="margin-top:18px"><h2>Privacy</h2><p class="small muted">Shared photos and clips are kept on TripEdit’s cloud storage only for this trip, and deleted on ${fmtDate(G.trip.expires)}. Anyone with the invite link can see them. Save the reel and photos you want to keep. The person who added a photo, or the person who made the trip, can remove it.</p>
-      <div class="row">${isOwner ? '<button class="btn danger" data-act="ftDrop">Delete this trip for everyone</button>' : '<button class="btn" data-act="ftLeave">Leave this trip</button>'}</div></div>`;
+    ${ftAccessHTML(G, rec, isOwner)}`;
   ftDraftMedia();
 }
+/* who can see, add and manage; the organiser removes people, turns the link off and shares a view-only album */
+function ftAccessHTML(G, rec, isOwner) {
+  const T = G.trip, org = ftNick(G, T.owner), others = G.members.filter(m => m.id !== T.owner);
+  return `<div class="card ftacc" style="margin-top:18px"><h2>People and privacy</h2>
+    <ul class="ftrules">
+      <li><b>Who can see the trip:</b> the ${plural(G.members.length, 'person', 'people')} in it, and anyone who opens the invite link${T.album ? ', plus anyone with the album link (the kept photos and clips only, view only)' : ''}.</li>
+      <li><b>Who can add:</b> everyone in the trip adds photos, clips and notes, stars favourites, reacts and suggests changes to reels.</li>
+      <li><b>Who manages it:</b> <span data-noi18n>${esc(org)}</span>${isOwner ? ' (you)' : ''}, the organiser: trip details, which photos go in, the approved reel, removing people, the invite link and deleting the trip.</li>
+      <li><b>Location:</b> photos and clips are shared without their GPS location. The only place shown is what the organiser types.</li>
+      <li><b>How long:</b> everything shared here is deleted on ${fmtDate(T.expires)}. Save the reel and the photos you want to keep.</li>
+      <li><b>AI:</b> nothing in a Friends trip is sent to AI services. Making the reel happens on your phone. Premium AI edits in the photo editor always ask first.</li></ul>
+    ${isOwner ? `${others.length ? `<h3>People</h3><div class="ftpeople">${others.map(m => `<div class="ftpr"><span class="chip ftm" style="--c:${ftColor(G, m.id)}"><i data-noi18n>${esc((m.nick[0] || '?').toUpperCase())}</i><b data-noi18n style="font-weight:600">${esc(m.nick)}</b><span class="ftn">${G.items.filter(i => i.member === m.id).length}</span></span><button class="btn sm ghost" data-act="ftKick" data-id="${m.id}">Remove</button></div>`).join('')}</div>` : ''}
+      <h3>Invite link</h3><p class="small muted">If the link went to the wrong chat, turn it off. People already in the trip stay in, and you get a new link to share.</p>
+      <div class="row"><button class="btn sm" data-act="ftRelink">Turn off this link and make a new one</button></div>
+      <h3>Album link</h3><p class="small muted">A view-only album of the photos and clips the group kept (not the ones left out), for family or anyone not in the trip. They can’t add or change anything. Ends with the trip.</p>
+      <div class="row">${T.album ? `${rec.album ? '<button class="btn sm teal" data-act="ftAlbum" data-p="share">Share album link</button><button class="btn sm ghost" data-act="ftAlbum" data-p="copy">Copy</button>' : '<button class="btn sm teal" data-act="ftAlbum" data-p="new">Get the album link</button>'}<button class="btn sm ghost" data-act="ftAlbum" data-p="off">Turn off</button>` : '<button class="btn sm teal" data-act="ftAlbum" data-p="new">Make an album link</button>'}</div>` : ''}
+    <div class="row" style="margin-top:12px">${isOwner ? '<button class="btn danger" data-act="ftDrop">Delete this trip for everyone</button>' : '<button class="btn" data-act="ftLeave">Leave this trip</button>'}</div></div>`;
+}
+A.ftKick = async d => {
+  const F = S.ft, G = F.G, nick = ftNick(G, d.id), n = G.items.filter(i => i.member === d.id).length;
+  const dl = dialog(`<h3>Remove ${esc(nick)} from the trip?</h3><p>They won’t be able to open the trip any more. The invite link changes too, so they can’t join again with it. You’ll get the new link to share with anyone else.</p>
+    ${n ? `<label class="sw"><input type="checkbox" id="ftKd"> Also delete the ${plural(n, 'photo or clip', 'photos and clips')} they added</label><p class="small muted">If you keep them, they stay in the trip with ${esc(nick)}’s name.</p>` : ''}
+    <div class="row"><button class="btn danger" id="ftKy">Remove</button><button class="btn" id="ftKn">Cancel</button></div>`);
+  $('#ftKn').onclick = () => { dl.hidden = true; };
+  $('#ftKy').onclick = async () => {
+    $('#ftKy').disabled = true;
+    try { const r = await ftApi({ action: 'kick', ...ftWho(F.rec), who: d.id, drop: !!$('#ftKd')?.checked }); F.rec.key = r.key; dl.hidden = true; ftGot(F, r); toast(`${nick} was removed. Share the new invite link with anyone else.`, 5000); }
+    catch (e) { $('#ftKy').disabled = false; toast(e.message); }
+  };
+};
+A.ftRelink = async () => {
+  if (!await confirmDlg('Turn off this invite link?', 'Anyone with the old link can no longer join or see the trip. People already in it stay in. You get a new link to share.', 'Turn off and make new')) return;
+  const F = S.ft; try { const r = await ftApi({ action: 'relink', ...ftWho(F.rec) }); F.rec.key = r.key; ftGot(F, r); toast('Done. The old link no longer works.'); } catch (e) { toast(e.message); }
+};
+A.ftAlbum = async d => {
+  const F = S.ft, G = F.G, t = G.trip.title;
+  if (d.p === 'off') {
+    if (!await confirmDlg('Turn off the album link?', 'People with the album link can’t see the photos any more. You can make a new link later.', 'Turn off')) return;
+    try { ftGot(F, await ftApi({ action: 'album', ...ftWho(F.rec), on: false })); delete F.rec.album; ftPut(F.rec); ftRepaint(); toast('Album link turned off'); } catch (e) { toast(e.message); }
+    return;
+  }
+  if (d.p === 'new') {
+    if (G.trip.album && !await confirmDlg('Make a new album link?', 'The album link you shared before stops working.', 'Make new link')) return;
+    try { const r = await ftApi({ action: 'album', ...ftWho(F.rec), on: true }); F.rec.album = r.akey; ftGot(F, r); } catch (e) { return toast(e.message); }
+  }
+  const url = `${location.origin}/album#${F.rec.id}.${F.rec.album}`, msg = `Our trip “${t}”: the photos and clips we picked, in one album. ${url}`;
+  if (d.p !== 'copy' && navigator.share) { try { await navigator.share({ title: t, text: msg, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Album link copied'); } catch (e) { toast(url, 8000); }
+};
 A.ftFilter = d => { S.ftFilter = d.v; ftPaint(); };
 A.ftInvite = async d => {
   const F = S.ft, url = ftLink(F.rec), t = F.G?.trip.title || F.rec.title;
@@ -346,6 +395,11 @@ function ftSyncPicks(P, G, eff) {
 
 /* ---------- joining from an invite link ---------- */
 function ftBoot() {
+  if (location.pathname === '/album') {
+    const m = /^#([a-z2-9]{10})\.([0-9a-f]{36})$/.exec(location.hash); history.replaceState(null, '', '/');
+    if (!m) { toast('This album link looks incomplete. Ask for it again.', 6000); return false; }
+    S.album = { id: m[1], key: m[2] }; go('album'); return true;
+  }
   if (location.pathname !== '/join') return false;
   const m = /^#([a-z2-9]{10})\.([0-9a-f]{36})$/.exec(location.hash); history.replaceState(null, '', '/');
   if (!m) { toast('This invite link looks incomplete. Ask your friend to send it again.', 6000); return false; }
@@ -362,7 +416,7 @@ function viewJoin() {
       <p class="muted"><b data-noi18n>${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? ` +${names.length - 4}` : ''}</b> · <span>${p.photos + p.clips ? `${plural(p.photos, 'photo')} · ${plural(p.clips, 'clip')} so far` : 'Nothing added yet'}</span></p>
       <label class="small muted">Your name (so friends know who added what)<input type="text" id="ftJN" maxlength="24" value="${esc(ftMyNick())}" placeholder="Your name"></label>
       <div class="row" style="margin-top:12px"><button class="btn primary big" id="ftJGo">Join the trip</button></div>
-      <div class="note fthow"><b>What you can do</b><ul><li>See everything the group adds, and add your own photos and clips with a short note.</li><li><b data-noi18n>${esc(p.organiser || 'The organiser')}</b> organises the trip: they set the trip’s details and can remove anything that shouldn’t be there.</li></ul></div>
+      <div class="note fthow"><b>What you can do</b><ul><li>See everything the group adds, and add your own photos and clips with a short note.</li><li>Star your favourites and react to reel drafts.</li><li><b data-noi18n>${esc(p.organiser || 'The organiser')}</b> organises the trip: they set the details, decide which photos go in, approve the reel, and can remove things or people.</li></ul></div>
       <p class="small muted">No account needed. Photos you add are made smaller on your phone, shared without their location with everyone in the trip, and deleted on ${fmtDate(p.trip.expires)}.</p>`;
     $('#ftJN').focus();
     $('#ftJGo').onclick = async () => {
@@ -375,5 +429,30 @@ function viewJoin() {
     };
   })();
 }
+/* ---------- a view-only album link: the photos and clips the group kept, for people who aren't in the trip ---------- */
+function viewAlbum() {
+  const A0 = S.album; if (!A0) return go('home');
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:980px" id="ftAlb"><p class="kicker"><i></i>Trip album</p><p class="muted">Loading the album…</p></div></section>`;
+  (async () => {
+    let r; try { r = await api('trip', { action: 'albumView', trip: A0.id, akey: A0.key }); } catch (e) { const el = $('#ftAlb'); if (el) el.innerHTML = `<h1>This album isn’t available</h1><p class="muted">${esc(e.status === 501 ? 'Friends trips aren’t switched on yet.' : e.message)}</p><button class="btn primary" data-act="home">Go to TripEdit</button>`; return; }
+    const el = $('#ftAlb'); if (!el || S.album !== A0) return; A0.r = r;
+    const T = r.trip, u = (i, p) => `/api/trip/file?t=${A0.id}&a=${A0.key}&i=${i}&p=${p}`, when = [ftRange(T), T.place].filter(Boolean);
+    el.innerHTML = `<div class="ftcover ${T.cover ? 'img' : ''}" ${T.cover ? `style="background-image:url('${u(T.cover, 'file')}')"` : ''}><div><p class="kicker"><i></i>Trip album</p><h1 data-noi18n>${esc(T.title)}</h1>${when.length ? `<p class="ftwhen" data-noi18n>${esc(when.join(' · '))}</p>` : ''}</div></div>
+      <p class="muted">${[[r.items.filter(i => i.kind === 'photo').length, 'photo'], [r.items.filter(i => i.kind === 'video').length, 'clip']].filter(x => x[0]).map(x => plural(...x)).concat('shared by the group until ' + fmtDate(T.expires)).join(' · ')}</p>
+      ${r.items.length ? `<div class="grid ftg">${r.items.map(i => `<button class="fti" data-act="albView" data-id="${i.id}" aria-label="Open"><img src="${u(i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}${i.by ? `<span class="by" data-noi18n>${esc(i.by)}</span>` : ''}${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}</button>`).join('')}</div>` : '<p class="empty">Nothing here yet.</p>'}
+      <div class="card" style="margin-top:18px"><h2>Make your own</h2><p class="small muted">TripEdit turns a trip’s photos and clips into an album and a reel, right on your phone. Free, no account.</p><button class="btn primary" data-act="home">Try TripEdit</button></div>`;
+  })();
+}
+A.albView = async d => {
+  const A0 = S.album, i = A0?.r?.items.find(x => x.id === d.id); if (!i) return;
+  const url = `/api/trip/file?t=${A0.id}&a=${A0.key}&i=${i.id}&p=file`;
+  const dl = dialog(`<div class="ftview">${i.kind === 'video' ? `<video controls playsinline autoplay poster="${url.replace('p=file', 'p=thumb')}"></video>` : `<img src="${url}" alt="">`}</div>
+    <p class="small muted">${i.by ? `Added by <b data-noi18n>${esc(i.by)}</b>` : ''}${i.time ? ' · ' + fmtDay(dayKeyOf(i.time)) + ' ' + fmtTime(i.time) : ''}</p>${i.caption ? `<p class="ftcap" data-noi18n>“${esc(i.caption)}”</p>` : ''}
+    <div class="row"><button class="btn" id="alSave">Save</button><button class="btn ghost" id="alClose">Close</button></div>`);
+  let blobUrl = null; // a blob, because iPhone won't play a clip from a server that doesn't do range requests
+  if (i.kind === 'video') { try { blobUrl = URL.createObjectURL(await (await fetch(url)).blob()); const v = $('.ftview video', dl); if (v) v.src = blobUrl; } catch (e) { toast('Couldn’t load the clip'); } }
+  $('#alClose').onclick = () => { dl.hidden = true; const v = $('.ftview video', dl); if (v) v.pause(); if (blobUrl) URL.revokeObjectURL(blobUrl); };
+  $('#alSave').onclick = async () => { try { const b = await (await fetch(url)).blob(); saveFile(b, `${slug(A0.r.trip.title)}-${i.id}.${i.kind === 'video' ? (b.type.includes('mp4') ? 'mp4' : 'webm') : 'jpg'}`); } catch (e) { toast('Couldn’t download it'); } };
+};
 const ftPeek = J => api('trip', { action: 'peek', trip: J.id, key: J.key });
 Object.assign(window.TripEdit, { ftAll, ftPhoto, ftClip, openFriends, readJpegMeta }); // handy for testing
