@@ -607,7 +607,142 @@
   "The backup couldn’t be restored": "बैकअप वापस नहीं आ सका",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "शायद इस डिवाइस में जगह कम है, या फ़ाइल खराब है। थोड़ी जगह खाली करें और फिर कोशिश करें।",
   "This file wasn’t in the backup. Add it again to use it.": "यह फ़ाइल बैकअप में नहीं थी। इस्तेमाल के लिए इसे फिर से जोड़ें।",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari में बनाए प्रोजेक्ट होम स्क्रीन ऐप में अपने आप नहीं आते। पहले यहाँ उनका बैकअप लें, फिर ऐप में “बैकअप से वापस लाएं” दबाएं।"
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari में बनाए प्रोजेक्ट होम स्क्रीन ऐप में अपने आप नहीं आते। पहले यहाँ उनका बैकअप लें, फिर ऐप में “बैकअप से वापस लाएं” दबाएं।",
+  "Story direction": "स्टोरी का अंदाज़",
+  "· each one makes a new version; your saved versions stay": "· हर एक नया वर्ज़न बनाता है; आपके सेव किए वर्ज़न बने रहते हैं",
+  "Cinematic travel film": "सिनेमैटिक ट्रैवल फ़िल्म",
+  "Funny friends recap": "दोस्तों की मज़ेदार झलक",
+  "Family keepsake": "परिवार की यादगार",
+  "Photo journal": "फ़ोटो डायरी",
+  "Fast social reel": "तेज़ सोशल रील",
+  "Slow reveals, held views, letterbox": "धीरे खुलते नज़ारे, ठहरे शॉट, सिनेमा पट्टियाँ",
+  "Candid laughs, quick cuts on the beat": "सहज हँसी, बीट पर तेज़ कट",
+  "Everyone together, gentle, day by day": "सब साथ, सुकून भरा, दिन-ब-दिन",
+  "Photo by photo, with day and place titles": "एक-एक फ़ोटो, दिन और जगह के नाम के साथ",
+  "18 seconds, hook first, fast cuts": "18 सेकंड, पहले हुक, तेज़ कट",
+  "Remove this version": "यह वर्ज़न हटाओ",
+  "Version removed": "वर्ज़न हटा दिया",
+  "Remove the approved version?": "मंज़ूर किया वर्ज़न हटाएँ?",
+  "This is the approved reel. Your other versions stay.": "यह मंज़ूर की गई रील है। आपके बाकी वर्ज़न बने रहेंगे।",
+  "You have 8 versions. Remove one you don’t need to make another.": "आपके 8 वर्ज़न हैं। नया बनाने के लिए कोई गैर-ज़रूरी वर्ज़न हटाओ।",
+  "This trip has no other clearly different take in this direction yet.": "इस अंदाज़ में इस ट्रिप का अभी कोई और साफ़ अलग वर्ज़न नहीं बनता।",
+  "Why it’s in this edit:": "यह इस एडिट में क्यों है:",
+  "Flash-forward to a big moment": "एक बड़े पल की झलक पहले",
+  "Chosen to open this edit": "इस एडिट की शुरुआत के लिए चुना",
+  "Chosen to end this edit": "इस एडिट के अंत के लिए चुना",
+  "Starts a new stop": "नए पड़ाव की शुरुआत",
+  "Clip with people moving, adds life": "चलते-फिरते लोगों वाली क्लिप, जान डालती है",
+  "Clip with movement a photo can’t show": "ऐसी हलचल वाली क्लिप जो फ़ोटो में नहीं दिखती",
+  "Short clip from this moment": "इस पल की छोटी क्लिप",
+  "Looks like the whole group is in it": "लगता है पूरा ग्रुप इसमें है",
+  "Looks like a natural smile": "लगता है सहज मुस्कान है",
+  "One of the strongest shots of the trip": "ट्रिप के सबसे दमदार शॉट्स में से एक",
+  "Wide view that sets the scene": "चौड़ा नज़ारा जो माहौल बनाता है",
+  "Sharp and well lit": "साफ़ और अच्छी रोशनी में",
+  "↻ Try another edit": "↻ दूसरा एडिट आज़माओ",
+  "Preview each edit; the one selected is the one exported.": "हर एडिट का प्रीव्यू देखो; जो चुना है वही एक्सपोर्ट होगा।",
+  "Keep only this edit": "सिर्फ़ यह एडिट रखो",
+  "Sound moments": "आवाज़ वाले पल",
+  "listening…": "सुन रहे हैं…",
+  "none found": "कोई नहीं मिला",
+  "Sounds like laughter": "हँसी जैसी आवाज़",
+  "Sounds like someone speaking": "कोई बोल रहा है, ऐसा लगता है",
+  "Sounds like a cheer or crowd": "तालियाँ या भीड़ जैसी आवाज़",
+  "Sounds like waves or wind": "लहरें या हवा जैसी आवाज़",
+  "Other sound": "दूसरी आवाज़",
+  "Keeps a moment that sounds like laughter": "इसमें हँसी जैसा पल है",
+  "Keeps a moment that sounds like someone speaking": "इसमें कोई बोलता हुआ सुनाई देता है",
+  "Keeps a moment that sounds like a cheer": "इसमें तालियों/जोश जैसा पल है",
+  "Keeps the sound of the place (waves or wind)": "जगह की आवाज़ रखता है (लहरें या हवा)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "आपकी क्लिप्स में साफ़ हँसी, आवाज़ें या समुंदर की आवाज़ नहीं मिली।",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "फिर भी पूरी क्लिप की आवाज़ रख सकते हो: Sound में “Music + clip sound” चुनो।",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "यह इसी फ़ोन पर पता लगाया गया। ये अंदाज़े हैं: नाम बदलो, सुनो या कोई भी बंद करो। रील में इनके चलते समय म्यूज़िक धीमा हो जाता है।",
+  "Play kept moments’ own sound in the reel": "रखे गए पलों की अपनी आवाज़ रील में चलाओ",
+  "Listen": "सुनो",
+  "What this sound is": "यह आवाज़ क्या है",
+  "Music level under sound moments": "आवाज़ वाले पलों के नीचे म्यूज़िक का लेवल",
+  "Sound moment level": "आवाज़ वाले पल का लेवल",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "आवाज़ साफ़ करो (कम गड़गड़ाहट और हवा, साफ़ आवाज़ें, बराबर लेवल)",
+  "Not supported in this browser": "इस ब्राउज़र में नहीं चलता",
+  "Press Play preview to hear the mix.": "मिक्स सुनने के लिए Play preview दबाओ।",
+  "Moment kept in the reel": "पल रील में रखा",
+  "Moment muted · switch it back on any time": "पल म्यूट किया · कभी भी वापस चालू कर सकते हो",
+  "Voice cleanup on": "आवाज़ साफ़ करना चालू",
+  "Voice cleanup off": "आवाज़ साफ़ करना बंद",
+  "This clip isn’t available on this device": "यह क्लिप इस डिवाइस पर नहीं है",
+  "This clip can’t play here": "यह क्लिप यहाँ नहीं चल सकती",
+  "😂 Laughter": "😂 हँसी",
+  "💬 Someone speaking": "💬 कोई बोल रहा है",
+  "🙌 Cheer or crowd": "🙌 तालियाँ या भीड़",
+  "🌊 Waves or wind": "🌊 लहरें या हवा",
+  "🔊 Other sound": "🔊 दूसरी आवाज़",
+  "Our guess": "हमारा अंदाज़ा",
+  "Our guess, not sure": "हमारा अंदाज़ा, पक्का नहीं",
+  "Reels": "रील्स",
+  "Stories": "स्टोरीज़",
+  "Shorts": "शॉर्ट्स",
+  "Landscape": "चौड़ा",
+  "Instagram Reels · 9:16": "इंस्टाग्राम रील्स · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "इंस्टाग्राम और व्हाट्सऐप स्टोरीज़ · 9:16 · 60 सेकंड तक",
+  "YouTube Shorts · 9:16": "यूट्यूब शॉर्ट्स · 9:16",
+  "TV, YouTube and laptops · 16:9": "टीवी, यूट्यूब और लैपटॉप · 16:9",
+  "Photo carousel · 4:5": "फ़ोटो कैरोसेल · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "हर फ़ोटो लोगों या मुख्य चीज़ के हिसाब से क्रॉप है। क्रॉप बदलने के लिए टैप करो।",
+  "Save the carousel in Share": "शेयर में कैरोसेल सेव करो",
+  "Show where the app’s buttons go (not in the video)": "दिखाओ ऐप के बटन कहाँ आते हैं (वीडियो में नहीं)",
+  "Timeline": "टाइमलाइन",
+  "reorder, trim, crop, timing, titles": "क्रम, ट्रिम, क्रॉप, समय, टाइटल",
+  "· edited by you": "· आपने बदला",
+  "↶ Undo": "↶ पहले जैसा करो",
+  "Back to the automatic edit": "ऑटोमैटिक एडिट पर वापस",
+  "Clip": "क्लिप",
+  "Trip title": "ट्रिप का टाइटल",
+  "Title on this shot (optional)": "इस शॉट पर टाइटल (ज़रूरी नहीं)",
+  "Title on this shot": "इस शॉट पर टाइटल",
+  "Shorter": "छोटा",
+  "Longer": "लंबा",
+  "Earlier": "पहले",
+  "Later": "बाद में",
+  "Crop": "क्रॉप",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "यहाँ के बदलाव सिर्फ़ इस वर्ज़न के हैं। आपकी फ़ोटो और क्लिप कभी नहीं बदलतीं।",
+  "Undone": "पहले जैसा कर दिया",
+  "Go back to the automatic edit?": "ऑटोमैटिक एडिट पर वापस जाएँ?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "इस वर्ज़न की टाइमलाइन के आपके बदलाव उसी अंदाज़ के नए ऑटोमैटिक एडिट से बदल जाएँगे। इसे वापस ले सकते हो।",
+  "Go back": "वापस जाओ",
+  "That’s the end of the clip. Trim it to use another part.": "क्लिप यहीं खत्म होती है। दूसरा हिस्सा लेने के लिए ट्रिम करो।",
+  "That’s the longest a photo can stay": "फ़ोटो इससे ज़्यादा देर नहीं रुक सकती",
+  "That’s the shortest a shot can be": "शॉट इससे छोटा नहीं हो सकता",
+  "A reel needs at least one shot": "रील में कम से कम एक शॉट चाहिए",
+  "Removed from this version · Undo brings it back": "इस वर्ज़न से हटाया · Undo से वापस आएगा",
+  "Titles switched on": "टाइटल चालू किए",
+  "16:9 wide": "16:9 चौड़ा",
+  "Preview format": "प्रीव्यू फ़ॉर्मैट",
+  "Video format": "वीडियो फ़ॉर्मैट",
+  "Quality and file size": "क्वालिटी और फ़ाइल साइज़",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "फ़ोन की स्टोरेज भर गई है, इसलिए नए बदलाव सेव नहीं हुए। थोड़ी जगह खाली करो, या शेयर से इस ट्रिप का बैकअप लो।",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "नए बदलाव इस डिवाइस पर सेव नहीं हो सके। TripEdit खुला रखो और फिर कोशिश करो।",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit बैकग्राउंड में चला गया था, इसलिए वीडियो रुक गया। आपका एडिट सेव है: Create video दबाओ और पूरा होने तक यह स्क्रीन खुली रखो।",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "आपका पिछला वीडियो पूरा नहीं हुआ क्योंकि TripEdit बंद या बैकग्राउंड में था। आपका एडिट सुरक्षित है। Create video दबाओ और पूरा होने तक यह स्क्रीन खुली रखो।",
+  "People": "लोग",
+  "looking…": "ढूँढ रहे हैं…",
+  "Name": "नाम",
+  "Not them": "ये नहीं",
+  "Show them again": "फिर से दिखाओ",
+  "★ Favourite": "★ पसंदीदा",
+  "☆ Make a favourite": "☆ पसंदीदा बनाओ",
+  "Not part of our trip · hide": "हमारी ट्रिप का हिस्सा नहीं · छिपाओ",
+  "Same person as someone else? Tap them to join the two.": "किसी और जैसे ही इंसान हैं? दोनों को जोड़ने के लिए उन पर टैप करो।",
+  "Finding the people in your trip on this device…": "इसी डिवाइस पर आपकी ट्रिप के लोगों को पहचान रहे हैं…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "इस डिवाइस पर लोगों की पहचान लोड नहीं हो पाई, इसलिए चुनाव में यह नहीं देखा गया कि फ़ोटो में कौन है।",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "चेहरों से इसी डिवाइस पर मिलान किया गया। यह हमारा अंदाज़ा है: नाम देने, पसंदीदा पर स्टार लगाने या गलत मिलान ठीक करने के लिए किसी पर टैप करो। पसंदीदा लोगों को एल्बम और रील में ज़्यादा जगह मिलती है, और कोई एक अकेला पूरी जगह नहीं लेता।",
+  "Starred: they’ll get more of the album and your next edits": "स्टार लगा: एल्बम और अगले एडिट में इन्हें ज़्यादा जगह मिलेगी",
+  "Not a favourite any more": "अब पसंदीदा नहीं",
+  "Hidden from People · they no longer count when picking": "लोगों से छिपाया · चुनते समय अब इन्हें नहीं गिना जाएगा",
+  "Everyone is shown again": "सब फिर से दिख रहे हैं",
+  "Moved out · thanks for fixing it": "हटा दिया · ठीक करने के लिए धन्यवाद",
+  "Joined as one person": "एक ही इंसान के रूप में जोड़ा",
+  "Has one of your favourite people": "इसमें आपका एक पसंदीदा इंसान है",
+  "Makes sure everyone in the trip is in the album": "ताकि ट्रिप का हर इंसान एल्बम में हो"
  },
  "prefixes": [
   [
@@ -661,6 +796,10 @@
   [
    "Carousel failed: ",
    "कैरसेल नहीं बन पाया: "
+  ],
+  [
+   "New version: ",
+   "नया वर्ज़न: "
   ]
  ],
  "patterns": [
@@ -943,6 +1082,82 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 डाउनलोड नहीं हो पाईं। फिर से कोशिश के लिए “हमारी रील बनाओ” दबाओ।"
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "इस वर्ज़न में नहीं ($1) · जोड़ने के लिए टैप करो"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "आपका $1 वर्ज़न दिख रहा है। दूसरा वर्ज़न बनाने के लिए फिर टैप करो।"
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 में से $1 रखे"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "हँसी, आवाज़ों और समुंदर की आवाज़ के लिए क्लिप्स सुन रहे हैं… $2 में से $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 क्लिप यहाँ पढ़ी नहीं जा सकी।"
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "पलों के नीचे म्यूज़िक · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "पल की आवाज़ · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "आपकी रील $1 सेकंड की है; वहाँ $2 सेकंड पर कट जाएगी।"
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "म्यूज़िक की आवाज़ · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "शॉट $1 की जानकारी"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "बेस्ट · $1p · $2 MB तक"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "छोटी फ़ाइल · $1p · $2 MB तक"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "सबसे छोटी · $1p · $2 MB तक"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "आपकी रील $1 सेकंड की है। $2 में $3 सेकंड तक चलती है, वीडियो वहीं रुकेगा।"
+  ],
+  [
+   "^Person (\\d+)$",
+   "इंसान $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 लोग · ★ आपके पसंदीदा"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "छिपाए गए: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 फ़ोटो में। जो चेहरा इनका नहीं है, उस पर “ये नहीं” टैप करो।"
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "इसमें $1 हैं, आपके एक पसंदीदा"
   ]
  ]
 }

@@ -288,7 +288,7 @@
   "With music": "ಸಂಗೀತದೊಂದಿಗೆ",
   "My own song…": "ನನ್ನ ಸ್ವಂತ ಹಾಡು…",
   "No music (add a trending sound in the app)": "ಸಂಗೀತ ಬೇಡ (ಆ್ಯಪ್‌ನಲ್ಲಿ ಟ್ರೆಂಡಿಂಗ್ ಸೌಂಡ್ ಸೇರಿಸಿ)",
-  "Music volume": "ಸಂಗೀತದ ವಾಲ್ಯೂಮ್",
+  "Music volume": "ಸಂಗೀತದ ಧ್ವನಿ",
   "Post to": "ಎಲ್ಲಿ ಪೋಸ್ಟ್",
   "Instagram post (4:5)": "Instagram ಪೋಸ್ಟ್ (4:5)",
   "Square post (1:1)": "ಚೌಕ ಪೋಸ್ಟ್ (1:1)",
@@ -607,7 +607,142 @@
   "The backup couldn’t be restored": "ಬ್ಯಾಕಪ್ ಮರಳಿ ತರಲಾಗಲಿಲ್ಲ",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "ಈ ಸಾಧನದಲ್ಲಿ ಜಾಗ ಕಡಿಮೆ ಇರಬಹುದು, ಅಥವಾ ಫೈಲ್ ಹಾಳಾಗಿರಬಹುದು. ಸ್ವಲ್ಪ ಜಾಗ ಖಾಲಿ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "This file wasn’t in the backup. Add it again to use it.": "ಈ ಫೈಲ್ ಬ್ಯಾಕಪ್‌ನಲ್ಲಿ ಇರಲಿಲ್ಲ. ಬಳಸಲು ಮತ್ತೆ ಸೇರಿಸಿ.",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌ನಲ್ಲಿ ಮಾಡಿದ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು ಹೋಮ್ ಸ್ಕ್ರೀನ್ ಆ್ಯಪ್‌ಗೆ ತಾನಾಗಿ ಬರುವುದಿಲ್ಲ. ಮೊದಲು ಇಲ್ಲಿ ಬ್ಯಾಕಪ್ ಮಾಡಿ, ನಂತರ ಆ್ಯಪ್‌ನಲ್ಲಿ “ಬ್ಯಾಕಪ್‌ನಿಂದ ಮರಳಿ ತನ್ನಿ” ಒತ್ತಿ."
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌ನಲ್ಲಿ ಮಾಡಿದ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು ಹೋಮ್ ಸ್ಕ್ರೀನ್ ಆ್ಯಪ್‌ಗೆ ತಾನಾಗಿ ಬರುವುದಿಲ್ಲ. ಮೊದಲು ಇಲ್ಲಿ ಬ್ಯಾಕಪ್ ಮಾಡಿ, ನಂತರ ಆ್ಯಪ್‌ನಲ್ಲಿ “ಬ್ಯಾಕಪ್‌ನಿಂದ ಮರಳಿ ತನ್ನಿ” ಒತ್ತಿ.",
+  "Story direction": "ಕಥೆಯ ಶೈಲಿ",
+  "· each one makes a new version; your saved versions stay": "· ಪ್ರತಿಯೊಂದೂ ಹೊಸ ಆವೃತ್ತಿ ಮಾಡುತ್ತದೆ; ಉಳಿಸಿದ ಆವೃತ್ತಿಗಳು ಹಾಗೆಯೇ ಇರುತ್ತವೆ",
+  "Cinematic travel film": "ಸಿನಿಮೀಯ ಪ್ರವಾಸ ಚಿತ್ರ",
+  "Funny friends recap": "ಗೆಳೆಯರ ತಮಾಷೆ ನೋಟ",
+  "Family keepsake": "ಕುಟುಂಬದ ನೆನಪು",
+  "Photo journal": "ಫೋಟೋ ದಿನಚರಿ",
+  "Fast social reel": "ವೇಗದ ಸೋಷಿಯಲ್ ರೀಲ್",
+  "Slow reveals, held views, letterbox": "ನಿಧಾನವಾಗಿ ತೆರೆದುಕೊಳ್ಳುವ ದೃಶ್ಯಗಳು, ನಿಲ್ಲುವ ಶಾಟ್‌ಗಳು, ಸಿನಿಮಾ ಪಟ್ಟಿಗಳು",
+  "Candid laughs, quick cuts on the beat": "ಸಹಜ ನಗು, ಬೀಟ್‌ಗೆ ವೇಗದ ಕಟ್‌ಗಳು",
+  "Everyone together, gentle, day by day": "ಎಲ್ಲರೂ ಒಟ್ಟಿಗೆ, ಮೃದುವಾಗಿ, ದಿನದಿಂದ ದಿನಕ್ಕೆ",
+  "Photo by photo, with day and place titles": "ಒಂದೊಂದೇ ಫೋಟೋ, ದಿನ ಮತ್ತು ಸ್ಥಳದ ಶೀರ್ಷಿಕೆಗಳೊಂದಿಗೆ",
+  "18 seconds, hook first, fast cuts": "18 ಸೆಕೆಂಡು, ಮೊದಲು ಹುಕ್, ವೇಗದ ಕಟ್‌ಗಳು",
+  "Remove this version": "ಈ ಆವೃತ್ತಿ ತೆಗೆದುಹಾಕಿ",
+  "Version removed": "ಆವೃತ್ತಿ ತೆಗೆಯಲಾಗಿದೆ",
+  "Remove the approved version?": "ಅನುಮೋದಿತ ಆವೃತ್ತಿ ತೆಗೆಯಬೇಕೆ?",
+  "This is the approved reel. Your other versions stay.": "ಇದು ಅನುಮೋದಿತ ರೀಲ್. ನಿಮ್ಮ ಉಳಿದ ಆವೃತ್ತಿಗಳು ಹಾಗೆಯೇ ಇರುತ್ತವೆ.",
+  "You have 8 versions. Remove one you don’t need to make another.": "ನಿಮ್ಮ ಬಳಿ 8 ಆವೃತ್ತಿಗಳಿವೆ. ಹೊಸದು ಮಾಡಲು ಬೇಡದ ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.",
+  "This trip has no other clearly different take in this direction yet.": "ಈ ಶೈಲಿಯಲ್ಲಿ ಈ ಪ್ರವಾಸಕ್ಕೆ ಇನ್ನೂ ಸ್ಪಷ್ಟವಾಗಿ ಬೇರೆ ಆವೃತ್ತಿ ಇಲ್ಲ.",
+  "Why it’s in this edit:": "ಈ ಎಡಿಟ್‌ನಲ್ಲಿ ಏಕೆ ಇದೆ:",
+  "Flash-forward to a big moment": "ದೊಡ್ಡ ಕ್ಷಣದ ಮುನ್ನೋಟ",
+  "Chosen to open this edit": "ಈ ಎಡಿಟ್ ಆರಂಭಕ್ಕೆ ಆಯ್ಕೆಯಾದದ್ದು",
+  "Chosen to end this edit": "ಈ ಎಡಿಟ್ ಮುಕ್ತಾಯಕ್ಕೆ ಆಯ್ಕೆಯಾದದ್ದು",
+  "Starts a new stop": "ಹೊಸ ನಿಲುಗಡೆಯ ಆರಂಭ",
+  "Clip with people moving, adds life": "ಜನರು ಚಲಿಸುವ ಕ್ಲಿಪ್, ಜೀವ ತುಂಬುತ್ತದೆ",
+  "Clip with movement a photo can’t show": "ಫೋಟೋದಲ್ಲಿ ತೋರಿಸಲಾಗದ ಚಲನೆಯ ಕ್ಲಿಪ್",
+  "Short clip from this moment": "ಈ ಕ್ಷಣದ ಸಣ್ಣ ಕ್ಲಿಪ್",
+  "Looks like the whole group is in it": "ಇಡೀ ಗುಂಪು ಇದರಲ್ಲಿ ಇರುವಂತೆ ತೋರುತ್ತದೆ",
+  "Looks like a natural smile": "ಸಹಜ ನಗುವಿನಂತೆ ತೋರುತ್ತದೆ",
+  "One of the strongest shots of the trip": "ಪ್ರವಾಸದ ಅತ್ಯುತ್ತಮ ಶಾಟ್‌ಗಳಲ್ಲಿ ಒಂದು",
+  "Wide view that sets the scene": "ದೃಶ್ಯವನ್ನು ಪರಿಚಯಿಸುವ ವಿಶಾಲ ನೋಟ",
+  "Sharp and well lit": "ಸ್ಪಷ್ಟ ಮತ್ತು ಚೆನ್ನಾದ ಬೆಳಕು",
+  "↻ Try another edit": "↻ ಬೇರೆ ಎಡಿಟ್ ಪ್ರಯತ್ನಿಸಿ",
+  "Preview each edit; the one selected is the one exported.": "ಪ್ರತಿ ಎಡಿಟ್ ಮುನ್ನೋಟ ನೋಡಿ; ಆಯ್ಕೆ ಮಾಡಿದ್ದೇ ರಫ್ತಾಗುತ್ತದೆ.",
+  "Keep only this edit": "ಈ ಎಡಿಟ್ ಮಾತ್ರ ಇರಿಸಿ",
+  "Sound moments": "ಧ್ವನಿ ಕ್ಷಣಗಳು",
+  "listening…": "ಕೇಳುತ್ತಿದೆ…",
+  "none found": "ಯಾವುದೂ ಸಿಗಲಿಲ್ಲ",
+  "Sounds like laughter": "ನಗುವಿನಂತೆ ಕೇಳುತ್ತದೆ",
+  "Sounds like someone speaking": "ಯಾರೋ ಮಾತನಾಡುತ್ತಿರುವಂತೆ ಕೇಳುತ್ತದೆ",
+  "Sounds like a cheer or crowd": "ಹರ್ಷೋದ್ಗಾರ ಅಥವಾ ಜನಸಂದಣಿಯಂತೆ ಕೇಳುತ್ತದೆ",
+  "Sounds like waves or wind": "ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿಯಂತೆ ಕೇಳುತ್ತದೆ",
+  "Other sound": "ಇತರ ಧ್ವನಿ",
+  "Keeps a moment that sounds like laughter": "ನಗುವಿನಂತೆ ಕೇಳುವ ಕ್ಷಣ ಇದೆ",
+  "Keeps a moment that sounds like someone speaking": "ಯಾರೋ ಮಾತನಾಡುವಂತೆ ಕೇಳುವ ಕ್ಷಣ ಇದೆ",
+  "Keeps a moment that sounds like a cheer": "ಹರ್ಷೋದ್ಗಾರದಂತೆ ಕೇಳುವ ಕ್ಷಣ ಇದೆ",
+  "Keeps the sound of the place (waves or wind)": "ಸ್ಥಳದ ಧ್ವನಿ ಉಳಿಸುತ್ತದೆ (ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿ)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "ನಿಮ್ಮ ಕ್ಲಿಪ್‌ಗಳಲ್ಲಿ ಸ್ಪಷ್ಟ ನಗು, ಮಾತು ಅಥವಾ ಸಮುದ್ರದ ಧ್ವನಿ ಸಿಗಲಿಲ್ಲ.",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "ಆದರೂ ಕ್ಲಿಪ್‌ನ ಎಲ್ಲಾ ಧ್ವನಿ ಉಳಿಸಬಹುದು: Sound ನಲ್ಲಿ “Music + clip sound” ಆಯ್ಕೆಮಾಡಿ.",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "ಈ ಸಾಧನದಲ್ಲೇ ಕಂಡುಹಿಡಿಯಲಾಗಿದೆ. ಇವು ಅಂದಾಜುಗಳು: ಹೆಸರು ಬದಲಿಸಿ, ಕೇಳಿ ಅಥವಾ ಯಾವುದನ್ನಾದರೂ ಆಫ್ ಮಾಡಿ. ರೀಲ್‌ನಲ್ಲಿ ಇವು ಕೇಳುವಾಗ ಸಂಗೀತ ತಗ್ಗುತ್ತದೆ.",
+  "Play kept moments’ own sound in the reel": "ಉಳಿಸಿದ ಕ್ಷಣಗಳ ಸ್ವಂತ ಧ್ವನಿಯನ್ನು ರೀಲ್‌ನಲ್ಲಿ ಪ್ಲೇ ಮಾಡಿ",
+  "Listen": "ಕೇಳಿ",
+  "What this sound is": "ಈ ಧ್ವನಿ ಏನು",
+  "Music level under sound moments": "ಧ್ವನಿ ಕ್ಷಣಗಳ ಕೆಳಗೆ ಸಂಗೀತದ ಮಟ್ಟ",
+  "Sound moment level": "ಧ್ವನಿ ಕ್ಷಣದ ಮಟ್ಟ",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "ಧ್ವನಿ ಸ್ವಚ್ಛತೆ (ಕಡಿಮೆ ಗುರುಗುಟ್ಟುವಿಕೆ, ಗಾಳಿ; ಸ್ಪಷ್ಟ ಧ್ವನಿ; ಸಮ ಮಟ್ಟ)",
+  "Not supported in this browser": "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಬೆಂಬಲವಿಲ್ಲ",
+  "Press Play preview to hear the mix.": "ಮಿಕ್ಸ್ ಕೇಳಲು Play preview ಒತ್ತಿ.",
+  "Moment kept in the reel": "ಕ್ಷಣ ರೀಲ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ",
+  "Moment muted · switch it back on any time": "ಕ್ಷಣ ಮ್ಯೂಟ್ ಆಗಿದೆ · ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ಆನ್ ಮಾಡಿ",
+  "Voice cleanup on": "ಧ್ವನಿ ಸ್ವಚ್ಛತೆ ಆನ್",
+  "Voice cleanup off": "ಧ್ವನಿ ಸ್ವಚ್ಛತೆ ಆಫ್",
+  "This clip isn’t available on this device": "ಈ ಕ್ಲಿಪ್ ಈ ಸಾಧನದಲ್ಲಿ ಇಲ್ಲ",
+  "This clip can’t play here": "ಈ ಕ್ಲಿಪ್ ಇಲ್ಲಿ ಪ್ಲೇ ಆಗುವುದಿಲ್ಲ",
+  "😂 Laughter": "😂 ನಗು",
+  "💬 Someone speaking": "💬 ಯಾರೋ ಮಾತನಾಡುತ್ತಿದ್ದಾರೆ",
+  "🙌 Cheer or crowd": "🙌 ಹರ್ಷೋದ್ಗಾರ ಅಥವಾ ಜನಸಂದಣಿ",
+  "🌊 Waves or wind": "🌊 ಅಲೆಗಳು ಅಥವಾ ಗಾಳಿ",
+  "🔊 Other sound": "🔊 ಇತರ ಧ್ವನಿ",
+  "Our guess": "ನಮ್ಮ ಅಂದಾಜು",
+  "Our guess, not sure": "ನಮ್ಮ ಅಂದಾಜು, ಖಚಿತವಿಲ್ಲ",
+  "Reels": "ರೀಲ್ಸ್",
+  "Stories": "ಸ್ಟೋರೀಸ್",
+  "Shorts": "ಶಾರ್ಟ್ಸ್",
+  "Landscape": "ಅಡ್ಡ",
+  "Instagram Reels · 9:16": "ಇನ್‌ಸ್ಟಾಗ್ರಾಮ್ ರೀಲ್ಸ್ · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "ಇನ್‌ಸ್ಟಾಗ್ರಾಮ್ ಮತ್ತು ವಾಟ್ಸಾಪ್ ಸ್ಟೋರೀಸ್ · 9:16 · 60 ಸೆಕೆಂಡು ವರೆಗೆ",
+  "YouTube Shorts · 9:16": "ಯೂಟ್ಯೂಬ್ ಶಾರ್ಟ್ಸ್ · 9:16",
+  "TV, YouTube and laptops · 16:9": "ಟಿವಿ, ಯೂಟ್ಯೂಬ್, ಲ್ಯಾಪ್‌ಟಾಪ್ · 16:9",
+  "Photo carousel · 4:5": "ಫೋಟೋ ಕ್ಯಾರೊಸೆಲ್ · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "ಪ್ರತಿಯೊಂದೂ ಜನರು ಅಥವಾ ಮುಖ್ಯ ವಿಷಯದ ಸುತ್ತ ಕ್ರಾಪ್ ಆಗಿದೆ. ಬದಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ.",
+  "Save the carousel in Share": "ಹಂಚಿಕೆಯಲ್ಲಿ ಕ್ಯಾರೊಸೆಲ್ ಉಳಿಸಿ",
+  "Show where the app’s buttons go (not in the video)": "ಆ್ಯಪ್ ಬಟನ್‌ಗಳು ಎಲ್ಲಿ ಬರುತ್ತವೆ ತೋರಿಸಿ (ವೀಡಿಯೊದಲ್ಲಿ ಅಲ್ಲ)",
+  "Timeline": "ಟೈಮ್‌ಲೈನ್",
+  "reorder, trim, crop, timing, titles": "ಕ್ರಮ, ಟ್ರಿಮ್, ಕ್ರಾಪ್, ಸಮಯ, ಶೀರ್ಷಿಕೆಗಳು",
+  "· edited by you": "· ನೀವು ಬದಲಿಸಿದ್ದು",
+  "↶ Undo": "↶ ರದ್ದುಮಾಡಿ",
+  "Back to the automatic edit": "ಸ್ವಯಂ ಎಡಿಟ್‌ಗೆ ಹಿಂತಿರುಗಿ",
+  "Clip": "ಕ್ಲಿಪ್",
+  "Trip title": "ಪ್ರವಾಸದ ಶೀರ್ಷಿಕೆ",
+  "Title on this shot (optional)": "ಈ ಶಾಟ್ ಮೇಲೆ ಶೀರ್ಷಿಕೆ (ಐಚ್ಛಿಕ)",
+  "Title on this shot": "ಈ ಶಾಟ್ ಮೇಲೆ ಶೀರ್ಷಿಕೆ",
+  "Shorter": "ಕಡಿಮೆ",
+  "Longer": "ಹೆಚ್ಚು",
+  "Earlier": "ಮುಂದೆ",
+  "Later": "ನಂತರ",
+  "Crop": "ಕ್ರಾಪ್",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "ಇಲ್ಲಿನ ಬದಲಾವಣೆಗಳು ಈ ಆವೃತ್ತಿಗೆ ಮಾತ್ರ. ನಿಮ್ಮ ಫೋಟೋ, ಕ್ಲಿಪ್‌ಗಳು ಬದಲಾಗುವುದಿಲ್ಲ.",
+  "Undone": "ರದ್ದುಮಾಡಲಾಗಿದೆ",
+  "Go back to the automatic edit?": "ಸ್ವಯಂ ಎಡಿಟ್‌ಗೆ ಹಿಂತಿರುಗಬೇಕೆ?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "ಈ ಆವೃತ್ತಿಯ ಟೈಮ್‌ಲೈನ್ ಬದಲಾವಣೆಗಳು ಅದೇ ಶೈಲಿಯ ಹೊಸ ಸ್ವಯಂ ಎಡಿಟ್‌ನಿಂದ ಬದಲಾಗುತ್ತವೆ. ಇದನ್ನು ರದ್ದುಮಾಡಬಹುದು.",
+  "Go back": "ಹಿಂತಿರುಗಿ",
+  "That’s the end of the clip. Trim it to use another part.": "ಕ್ಲಿಪ್ ಇಲ್ಲೇ ಮುಗಿಯುತ್ತದೆ. ಬೇರೆ ಭಾಗಕ್ಕೆ ಟ್ರಿಮ್ ಮಾಡಿ.",
+  "That’s the longest a photo can stay": "ಫೋಟೋ ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ಸಮಯ ಇರಲಾಗದು",
+  "That’s the shortest a shot can be": "ಶಾಟ್ ಇದಕ್ಕಿಂತ ಚಿಕ್ಕದಾಗಲಾರದು",
+  "A reel needs at least one shot": "ರೀಲ್‌ಗೆ ಕನಿಷ್ಠ ಒಂದು ಶಾಟ್ ಬೇಕು",
+  "Removed from this version · Undo brings it back": "ಈ ಆವೃತ್ತಿಯಿಂದ ತೆಗೆಯಲಾಗಿದೆ · ರದ್ದುಮಾಡಿದರೆ ಮರಳುತ್ತದೆ",
+  "Titles switched on": "ಶೀರ್ಷಿಕೆಗಳು ಆನ್ ಆಗಿವೆ",
+  "16:9 wide": "16:9 ಅಡ್ಡ",
+  "Preview format": "ಮುನ್ನೋಟ ಸ್ವರೂಪ",
+  "Video format": "ವೀಡಿಯೊ ಸ್ವರೂಪ",
+  "Quality and file size": "ಗುಣಮಟ್ಟ ಮತ್ತು ಫೈಲ್ ಗಾತ್ರ",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ಫೋನ್ ಸಂಗ್ರಹಣೆ ತುಂಬಿದೆ, ಇತ್ತೀಚಿನ ಬದಲಾವಣೆಗಳು ಉಳಿಯಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಜಾಗ ಖಾಲಿ ಮಾಡಿ, ಅಥವಾ ಹಂಚಿಕೆಯಿಂದ ಈ ಪ್ರವಾಸದ ಬ್ಯಾಕಪ್ ತೆಗೆಯಿರಿ.",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "ಇತ್ತೀಚಿನ ಬದಲಾವಣೆಗಳನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ. TripEdit ತೆರೆದಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit ಹಿನ್ನೆಲೆಗೆ ಹೋದ ಕಾರಣ ವೀಡಿಯೊ ನಿಂತಿತು. ನಿಮ್ಮ ಎಡಿಟ್ ಉಳಿದಿದೆ: Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಈ ಪರದೆ ತೆರೆದಿಡಿ.",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit ಮುಚ್ಚಿದ್ದರಿಂದ ಅಥವಾ ಹಿನ್ನೆಲೆಯಲ್ಲಿದ್ದರಿಂದ ನಿಮ್ಮ ಕೊನೆಯ ವೀಡಿಯೊ ಮುಗಿಯಲಿಲ್ಲ. ನಿಮ್ಮ ಎಡಿಟ್ ಸುರಕ್ಷಿತ. Create video ಒತ್ತಿ, ಮುಗಿಯುವವರೆಗೆ ಪರದೆ ತೆರೆದಿಡಿ.",
+  "People": "ಜನರು",
+  "looking…": "ಹುಡುಕುತ್ತಿದೆ…",
+  "Name": "ಹೆಸರು",
+  "Not them": "ಇವರಲ್ಲ",
+  "Show them again": "ಮತ್ತೆ ತೋರಿಸಿ",
+  "★ Favourite": "★ ಮೆಚ್ಚಿನವರು",
+  "☆ Make a favourite": "☆ ಮೆಚ್ಚಿನವರನ್ನಾಗಿ ಮಾಡಿ",
+  "Not part of our trip · hide": "ನಮ್ಮ ಪ್ರವಾಸದವರಲ್ಲ · ಮರೆಮಾಡಿ",
+  "Same person as someone else? Tap them to join the two.": "ಬೇರೊಬ್ಬರು ಮತ್ತು ಇವರು ಒಬ್ಬರೇ? ಇಬ್ಬರನ್ನೂ ಸೇರಿಸಲು ಅವರನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ.",
+  "Finding the people in your trip on this device…": "ಈ ಸಾಧನದಲ್ಲೇ ನಿಮ್ಮ ಪ್ರವಾಸದ ಜನರನ್ನು ಗುರುತಿಸುತ್ತಿದೆ…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "ಈ ಸಾಧನದಲ್ಲಿ ಜನರ ಗುರುತಿಸುವಿಕೆ ಲೋಡ್ ಆಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಆಯ್ಕೆಗಳು ಫೋಟೋದಲ್ಲಿ ಯಾರಿದ್ದಾರೆ ಎಂಬುದನ್ನು ಬಳಸುವುದಿಲ್ಲ.",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "ಮುಖಗಳಿಂದ ಈ ಸಾಧನದಲ್ಲೇ ಹೊಂದಿಸಲಾಗಿದೆ. ಇದು ನಮ್ಮ ಊಹೆ: ಹೆಸರು ಕೊಡಲು, ಮೆಚ್ಚಿನವರಿಗೆ ಸ್ಟಾರ್ ಹಾಕಲು ಅಥವಾ ತಪ್ಪು ಹೊಂದಾಣಿಕೆ ಸರಿಪಡಿಸಲು ಯಾರನ್ನಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ. ಮೆಚ್ಚಿನವರಿಗೆ ಆಲ್ಬಮ್ ಮತ್ತು ರೀಲ್‌ನಲ್ಲಿ ಹೆಚ್ಚು ಜಾಗ; ಯಾರೂ ಒಬ್ಬರೇ ಎಲ್ಲವನ್ನೂ ತುಂಬುವುದಿಲ್ಲ.",
+  "Starred: they’ll get more of the album and your next edits": "ಸ್ಟಾರ್ ಹಾಕಲಾಗಿದೆ: ಆಲ್ಬಮ್ ಮತ್ತು ಮುಂದಿನ ಎಡಿಟ್‌ಗಳಲ್ಲಿ ಇವರಿಗೆ ಹೆಚ್ಚು ಜಾಗ",
+  "Not a favourite any more": "ಇನ್ನು ಮೆಚ್ಚಿನವರಲ್ಲ",
+  "Hidden from People · they no longer count when picking": "ಜನರಿಂದ ಮರೆಮಾಡಲಾಗಿದೆ · ಆಯ್ಕೆಯಲ್ಲಿ ಇನ್ನು ಲೆಕ್ಕಕ್ಕಿಲ್ಲ",
+  "Everyone is shown again": "ಎಲ್ಲರೂ ಮತ್ತೆ ಕಾಣುತ್ತಿದ್ದಾರೆ",
+  "Moved out · thanks for fixing it": "ತೆಗೆಯಲಾಗಿದೆ · ಸರಿಪಡಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದ",
+  "Joined as one person": "ಒಬ್ಬರೇ ವ್ಯಕ್ತಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ",
+  "Has one of your favourite people": "ಇದರಲ್ಲಿ ನಿಮ್ಮ ಮೆಚ್ಚಿನವರಲ್ಲಿ ಒಬ್ಬರಿದ್ದಾರೆ",
+  "Makes sure everyone in the trip is in the album": "ಪ್ರವಾಸದ ಎಲ್ಲರೂ ಆಲ್ಬಮ್‌ನಲ್ಲಿ ಇರುವಂತೆ"
  },
  "prefixes": [
   [
@@ -661,6 +796,10 @@
   [
    "Carousel failed: ",
    "ಕ್ಯಾರೊಸೆಲ್ ಮಾಡಲಾಗಲಿಲ್ಲ: "
+  ],
+  [
+   "New version: ",
+   "ಹೊಸ ಆವೃತ್ತಿ: "
   ]
  ],
  "patterns": [
@@ -943,6 +1082,82 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 ಡೌನ್‌ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು “ನಮ್ಮ ರೀಲ್ ಮಾಡಿ” ಒತ್ತಿ."
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "ಈ ಆವೃತ್ತಿಯಲ್ಲಿ ಇಲ್ಲ ($1) · ಸೇರಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "ನಿಮ್ಮ $1 ಆವೃತ್ತಿ ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಇನ್ನೊಂದಕ್ಕಾಗಿ ಮತ್ತೆ ಟ್ಯಾಪ್ ಮಾಡಿ."
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 ರಲ್ಲಿ $1 ಉಳಿಸಲಾಗಿದೆ"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "ನಗು, ಮಾತು, ಸಮುದ್ರದ ಧ್ವನಿಗಾಗಿ ಕ್ಲಿಪ್‌ಗಳನ್ನು ಕೇಳುತ್ತಿದೆ… $2 ರಲ್ಲಿ $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 ಕ್ಲಿಪ್‌ಗಳನ್ನು ಇಲ್ಲಿ ಓದಲಾಗಲಿಲ್ಲ."
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "ಕ್ಷಣಗಳ ಕೆಳಗೆ ಸಂಗೀತ · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "ಕ್ಷಣದ ಧ್ವನಿ · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "ನಿಮ್ಮ ರೀಲ್ $1 ಸೆಕೆಂಡು; ಅಲ್ಲಿ $2 ಸೆಕೆಂಡಿಗೆ ಕತ್ತರಿಸಲಾಗುತ್ತದೆ."
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "ಸಂಗೀತದ ಧ್ವನಿ · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "ಶಾಟ್ $1 ವಿವರಗಳು"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "ಅತ್ಯುತ್ತಮ · $1p · $2 MB ವರೆಗೆ"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "ಚಿಕ್ಕದು · $1p · $2 MB ವರೆಗೆ"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "ಅತಿ ಚಿಕ್ಕದು · $1p · $2 MB ವರೆಗೆ"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "ನಿಮ್ಮ ರೀಲ್ $1 ಸೆಕೆಂಡು. $2 ನಲ್ಲಿ $3 ಸೆಕೆಂಡು ವರೆಗೆ, ವೀಡಿಯೊ ಅಲ್ಲೇ ನಿಲ್ಲುತ್ತದೆ."
+  ],
+  [
+   "^Person (\\d+)$",
+   "ವ್ಯಕ್ತಿ $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 ಜನರು · ★ ನಿಮ್ಮ ಮೆಚ್ಚಿನವರು"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "ಮರೆಮಾಡಿದವರು: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 ಫೋಟೋಗಳಲ್ಲಿ. ಇವರದಲ್ಲದ ಮುಖದ ಮೇಲೆ “ಇವರಲ್ಲ” ಟ್ಯಾಪ್ ಮಾಡಿ."
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "ಇದರಲ್ಲಿ $1 ಇದ್ದಾರೆ, ನಿಮ್ಮ ಮೆಚ್ಚಿನವರು"
   ]
  ]
 }

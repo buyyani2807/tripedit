@@ -607,7 +607,142 @@
   "The backup couldn’t be restored": "బ్యాకప్‌ను తిరిగి తేలేకపోయాం",
   "There may not be enough space on this device, or the file is damaged. Free some space and try again.": "ఈ పరికరంలో స్థలం తక్కువగా ఉండవచ్చు, లేదా ఫైల్ పాడై ఉండవచ్చు. కొంత స్థలం ఖాళీ చేసి మళ్లీ ప్రయత్నించండి.",
   "This file wasn’t in the backup. Add it again to use it.": "ఈ ఫైల్ బ్యాకప్‌లో లేదు. ఉపయోగించడానికి మళ్లీ జోడించండి.",
-  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌లో చేసిన ప్రాజెక్ట్‌లు హోమ్ స్క్రీన్ యాప్‌కు ఆటోమేటిక్‌గా రావు. ముందుగా ఇక్కడ బ్యాకప్ చేసి, తర్వాత యాప్‌లో “బ్యాకప్ నుండి తిరిగి తెండి” నొక్కండి."
+  "Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.": "Safari‌లో చేసిన ప్రాజెక్ట్‌లు హోమ్ స్క్రీన్ యాప్‌కు ఆటోమేటిక్‌గా రావు. ముందుగా ఇక్కడ బ్యాకప్ చేసి, తర్వాత యాప్‌లో “బ్యాకప్ నుండి తిరిగి తెండి” నొక్కండి.",
+  "Story direction": "కథ శైలి",
+  "· each one makes a new version; your saved versions stay": "· ప్రతి ఒక్కటీ కొత్త వెర్షన్ చేస్తుంది; సేవ్ చేసిన వెర్షన్లు అలాగే ఉంటాయి",
+  "Cinematic travel film": "సినిమాటిక్ ట్రావెల్ ఫిల్మ్",
+  "Funny friends recap": "స్నేహితుల సరదా రీక్యాప్",
+  "Family keepsake": "కుటుంబ జ్ఞాపకం",
+  "Photo journal": "ఫోటో డైరీ",
+  "Fast social reel": "ఫాస్ట్ సోషల్ రీల్",
+  "Slow reveals, held views, letterbox": "నెమ్మదిగా తెరుచుకునే దృశ్యాలు, నిలకడ షాట్లు, సినిమా బార్లు",
+  "Candid laughs, quick cuts on the beat": "సహజ నవ్వులు, బీట్‌పై వేగమైన కట్‌లు",
+  "Everyone together, gentle, day by day": "అందరూ కలిసి, మృదువుగా, రోజు వారీగా",
+  "Photo by photo, with day and place titles": "ఫోటో వెంట ఫోటో, రోజు మరియు స్థలం పేర్లతో",
+  "18 seconds, hook first, fast cuts": "18 సెకన్లు, ముందు హుక్, వేగమైన కట్‌లు",
+  "Remove this version": "ఈ వెర్షన్ తీసేయండి",
+  "Version removed": "వెర్షన్ తీసేశాం",
+  "Remove the approved version?": "ఆమోదించిన వెర్షన్ తీసేయాలా?",
+  "This is the approved reel. Your other versions stay.": "ఇది ఆమోదించిన రీల్. మిగతా వెర్షన్లు అలాగే ఉంటాయి.",
+  "You have 8 versions. Remove one you don’t need to make another.": "మీకు 8 వెర్షన్లు ఉన్నాయి. కొత్తది చేయడానికి అవసరం లేనిది ఒకటి తీసేయండి.",
+  "This trip has no other clearly different take in this direction yet.": "ఈ శైలిలో ఈ ట్రిప్‌కి ఇంకా స్పష్టంగా వేరే వెర్షన్ లేదు.",
+  "Why it’s in this edit:": "ఈ ఎడిట్‌లో ఎందుకు ఉంది:",
+  "Flash-forward to a big moment": "పెద్ద క్షణం ముందుగా ఒక చూపు",
+  "Chosen to open this edit": "ఈ ఎడిట్ ప్రారంభానికి ఎంచుకున్నది",
+  "Chosen to end this edit": "ఈ ఎడిట్ ముగింపుకి ఎంచుకున్నది",
+  "Starts a new stop": "కొత్త మజిలీ ప్రారంభం",
+  "Clip with people moving, adds life": "మనుషులు కదిలే క్లిప్, జీవం ఇస్తుంది",
+  "Clip with movement a photo can’t show": "ఫోటోలో చూపలేని కదలిక ఉన్న క్లిప్",
+  "Short clip from this moment": "ఈ క్షణం నుంచి చిన్న క్లిప్",
+  "Looks like the whole group is in it": "గ్రూప్ అంతా ఇందులో ఉన్నట్టు ఉంది",
+  "Looks like a natural smile": "సహజమైన నవ్వులా ఉంది",
+  "One of the strongest shots of the trip": "ట్రిప్‌లోని బలమైన షాట్లలో ఒకటి",
+  "Wide view that sets the scene": "సన్నివేశాన్ని పరిచయం చేసే విశాల దృశ్యం",
+  "Sharp and well lit": "స్పష్టంగా, మంచి వెలుతురుతో",
+  "↻ Try another edit": "↻ మరో ఎడిట్ ప్రయత్నించండి",
+  "Preview each edit; the one selected is the one exported.": "ప్రతి ఎడిట్‌ని ప్రివ్యూ చూడండి; ఎంచుకున్నదే ఎక్స్‌పోర్ట్ అవుతుంది.",
+  "Keep only this edit": "ఈ ఎడిట్ మాత్రమే ఉంచండి",
+  "Sound moments": "శబ్ద క్షణాలు",
+  "listening…": "వింటున్నాం…",
+  "none found": "ఏమీ దొరకలేదు",
+  "Sounds like laughter": "నవ్వులా వినిపిస్తోంది",
+  "Sounds like someone speaking": "ఎవరో మాట్లాడుతున్నట్టు ఉంది",
+  "Sounds like a cheer or crowd": "హర్షధ్వానాలు లేదా జనం శబ్దంలా ఉంది",
+  "Sounds like waves or wind": "అలలు లేదా గాలిలా వినిపిస్తోంది",
+  "Other sound": "ఇతర శబ్దం",
+  "Keeps a moment that sounds like laughter": "నవ్వులా వినిపించే క్షణం ఉంది",
+  "Keeps a moment that sounds like someone speaking": "ఎవరో మాట్లాడుతున్నట్టు వినిపించే క్షణం ఉంది",
+  "Keeps a moment that sounds like a cheer": "హర్షధ్వానంలా వినిపించే క్షణం ఉంది",
+  "Keeps the sound of the place (waves or wind)": "ఆ చోటి శబ్దాన్ని ఉంచుతుంది (అలలు లేదా గాలి)",
+  "No clear laughter, voices or sea sounds were found in your clips.": "మీ క్లిప్‌లలో స్పష్టమైన నవ్వు, మాటలు లేదా సముద్ర శబ్దం దొరకలేదు.",
+  "You can still keep all clip sound: choose “Music + clip sound” under Sound.": "అయినా క్లిప్ శబ్దం అంతా ఉంచవచ్చు: Sound లో “Music + clip sound” ఎంచుకోండి.",
+  "Found on this device. These are guesses: rename, listen, or switch any of them off. In the reel the music dips while they play.": "ఈ ఫోన్‌లోనే కనుగొన్నాం. ఇవి అంచనాలు: పేరు మార్చండి, వినండి, లేదా ఏదైనా ఆపేయండి. రీల్‌లో ఇవి వినిపించేటప్పుడు మ్యూజిక్ తగ్గుతుంది.",
+  "Play kept moments’ own sound in the reel": "ఉంచిన క్షణాల సొంత శబ్దాన్ని రీల్‌లో వినిపించండి",
+  "Listen": "వినండి",
+  "What this sound is": "ఈ శబ్దం ఏమిటి",
+  "Music level under sound moments": "శబ్ద క్షణాల కింద మ్యూజిక్ స్థాయి",
+  "Sound moment level": "శబ్ద క్షణం స్థాయి",
+  "Voice cleanup (less rumble and wind, clearer voices, even levels)": "వాయిస్ క్లీనప్ (తక్కువ గరగర, గాలి; స్పష్టమైన మాటలు; సమాన స్థాయి)",
+  "Not supported in this browser": "ఈ బ్రౌజర్‌లో పని చేయదు",
+  "Press Play preview to hear the mix.": "మిక్స్ వినడానికి Play preview నొక్కండి.",
+  "Moment kept in the reel": "క్షణం రీల్‌లో ఉంచాం",
+  "Moment muted · switch it back on any time": "క్షణం మ్యూట్ చేశాం · ఎప్పుడైనా మళ్ళీ ఆన్ చేయవచ్చు",
+  "Voice cleanup on": "వాయిస్ క్లీనప్ ఆన్",
+  "Voice cleanup off": "వాయిస్ క్లీనప్ ఆఫ్",
+  "This clip isn’t available on this device": "ఈ క్లిప్ ఈ పరికరంలో లేదు",
+  "This clip can’t play here": "ఈ క్లిప్ ఇక్కడ ప్లే కాదు",
+  "😂 Laughter": "😂 నవ్వు",
+  "💬 Someone speaking": "💬 ఎవరో మాట్లాడుతున్నారు",
+  "🙌 Cheer or crowd": "🙌 హర్షధ్వానం లేదా జనం",
+  "🌊 Waves or wind": "🌊 అలలు లేదా గాలి",
+  "🔊 Other sound": "🔊 ఇతర శబ్దం",
+  "Our guess": "మా అంచనా",
+  "Our guess, not sure": "మా అంచనా, ఖచ్చితం కాదు",
+  "Reels": "రీల్స్",
+  "Stories": "స్టోరీస్",
+  "Shorts": "షార్ట్స్",
+  "Landscape": "అడ్డం",
+  "Instagram Reels · 9:16": "ఇన్‌స్టాగ్రామ్ రీల్స్ · 9:16",
+  "Instagram and WhatsApp Stories · 9:16 · up to 60 s": "ఇన్‌స్టాగ్రామ్, వాట్సాప్ స్టోరీస్ · 9:16 · 60 సెకన్ల వరకు",
+  "YouTube Shorts · 9:16": "యూట్యూబ్ షార్ట్స్ · 9:16",
+  "TV, YouTube and laptops · 16:9": "టీవీ, యూట్యూబ్, ల్యాప్‌టాప్ · 16:9",
+  "Photo carousel · 4:5": "ఫోటో కరౌసెల్ · 4:5",
+  "Each is cropped around the people or the main subject. Tap one to adjust its crop.": "ప్రతిదీ మనుషులు లేదా ముఖ్య విషయం చుట్టూ క్రాప్ చేశాం. మార్చడానికి నొక్కండి.",
+  "Save the carousel in Share": "షేర్‌లో కరౌసెల్ సేవ్ చేయండి",
+  "Show where the app’s buttons go (not in the video)": "యాప్ బటన్లు ఎక్కడ వస్తాయో చూపించు (వీడియోలో కాదు)",
+  "Timeline": "టైమ్‌లైన్",
+  "reorder, trim, crop, timing, titles": "క్రమం, ట్రిమ్, క్రాప్, సమయం, టైటిల్స్",
+  "· edited by you": "· మీరు మార్చారు",
+  "↶ Undo": "↶ రద్దు చేయి",
+  "Back to the automatic edit": "ఆటోమేటిక్ ఎడిట్‌కి తిరిగి",
+  "Clip": "క్లిప్",
+  "Trip title": "ట్రిప్ టైటిల్",
+  "Title on this shot (optional)": "ఈ షాట్‌పై టైటిల్ (ఐచ్ఛికం)",
+  "Title on this shot": "ఈ షాట్‌పై టైటిల్",
+  "Shorter": "తక్కువ",
+  "Longer": "ఎక్కువ",
+  "Earlier": "ముందుకు",
+  "Later": "వెనక్కి",
+  "Crop": "క్రాప్",
+  "Changes here belong to this version only. Your photos and clips are never changed.": "ఇక్కడి మార్పులు ఈ వెర్షన్‌కే. మీ ఫోటోలు, క్లిప్‌లు ఎప్పుడూ మారవు.",
+  "Undone": "రద్దు చేశాం",
+  "Go back to the automatic edit?": "ఆటోమేటిక్ ఎడిట్‌కి తిరిగి వెళ్ళాలా?",
+  "Your changes to this version’s timeline are replaced by a fresh automatic edit in the same style. You can undo this.": "ఈ వెర్షన్ టైమ్‌లైన్ మార్పులు అదే శైలిలో కొత్త ఆటోమేటిక్ ఎడిట్‌తో మారతాయి. దీన్ని రద్దు చేయవచ్చు.",
+  "Go back": "తిరిగి వెళ్ళు",
+  "That’s the end of the clip. Trim it to use another part.": "క్లిప్ ఇక్కడే ముగుస్తుంది. వేరే భాగం కోసం ట్రిమ్ చేయండి.",
+  "That’s the longest a photo can stay": "ఫోటో ఇంతకంటే ఎక్కువసేపు ఉండదు",
+  "That’s the shortest a shot can be": "షాట్ ఇంతకంటే తక్కువ ఉండదు",
+  "A reel needs at least one shot": "రీల్‌కి కనీసం ఒక షాట్ కావాలి",
+  "Removed from this version · Undo brings it back": "ఈ వెర్షన్ నుంచి తీసేశాం · రద్దుతో మళ్ళీ వస్తుంది",
+  "Titles switched on": "టైటిల్స్ ఆన్ చేశాం",
+  "16:9 wide": "16:9 అడ్డం",
+  "Preview format": "ప్రివ్యూ ఫార్మాట్",
+  "Video format": "వీడియో ఫార్మాట్",
+  "Quality and file size": "క్వాలిటీ, ఫైల్ సైజ్",
+  "Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.": "ఫోన్ స్టోరేజ్ నిండిపోయింది, తాజా మార్పులు సేవ్ కాలేదు. కొంత స్థలం ఖాళీ చేయండి, లేదా షేర్ నుంచి ఈ ట్రిప్ బ్యాకప్ తీసుకోండి.",
+  "The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.": "తాజా మార్పులు ఈ పరికరంలో సేవ్ కాలేదు. TripEdit తెరిచి ఉంచి మళ్ళీ ప్రయత్నించండి.",
+  "TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.": "TripEdit బ్యాక్‌గ్రౌండ్‌కి వెళ్ళడంతో వీడియో ఆగిపోయింది. మీ ఎడిట్ సేవ్ అయింది: Create video నొక్కి, పూర్తయ్యే వరకు ఈ స్క్రీన్ తెరిచి ఉంచండి.",
+  "Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.": "TripEdit మూసివేయడం లేదా బ్యాక్‌గ్రౌండ్‌లో ఉండడం వల్ల మీ చివరి వీడియో పూర్తి కాలేదు. మీ ఎడిట్ సురక్షితం. Create video నొక్కి, పూర్తయ్యే వరకు స్క్రీన్ తెరిచి ఉంచండి.",
+  "People": "వ్యక్తులు",
+  "looking…": "వెతుకుతోంది…",
+  "Name": "పేరు",
+  "Not them": "వీరు కాదు",
+  "Show them again": "మళ్ళీ చూపించు",
+  "★ Favourite": "★ ఇష్టమైనవారు",
+  "☆ Make a favourite": "☆ ఇష్టమైనవారిగా చేయండి",
+  "Not part of our trip · hide": "మా ట్రిప్‌లో లేరు · దాచు",
+  "Same person as someone else? Tap them to join the two.": "వేరొకరు, వీరు ఒకరేనా? ఇద్దరినీ కలపడానికి వారిని ట్యాప్ చేయండి.",
+  "Finding the people in your trip on this device…": "ఈ పరికరంలోనే మీ ట్రిప్‌లోని వ్యక్తులను గుర్తిస్తోంది…",
+  "People matching couldn’t load on this device, so picks don’t use who is in each photo.": "ఈ పరికరంలో వ్యక్తుల గుర్తింపు లోడ్ కాలేదు, కాబట్టి ఎంపికలు ఫోటోలో ఎవరున్నారో చూడవు.",
+  "Matched on this device from faces. It’s our guess: tap someone to name them, star a favourite, or fix a wrong match. Favourites get more of the album and reel, and nobody fills it on their own.": "ముఖాల ఆధారంగా ఈ పరికరంలోనే సరిపోల్చాం. ఇది మా అంచనా: పేరు పెట్టడానికి, ఇష్టమైనవారికి స్టార్ ఇవ్వడానికి, లేదా తప్పు సరిపోలికను సరిచేయడానికి ఎవరినైనా ట్యాప్ చేయండి. ఇష్టమైనవారికి ఆల్బమ్, రీల్‌లో ఎక్కువ చోటు; ఎవరూ ఒక్కరే మొత్తం నింపరు.",
+  "Starred: they’ll get more of the album and your next edits": "స్టార్ ఇచ్చారు: ఆల్బమ్‌లో, తర్వాతి ఎడిట్‌లలో వీరికి ఎక్కువ చోటు",
+  "Not a favourite any more": "ఇక ఇష్టమైనవారు కాదు",
+  "Hidden from People · they no longer count when picking": "వ్యక్తుల నుంచి దాచాం · ఎంపికలో ఇక లెక్కలోకి రారు",
+  "Everyone is shown again": "అందరూ మళ్ళీ కనిపిస్తున్నారు",
+  "Moved out · thanks for fixing it": "తీసేశాం · సరిచేసినందుకు ధన్యవాదాలు",
+  "Joined as one person": "ఒకే వ్యక్తిగా కలిపాం",
+  "Has one of your favourite people": "ఇందులో మీకు ఇష్టమైనవారిలో ఒకరు ఉన్నారు",
+  "Makes sure everyone in the trip is in the album": "ట్రిప్‌లోని అందరూ ఆల్బమ్‌లో ఉండేలా"
  },
  "prefixes": [
   [
@@ -661,6 +796,10 @@
   [
    "Carousel failed: ",
    "క్యారసెల్ తయారు కాలేదు: "
+  ],
+  [
+   "New version: ",
+   "కొత్త వెర్షన్: "
   ]
  ],
  "patterns": [
@@ -943,6 +1082,82 @@
   [
    "^(\\d+) couldn’t be downloaded\\. Tap Make our reel again to retry\\.$",
    "$1 డౌన్‌లోడ్ కాలేదు. మళ్లీ ప్రయత్నించడానికి “మా రీల్ చేయండి” నొక్కండి."
+  ],
+  [
+   "^Not in this version \\((\\d+)\\) · tap one to add it$",
+   "ఈ వెర్షన్‌లో లేనివి ($1) · జోడించడానికి నొక్కండి"
+  ],
+  [
+   "^Showing your (.+) version\\. Tap it again for another take\\.$",
+   "మీ $1 వెర్షన్ చూపిస్తున్నాం. మరొకటి కోసం మళ్ళీ నొక్కండి."
+  ],
+  [
+   "^(\\d+) of (\\d+) kept$",
+   "$2 లో $1 ఉంచాం"
+  ],
+  [
+   "^Listening to your clips for laughter, voices and sea sounds… (\\d+) of (\\d+)$",
+   "నవ్వు, మాటలు, సముద్ర శబ్దాల కోసం క్లిప్‌లు వింటున్నాం… $2 లో $1"
+  ],
+  [
+   "^(\\d+) clips? couldn’t be read here\\.$",
+   "$1 క్లిప్‌లు ఇక్కడ చదవలేకపోయాం."
+  ],
+  [
+   "^Music under moments · (\\d+)%$",
+   "క్షణాల కింద మ్యూజిక్ · $1%"
+  ],
+  [
+   "^Moment sound · (\\d+)%$",
+   "క్షణం శబ్దం · $1%"
+  ],
+  [
+   "^Your reel is (\\d+) s; it will be cut to (\\d+) s there\\.$",
+   "మీ రీల్ $1 సెకన్లు; అక్కడ $2 సెకన్లకు కట్ అవుతుంది."
+  ],
+  [
+   "^Music volume · (\\d+)%$",
+   "మ్యూజిక్ వాల్యూమ్ · $1%"
+  ],
+  [
+   "^Shot (\\d+) details$",
+   "షాట్ $1 వివరాలు"
+  ],
+  [
+   "^Best · (\\d+)p · up to (\\d+) MB$",
+   "బెస్ట్ · $1p · $2 MB వరకు"
+  ],
+  [
+   "^Smaller · (\\d+)p · up to (\\d+) MB$",
+   "చిన్నది · $1p · $2 MB వరకు"
+  ],
+  [
+   "^Smallest · (\\d+)p · up to (\\d+) MB$",
+   "అతి చిన్నది · $1p · $2 MB వరకు"
+  ],
+  [
+   "^Your reel is (\\d+) s\\. (.+) allow (\\d+) s, so the video stops there\\.$",
+   "మీ రీల్ $1 సెకన్లు. $2 లో $3 సెకన్ల వరకే, వీడియో అక్కడ ఆగుతుంది."
+  ],
+  [
+   "^Person (\\d+)$",
+   "వ్యక్తి $1"
+  ],
+  [
+   "^(\\d+) (?:person|people) · ★ your favourites$",
+   "$1 మంది · ★ మీకు ఇష్టమైనవారు"
+  ],
+  [
+   "^Hidden: (\\d+)$",
+   "దాచినవారు: $1"
+  ],
+  [
+   "^In (\\d+) photos?\\. Tap “Not them” on any face that isn’t this person\\.$",
+   "$1 ఫోటోలలో. వీరు కాని ముఖంపై “వీరు కాదు” ట్యాప్ చేయండి."
+  ],
+  [
+   "^Has (.+), one of your favourite people$",
+   "ఇందులో $1 ఉన్నారు, మీకు ఇష్టమైనవారు"
   ]
  ]
 }

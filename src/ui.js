@@ -269,6 +269,7 @@ function viewReview() {
     <div class="review">
       <div class="reelcol">${reelPanel(P)}</div>
       <div>
+        ${pplHTML(P)}
         <div class="cover">${P._cover ? `<button class="open" data-act="sheet" data-id="${P._cover}" style="border:0;padding:0;width:100%;cursor:pointer;background:none">${img(P._cover, 'Album cover')}</button><span class="chip lbl">Cover · tap a photo and choose “Make cover” to change</span>` : '<p class="empty">No photos picked yet.</p>'}</div>
         <h2>Carousel <span class="muted small">(${P._carousel.length} for social posts)</span></h2>
         <div class="carousel">${P._carousel.map(id => `<button data-act="sheet" data-id="${id}">${img(id)}</button>`).join('')}</div>
@@ -280,7 +281,7 @@ function viewReview() {
     </div>
     <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
   </div></section>`;
-  bindPlayer();
+  bindPlayer(); runSoundCheck(P); paintFaces(main); runPeopleCheck(P);
 }
 function tile(i, dim) {
   return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
@@ -295,12 +296,15 @@ function reelPanel(P) {
   return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
   ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
   <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
-  ${P.group ? ftDirHTML(P) : ''}
+  ${P.group ? ftDirHTML(P) : dirHTML(P)}
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
-  ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
-  <div class="player"><canvas id="pv" width="540" height="960" aria-label="Reel preview"></canvas><button class="btn primary pp" data-act="playPv" id="ppBtn">Play preview</button></div>
+  ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutDel">Remove this version</button> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
+  ${fmtPreviewHTML(P)}
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
+  ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
+  ${timelineHTML(P)}
+  ${sndHTML(P)}
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
@@ -310,15 +314,16 @@ function reelPanel(P) {
   </div>`;
 }
 function bindPlayer() {
-  const c = $('#pv'); if (!c) return; const P = S.project;
+  const P = S.project; if (S.fmt === 'carousel') return paintCrops(P._carousel || [], 4 / 5);
+  const c = $('#pv'); if (!c) return;
   const it = P.reel?.segs[0] && itemById(P.reel.segs[0].id);
   const ctx = c.getContext('2d'); ctx.fillStyle = '#141722'; ctx.fillRect(0, 0, c.width, c.height);
-  if (it) { const im = new Image(); im.onload = () => { const r = cropRect(im.naturalWidth, im.naturalHeight, 9 / 16, { fx: it.m.fx, fy: it.m.fy }); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
+  if (it) { const im = new Image(); im.onload = () => { const cr = it.crop || { fx: it.m.fx, fy: it.m.fy }, r = cropRect(im.naturalWidth, im.naturalHeight, c.width / c.height, cr); ctx.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); }; im.src = thumb(it.id); }
 }
 A.playPv = async () => {
   const b = $('#ppBtn'); if (S.player) { S.player.stop(); S.player = null; b.textContent = 'Play preview'; return; }
   const P = S.project; if (!P.reel?.segs.length) return toast('Nothing to play yet');
-  const pl = S.player = new ReelPlayer($('#pv'), P); b.textContent = 'Stop';
+  sndStop(); const pl = S.player = new ReelPlayer($('#pv'), P, { ty: fmtOf(S.fmt).ty }); b.textContent = 'Stop';
   const segBtns = $$('#segs button');
   await pl.play({ onSeg: i => segBtns.forEach((x, k) => x.classList.toggle('on', k === i)) }).catch(e => toast('Preview failed: ' + e.message));
   if (S.player === pl) { S.player = null; b.textContent = 'Play preview'; }
@@ -350,13 +355,42 @@ A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true;
 A.dayName = (d, el) => { const P = S.project; const v = el.value.trim(); if (v) P.names.day[d.key] = v; else delete P.names.day[d.key]; saveProject(); };
 A.regen = () => { const P = S.project; stopPreview(); remakeReel(P); saveProject(); refresh(); toast('Edits updated · locked picks kept'); };
 /* another cut of the same trip, beside the current one: different opener, order, pacing or story */
-const MAX_CUTS = 5;
+const MAX_CUTS = 8;
+/* story directions the person picks: each makes its own version beside the saved ones */
+function dirHTML(P) {
+  const cur = P.reel || {};
+  return `<div class="ftdir"><p class="small"><b>Story direction</b> <span class="muted">· each one makes a new version; your saved versions stay</span></p>
+    <div class="ftdirs">${DIRECTIONS.map(([k, d]) => `<button class="ftd ${cur.edit === k ? 'on' : ''}" data-act="dirPick" data-k="${k}" aria-pressed="${cur.edit === k}"><b>${EDITS[k].name}</b><span class="small muted">${d}</span></button>`).join('')}</div></div>`;
+}
+const cutsFull = P => { if (reelCuts(P).length < MAX_CUTS) return false; toast(`You have ${MAX_CUTS} versions. Remove one you don’t need to make another.`); return true; };
+A.dirPick = d => {
+  const P = S.project; if (!P?.reel || !EDITS[d.k]) return; stopPreview();
+  const cuts = reelCuts(P), mine = cuts.filter(c => c.edit === d.k);
+  if (mine.length && P.reel.edit !== d.k) { const c = mine[mine.length - 1]; setReel(P, c, cuts.indexOf(c)); saveProject(); refreshKeep(); return toast(`Showing your ${EDITS[d.k].name} version. Tap it again for another take.`); }
+  if (cutsFull(P)) return;
+  // a new opener every time, and at least two of opening, order, pacing and structure different from every saved version
+  const seed0 = Math.max(...cuts.map(c => c.seed || 1)) + 1;
+  const avoidOpen = cuts.flatMap(c => [c.open, c.segs[0]?.id]).filter(Boolean), avoidClose = cuts.map(c => c.close).filter(Boolean);
+  let r = null, best = -1;
+  for (let t = 0; t < 6; t++) {
+    const q = planReel(P, seed0 + t * 37, { edit: d.k, avoidOpen, avoidClose }); if (!q.segs.length) return toast('Add more photos or clips first');
+    const m = Math.min(...cuts.map(c => cutChanges(c, q).length)); if (m > best) { best = m; r = q; } if (m >= 2) break;
+  }
+  if (best < (mine.length ? 2 : 1)) return toast('This trip has no other clearly different take in this direction yet.');
+  Object.assign(r, { changes: cutChanges(P.reel, r), avoidOpen, avoidClose }); cuts.push(r);
+  setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep(); toast(`New version: ${r.name}`);
+};
+A.cutDel = async () => {
+  const P = S.project, cuts = reelCuts(P), cur = P.reel; if (cuts.length < 2) return;
+  if (cur.approved && !(await confirmDlg('Remove the approved version?', 'This is the approved reel. Your other versions stay.', 'Remove'))) return;
+  stopPreview(); cuts.splice(P.cutAt, 1); setReel(P, cuts[Math.max(0, P.cutAt - 1)], Math.max(0, P.cutAt - 1)); saveProject(); refreshKeep(); toast('Version removed');
+};
 function stopPreview() { if (S.player) { S.player.stop(); S.player = null; } }
 A.tryEdit = () => {
   const P = S.project; stopPreview(); const r = tryAnotherEdit(P);
+  if (cutsFull(P)) return;
   if (!r) return toast('These photos have no more clearly different edits. Add more photos or clips, or change the length.');
   const cuts = reelCuts(P); cuts.push(r);
-  if (cuts.length > MAX_CUTS) { const drop = cuts.findIndex(c => c !== P.reel && c !== r && !c.approved); if (drop >= 0) { cuts.splice(drop, 1); toast('Kept your 5 latest edits'); } }
   setReel(P, r, cuts.indexOf(r)); saveProject(); refreshKeep();
   toast(`New edit: ${r.name} · new ${r.changes.map(c => CHANGE_TEXT[c]).join(', ')}`);
 };
@@ -386,16 +420,21 @@ A.move = d => {
 A.moveDay = (d, el) => { const it = itemById(d.id); it.dayOverride = el.value || null; changed('Moved to ' + (el.value ? dayLabel(S.project, el.value) : 'its original day')); openSheet(d.id); refreshKeep(); };
 A.enh = (d, el) => { const it = itemById(d.id); it.enhOff = !el.checked; saveProject(); };
 A.cc = (d, el) => { const it = itemById(d.id); it.ccOff = !el.checked; saveProject(); };
-A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
-A.segDel = d => { const P = S.project; P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
-A.segAdd = d => { const P = S.project, it = itemById(d.id); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
+A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; tlSnap(P); [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
+A.segDel = d => { const P = S.project; tlSnap(P); P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
+A.segAdd = d => { const P = S.project, it = itemById(d.id); tlSnap(P); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
 A.trim = (d, el) => {
   const P = S.project, it = itemById(d.id); const tin = +$('#trIn').value, tl = +$('#trLen').value;
-  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl };
+  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl }; if (P.reel) P.reel.edited = true;
   P.reel?.segs.forEach(s => { if (s.id === it.id) { s.in = it.trim.in; s.dur = it.trim.len; } });
   $('#trTxt').textContent = `${it.trim.in.toFixed(1)}s – ${(it.trim.in + it.trim.len).toFixed(1)}s`; const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
 };
-function refreshKeep() { const y = scrollY; const open = $('details.skipped')?.open; refresh(); if (open && $('details.skipped')) $('details.skipped').open = true; scrollTo(0, y); }
+// re-render in place: keeps the scroll position and any section the person has open (a background check, like People
+// finishing, can refresh the screen while they're reading another panel)
+function refreshKeep() {
+  const y = scrollY, key = d => d.id || d.className, open = new Set([...document.querySelectorAll('#main details[open]')].map(key));
+  refresh(); for (const d of document.querySelectorAll('#main details')) if (open.has(key(d))) d.open = true; scrollTo(0, y);
+}
 
 /* ---------- item sheet ---------- */
 function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
@@ -415,6 +454,7 @@ function openSheet(id, seg) {
     ${it.type === 'photo' ? `<div class="cmp" id="cmp"><img id="cmpA" src="${S.orig.get(id) || thumb(id)}" alt=""><canvas class="after" id="cmpB"></canvas><span class="split" id="cmpS"></span><span class="tag" style="left:8px">Original</span><span class="tag" style="right:8px">${it.edit ? 'Edited' : 'Enhanced'}</span></div>
       <input type="range" min="0" max="100" value="50" id="cmpR" aria-label="Compare original and enhanced">` : `<video id="sheetVid" class="out" controls playsinline muted preload="metadata"></video>`}
     <p style="margin-top:10px">${status}</p>
+    ${sk >= 0 && P.reel.segs[sk]?.why ? `<p class="small"><b>Why it’s in this edit:</b> <span>${esc(P.reel.segs[sk].why)}</span></p>` : ''}
     ${alts.length ? `<h3>Similar shots (${alts.length})</h3><p class="small muted">Prefer another one? Tap it to swap. Your choice is locked in when the reel regenerates.</p><div class="alts">${alts.sort((a, b) => a.time - b.time).map(a => `<button data-act="swap" data-id="${id}" data-alt="${a.id}" aria-label="Use this shot instead">${img(a.id)}</button>`).join('')}</div>` : ''}
     <div class="acts">
       ${it._pick || it.locked ? `<button class="btn ${it.locked ? 'primary' : ''}" data-act="lockS" data-id="${id}" aria-pressed="${!!it.locked}">${STAR} ${it.locked ? 'Must-include (on)' : 'Must include'}</button>` : `<button class="btn primary" data-act="restoreS" data-id="${id}">↺ Restore this ${it.type}</button>`}
@@ -446,7 +486,7 @@ A.restoreS = d => { A.restore(d); openSheet(d.id); };
 A.cropEdit = d => cropEditor(d.id, S.cropAspect || 4 / 5);
 function cropEditor(id, aspect) {
   const it = itemById(id); const s = $('#sheet');
-  const asp = [[4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16 reel'], [0, 'Original']];
+  const asp = [[4 / 5, '4:5'], [1, '1:1'], [9 / 16, '9:16 reel'], [16 / 9, '16:9 wide'], [0, 'Original']];
   s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Adjust crop"><div class="row" style="justify-content:space-between"><h3>Adjust crop</h3><button class="btn ghost sm" data-act="sheet" data-id="${id}">Done</button></div>
     <p class="small muted">Drag the photo to move the frame. The same focus point is used for every shape.</p>
     <div class="seg3" role="group" style="margin-bottom:10px">${asp.map(([a, l]) => `<button data-act="cropAsp" data-id="${id}" data-a="${a}" aria-pressed="${a === aspect}">${l}</button>`).join('')}</div>
@@ -499,9 +539,10 @@ function viewShare() {
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    <div class="card"><h2>Highlight reel</h2>${(P.cuts?.length || 0) > 1 ? `<div class="cuts" role="tablist" aria-label="Edit to export">${reelCuts(P).map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${i + 1} · ${esc(c.name || 'Classic')}</button>`).join('')}</div>` : ''}
-     <p class="small muted">Vertical 9:16, 1080×1920, ${Math.round(reelLength(P))} seconds, ${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${expChoiceHTML(P)}
+     <p class="small muted">${expDims().w}×${expDims().h}, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
-      : `<div class="player" style="max-height:52vh"><canvas id="rc" width="1080" height="1920"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
+      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
    <div class="card"><h2>Photos</h2>
@@ -521,7 +562,7 @@ function viewShare() {
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><p class="small muted">Back up this trip to iCloud Drive, Google Drive or Files, so you can get it back on another phone or if the browser clears it.</p><div class="row"><button class="btn" data-act="bkMake" data-id="${P.id}">Back up this trip</button><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div></div>
   </div></section>`;
   paintCrops(ids, aspect);
-  if (!o.reel && $('#rc')) { const x = $('#rc').getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#fff'; x.font = '700 64px ' + FONT_DISPLAY + ''; x.fillText('Ready to render', 90, 960); }
+  if (!o.reel && $('#rc')) { const c = $('#rc'), x = c.getContext('2d'), u = Math.min(c.width, c.height); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `700 ${Math.round(u * 0.06)}px ` + FONT_DISPLAY; x.fillText('Ready to render', u * 0.08, c.height / 2); }
 }
 function paintCrops(ids, aspect) {
   for (const c of $$('#crops canvas')) {
@@ -536,7 +577,7 @@ A.enhAll = (d, el) => { S.project.settings.enhance = el.checked; S.out.photos = 
 A.gps = (d, el) => { S.project.settings.gps = el.checked; S.out.photos = null; saveProject(); refresh(); };
 const slug = s => (s || 'trip').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
 A.makeReel = async () => {
-  const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty');
+  const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty'); S.out.reelInt = false;
   if (P.group) { // a group reel: say so before saving a version that isn't the one the group approved
     const cuts = reelCuts(P), ap = cuts.find(c => c.approved);
     if (ap && ap !== P.reel) {
@@ -548,15 +589,19 @@ A.makeReel = async () => {
   const pw = needsPaywall(P.reel.segs.map(s => s.id)); let strip = false;
   if (pw.length) { const ch = await paywall(pw); if (!ch) return; strip = ch === 'strip'; }
   const btn = $('#mkReel'); btn.disabled = true; btn.textContent = 'Rendering…';
+  // the video is recorded in real time: leaving TripEdit freezes the picture, so such a take is thrown away and the
+  // person is told; a take cut short by the app being closed is noticed on the next visit (P.renderAt)
+  S.rendering = true; S.renderHidden = false; P.renderAt = Date.now(); saveProject(true);
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
-    const pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn() });
+    const xf = expFmt(), pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: fmtOf(xf).ty, vbr: EXPQ[S.expQ || 'best'].vb, maxLen: fmtOf(xf).max });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
+    if (S.renderHidden) { S.out.reelInt = true; throw new Error('TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.'); }
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-reel${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
+    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-${xf === 'land' ? 'landscape' : xf}${S.expQ && S.expQ !== 'best' ? '-' + EXPQ[S.expQ].p + 'p' : ''}${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
     toast('Video ready'); growAfterExport();
-  } catch (e) { toast('Rendering failed: ' + e.message); console.error(e); }
-  finally { try { lock?.release(); } catch (e) { } }
+  } catch (e) { if (S.renderHidden) { toast(e.message, 9000); console.warn(e); } else { toast('Rendering failed: ' + e.message); console.error(e); } }
+  finally { try { lock?.release(); } catch (e) { } S.rendering = false; delete P.renderAt; saveProject(true); }
   refresh();
 };
 A.makePhotos = async () => {
@@ -600,7 +645,7 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
+const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });

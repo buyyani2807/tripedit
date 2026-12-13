@@ -5,11 +5,21 @@ const isMediaFile = f => /^(image|video)\//.test(f.type) || /\.(heic|heif|jpe?g|
 const itemById = id => S.project?.items.find(i => i.id === id);
 const ready = P => P.items.filter(i => i.status === 'done');
 let saveT = null;
+/* a change that couldn't be stored (phone storage full, private browsing): say so once, instead of losing it quietly */
+function saveFailed(e) {
+  if (S.saveErr) return; S.saveErr = e || true;
+  const full = /quota|space|full/i.test(String(e?.name || '') + String(e?.message || ''));
+  toast(full ? 'Your phone’s storage is full, so the latest changes aren’t saved. Free some space, or back up this trip from Share.' : 'The latest changes couldn’t be saved on this device. Keep TripEdit open and try again.', 8000);
+}
+/* save straight away when TripEdit goes to the background or closes, so a change made just before isn't lost */
+const flushSave = () => { if (saveT) saveProject(true); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushSave(); if (S.rendering) S.renderHidden = true; } });
+addEventListener('pagehide', flushSave);
 function saveProject(now) {
   const P = S.project; if (!P) return;
   // a project is only kept once it has at least one photo or video, so New trip / Edit photos / Collage don't leave empty entries behind
   P.updated = Date.now();
-  const go = () => !P.items.length ? DB.del('projects', P.id).catch(() => { }) : DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).catch(e => console.warn(e));
+  const go = () => !P.items.length ? DB.del('projects', P.id).catch(() => { }) : DB.put('projects', P.id, JSON.parse(JSON.stringify(P, (k, v) => k.startsWith('_') ? undefined : v))).then(() => { S.saveErr = null; }, e => { console.warn(e); saveFailed(e); });
   if (now) { clearTimeout(saveT); saveT = null; return go(); }
   if (!saveT) saveT = setTimeout(() => { saveT = null; go(); }, 400);
 }
@@ -89,6 +99,8 @@ async function runQueue() {
     if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') remakeReel(P); }
     saveProject(true); refresh();
     if (P.kind !== 'photos') runBestCheck(P); // check faces in similar photos now, so Best shots is ready by the time it's opened
+    runPeopleCheck(P); // then see who is who (waits for the face check above)
+    runSoundCheck(P); // and listen to the clips for laughter, voices and sea sounds
   }
 }
 async function processItem(P, it) {
@@ -239,8 +251,8 @@ function scoreItems(list) {
 function curate(P) {
   regroup(P);
   const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
-  scoreItems(photos); scoreItems(vids);
-  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; });
+  scoreItems(photos); scoreItems(vids); peopleOf(P); // who is in each photo (people.js), from faces matched on this device
+  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; i._onlyWho = null; });
   // 1. group duplicates, bursts and repeated takes of the same shot (best.js), and keep the best take of each
   const groups = groupSimilar(photos), cands = [];
   P._groups = [];
@@ -272,6 +284,7 @@ function curate(P) {
         if (c._dest && !chosen.some(x => x._dest === c._dest)) sc += 0.12;
         if (c._people && !chosen.some(x => x._people)) sc += 0.15;
         const gap = chosen.length ? Math.min(...chosen.map(x => Math.abs(x.time - c.time))) : 3 * H; sc += 0.12 * Math.min(1, gap / (90 * MIN));
+        sc += pplScore(P, c, picks.concat(chosen)); // favourite people, everyone included, no one person everywhere
         if (sc > bs) { bs = sc; bi = i; }
       });
       const c = pool[bi]; if (c._q < 0.2 && !(c._people && c._q > 0.14)) break;
@@ -283,11 +296,15 @@ function curate(P) {
   }
   // every place gets at least one photo
   for (const d of P._dests) if (!picks.some(p => p._dest === d.id)) { const c = cands.filter(c => c._dest === d.id && !picks.includes(c)).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyDest = true; } }
+  // every person seen in more than one photo appears at least once (passers-by and hidden people don't count)
+  for (const o of pplShown(P)) if (o.n >= 2 && !picks.some(p => p._who?.includes(o.id))) { const c = cands.filter(c => c._who?.includes(o.id) && !picks.includes(c) && c._q >= 0.18).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyWho = o.id; } }
   // 3. reasons people can read
   for (const p of picks) {
     p._pick = true; p._skip = '';
     const dl = dayLabel(P, p._day), dayPicks = picks.filter(x => x._day === p._day), dayAll = P._dayOf.get(p._day).items;
     if (p.locked) p._why = 'You marked this must-include';
+    else if (pplWhy(P, p)) p._why = pplWhy(P, p);
+    else if (p._onlyWho) p._why = 'Makes sure everyone in the trip is in the album';
     else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only family photo from ${dl}`;
     else if (p._people && !dayPicks.some(x => x !== p && x._people)) p._why = `Best family photo from ${dl}`;
     else if (p._onlyDest) p._why = `Only pick from ${P._destName.get(p._dest)}`;
