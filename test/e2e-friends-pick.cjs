@@ -49,6 +49,11 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   ok(!P.some(x => x.g === idOf(9)) && !P.some(x => x.g === idOf(1)), 'Out picks and other takes aren’t downloaded for the reel');
   const still = await a.evaluate(async () => (await (await fetch('/api/trip', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'list', trip: TripEdit.S.ft.rec.id, key: TripEdit.S.ft.rec.key }) })).json()).items.length);
   ok(still === 11, 'every original stays in the shared trip: ' + still);
+  // a pick changed later reaches the existing copy on the next Make our reel
+  await a.evaluate(async id => { const F = TripEdit.S.ft; await fetch('/api/trip', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pick', trip: F.rec.id, key: F.rec.key, member: F.rec.member, token: F.rec.token, items: [id], pick: 'out' }) }); await TripEdit.openFriends(F.rec.id); }, idOf(6));
+  await a.waitForFunction(id => TripEdit.S.ft.G?.items.find(i => i.id === id)?.pick === 'out', idOf(6)); await a.click('[data-act=ftReel]'); await a.waitForSelector('#dlgNo'); await a.click('#dlgNo'); await a.waitForFunction(() => TripEdit.S.project?.items.length, null, { timeout: 30000 }); await a.waitForTimeout(800);
+  const re = await a.evaluate(id => { const it = TripEdit.S.project.items.find(i => i.groupItem === id); return [!!it.excluded, !!it.locked]; }, idOf(6));
+  ok(re[0] && !re[1], 'a later Out pick reaches the existing copy: ' + re);
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
 })();
