@@ -577,7 +577,7 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'vPlay', 'vExport', 'vRec']);
+const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });

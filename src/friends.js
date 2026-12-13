@@ -9,6 +9,9 @@ const ftSaveAll = o => { try { localStorage.setItem('tripedit:friends', JSON.str
 const ftPut = rec => { const o = ftAll(); o[rec.id] = rec; ftSaveAll(o); };
 const ftDel = id => { const o = ftAll(); delete o[id]; ftSaveAll(o); };
 const ftOn = () => !!S.cfg?.trips;
+/* a server call that gives up after `ms`, so a weak connection shows a message instead of a button that never answers */
+const ftApi = (body, ms = 20000) => Promise.race([api('trip', body), sleep(ms).then(() => { throw Object.assign(new Error('The connection is too slow right now. Check your signal and try again.'), { status: 0 }); })]);
+async function ftCfg() { if (S.cfg) return; try { const c = await Promise.race([api('config'), sleep(8000).then(() => null)]); if (c) S.cfg = c; } catch (e) { } }
 const ftLink = rec => `${location.origin}/join#${rec.id}.${rec.key}`;
 const ftWho = rec => ({ trip: rec.id, key: rec.key, member: rec.member, token: rec.token });
 const ftUrl = (rec, item, part) => `/api/trip/file?t=${rec.id}&k=${rec.key}&i=${item}&p=${part}`;
@@ -24,7 +27,8 @@ function ftHomeHTML() {
   if (!list.length) return '';
   return `<section class="band" style="padding-top:0"><div class="wrap"><h2>Friends trips</h2><div class="cards">${list.map(r => `<div class="card"><h3 data-noi18n>${esc(r.title)}</h3><p class="muted small">Shared album${r.owner ? ' · you made it' : ''}${r.expires ? ' · until ' + fmtDate(r.expires) : ''}</p><div class="row"><button class="btn teal sm" data-act="ftOpen" data-id="${r.id}">Open</button></div></div>`).join('')}</div></div></section>`;
 }
-A.ftNew = () => {
+A.ftNew = async () => {
+  if (!S.cfg) { toast('One moment…', 1500); await ftCfg(); }
   if (!ftOn()) return dialog(`<h3>Friends trips are coming soon</h3><p>Soon your whole group can add photos and clips to one shared trip, and TripEdit makes one reel from everyone’s videos.</p><div class="row"><button class="btn primary" id="ftSoon">OK</button></div>`) && ($('#ftSoon').onclick = () => { $('#dlg').hidden = true; });
   const d = dialog(`<h3>Start a Friends trip</h3><p class="small muted">Everyone adds their photos and clips to one shared album. Then anyone can make one reel from all of it.</p>
     <label class="small muted">Trip name<input type="text" id="ftT" maxlength="60" placeholder="Goa with the gang"></label>
@@ -36,7 +40,7 @@ A.ftNew = () => {
     const title = $('#ftT').value.trim() || 'Our trip', nick = $('#ftN').value.trim(); if (!nick) return $('#ftN').focus();
     $('#ftGo').disabled = true;
     try {
-      const r = await api('trip', { action: 'create', title, nick }); ftMyNick(nick);
+      const r = await ftApi({ action: 'create', title, nick }); ftMyNick(nick);
       const rec = { id: r.id, key: r.key, member: r.member, token: r.token, nick, title: r.trip.title, owner: true, expires: r.trip.expires, seen: Date.now() };
       ftPut(rec); d.hidden = true; S.ft = { rec, G: r }; S.project = null; go('friends'); toast('Trip made. Now invite your friends.');
     } catch (e) { $('#ftGo').disabled = false; toast(e.message); }
@@ -51,7 +55,7 @@ async function openFriends(id) {
 async function ftLoad(quiet) {
   const F = S.ft; if (!F) return;
   try {
-    const G = await api('trip', { action: 'list', ...ftWho(F.rec) }); if (S.ft !== F) return;
+    const G = await ftApi({ action: 'list', ...ftWho(F.rec) }); if (S.ft !== F) return;
     F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now() }); ftPut(F.rec);
     if (S.view === 'friends') ftPaint();
   } catch (e) {
@@ -93,7 +97,7 @@ function ftPaint() {
 A.ftFilter = d => { S.ftFilter = d.v; ftPaint(); };
 A.ftRename = async () => {
   const F = S.ft, v = await askText('Rename this trip', F.G?.trip.title || F.rec.title); if (!v) return;
-  try { const r = await api('trip', { action: 'rename', ...ftWho(F.rec), title: v }); F.G.trip.title = F.rec.title = r.title; ftPut(F.rec); ftPaint(); } catch (e) { toast(e.message); }
+  try { const r = await ftApi({ action: 'rename', ...ftWho(F.rec), title: v }); F.G.trip.title = F.rec.title = r.title; ftPut(F.rec); ftPaint(); } catch (e) { toast(e.message); }
 };
 A.ftInvite = async d => {
   const F = S.ft, url = ftLink(F.rec), t = F.G?.trip.title || F.rec.title;
@@ -108,7 +112,7 @@ A.ftLeave = async () => {
 };
 A.ftDrop = async () => {
   if (!await confirmDlg('Delete this trip for everyone?', 'All shared photos and clips are deleted from TripEdit’s storage now, for everyone. Photos on people’s phones aren’t affected.', 'Delete trip')) return;
-  try { await api('trip', { action: 'drop', ...ftWho(S.ft.rec) }); ftDel(S.ft.rec.id); S.ft = null; toast('Trip deleted'); go('home'); } catch (e) { toast(e.message); }
+  try { await ftApi({ action: 'drop', ...ftWho(S.ft.rec) }); ftDel(S.ft.rec.id); S.ft = null; toast('Trip deleted'); go('home'); } catch (e) { toast(e.message); }
 };
 
 /* view one shared photo or clip */
@@ -123,7 +127,7 @@ A.ftView = async d => {
   const close = () => { dl2.hidden = true; if (blobUrl) URL.revokeObjectURL(blobUrl); };
   $('#ftClose').onclick = close;
   $('#ftSave').onclick = async () => { try { const b = await (await fetch(url)).blob(); saveFile(b, `${slug(G.trip.title)}-${i.id}.${i.kind === 'video' ? (b.type.includes('mp4') ? 'mp4' : 'webm') : 'jpg'}`); } catch (e) { toast('Couldn’t download it'); } };
-  if (can) $('#ftRm').onclick = async () => { try { await api('trip', { action: 'remove', ...ftWho(F.rec), item: i.id }); G.items = G.items.filter(x => x.id !== i.id); close(); ftPaint(); toast('Removed'); } catch (e) { toast(e.message); } };
+  if (can) $('#ftRm').onclick = async () => { try { await ftApi({ action: 'remove', ...ftWho(F.rec), item: i.id }); G.items = G.items.filter(x => x.id !== i.id); close(); ftPaint(); toast('Removed'); } catch (e) { toast(e.message); } };
 };
 
 /* ---------- adding photos and clips: made small and private on the phone, then uploaded one by one ---------- */
@@ -136,7 +140,8 @@ function ftQueueHTML() {
     <div class="bar"><span style="width:${pct}%"></span></div>${cur?.kind === 'video' && cur.st === 'prep' ? '<p class="small muted">Clips are prepared in real time, so keep this screen open.</p>' : ''}
     ${bad.length ? `<div class="fails">${bad.slice(0, 8).map(x => `<div class="fail"><span><strong>${esc(x.name)}</strong><br><span class="small muted">${esc(x.err)}</span></span></div>`).join('')}${bad.some(x => x.f) ? '<button class="btn sm" data-act="ftRetry">Try again</button>' : ''}</div>` : ''}</div>`;
 }
-const ftPaintQ = () => { const el = $('#ftq'); if (el) el.innerHTML = ftQueueHTML(); };
+let ftQT = 0;
+const ftPaintQ = now => { if (!now && ftQT) return; ftQT = setTimeout(() => { ftQT = 0; const el = $('#ftq'); if (el) el.innerHTML = ftQueueHTML(); }, now ? 0 : 200); };
 function ftAdd(files) {
   const media = files.filter(isMediaFile); if (files.length > media.length) toast(`${plural(files.length - media.length, 'file')} aren’t photos or videos, skipped`);
   if (S.ftq.length && S.ftq.every(x => x.st === 'done' || x.st === 'error')) S.ftq = [];
@@ -151,7 +156,7 @@ async function ftRun() {
     for (let x; (x = S.ftq.find(q => q.st === 'wait')) && S.ft === F;) {
       try {
         x.st = 'prep'; ftPaintQ();
-        const prep = x.kind === 'video' ? await ftClip(x.f, p => { x.p = p; ftPaintQ(); }) : await ftPhoto(x.f);
+        const prep = await ftLimit(x.kind === 'video' ? ftClip(x.f, p => { x.p = p; ftPaintQ(); }) : ftPhoto(x.f), x.kind === 'video' ? 120e3 : 45e3, x.kind);
         x.st = 'up'; x.p = 0; ftPaintQ();
         await ftUpload(F.rec, x.kind, prep, p => { x.p = p; ftPaintQ(); });
         x.sent = prep.file.size + prep.thumb.size; x.st = 'done'; x.f = null;
@@ -168,36 +173,42 @@ async function ftPhoto(f) {
   const file = await withExif(await toBlob(c, 'image/jpeg', 0.85), time, null); // capture time only: never GPS
   return { file, thumb: await toBlob(scaled(c, FT_THUMB_SIDE), 'image/jpeg', 0.72), w: c.width, h: c.height, time };
 }
+/* every file gets a time limit, so one photo or clip the phone can't read never stalls the rest of the queue */
+function ftLimit(job, ms, kind) {
+  let t; return Promise.race([job, new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error(kind === 'video' ? 'This clip took too long to prepare. Keep this screen open and tap Try again.' : 'This photo couldn’t be read on this phone.'), { status: 502 })), ms); })]).finally(() => clearTimeout(t));
+}
 /* a clip: its best part (up to 15 s), re-recorded at 720p. That drops the location stored in phone videos and keeps uploads small. */
 async function ftClip(f, onP) {
   const meta = await readMovMeta(f), tmp = { name: f.name };
   const thumb720 = await analyzeVideo(tmp, f); // finds the best moment (tmp.seg) and gives a frame for the thumbnail
   const dur = tmp.dur, len = Math.min(FT_MAX_CLIP, dur), mid = tmp.seg ? tmp.seg.in + tmp.seg.len / 2 : dur / 2, t0 = clamp(mid - len / 2, 0, Math.max(0, dur - len));
   const k = Math.min(1, FT_CLIP_SIDE / Math.min(tmp.w, tmp.h)), W = Math.round(tmp.w * k / 2) * 2, Hh = Math.round(tmp.h * k / 2) * 2;
-  const v = document.createElement('video'), url = URL.createObjectURL(f); v.playsInline = true; v.preload = 'auto'; v.src = url;
-  const c = canvasOf(W, Hh), x = c.getContext('2d'); let ac = null, rec = null, raf = 0;
+  const v = takeVideo(), url = URL.createObjectURL(f); v.src = url;
+  const c = canvasOf(W, Hh), x = c.getContext('2d'); let ac = null, src = null, rec = null, raf = 0;
   try {
     await once(v, 'loadedmetadata', 15000); v.currentTime = t0; await once(v, 'seeked', 8000);
     const stream = c.captureStream(30);
-    try { ac = new AudioContext(); await ac.resume(); const src = ac.createMediaElementSource(v), dest = ac.createMediaStreamDestination(); src.connect(dest); stream.addTrack(dest.stream.getAudioTracks()[0]); } catch (e) { ac = null; }
+    // iPhone: the sound context unlocked by the tap on "Add photos and clips" (mediaUnlock). A context that won't start
+    // (no tap, or Safari says no) would wait forever, so after 1.5 s the clip is prepared without sound instead.
+    try { if (!S.ftAC || S.ftAC.state === 'closed') S.ftAC = takeAC(); ac = S.ftAC; if (ac.state !== 'running') await Promise.race([ac.resume(), sleep(1500)]); if (ac.state !== 'running') throw new Error('no sound'); v._wired = true; v.muted = false; src = ac.createMediaElementSource(v); const dest = ac.createMediaStreamDestination(); src.connect(dest); stream.addTrack(dest.stream.getAudioTracks()[0]); } catch (e) { ac = null; }
     const mime = pickMime(!!ac); rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2.5e6, audioBitsPerSecond: 96e3 } : { videoBitsPerSecond: 2.5e6 });
     const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     const stopped = new Promise(r => { rec.onstop = r; });
     const draw = () => { x.drawImage(v, 0, 0, W, Hh); onP(clamp((v.currentTime - t0) / len, 0, 1)); if (v.currentTime >= t0 + len || v.ended) { rec.state !== 'inactive' && rec.stop(); v.pause(); return; } raf = requestAnimationFrame(draw); };
     x.drawImage(v, 0, 0, W, Hh); rec.start(1000);
-    try { await v.play(); } catch (e) { v.muted = true; await v.play(); } // no sound if the browser blocks it
+    try { await v.play(); } catch (e) { v.muted = true; await v.play(); } // no sound if the browser blocks it (without a sound context the clip plays muted)
     raf = requestAnimationFrame(draw);
     await Promise.race([stopped, sleep((len + 20) * 1000).then(() => { throw new Error('Preparing this clip took too long. Keep the screen open and try again.'); })]);
     const type = (rec.mimeType || mime || 'video/webm').split(';')[0], file = new Blob(chunks, { type });
     if (!file.size) throw new Error('This clip couldn’t be prepared in this browser.');
     return { file, thumb: await toBlob(scaled(await decodeImage(thumb720), FT_THUMB_SIDE), 'image/jpeg', 0.72), w: W, h: Hh, dur: Math.round(len * 10) / 10, time: meta.time ? meta.time + t0 * 1000 : utcToWall(f.lastModified || Date.now()) };
-  } finally { cancelAnimationFrame(raf); try { rec?.state !== 'inactive' && rec?.stop(); } catch (e) { } ac?.close().catch(() => { }); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  } finally { cancelAnimationFrame(raf); try { rec?.state !== 'inactive' && rec?.stop(); } catch (e) { } try { src?.disconnect(); } catch (e) { } giveVideo(v); freeCanvas(c); URL.revokeObjectURL(url); }
 }
 function ftUpload(rec, kind, p, onP) {
   const fd = new FormData(); for (const [k, v] of Object.entries({ ...ftWho(rec), kind, w: p.w, h: p.h, dur: p.dur || '', time: p.time || '' })) fd.set(k, String(v));
   fd.set('thumb', p.thumb, 'thumb.jpg'); fd.set('file', p.file, kind === 'photo' ? 'photo.jpg' : 'clip');
   return new Promise((res, rej) => {
-    const r = new XMLHttpRequest(); r.open('POST', '/api/trip/upload'); r.upload.onprogress = e => e.lengthComputable && onP(e.loaded / e.total);
+    const r = new XMLHttpRequest(); r.open('POST', '/api/trip/upload'); r.timeout = 180000; r.ontimeout = () => rej(Object.assign(new Error('The upload stalled. Tap Try again when the connection is better.'), { status: 0 })); r.upload.onprogress = e => e.lengthComputable && onP(e.loaded / e.total);
     r.onload = () => { let j = {}; try { j = JSON.parse(r.responseText); } catch (e) { } r.status === 200 ? res(j) : rej(Object.assign(new Error(j.error || 'Upload failed (' + r.status + ')'), { status: r.status })); };
     r.onerror = () => rej(Object.assign(new Error('No connection. Tap Try again when you’re back online.'), { status: 0 })); r.send(fd);
   });
@@ -250,7 +261,7 @@ function viewJoin() {
     $('#ftJGo').onclick = async () => {
       const nick = $('#ftJN').value.trim(); if (!nick) return $('#ftJN').focus(); $('#ftJGo').disabled = true;
       try {
-        const r = await api('trip', { action: 'join', trip: J.id, key: J.key, nick }); ftMyNick(nick);
+        const r = await ftApi({ action: 'join', trip: J.id, key: J.key, nick }); ftMyNick(nick);
         const rec = { id: J.id, key: J.key, member: r.member, token: r.token, nick, title: r.trip.title, owner: false, expires: r.trip.expires, seen: Date.now() };
         ftPut(rec); S.join = null; S.ft = { rec, G: r }; go('friends'); toast(`You joined ${r.trip.title}. Add your photos and clips.`);
       } catch (e) { $('#ftJGo').disabled = false; toast(e.message); }
