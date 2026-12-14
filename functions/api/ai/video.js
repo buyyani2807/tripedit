@@ -4,7 +4,7 @@ import { spendPlanCredits, refundPlanCredits } from '../../_lib/credits.js';
 // Premium AI video (trial, Dec 14): a 5-second 720p clip from words, or from one trip photo brought to life.
 // Runs on ByteDance's Seedance 1.0 Pro Fast through the Comfy Router (api.comfy.org, the same Comfy account and key as the
 // photo edits: secret COMFY_API_KEY). Making a clip takes 1 to 3 minutes, so it is a job:
-//   POST /api/ai/video                 form: prompt, optional image (the app's resized JPEG, no location), ratio, token or code
+//   POST /api/ai/video                 form: prompt, optional image (the app's resized JPEG, no location), ratio, real (0 = creative), token or code
 //                                      -> { job, left }  (credits are taken now and given back if the clip fails)
 //   GET  /api/ai/video?job=ID          -> { state: waiting | working | done | failed, error? }
 //   GET  /api/ai/video?job=ID&file=1   -> the MP4 (Comfy keeps it for 24 hours; the app saves it on the device)
@@ -15,6 +15,11 @@ const ROUTER = 'https://api.comfy.org';
 export const VIDEO_MODEL = 'byteplus/seedance-1-0-pro-fast-251015';
 export const VIDEO_SECONDS = 5, VIDEO_RES = '720p';
 const RATIOS = ['9:16', '16:9', '1:1', '3:4', '4:3', 'adaptive'];
+// "Keep it real" (on by default for a photo, Dec 14): Sudheer's first live test turned a street photo into an invented sunset
+// beach. This keeps the place as it is, so a trip photo comes alive without becoming somewhere else. Off for creative clips.
+export const KEEP_REAL = 'Keep the exact same place, scene, people and lighting as the photo. Only gentle, natural motion: people breathing, blinking, '
+  + 'smiling and moving slightly, hair, clothes, leaves, water and clouds moving softly, with a slow, steady camera. Do not add new scenery, '
+  + 'buildings, objects or people, do not change the location, the weather or the time of day, and do not cut to another scene.';
 const FAILED_MSG = 'The AI couldn’t make this clip. The video model may have declined the photo or the words. Your credits were given back.';
 
 const model = env => env.AI_VIDEO_MODEL || VIDEO_MODEL;
@@ -56,7 +61,9 @@ export async function onRequestPost({ request, env }) {
   if (!gate.ok) return json({ error: VIDEO_CAP_MESSAGE, cap: true }, 429);
   const id = crypto.randomUUID();
   const content = [];
-  if (prompt) content.push({ type: 'text', text: prompt });
+  const real = hasImg && form.get('real') !== '0';
+  const text = real ? (prompt ? prompt.replace(/[.\s]*$/, '. ') : '') + KEEP_REAL : prompt;
+  if (text) content.push({ type: 'text', text });
   if (hasImg) content.push({ type: 'image_url', image_url: { url: await dataUri(img) }, role: 'first_frame' });
   const body = { content, duration: VIDEO_SECONDS, resolution: VIDEO_RES, ratio, watermark: false };
   let res, sub = null;

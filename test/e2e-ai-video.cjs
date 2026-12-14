@@ -38,6 +38,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=aivPick]')]); await fc.setFiles(PHOTO);
   await page.waitForSelector('.aivphoto img'); ok(await page.getAttribute('[data-act=aivRatio][data-k=adaptive]', 'aria-pressed') === 'true', 'photo picked: same shape as the photo');
   ok(/wave/i.test(await page.textContent('.aivideas')), 'photo ideas offered');
+  ok(await page.isChecked('#aivReal'), '"Keep it real" is on by default for a photo');
   await page.fill('#aivPrompt', 'please fail this one, gentle breeze'); await page.screenshot({ path: OUT + '/aiv-photo.png', fullPage: true });
   await page.click('[data-act=aivMake]'); await page.click('#aiOk'); await page.waitForSelector('.aivc.bad', { timeout: 60000 });
   ok(/given back/.test(await page.textContent('.aivc.bad')), 'failed clip says credits were given back');

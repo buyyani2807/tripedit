@@ -694,7 +694,8 @@ test('AI video: Premium AI only, 10 credits, separate daily cap, polled to done,
   assert.match(calls[0].url, /^https:\/\/api\.comfy\.org\/v2\/models\/byteplus\/seedance-1-0-pro-fast-251015\/requests$/);
   assert.equal(calls[0].init.headers['x-api-key'], 'comfyui-k'); assert.equal(calls[0].init.headers['idempotency-key'], j1.job);
   const b = runs.get('r1').body; assert.equal(b.duration, 5); assert.equal(b.resolution, '720p'); assert.equal(b.ratio, 'adaptive'); assert.equal(b.watermark, false);
-  assert.equal(b.content[0].text, 'hair moving in the breeze'); assert.equal(b.content[1].role, 'first_frame'); assert.match(b.content[1].image_url.url, /^data:image\/jpeg;base64,\/9j\//);
+  // "Keep it real" is on by default for a photo: the place stays the place
+  assert.ok(b.content[0].text.startsWith('hair moving in the breeze. Keep the exact same place')); assert.match(b.content[0].text, /Do not add new scenery/); assert.equal(b.content[1].role, 'first_frame'); assert.match(b.content[1].image_url.url, /^data:image\/jpeg;base64,\/9j\//);
   // the photo-edit cap ($0.05) doesn't stop videos: they have their own ($3 default)
   assert.equal((await (await poll(j1.job)).json()).state, 'waiting');
   assert.equal((await (await poll(j1.job)).json()).state, 'working');
@@ -830,4 +831,16 @@ test('accounts: invite credits used are listed under the account once the wallet
   assert.deepEqual(s.j.history.map(h => [h.op, h.credits, h.from]), [['remove', -1, 'invite'], ['invite', REF.friendWelcome, 'invite']]);
   const bad = await acct(env, { action: 'google', credential: await kit.sign({ sub: 'g-10' }), ref: inviter.code, refkey: 'wrong' });
   assert.deepEqual(bad.j.history, []); // a wallet is only added with its key
+});
+test('AI video: "Keep it real" guidance only for photo clips, and off when the user picks creative', async () => {
+  const env = { ...baseEnv(), COMFY_API_KEY: 'comfyui-k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS() };
+  const sent = []; mockFetch((url, init) => { sent.push(JSON.parse(init.body).content.find(c => c.type === 'text')?.text); return jres({ request_id: 'r' + sent.length, status: 'IN_QUEUE' }, 201); });
+  const vreq = f => { const fd = new FormData(); for (const [k, v] of Object.entries(f)) fd.set(k, v); return new Request('https://x.example/api/ai/video', { method: 'POST', body: fd }); };
+  const img = () => new File([new Uint8Array([255, 216, 255, 1])], 'p.jpg', { type: 'image/jpeg' });
+  await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'family walking', image: img() }), env });
+  await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', image: img() }), env });
+  await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'turn the street into a beach', image: img(), real: '0' }), env });
+  await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'a temple at dawn' }), env });
+  assert.equal(sent[0], 'family walking. ' + aiVideo.KEEP_REAL); assert.equal(sent[1], aiVideo.KEEP_REAL);
+  assert.equal(sent[2], 'turn the street into a beach'); assert.equal(sent[3], 'a temple at dawn');
 });
