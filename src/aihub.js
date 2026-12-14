@@ -16,6 +16,7 @@ Object.assign(ICON, {
 const AI_HUB = [
   { sec: 'cloud', h: 'Premium AI', sub: 'Cloud AI for edits a phone can’t do well. Each use asks you first and sends only that one photo, resized and with location removed.', tools: [
     { k: 'video', i: 'studio', n: 'AI video from words or a photo', d: 'Type a moment, or bring a trip photo to life: a 5-second moving clip to drop into your reel.', ai: 'video', go: 'aiVideo', isNew: true },
+    { k: 'avatar', i: 'face', n: 'AI family avatars', d: 'Your family as 3D cartoon characters, a vintage travel poster of your trip, anime, storybook and more. Up to 4 photos in one picture.', ai: 'avatar', go: 'avatar', isNew: true },
     { k: 'enhance', i: 'wand', n: 'AI enhance', d: 'Redraws faces, eyes and fine detail. Best on old, blurry, noisy or low-light photos.', t: 'ai', f: '[data-act=aiRestore]', ai: 'restore' },
     { k: 'styles', i: 'palette', n: 'AI art styles', d: 'Anime, 3D cartoon, comic book, watercolour, fantasy and pixel art, with the people kept in place.', t: 'ai', f: '[data-act=aiStyle]', ai: 'aistyle', chips: 'style' },
     { k: 'sky', i: 'sky', n: 'Sky swap', d: 'Turns a grey sky into a golden sunset, clear blue, starry night or your own words.', t: 'ai', f: '[data-act=aiSky]', ai: 'sky', chips: 'sky' },
@@ -43,6 +44,7 @@ const AI_HUB = [
 const aiHubTool = k => AI_HUB.flatMap(s => s.tools.map(t => ({ ...t, kind: t.kind || s.sec }))).find(t => t.k === k);
 function aiHubBadge(t) {
   if (t.k === 'video') return aivReady() ? `<em class="ahb c">Premium AI · ${aiCostLabel('video')}</em>` : '<em class="ahb c">Premium AI</em>';
+  if (t.k === 'avatar') return avtReady() ? `<em class="ahb c">Premium AI · ${avtCostLabel()}</em>` : '<em class="ahb c">Premium AI</em>';
   if (t.kind === 'cloud') return aiReady() ? `<em class="ahb c">Premium AI · ${aiCostLabel(t.ai)}</em>` : '<em class="ahb c">Premium AI</em>';
   if (t.tag) return `<em class="ahb f">${t.tag}</em>`;
   if (t.kind === 'prem') return isPremium() ? '<em class="ahb f">Included</em>' : '<em class="ahb p">★ Premium</em>';

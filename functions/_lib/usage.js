@@ -5,9 +5,10 @@
 import { json } from './util.js';
 
 // Estimated price per call in US dollars (Stability list prices, 1 credit = $0.01; unchanged since the move to Comfy). Rounded up so the cap errs safe.
+// avatar: one Seedream 5.0 Flash picture on the Comfy Router, $0.018 (reference photos free), booked as $0.02.
 // video: one 5-second 720p clip from Seedance 1.0 Pro Fast on Comfy ($1 per million video tokens; 720x1280 x 24 fps x 5 s / 1024
 // = 108,000 tokens = $0.108), booked as $0.12.
-export const AI_PRICE_USD = { remove: 0.05, replace: 0.05, background: 0.05, expand: 0.04, upscale: 0.02, restore: 0.40, aistyle: 0.05, sky: 0.05, video: 0.12 };
+export const AI_PRICE_USD = { remove: 0.05, replace: 0.05, background: 0.05, expand: 0.04, upscale: 0.02, restore: 0.40, aistyle: 0.05, sky: 0.05, avatar: 0.02, video: 0.12 };
 export const DEFAULT_DAILY_CAP_USD = 5;
 // AI videos have their own daily limit, so a few clips can't use up the photo edits' budget (and the other way round).
 export const DEFAULT_VIDEO_CAP_USD = 3;

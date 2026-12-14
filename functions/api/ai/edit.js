@@ -30,6 +30,65 @@ export const AI_SKIES = {
   stars: 'deep blue night sky full of stars and the milky way',
   rainbow: 'fresh sky after rain with a soft rainbow',
 };
+// AI avatars (Dec 14): family members redrawn as cartoon, travel-poster and other characters, faces kept recognisable.
+// Runs on ByteDance's Seedream 5.0 Flash through the Comfy Router (api.comfy.org, same COMFY_API_KEY as AI video): it takes
+// up to 10 reference photos in one call, so up to 4 photos (one per person, or one group photo) become one picture.
+// $0.018 an image at any size (reference photos are free, failed calls aren't billed). AI_AVATAR_MODEL overrides the model
+// (e.g. byteplus/seedream-4-0-250828 at $0.03, same request shape). Premium AI and top-up credits only: invite credits don't pay.
+const ROUTER = 'https://api.comfy.org';
+export const AVATAR_MODEL = 'byteplus/seedream-5-0-flash-260915';
+export const AVATAR_MAX_PHOTOS = 4;
+export const AVATAR_STYLES = {
+  cartoon: 'a 3D animated family-movie character, soft studio lighting, smooth stylised skin, warm and friendly, a polished animated-film look',
+  poster: 'a vintage travel poster: flat screen-print colours, bold simple shapes, sunny sky, mid-century illustration, the people as the poster’s heroes in front of a famous view',
+  anime: 'a hand-drawn anime character: clean line art, soft cel shading, bright clear colours, a detailed anime background',
+  storybook: 'a children’s storybook illustration: gentle watercolour and coloured pencil, soft paper texture, warm and cosy',
+  comic: 'a comic-book hero: bold ink outlines, halftone shading, punchy colours, a heroic pose, dynamic background (no logos, no speech bubbles)',
+  filmy: 'a retro hand-painted Indian cinema poster: rich painted colours, dramatic lighting, glamorous heroic poses, painted brush texture',
+};
+export const AVATAR_SIZES = { portrait: '1536x2048', square: '2048x2048', story: '1440x2560' };
+const AVATAR_KEEP = 'Keep every person clearly recognisable as themselves: the same face shape, eyes, nose, mouth, skin tone, hair, glasses, beard, '
+  + 'age and body type. Keep the same number of people; do not add or remove anyone and do not change anyone’s gender or age. Friendly, family-safe.';
+/* place: what the user typed for "where" (a backdrop, and the poster's title). Letters, numbers and a little punctuation only. */
+export const cleanPlace = v => String(v || '').replace(/[^\p{L}\p{N} ,.'&-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+export function avatarPrompt(style, n, place) {
+  const look = AVATAR_STYLES[style]; if (!look) return null;
+  const who = n > 1 ? `The ${n} reference photos each show family members; put everyone from all ${n} photos together in one picture, side by side as a happy family group.`
+    : 'Use the person or people in the reference photo.';
+  const where = place ? (style === 'poster' ? ` The scene is ${place}, with its best-known view behind them, and the poster's title "${place.toUpperCase()}" in large bold vintage letters at the top. No other text.`
+    : ` The background is ${place}.`) : (style === 'poster' ? ' Pick a sunny holiday view to suit the photo. No text.' : ' No text.');
+  return `Redraw this as ${look}. ${who}${where} ${AVATAR_KEEP} No watermark, no signature, no logos.`;
+}
+async function dataUri(file) {
+  const b = new Uint8Array(await file.arrayBuffer()); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return `data:${file.type === 'image/png' ? 'image/png' : 'image/jpeg'};base64,${btoa(s)}`;
+}
+/* the Comfy Router request for an avatar, or [null, error] */
+async function avatarRequest(form, env) {
+  const imgs = [form.get('image'), ...Array.from({ length: AVATAR_MAX_PHOTOS - 1 }, (_, i) => form.get('image' + (i + 2)))].filter(f => f instanceof File && f.size > 0);
+  if (imgs.some(f => f.size > 8e6)) return [null, 'Photo over 8 MB'];
+  const style = String(form.get('style') || ''), prompt = avatarPrompt(style, imgs.length, cleanPlace(form.get('place')));
+  if (!prompt) return [null, 'Unknown avatar style'];
+  const body = { prompt, image: imgs.length > 1 ? await Promise.all(imgs.map(dataUri)) : await dataUri(imgs[0]), size: AVATAR_SIZES[form.get('shape')] || AVATAR_SIZES.portrait,
+    response_format: 'url', output_format: 'jpeg', watermark: false };
+  return [(env.COMFY_ROUTER_BASE || ROUTER) + '/v2/models/' + (env.AI_AVATAR_MODEL || AVATAR_MODEL), body]; // COMFY_ROUTER_BASE: only for local tests
+}
+/* Seedream answers with JSON holding a link to the picture; turn that into the same shape as a Stability answer */
+async function avatarCall(url, body, key) {
+  const res = await fetch(url, { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+  const j = await res.json().catch(() => null), err = j?.error || (res.ok ? null : j);
+  if (!res.ok || err) {
+    const code = String(err?.code || err?.error_type || ''), msg = String(err?.message || err?.detail || code || '').slice(0, 200);
+    if (/Sensitive|Policy|Moderat|Refus/i.test(code + msg)) return { ok: true, filtered: true };
+    return { ok: false, status: res.ok ? 422 : res.status, msg: `AI provider error ${res.status}${msg ? ': ' + msg : ''}` };
+  }
+  const d = j?.data?.[0];
+  if (d?.b64_json) { const bin = atob(d.b64_json), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); return { ok: true, body: u, type: 'image/jpeg' }; }
+  if (!d?.url) return { ok: false, status: 502, msg: 'AI provider error: no picture in the answer' };
+  const img = await fetch(d.url); if (!img.ok) return { ok: false, status: 502, msg: `Couldn’t fetch the picture (${img.status})` };
+  return { ok: true, body: img.body, type: img.headers.get('content-type')?.startsWith('image/') ? img.headers.get('content-type') : 'image/jpeg' };
+}
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
 function providerRequest(op, form, BASE) {
   const f = new FormData(), img = form.get('image'), mask = form.get('mask'), prompt = String(form.get('prompt') || '').slice(0, 1000);
@@ -79,6 +138,11 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
     t = await readToken(env.TOKEN_SECRET, form.get('token'));
     const st = t?.cid && env.ENTITLEMENTS ? status(rec = await getRecord(env, t.cid)) : null;
     if (!(st && st.credits + st.extra >= cost)) { // monthly Premium AI credits plus bought top-up credits
+      if (op === 'avatar') { // avatars: Premium AI or bought credits only, never invite credits
+        if (!t?.cid) return json({ error: 'AI avatars need Premium AI or AI credits' }, 401);
+        if (!st?.ai && !st?.extra) return json({ error: 'AI avatars need Premium AI or AI credits' }, 402);
+        return json({ error: `Not enough AI credits left (an avatar needs ${cost}). Buy a top-up to keep going.` }, 402);
+      }
       // No Premium AI credits for this edit: use free credits earned by inviting friends, when this device has them.
       const code = cleanCode(form.get('ref')), rkey = form.get('refkey');
       if (code && typeof rkey === 'string' && env.REFERRALS) wallet = { code, keyHash: await keyHash(rkey) };
@@ -90,7 +154,7 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
   }
   const key = aiKey(env);
   if (!key) return json({ error: 'Premium AI isn’t switched on yet' }, 501);
-  const [url, f] = providerRequest(op, form, env.STABILITY_BASE || STABILITY); if (!url) return json({ error: f }, 400); // STABILITY_BASE: only for local tests
+  const [url, f] = op === 'avatar' ? await avatarRequest(form, env) : providerRequest(op, form, env.STABILITY_BASE || STABILITY); if (!url) return json({ error: f }, 400); // STABILITY_BASE: only for local tests
   if (wallet) { // invite credits are taken first and given back below if the edit doesn't happen
     const sp = await refCall(env, 'spend', { ...wallet, cost, dailyCredits: env.REF_DAILY_CREDITS ? +env.REF_DAILY_CREDITS : undefined });
     if (!sp.ok) return json({ error: sp.error, cap: sp.status === 429 }, sp.status || 402);
@@ -102,16 +166,21 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
   if (!gate.ok) { await refund(); return json({ error: gate.brake ? BRAKE_MESSAGE : gate.user ? USER_CAP_MESSAGE : CAP_MESSAGE, cap: true }, 429); }
   // The provider call, its accounting and its answer. Resolves to { body, type, left, from } or { error, status, cap }.
   const run = async () => {
-    let res;
-    try { res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}`, accept: 'image/*' }, body: f }); }
+    let res, av = null;
+    try {
+      if (op === 'avatar') av = await avatarCall(url, f, key);
+      else res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${key}`, accept: 'image/*' }, body: f });
+    }
     catch (e) { await settleAI(env, gate.entry, false); await refund(); console.error('AI provider unreachable', e); return { error: 'The AI service couldn’t be reached. No credits were spent. Please try again.', status: 502 }; }
+    if (av) res = { ok: av.ok, status: av.status || 200, body: av.body, headers: new Headers({ 'content-type': av.type || 'image/jpeg', ...(av.filtered ? { 'finish-reason': 'CONTENT_FILTERED' } : {}) }) };
     const filtered = res.ok && (res.headers.get('finish-reason') || '').toUpperCase() === 'CONTENT_FILTERED';
     await settleAI(env, gate.entry, res.ok && !filtered);
     if (!res.ok || filtered) await refund();
     if (!res.ok) {
       // 401/403: the key was refused (an old Stability "sk-" key no longer works; it needs a Comfy key).
       if (res.status === 401 || res.status === 403) return { error: 'Premium AI isn’t available right now (the AI service key was refused). No credits were spent.', status: 502 };
-      let msg = `AI provider error ${res.status}`; try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
+      let msg = `AI provider error ${res.status}`;
+      if (av) msg = av.msg; else try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
       console.error(msg);
       if (isOutOfCredit(res.status, msg)) { await providerOutOfCredit(env, res.status); return { error: OUT_OF_CREDIT_MESSAGE, status: 503 }; } // the owner's Comfy balance ran out
       return { error: msg, status: res.status === 400 || res.status === 413 || res.status === 422 ? 422 : 502 };
