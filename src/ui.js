@@ -105,13 +105,11 @@ async function viewHome() {
     <p>Drop raw vlog clips or a whole trip. TripEdit cuts the pauses, writes captions in 12 Indian languages, syncs music to the beat and exports ready-to-post Reels, Shorts and Status in minutes.</p>
     <div class="row"><button class="btn primary big" data-act="studio">${ico('studio', 20)} Make a reel</button><button class="btn big onteal" data-act="newTrip">Trip highlights</button></div>
     <p class="small muted" style="margin-top:14px">Free · works in your browser · your videos stay on your phone</p></div>
-    <div class="devices" aria-hidden="true">
-      <div class="ph a"><div class="scr"><div class="sh"></div><div class="hook">3 cafés in Bandra under ₹300</div><div class="cap">yeh chai <b>best</b> hai</div><div class="tl"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
-      <div class="ph b"><div class="scr"><div class="sh"></div><div class="hook">Goa in 30 seconds</div><div class="cap">day 1 · <b>Baga</b> beach</div><div class="tl"><i></i><i></i><i></i><i></i><i></i></div></div></div>
-      <span class="chipf c1"><i>CC</i>Hinglish captions</span><span class="chipf c2"><i>✂</i>12 pauses cut</span><span class="chipf c3"><i>♪</i>On the beat</span>
-    </div>
+    ${heroStageHTML()}
   </section>
+  ${marqueeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
+    <h2 class="sec-h">What will you make today?</h2>
     <div class="create">
       <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
       <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
@@ -125,6 +123,7 @@ async function viewHome() {
   </div></section>
   ${ftHomeHTML()}
   ${tplHomeHTML()}
+  ${spotHTML()}
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
   <section class="band" ${list.length || !DB.ok ? '' : 'hidden'}><div class="wrap">
@@ -136,6 +135,7 @@ async function viewHome() {
     ${PRIV}</div></section>
   ${!list.length && DB.ok ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="note dupn"><span>New phone, or TripEdit was cleared? Bring back a project you backed up.</span><button class="btn sm" data-act="bkRestore">Restore a backup</button></div></div></section>` : ''}
   ${list.length ? landingHTML() : ''}`;
+  homeFx();
   tplHome();
 }
 /* the AI section on home: only what the app really does */
