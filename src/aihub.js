@@ -49,7 +49,7 @@ function aiHubBadge(t) {
   return '<em class="ahb f">Free</em>';
 }
 function aiHubStatus() {
-  if (aiReady()) return `<div class="ahst on"><span class="aii">${ico('ai')}</span><div><b>Premium AI is on</b><p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.${acctOn() && !aiCode() ? ' <button class="btn ghost sm" data-act="account">Credits and history</button>' : ''}</p></div></div>`;
+  if (aiReady()) return `<div class="ahst on"><span class="aii">${ico('ai')}</span><div><b>Premium AI is on</b><p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.${acctOn() && !aiCode() ? ' <button class="btn ghost sm" data-act="account">Credits and history</button>' : ''}${aiCodeOff()}</p></div></div>`;
   const buy = payMode() && planOn('ai');
   return `<div class="ahst"><span class="aii">${ico('ai')}</span><div><b>${buy ? `Premium AI · ${price('ai')}/month` : S.cfg?.ai ? 'Premium AI' : 'Premium AI is coming soon'}</b>
     <p class="small muted">The cloud tools below need Premium AI${buy ? ', with monthly credits' : ''}. The phone tools work now${isPremium() ? '' : ', some with Premium'}.</p>

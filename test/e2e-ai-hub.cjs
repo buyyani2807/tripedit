@@ -24,6 +24,13 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   await page.fill('#aiCodeIn', 'letmein'); await page.click('[data-act=aiCode]'); await page.waitForSelector('.ahst.on');
   ok(await page.locator('.ahb.c', { hasText: 'free for testers' }).count() === 8, 'cloud badges show the cost');
   await page.screenshot({ path: OUT + '/hub-phone.png', fullPage: true });
+  // stop tester access: forgets only the code, then the code box comes back
+  ok(await page.locator('.ahst.on [data-act=aiCodeOff]').count() === 1, 'Stop tester access button shown');
+  await page.evaluate(() => localStorage.setItem('tripedit:keep-check', '1'));
+  await page.click('[data-act=aiCodeOff]'); await page.waitForSelector('#aiCodeIn');
+  ok(await page.evaluate(() => localStorage.getItem('tripedit:aicode') === null && localStorage.getItem('tripedit:keep-check') === '1'), 'only the tester code is removed');
+  ok(await page.locator('.ahst.on').count() === 0 && await page.locator('[data-act=aiCodeOff]').count() === 0, 'banner back to locked');
+  await page.fill('#aiCodeIn', 'letmein'); await page.click('[data-act=aiCode]'); await page.waitForSelector('.ahst.on');
   // pick a sky, then a photo: editor opens on AI magic with that sky
   await page.click('[data-act=aiHubChip][data-c=sky][data-k=stars]');
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=aiUse][data-k=sky]')]); await fc.setFiles(PHOTO);
