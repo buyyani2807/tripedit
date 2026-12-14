@@ -15,6 +15,7 @@ Object.assign(ICON, {
    kind: 'cloud' (Premium AI), 'prem' (Premium, on the phone), 'free' (on the phone), 'go' (opens another part of the app) */
 const AI_HUB = [
   { sec: 'cloud', h: 'Premium AI', sub: 'Cloud AI for edits a phone can’t do well. Each use asks you first and sends only that one photo, resized and with location removed.', tools: [
+    { k: 'video', i: 'studio', n: 'AI video from words or a photo', d: 'Type a moment, or bring a trip photo to life: a 5-second moving clip to drop into your reel.', ai: 'video', go: 'aiVideo', isNew: true },
     { k: 'enhance', i: 'wand', n: 'AI enhance', d: 'Redraws faces, eyes and fine detail. Best on old, blurry, noisy or low-light photos.', t: 'ai', f: '[data-act=aiRestore]', ai: 'restore' },
     { k: 'styles', i: 'palette', n: 'AI art styles', d: 'Anime, 3D cartoon, comic book, watercolour, fantasy and pixel art, with the people kept in place.', t: 'ai', f: '[data-act=aiStyle]', ai: 'aistyle', chips: 'style' },
     { k: 'sky', i: 'sky', n: 'Sky swap', d: 'Turns a grey sky into a golden sunset, clear blue, starry night or your own words.', t: 'ai', f: '[data-act=aiSky]', ai: 'sky', chips: 'sky' },
@@ -41,6 +42,7 @@ const AI_HUB = [
 ];
 const aiHubTool = k => AI_HUB.flatMap(s => s.tools.map(t => ({ ...t, kind: t.kind || s.sec }))).find(t => t.k === k);
 function aiHubBadge(t) {
+  if (t.k === 'video') return aivReady() ? `<em class="ahb c">Premium AI · ${aiCostLabel('video')}</em>` : '<em class="ahb c">Premium AI</em>';
   if (t.kind === 'cloud') return aiReady() ? `<em class="ahb c">Premium AI · ${aiCostLabel(t.ai)}</em>` : '<em class="ahb c">Premium AI</em>';
   if (t.tag) return `<em class="ahb f">${t.tag}</em>`;
   if (t.kind === 'prem') return isPremium() ? '<em class="ahb f">Included</em>' : '<em class="ahb p">★ Premium</em>';
@@ -57,7 +59,7 @@ function aiHubStatus() {
 function aiHubCard(t) {
   const on = t.chips === 'style' ? (S.aiHubStyle || 'anime') : t.chips === 'sky' ? (S.aiHubSky || 'sunset') : null;
   const chips = t.chips && aiReady() ? `<div class="chips colchips ahc">${Object.entries(t.chips === 'style' ? AI_STYLE_NAMES : AI_SKY_NAMES).map(([k, n]) => `<button data-act="aiHubChip" data-c="${t.chips}" data-k="${k}" aria-pressed="${on === k}">${n}</button>`).join('')}</div>` : '';
-  return `<div class="ahcard k-${t.kind}" data-tool="${t.k}"><button class="ahmain" data-act="aiUse" data-k="${t.k}"><span class="aii">${ico(t.i)}</span><span class="aht"><b>${t.n}</b>${aiHubBadge(t)}</span><span class="small muted">${t.d}</span></button>${chips}</div>`;
+  return `<div class="ahcard k-${t.kind}" data-tool="${t.k}"><button class="ahmain" data-act="aiUse" data-k="${t.k}"><span class="aii">${ico(t.i)}</span><span class="aht"><b>${t.n}</b>${t.isNew ? '<em class="ahb f">New</em>' : ''}${aiHubBadge(t)}</span><span class="small muted">${t.d}</span></button>${chips}</div>`;
 }
 function viewAiHub() {
   main.innerHTML = `<section class="band aihub"><div class="wrap">

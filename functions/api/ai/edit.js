@@ -68,7 +68,7 @@ function providerRequest(op, form, BASE) {
 }
 export async function onRequestPost({ request, env, ctx, waitUntil }) {
   const form = await request.formData().catch(() => null); if (!form) return json({ error: 'Expected form data' }, 400);
-  const op = form.get('op'); if (!(op in AI_COST)) return json({ error: 'Unknown operation' }, 400);
+  const op = form.get('op'); if (!(op in AI_COST) || op === 'video') return json({ error: 'Unknown operation' }, 400);
   const img = form.get('image'); if (!(img instanceof File) || img.size > 8e6) return json({ error: 'Image missing or over 8 MB' }, 400);
   const cost = AI_COST[op];
   const tester = !!env.AI_TEST_CODE && form.get('code') === env.AI_TEST_CODE;
