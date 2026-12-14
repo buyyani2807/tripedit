@@ -126,10 +126,12 @@ On-device features (background, tap-to-select, expand) use MediaPipe models in `
 Every AI call is checked against a daily spending cap before it reaches Stability AI. When today's estimated spend (India time) would pass the cap, the app gets a friendly "try again tomorrow" message (HTTP 429) and no credits are spent. Failed calls are refunded in the count.
 
 - Storage: the `UsageMeter` Durable Object (SQLite, binding `USAGE`) in `functions/_lib/usage.js`. Cloudflare creates it on deploy from `wrangler.toml`. It stores counts only (day, edit type, credits, estimated dollars, Stripe customer id or "tester"). If it's missing or errors, AI keeps working and nothing is counted.
-- Minimum cap (floor): set on the dashboard, else the `AI_DAILY_CAP_USD` Worker variable, else $5. $0 pauses all AI. Estimated prices per call are in `AI_PRICE_USD`.
-- Caps grow with paying users: today's cap = max(floor, per-subscriber amount × active Premium AI subscribers). Per subscriber: $0.20/day for photo edits (`AI_CAP_PER_SUB_USD`) and $0.05/day for videos (`AI_VIDEO_CAP_PER_SUB_USD`; video floor `AI_VIDEO_DAILY_CAP_USD`, $3). All are settable on /admin. The subscriber count is kept in the meter by `putRecord` on every purchase, renewal and cancellation; /admin has a "Recount subscribers" button (`POST /api/admin/subs`) that rebuilds it from KV.
-- One-account limit: no single account (subscriber, invite wallet, or "tester", shared by everyone with the tester code) can spend more than $3 a day on photo edits and videos together (`AI_USER_DAILY_CAP_USD`, /admin; 0 = off).
-- Alerts: /admin shows a warning at 80% of a cap, when a cap is hit, and when an account hits its limit. With `ADMIN_EMAIL` (variable) and `RESEND_API_KEY` (secret) set, each alert is also emailed once a day.
+- Paying customers are never capped: an AI use paid with credits (Premium AI's monthly credits or a top-up pack) only meets an emergency brake (`AI_BRAKE_USD` or /admin; automatic = credits sold in the last 30 days × $0.05, at least $25).
+- Unpaid use (tester code, free invite credits) has daily caps: photo edits $5 (`AI_DAILY_CAP_USD`), videos $3 (`AI_VIDEO_DAILY_CAP_USD`), and one account at most $3 a day (`AI_USER_DAILY_CAP_USD`, 0 = off). $0 pauses that kind of unpaid AI.
+- Top-up packs (`pack25`, `pack60` in `PLANS`; rupee prices in `_lib/razorpay.js`): one-time, stored as `extra` on the purchase record, never expire, used after the month's Premium AI credits. Stripe needs no price id for them (Checkout gets `price_data`).
+- Subscriber count: kept by `putRecord`; "Recount subscribers" on /admin (`POST /api/admin/subs`) rebuilds it from KV.
+- Comfy balance: Comfy has no balance API, so /admin takes the balance after each top-up and subtracts estimated spend. Turn on Comfy auto top-up so it never runs out.
+- Alerts on /admin, and by email once a day with `ADMIN_EMAIL` (variable) + `RESEND_API_KEY`: Comfy balance low or out (a 402 from Comfy), emergency brake at 80% or hit, unpaid caps, one-account limit.
 - Dashboard: `/admin`, not linked from the app and marked noindex. It needs the `ADMIN_TOKEN` Worker secret (at least 12 characters); without it the admin API answers 404.
 
 ## API

@@ -1,7 +1,7 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
-import { reserveAI, settleAI, CAP_MESSAGE, USER_CAP_MESSAGE } from '../../_lib/usage.js';
+import { reserveAI, settleAI, CAP_MESSAGE, USER_CAP_MESSAGE, BRAKE_MESSAGE, OUT_OF_CREDIT_MESSAGE, providerOutOfCredit, isOutOfCredit } from '../../_lib/usage.js';
 import { refCall, keyHash, cleanCode } from '../../_lib/referrals.js';
-import { spendPlanCredits } from '../../_lib/credits.js';
+import { spendPlanCredits, spendable } from '../../_lib/credits.js';
 import { logCredits } from '../../_lib/accounts.js';
 // Premium AI: forwards ONE photo (already downscaled and stripped of metadata by the app) to Stability AI's image models,
 // returns the result, and keeps nothing. The app asks the user before every call.
@@ -78,13 +78,13 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
   if (!tester) {
     t = await readToken(env.TOKEN_SECRET, form.get('token'));
     const st = t?.cid && env.ENTITLEMENTS ? status(rec = await getRecord(env, t.cid)) : null;
-    if (!(st?.ai && st.credits >= cost)) {
+    if (!(st && st.credits + st.extra >= cost)) { // monthly Premium AI credits plus bought top-up credits
       // No Premium AI credits for this edit: use free credits earned by inviting friends, when this device has them.
       const code = cleanCode(form.get('ref')), rkey = form.get('refkey');
       if (code && typeof rkey === 'string' && env.REFERRALS) wallet = { code, keyHash: await keyHash(rkey) };
       else if (!t?.cid) return json({ error: 'Premium AI needs a subscription' }, 401);
-      else if (!st?.ai) return json({ error: 'Premium AI isn’t active on this account' }, 402);
-      else return json({ error: `Not enough AI credits left this month (this edit needs ${cost})` }, 402);
+      else if (!st?.ai && !st?.extra) return json({ error: 'No AI credits on this account. Get Premium AI or buy a credit top-up.' }, 402);
+      else return json({ error: `Not enough AI credits left (this edit needs ${cost}). Buy a top-up to keep going.` }, 402);
       rec = null;
     }
   }
@@ -97,8 +97,9 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
     wallet.left = sp.credits;
   }
   const refund = () => wallet ? refCall(env, 'refund', { code: wallet.code, cost }).catch(e => console.error('referral refund failed', e)) : null;
-  const gate = await reserveAI(env, { user: tester ? 'tester' : wallet ? 'invite:' + wallet.code : t.cid, op, credits: tester ? 0 : cost });
-  if (!gate.ok) { await refund(); return json({ error: gate.user ? USER_CAP_MESSAGE : CAP_MESSAGE, cap: true }, 429); }
+  // paid with bought credits: never held back by the daily caps, only by the emergency brake
+  const gate = await reserveAI(env, { user: tester ? 'tester' : wallet ? 'invite:' + wallet.code : t.cid, op, credits: tester ? 0 : cost, paid: !tester && !wallet });
+  if (!gate.ok) { await refund(); return json({ error: gate.brake ? BRAKE_MESSAGE : gate.user ? USER_CAP_MESSAGE : CAP_MESSAGE, cap: true }, 429); }
   // The provider call, its accounting and its answer. Resolves to { body, type, left, from } or { error, status, cap }.
   const run = async () => {
     let res;
@@ -112,13 +113,15 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
       if (res.status === 401 || res.status === 403) return { error: 'Premium AI isn’t available right now (the AI service key was refused). No credits were spent.', status: 502 };
       let msg = `AI provider error ${res.status}`; try { const j = await res.json(); const e = j.errors?.[0] || j.message || j.name; if (e) msg += ': ' + String(e).slice(0, 200); } catch (e) { }
       console.error(msg);
+      if (isOutOfCredit(res.status, msg)) { await providerOutOfCredit(env, res.status); return { error: OUT_OF_CREDIT_MESSAGE, status: 503 }; } // the owner's Comfy balance ran out
       return { error: msg, status: res.status === 400 || res.status === 413 || res.status === 422 ? 422 : 502 };
     }
     if (filtered) return { error: 'The AI service declined this photo or prompt', status: 422 };
     let left = 'tester';
     if (wallet) { left = String(wallet.left); await logCredits(env, 'ref:' + wallet.code, op, -cost, wallet.left); }
-    else if (!tester) left = String(await spendPlanCredits(env, t.cid, rec, op, cost));
-    return { body: res.body, type: res.headers.get('content-type') || 'image/png', left, from: wallet ? 'invite' : tester ? 'tester' : 'plan' };
+    let extra = null;
+    if (!wallet && !tester) { left = String(await spendPlanCredits(env, t.cid, rec, op, cost)); extra = String(rec.extra || 0); }
+    return { body: res.body, type: res.headers.get('content-type') || 'image/png', left, extra, from: wallet ? 'invite' : tester ? 'tester' : 'plan' };
   };
   // stream=1 (the app since Dec 12): answer at once and send a newline every few seconds while the AI works, then one line
   // "TRIPEDIT-IMAGE {meta}" and the image bytes, or one line "TRIPEDIT-ERROR {error,status}". iPhone Safari gives up on a
@@ -131,7 +134,7 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
       clearInterval(ping);
       try {
         if (out.error) { await w.write(enc.encode('TRIPEDIT-ERROR ' + JSON.stringify({ error: out.error, status: out.status, cap: !!out.cap }) + '\n')); await w.close(); return; }
-        await w.write(enc.encode('TRIPEDIT-IMAGE ' + JSON.stringify({ type: out.type, left: out.left, from: out.from }) + '\n')); w.releaseLock();
+        await w.write(enc.encode('TRIPEDIT-IMAGE ' + JSON.stringify({ type: out.type, left: out.left, ...(out.extra !== null ? { extra: out.extra } : {}), from: out.from }) + '\n')); w.releaseLock();
         await out.body.pipeTo(writable);
       } catch (e) { console.error('AI stream to the app broke', e); try { await writable.abort(e); } catch (x) { } }
     })();
@@ -140,6 +143,6 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
   }
   const out = await run();
   if (out.error) return json({ error: out.error }, out.status);
-  return new Response(out.body, { headers: { 'content-type': out.type, 'x-credits-left': out.left, 'x-credits-from': out.from, 'cache-control': 'no-store' } });
+  return new Response(out.body, { headers: { 'content-type': out.type, 'x-credits-left': out.left, ...(out.extra !== null ? { 'x-credits-extra': out.extra } : {}), 'x-credits-from': out.from, 'cache-control': 'no-store' } });
 }
 

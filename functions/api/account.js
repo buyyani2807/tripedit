@@ -1,6 +1,7 @@
 import { json, readToken, signToken, getRecord, status, AI_CREDITS } from '../_lib/util.js';
 import { acctCall, sessionFor, sessionAccount, verifyGoogle, emailReady, sendCode, cleanEmail, EMAIL_LIMITS } from '../_lib/accounts.js';
 import { refCall, keyHash, cleanCode, sha } from '../_lib/referrals.js';
+import { moveExtra } from '../_lib/credits.js';
 // TripEdit accounts (optional: the free, on-device app never needs one). POST { action, ... }:
 //   google        { credential }            Google's ID token from the sign-in button  -> { session, ...me }
 //   email-start   { email }                 sends a 6-digit code                        -> { sent: true }
@@ -12,7 +13,7 @@ import { refCall, keyHash, cleanCode, sha } from '../_lib/referrals.js';
 // and adds them to the account, so a purchase made before signing in (or on another phone) shows up under the account.
 export const accountsReady = env => !!(env.ACCOUNTS && env.TOKEN_SECRET && (env.GOOGLE_CLIENT_ID || emailReady(env)));
 
-const rank = s => s.ai ? 3e15 + (s.credits || 0) : s.premium ? (s.until ? 1e15 + s.until : 2e15) : 0;
+const rank = s => s.ai ? 3e15 + (s.credits || 0) : s.premium ? (s.until ? 1e15 + s.until : 2e15) : (s.extra || 0); // a record with only bought credits beats none
 async function attach(env, account, b) {
   let note = null;
   const t = await readToken(env.TOKEN_SECRET, b.token);
@@ -32,6 +33,8 @@ export async function me(env, account, note = null) {
     const rec = await getRecord(env, cid); if (!rec) continue;
     const st = status(rec); if (!best || rank(st) > rank(best.st)) best = { cid, rec, st };
   }
+  // bought top-up credits on the account's other purchases move to the one this phone uses, so none are stranded
+  if (best) for (const cid of cids) if (cid !== best.cid && await moveExtra(env, cid, best.cid)) { best.rec = await getRecord(env, best.cid); best.st = status(best.rec); }
   const st = best?.st || { premium: false, ai: false, credits: 0 };
   const resetAt = st.ai ? (best.rec.creditsReset && best.rec.creditsReset > Date.now() ? best.rec.creditsReset : null) : null;
   const history = (await acctCall(env, 'history', { owners, limit: 200 }))?.items || [];
