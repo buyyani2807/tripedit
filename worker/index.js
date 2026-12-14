@@ -11,6 +11,7 @@ import * as rzpVerify from '../functions/api/rzp/verify.js';
 import * as rzpWebhook from '../functions/api/rzp/webhook.js';
 import * as rzpCancel from '../functions/api/rzp/cancel.js';
 import * as aiEdit from '../functions/api/ai/edit.js';
+import * as aiVideo from '../functions/api/ai/video.js';
 import * as trends from '../functions/api/trends.js';
 import * as templates from '../functions/api/templates.js';
 import * as adminTemplates from '../functions/api/admin/templates.js';
@@ -29,7 +30,7 @@ import { json } from '../functions/_lib/util.js';
 
 const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
-  '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref,
+  '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/ai/video': aiVideo, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref,
   '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
   '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/templates': adminTemplates,
   '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,

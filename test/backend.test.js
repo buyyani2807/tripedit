@@ -660,3 +660,72 @@ test('AI stream mode: answers at once, then the image after a marker line; provi
   const s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
   const today = s.daily.find(d => d.day === dayKey()); assert.equal(today.ok, 1); assert.equal(today.failed, 1);
 });
+
+// --- Premium AI video (Comfy Router queue: submit, status, result) ---
+import * as aiVideo from '../functions/api/ai/video.js';
+test('AI video: Premium AI only, 10 credits, separate daily cap, polled to done, failed clips refunded once', async () => {
+  const env = { ...baseEnv(), COMFY_API_KEY: 'comfyui-k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', AI_DAILY_CAP_USD: '0.05' };
+  mockFetch(() => jres({ id: 'cs_v', status: 'complete', payment_status: 'paid', customer: 'cus_v', subscription: 'sub_v', metadata: { plan: 'ai' } }));
+  const aiTok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_v' }), env })).json()).token;
+  mockFetch(() => jres({ id: 'cs_p', status: 'complete', payment_status: 'paid', customer: 'cus_p', subscription: 'sub_p', metadata: { plan: 'month' } }));
+  const premTok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_p' }), env })).json()).token;
+  const vreq = (f) => { const fd = new FormData(); for (const [k, v] of Object.entries(f)) fd.set(k, v); return new Request('https://x.example/api/ai/video', { method: 'POST', body: fd }); };
+  const poll = (job, file) => aiVideo.onRequestGet({ request: new Request(`https://x.example/api/ai/video?job=${job}${file ? '&file=1' : ''}`), env });
+  // the Comfy Router, emulated: queue state per request id
+  const runs = new Map(); let calls = [], n = 0;
+  mockFetch((url, init) => {
+    calls.push({ url, init });
+    if (url.startsWith('https://cdn.example/')) return new Response(new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]), { headers: { 'content-type': 'video/mp4' } });
+    const m = url.match(/\/requests(?:\/([^/]+))?(\/status)?$/);
+    if (init?.method === 'POST') { const id = 'r' + (++n); runs.set(id, { step: 0, body: JSON.parse(init.body) }); return jres({ request_id: id, status: 'IN_QUEUE', queue_position: 2 }, 201); }
+    const r = runs.get(m[1]); if (!r) return jres({ detail: 'not found', error_type: 'request_not_found' }, 404);
+    if (m[2]) { r.step++; return r.step === 1 ? jres({ request_id: m[1], status: 'IN_QUEUE', queue_position: 1 }) : r.step === 2 ? jres({ request_id: m[1], status: 'IN_PROGRESS' }) : jres({ request_id: m[1], status: 'COMPLETED', ...(r.fail ? { error_type: 'content_refused' } : {}) }); }
+    return jres({ id: m[1], status: 'succeeded', content: { video_url: 'https://cdn.example/' + m[1] + '.mp4' } });
+  });
+  // only Premium AI (or a tester) can make videos; invite credits and plain Premium can't
+  assert.equal((await aiVideo.onRequestPost({ request: vreq({ prompt: 'waves at sunset' }), env })).status, 401);
+  assert.equal((await aiVideo.onRequestPost({ request: vreq({ token: premTok, prompt: 'waves at sunset' }), env })).status, 402);
+  assert.equal((await aiVideo.onRequestPost({ request: vreq({ token: aiTok }), env })).status, 400); // nothing to make
+  assert.equal(calls.length, 0);
+  // a photo brought to life: first frame as a data URI, 5 s 720p, prompt flags stripped, 10 credits taken
+  const img = new File([new Uint8Array([255, 216, 255, 1, 2, 3])], 'p.jpg', { type: 'image/jpeg' });
+  const r1 = await aiVideo.onRequestPost({ request: vreq({ token: aiTok, prompt: 'hair moving in the breeze --rs 1080p --dur 12', image: img, ratio: 'adaptive' }), env });
+  assert.equal(r1.status, 200); const j1 = await r1.json(); assert.equal(j1.left, '50');
+  assert.match(calls[0].url, /^https:\/\/api\.comfy\.org\/v2\/models\/byteplus\/seedance-1-0-pro-fast-251015\/requests$/);
+  assert.equal(calls[0].init.headers['x-api-key'], 'comfyui-k'); assert.equal(calls[0].init.headers['idempotency-key'], j1.job);
+  const b = runs.get('r1').body; assert.equal(b.duration, 5); assert.equal(b.resolution, '720p'); assert.equal(b.ratio, 'adaptive'); assert.equal(b.watermark, false);
+  assert.equal(b.content[0].text, 'hair moving in the breeze'); assert.equal(b.content[1].role, 'first_frame'); assert.match(b.content[1].image_url.url, /^data:image\/jpeg;base64,\/9j\//);
+  // the photo-edit cap ($0.05) doesn't stop videos: they have their own ($3 default)
+  assert.equal((await (await poll(j1.job)).json()).state, 'waiting');
+  assert.equal((await (await poll(j1.job)).json()).state, 'working');
+  assert.equal((await poll(j1.job, true)).status, 409); // not ready yet
+  assert.equal((await (await poll(j1.job)).json()).state, 'done');
+  assert.equal((await (await poll(j1.job)).json()).state, 'done');
+  const file = await poll(j1.job, true); assert.equal(file.status, 200); assert.equal(file.headers.get('content-type'), 'video/mp4'); assert.equal((await file.arrayBuffer()).byteLength, 8);
+  // a clip the model declines: credits come back once, however often the app asks
+  const r2 = await aiVideo.onRequestPost({ request: vreq({ token: aiTok, prompt: 'a temple at dawn', ratio: '9:16' }), env }); const j2 = await r2.json(); assert.equal(j2.left, '40');
+  runs.get('r2').fail = true; await poll(j2.job); await poll(j2.job);
+  const f2 = await (await poll(j2.job)).json(); assert.equal(f2.state, 'failed'); assert.match(f2.error, /credits were given back/);
+  assert.equal((await (await poll(j2.job)).json()).state, 'failed');
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:cus_v')).credits, 50);
+  assert.equal((await poll('00000000-0000-0000-0000-000000000000')).status, 404);
+  // dashboard: video spend shown on its own; owner can set the video cap; at $0 videos stop with a friendly 429
+  let s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
+  assert.equal(s.video.cap, 3); assert.equal(s.video.clipsToday, 2); assert.equal(s.video.spentToday, AI_PRICE_USD.video);
+  assert.equal(s.ops.find(o => o.op === 'video').calls, 2);
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 0, video: true }), env });
+  const capped = await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'x' }), env });
+  assert.equal(capped.status, 429); assert.match((await capped.json()).error, /AI videos are all used up/);
+  s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json(); assert.equal(s.video.cap, 0); assert.equal(s.cap, 0.05);
+  // photo edits still work under their own cap even though videos spent more than it today
+  mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200);
+  // a refused key spends nothing
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: null, video: true }), env });
+  mockFetch(() => jres({ detail: 'bad key', error_type: 'unauthorized' }, 401));
+  const bad = await aiVideo.onRequestPost({ request: vreq({ token: aiTok, prompt: 'x' }), env });
+  assert.equal(bad.status, 502); assert.match((await bad.json()).error, /No credits were spent/); assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:cus_v')).credits, 50);
+  // config tells the app when video is on
+  assert.equal((await (await config.onRequestGet({ env })).json()).aiVideo, true);
+  assert.equal((await (await config.onRequestGet({ env: { ...env, USAGE: undefined } })).json()).aiVideo, false);
+});

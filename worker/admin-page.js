@@ -73,6 +73,15 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
       <div class="row" style="margin-top:10px"><button id="pause" class="danger">Pause all AI ($0)</button><button id="reset">Use default</button></div>
       <div id="cmsg" class="small muted" style="margin-top:10px" role="status"></div>
     </div>
+    <div class="card"><h2>AI videos (own daily cap)</h2>
+      <div class="muted small" id="vSrc"></div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Clips today</div><div class="v" id="vClips">–</div></div><div><div class="k">Spent today</div><div class="v" id="vSpent">–</div></div></div>
+      <div class="meter"><i id="vMeter" style="width:0"></i></div>
+      <form id="vf" class="row" style="margin-top:12px"><span style="font-weight:700">$</span><input id="vcapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:120px" aria-label="Daily AI video cap in US dollars"><button class="primary">Save video cap</button><button type="button" id="vreset">Use default</button></form>
+      <div id="vmsg" class="small muted" style="margin-top:10px" role="status"></div>
+    </div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
     <div class="card"><h2>By edit type</h2><table><thead><tr><th>Edit</th><th class="n">Edits</th><th class="n">Est. cost</th></tr></thead><tbody id="ops"></tbody></table></div>
   </div>
 
@@ -108,7 +117,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   var int = function (v) { return (+v || 0).toLocaleString('en-IN'); };
   var esc = function (s) { var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; };
   var short = function (u) { return u.length > 16 ? u.slice(0, 8) + '…' + u.slice(-5) : u; };
-  var OPS = { remove: 'Remove object', replace: 'Replace object', background: 'New background', expand: 'Expand photo', upscale: 'Upscale', restore: 'Restore old photo' };
+  var OPS = { remove: 'Remove object', replace: 'Replace object', background: 'New background', expand: 'Expand photo', upscale: 'Upscale', restore: 'Restore old photo', aistyle: 'AI art style', sky: 'Sky swap', video: 'AI video (5 s clip)' };
 
   function api(path, body) {
     return fetch('/api/admin/' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ authorization: 'Bearer ' + token }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
@@ -140,6 +149,10 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 
     $('capSrc').textContent = 'Now ' + usd(s.cap) + ' a day. ' + (s.capOverride !== null ? 'Set on this dashboard.' : s.envCap !== null ? 'From the AI_DAILY_CAP_USD setting in Cloudflare.' : 'Built-in default.') + ' When today’s estimated spend reaches it, new AI edits are refused with a friendly message until midnight India time.';
     if (document.activeElement !== $('capIn')) $('capIn').value = s.cap;
+    var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0, capOverride: null, envCap: null };
+    $('vSrc').textContent = 'Now ' + usd(v.cap) + ' a day (' + (v.capOverride !== null ? 'set on this dashboard' : v.envCap !== null ? 'from the AI_VIDEO_DAILY_CAP_USD setting' : 'built-in default') + '), about ' + Math.floor(v.cap / 0.12) + ' clips at ~$0.11 each. Separate from the photo-edit cap above; the spend tiles and chart include both.';
+    $('vClips').textContent = int(v.clipsToday); $('vSpent').textContent = usd(v.spentToday); $('vMeter').style.width = (v.cap > 0 ? Math.min(100, v.spentToday / v.cap * 100) : 100) + '%';
+    if (document.activeElement !== $('vcapIn')) $('vcapIn').value = v.cap;
 
     $('ops').innerHTML = s.ops.length ? s.ops.map(function (o) { return '<tr><td>' + esc(OPS[o.op] || o.op) + '</td><td class="n">' + int(o.calls) + '</td><td class="n">' + usd(o.cost) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">No AI edits yet</td></tr>';
     var urow = function (u) { return '<tr><td class="mono" title="' + esc(u.user) + '">' + esc(short(u.user)) + '</td><td class="n">' + int(u.calls) + '</td><td class="n">' + int(u.credits) + '</td><td class="n">' + usd(u.cost) + '</td></tr>'; };
@@ -205,6 +218,12 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     $('cmsg').textContent = 'Saving…';
     api('cap', { cap: v }).then(function (r) { $('cmsg').textContent = r.cap === null ? 'Back to the default cap.' : r.cap === 0 ? 'All AI edits are paused until you raise the cap.' : 'Saved: ' + usd(r.cap) + ' a day.'; return load(); }, function (e) { $('cmsg').textContent = e.message; });
   }
+  function saveVcap(v) {
+    $('vmsg').textContent = 'Saving…';
+    api('cap', { cap: v, video: true }).then(function (r) { $('vmsg').textContent = r.cap === null ? 'Back to the default video cap.' : r.cap === 0 ? 'AI videos are paused until you raise the cap.' : 'Saved: ' + usd(r.cap) + ' a day for videos.'; return load(); }, function (e) { $('vmsg').textContent = e.message; });
+  }
+  $('vf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('vcapIn').value); if (!(v >= 0)) { $('vmsg').textContent = 'Enter an amount in dollars.'; return; } saveVcap(v); });
+  $('vreset').addEventListener('click', function () { saveVcap(null); });
   $('lf').addEventListener('submit', function (e) { e.preventDefault(); forget(); token = $('tok').value.trim(); ($('rem').checked ? localStorage : sessionStorage).setItem(KEY, token); $('tok').value = ''; load(); });
   $('cf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('capIn').value); if (!(v >= 0)) { $('cmsg').textContent = 'Enter an amount in dollars.'; return; } saveCap(v); });
   $('pause').addEventListener('click', function () { if (confirm('Pause all Premium AI edits for everyone until you raise the cap?')) saveCap(0); });
