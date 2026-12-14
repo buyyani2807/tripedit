@@ -20,7 +20,7 @@ $('#photoPicker').onchange = async e => {
   const fresh = photoFresh; photoFresh = false;
   if (fresh || !S.project || S.project.kind !== 'photos') {
     const same = await findSamePhotos(files, photoNext === 'collage');
-    if (same) { await openProject(same.id, photoNext); return toast(photoNext === 'collage' ? 'You already have a collage with these photos, so it’s opened here.' : 'These photos are already in a saved project, so it’s opened here.', 4500); }
+    if (same) { await openProject(same.id, photoNext); if (S.aiPick && files.length === 1) { const it = S.project.items.find(i => photoKey(i) === photoKey(files[0])); if (it) A.edit({ id: it.id }); } return toast(photoNext === 'collage' ? 'You already have a collage with these photos, so it’s opened here.' : 'These photos are already in a saved project, so it’s opened here.', 4500); }
     const P = newProject(); P.kind = 'photos'; P.title = photoNext === 'collage' ? 'My collage' : 'Photo edits'; P.settings.enhance = false;
     S.project = P; S.thumbs.clear(); S.orig.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist();
   }
