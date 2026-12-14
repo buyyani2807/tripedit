@@ -80,8 +80,10 @@ node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to clic
 | Premium yearly | ₹799/year | $19.99/year | `PRICE_PREMIUM_YEAR` (recurring) |
 | Premium, one trip | ₹49 once = 30 days | $4.99 | `PRICE_PREMIUM_TRIP` (one-time) |
 | Premium AI | ₹399/month | $5.99/month | `PRICE_PREMIUM_AI` (recurring) |
+| AI credit top-up, 25 credits | ₹199 once | $2.49 | `PRICE_PACK_25` (optional, one-time) |
+| AI credit top-up, 60 credits | ₹449 once | $5.49 | `PRICE_PACK_60` (optional, one-time) |
 
-Premium AI includes 60 AI credits a month (restore uses 8, other edits 1). Rupee prices live in `INR` in `functions/_lib/razorpay.js` (in paise); the matching Razorpay subscription plans are created automatically on first checkout, so changing a price is a one-line edit. With Razorpay set up the app shows rupees and UPI first; if Stripe is also set up, buyers outside India get a "Pay in US dollars" link.
+Premium AI includes 60 AI credits a month (restore uses 8, other edits 1). The home "Simple pricing" cards and the Plans page share one wording (`PLAN_COPY` in `src/edit-ui.js`) and always show the real prices; until a plan can be bought, it carries a "Coming soon" tag instead of hiding the price. Rupee prices live in `INR` in `functions/_lib/razorpay.js` (in paise); the matching Razorpay subscription plans are created automatically on first checkout, so changing a price is a one-line edit. With Razorpay set up the app shows rupees and UPI first; if Stripe is also set up, buyers outside India get a "Pay in US dollars" link.
 
 ## Prototype site on GitHub Pages (no payments)
 
