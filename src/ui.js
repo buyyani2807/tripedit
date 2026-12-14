@@ -120,14 +120,17 @@ async function viewHome() {
       <button class="ctile t7" data-act="newOuting"><span class="ic">${ico('cheers')}</span><span class="go">New · outings</span><h3>Dinners & nights out</h3><p>Pub night, family lunch, dinner with friends → the best group and food shots and a 20s reel.</p></button>
       <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
       <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
+      <button class="ctile t8" data-act="aiVideo"><span class="ic">${ico('ai')}</span><span class="go">New · Premium AI</span><h3>AI video clips</h3><p>Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.</p></button>
       <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
     </div>
-    <h2 style="margin:26px 0 10px;font-size:18px">Tools</h2>
-    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['album', 'Album', 'newTrip'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove object', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['grid', 'Collage', 'collageNew']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+  </div></section>
+  ${tplHomeHTML()}
+  <section class="band" style="padding-top:0"><div class="wrap">
+    <h2 style="margin:0 0 10px;font-size:18px">Tools</h2>
+    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
   ${ftHomeHTML()}
-  ${tplHomeHTML()}
   ${spotHTML()}
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
