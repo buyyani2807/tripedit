@@ -5,7 +5,7 @@
    so a clip finished while TripEdit was closed is picked up the next time it opens. Finished clips can be saved, added to Reel
    Studio, or added to a trip, where they go into the album and trip reel like any other video. */
 const AIV_STORE = 'tripedit:aivideos';
-const AIV = { list: [], img: null, imgThumb: '', ratio: '9:16', prompt: '', timer: 0, urls: new Map(), busy: false };
+const AIV = { list: [], img: null, imgThumb: '', ratio: '9:16', prompt: '', real: true, timer: 0, urls: new Map(), busy: false };
 try { AIV.list = JSON.parse(localStorage.getItem(AIV_STORE) || '[]').filter(j => j && j.job); } catch (e) { AIV.list = []; }
 const aivSave = () => { try { localStorage.setItem(AIV_STORE, JSON.stringify(AIV.list.slice(0, 30))); } catch (e) { } };
 const AIV_RATIOS = { '9:16': 'Reel 9:16', '16:9': 'Wide 16:9', '1:1': 'Square', adaptive: 'Same as photo' };
@@ -20,6 +20,7 @@ const AIV_IDEAS = [
 const AIV_PHOTO_IDEAS = [
   ['Gentle breeze', 'Gentle breeze, hair and clothes moving softly, people smiling, slow camera push-in'],
   ['Waves and clouds', 'Water rippling and clouds drifting slowly, natural movement, the people stay still and natural'],
+  ['Walk together', 'The family walks slowly forward together, holding hands, camera gently following'],
   ['Cinematic zoom', 'Slow cinematic zoom out revealing the scene, soft light, natural motion'],
   ['Wave hello', 'The people turn to the camera and wave happily, natural movement'],
 ];
@@ -36,7 +37,7 @@ function aivStatus() {
 }
 function aivCard(j) {
   const when = new Date(j.created).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  const title = `<b class="aivp">${esc(j.prompt || 'Photo brought to life')}</b><span class="small muted">${when} · ${AIV_RATIOS[j.ratio] || j.ratio} · 5 s</span>`;
+  const title = `<b class="aivp">${esc(j.prompt || 'Photo brought to life')}</b><span class="small muted">${when} · ${AIV_RATIOS[j.ratio] || j.ratio} · 5 s${j.real === true ? ' · Kept real' : j.real === false ? ' · Creative' : ''}</span>`;
   if (j.state === 'ready') return `<li class="aivc ready" data-job="${j.job}"><video class="aivv" data-aiv="${j.job}" playsinline muted loop controls preload="metadata"></video><div class="aivm">${title}
     <div class="row"><button class="btn sm primary" data-act="aivStudio" data-id="${j.job}">Add to Reel Studio</button><button class="btn sm" data-act="aivTrip" data-id="${j.job}">Add to a trip</button><button class="btn sm" data-act="aivDl" data-id="${j.job}">Save</button><button class="btn sm ghost" data-act="aivDel" data-id="${j.job}" aria-label="Delete this clip">✕</button></div></div></li>`;
   if (aivPending(j)) return `<li class="aivc wait" data-job="${j.job}"><span class="aivth">${j.thumb ? `<img src="${j.thumb}" alt="">` : ''}<i class="aivspin" aria-hidden="true"></i></span><div class="aivm">${title}
@@ -68,6 +69,7 @@ function viewAiVideo() {
     <div class="aivform${on ? '' : ' off'}">
       <div class="aivphoto">${AIV.img ? `<img src="${AIV.imgThumb}" alt="Start photo"><div><b>Start photo</b><p class="small muted">The clip starts from this photo and moves it.</p><div class="row"><button class="btn sm" data-act="aivPick">Change</button><button class="btn sm ghost" data-act="aivNoPhoto">Use words only</button></div></div>`
         : `<button class="btn" data-act="aivPick">${ico('plus', 18)} Start from a photo</button><span class="small muted">Optional. Without a photo, AI makes the whole scene from your words.</span>`}</div>
+      ${AIV.img ? `<label class="aivreal"><input type="checkbox" id="aivReal" ${AIV.real ? 'checked' : ''}><span><b>Keep it real</b><span class="small muted">Same place and people, only gentle natural movement. Turn off to let AI change the scene (new places, sunsets, effects).</span></span></label>` : ''}
       <label class="aivl" for="aivPrompt">${AIV.img ? 'How should it move? (optional)' : 'Describe the video'}</label>
       <textarea id="aivPrompt" rows="3" maxlength="800" placeholder="${AIV.img ? 'e.g. gentle breeze, waves moving, slow camera push-in' : 'e.g. a houseboat on the Kerala backwaters at sunset, slow drone shot'}">${esc(AIV.prompt)}</textarea>
       <div class="chips colchips aivideas" aria-label="Ideas">${aivIdeas()}</div>
@@ -81,6 +83,7 @@ function viewAiVideo() {
   </div></section>
   <input type="file" id="aivpick" accept="image/*,.heic" hidden>`;
   $('#aivPrompt').oninput = e => { AIV.prompt = e.target.value; };
+  if ($('#aivReal')) $('#aivReal').onchange = e => { AIV.real = e.target.checked; };
   $('#aivpick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await aivSetPhoto(f); };
   aivPaintList(); aivKick();
 }
@@ -115,10 +118,10 @@ A.aivMake = async () => {
   AIV.busy = true; const btn = $('[data-act=aivMake]'); if (btn) { btn.disabled = true; btn.textContent = 'Starting…'; }
   try {
     const fd = new FormData(); if (aiCode()) fd.set('code', aiCode()); else if (tokenGet()) fd.set('token', tokenGet());
-    fd.set('prompt', prompt); fd.set('ratio', AIV.ratio); if (AIV.img) fd.set('image', AIV.img, 'photo.jpg');
+    fd.set('prompt', prompt); fd.set('ratio', AIV.ratio); if (AIV.img) { fd.set('image', AIV.img, 'photo.jpg'); fd.set('real', AIV.real ? '1' : '0'); }
     const r = await api('ai/video', fd);
     if (S.ent && r.left && r.left !== 'tester') S.ent.credits = +r.left;
-    AIV.list.unshift({ job: r.job, prompt, ratio: AIV.ratio, thumb: AIV.imgThumb || '', created: Date.now(), state: 'waiting' }); aivSave();
+    AIV.list.unshift({ job: r.job, prompt, ratio: AIV.ratio, real: AIV.img ? AIV.real : undefined, thumb: AIV.imgThumb || '', created: Date.now(), state: 'waiting' }); aivSave();
     AIV.prompt = ''; AIV.img = null; AIV.imgThumb = ''; if (AIV.ratio === 'adaptive') AIV.ratio = '9:16';
     toast('Started. Your clip will be ready in about 1 to 3 minutes.', 4000);
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { } // so we can say when it's ready
