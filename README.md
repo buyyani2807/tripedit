@@ -45,6 +45,10 @@ Open from the home page or `/#studio`. Raw vlog clips in, a post-ready reel out,
 
 Test: `test/make_clips.sh` makes clips, then serve `public/` on :8091 and run `node test/e2e-studio.cjs` (uses a stand-in for Whisper).
 
+## AI tools (one place for every AI tool)
+
+The **AI** tab (phone tab bar), **AI tools** (desktop header), **All AI tools** on Home, and `/#ai` open one screen listing every AI tool (`src/aihub.js`, list `AI_HUB`): Premium AI cloud tools (AI enhance, AI art styles, sky swap, new background from words, remove or replace big objects, expand with new scenery, AI upscale), on-device AI (one-tap enhance, cut-out and background blur, magic eraser, smile/eyes/skin, sketch and cartoon looks, old photo repair, expand on this device) and reel/trip AI (captions, cutting pauses, best shots, trend templates), each marked Free, Premium or Premium AI with its credit cost. Picking a photo tool and then a photo opens the editor on that tool (`S.aiPick`, used once by `A.edit`); the editor's own tabs and shortcuts are unchanged. Cloud tools without Premium AI go to the plan (or say it's coming soon); credits, tester code, consent and the daily spend cap work exactly as inside the editor. Test: `python3 test/ai_styles_fixtures.py /tmp/ais`, `PORT=8097 AI_TEST_CODE=letmein FAKE_AI_IMAGE=/tmp/ais/after.png node test/mock-server.js &`, `node test/e2e-ai-hub.cjs`.
+
 ## Build and test
 
 ```sh
