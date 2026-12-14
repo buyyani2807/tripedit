@@ -19,6 +19,7 @@ import * as ref from '../functions/api/ref.js';
 import * as account from '../functions/api/account.js';
 import * as adminUsage from '../functions/api/admin/usage.js';
 import * as adminCap from '../functions/api/admin/cap.js';
+import * as adminSubs from '../functions/api/admin/subs.js';
 import * as trip from '../functions/api/trip.js';
 import * as tripUpload from '../functions/api/trip/upload.js';
 import * as tripFile from '../functions/api/trip/file.js';
@@ -34,7 +35,7 @@ const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/ai/video': aiVideo, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref, '/api/account': account,
   '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
-  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/templates': adminTemplates,
+  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/subs': adminSubs, '/api/admin/templates': adminTemplates,
   '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,
 };
 

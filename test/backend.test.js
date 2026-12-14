@@ -717,7 +717,7 @@ test('AI video: Premium AI only, 10 credits, separate daily cap, polled to done,
   await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 0, video: true }), env });
   const capped = await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'x' }), env });
   assert.equal(capped.status, 429); assert.match((await capped.json()).error, /AI videos are all used up/);
-  s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json(); assert.equal(s.video.cap, 0); assert.equal(s.cap, 0.05);
+  s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json(); assert.equal(s.video.cap, 0); assert.equal(s.subs, 1); assert.equal(s.cap, 0.2); // 1 subscriber x $0.20 beats the $0.05 floor
   // photo edits still work under their own cap even though videos spent more than it today
   mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
   assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200);
@@ -843,4 +843,71 @@ test('AI video: "Keep it real" guidance only for photo clips, and off when the u
   await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'a temple at dawn' }), env });
   assert.equal(sent[0], 'family walking. ' + aiVideo.KEEP_REAL); assert.equal(sent[1], aiVideo.KEEP_REAL);
   assert.equal(sent[2], 'turn the street into a beach'); assert.equal(sent[3], 'a temple at dawn');
+});
+
+// --- Launch safety: caps grow with Premium AI subscribers, one-account limit, owner alerts ---
+import * as adminSubs from '../functions/api/admin/subs.js';
+import { putRecord } from '../functions/_lib/util.js';
+import { DEFAULT_PER_SUB_USD, DEFAULT_USER_CAP_USD } from '../functions/_lib/usage.js';
+const kvList = () => { const k = kv(); k.list = async ({ prefix }) => ({ keys: [...k.m.keys()].filter(x => x.startsWith(prefix)).map(name => ({ name })), list_complete: true }); return k; };
+const usage = async env => (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
+test('caps: floor with no subscribers, grow per active Premium AI subscriber, shrink on cancel; per-subscriber amounts set on /admin', async () => {
+  const env = { ...baseEnv(), ENTITLEMENTS: kvList(), USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123' };
+  let s = await usage(env);
+  assert.equal(s.subs, 0); assert.equal(s.cap, 5); assert.equal(s.video.cap, 3); assert.equal(s.photo.perSub, DEFAULT_PER_SUB_USD); assert.equal(s.user.cap, DEFAULT_USER_CAP_USD);
+  for (let i = 0; i < 40; i++) await putRecord(env, 'cus_' + i, { tier: 'ai', status: 'active', credits: 60 });
+  await putRecord(env, 'cus_p', { tier: 'premium', status: 'active' }); // plain Premium doesn't count
+  await putRecord(env, 'cus_old', { tier: 'ai', status: 'active', until: Date.now() - 1000 }); // lapsed
+  s = await usage(env);
+  assert.equal(s.subs, 40); assert.equal(s.cap, 8); assert.equal(s.photo.scaled, 8); assert.equal(s.video.cap, 3); // 40 x $0.05 = $2 < $3 floor
+  await putRecord(env, 'cus_0', { tier: 'ai', status: 'canceled' });
+  s = await usage(env); assert.equal(s.subs, 39); assert.equal(s.cap, 7.8);
+  // owner changes the per-subscriber amounts and the floor; $0 floor still pauses whatever the subscribers
+  assert.equal((await (await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { perSub: 0.5 }), env })).json()).perSub, 0.5);
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { perSub: 0.1, video: true }), env });
+  s = await usage(env); assert.equal(s.cap, 19.5); assert.equal(s.video.cap, 3.9); assert.equal(s.photo.perSubFrom, 'admin');
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 0 }), env });
+  s = await usage(env); assert.equal(s.cap, 0); assert.equal(s.photo.paused, true);
+  assert.equal((await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { perSub: -2 }), env })).status, 400);
+  assert.equal((await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { nothing: 1 }), env })).status, 400);
+  // Worker variables are used when nothing is set on the dashboard
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: null, perSub: null }), env });
+  env.AI_CAP_PER_SUB_USD = '0.3'; s = await usage(env); assert.equal(s.cap, 11.7); assert.equal(s.photo.perSubFrom, 'env');
+  // recount rebuilds the count from the purchase records
+  env.ENTITLEMENTS.m.delete('cust:cus_1'); env.ENTITLEMENTS.m.delete('cust:cus_2');
+  const rc = await (await adminSubs.onRequestPost({ request: admin('subs', 'owner-secret-123', {}), env })).json();
+  assert.equal(rc.subs, 37); assert.equal((await usage(env)).subs, 37);
+  assert.equal((await adminSubs.onRequestPost({ request: admin('subs', 'wrong-password', {}), env })).status, 401);
+});
+test('one account can’t drain the pool: per-account daily limit, tester counts as one account', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', AI_USER_DAILY_CAP_USD: '0.85' };
+  mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200);
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200); // $0.80
+  const r = await ai.onRequestPost({ request: aiReq('remove'), env }); // +$0.05 is fine ($0.85)
+  assert.equal(r.status, 200);
+  const blocked = await ai.onRequestPost({ request: aiReq('upscale'), env });
+  assert.equal(blocked.status, 429); assert.match((await blocked.json()).error, /limit for one account/);
+  const s = await usage(env);
+  assert.equal(s.user.blockedToday, 1); assert.equal(s.user.cap, 0.85); assert.ok(s.alerts.some(a => a.kind === 'user'));
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { userCap: 0 }), env }); // 0 = no per-account limit
+  assert.equal((await ai.onRequestPost({ request: aiReq('upscale'), env })).status, 200);
+});
+test('owner alerts: 80% and cap hit raised once a day, emailed through Resend when ADMIN_EMAIL is set', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', AI_DAILY_CAP_USD: '0.5',
+    RESEND_API_KEY: 're_x', ADMIN_EMAIL: 'owner@example.com' };
+  const mails = []; mockFetch((url, init) => { if (url.includes('resend')) { mails.push(JSON.parse(init.body)); return jres({ id: 'm' }); } return new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }); });
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200); // $0.40 = 80%
+  assert.equal(mails.length, 1); assert.deepEqual(mails[0].to, ['owner@example.com']); assert.match(mails[0].subject, /80%/); assert.match(mails[0].text, /AI photo edits have used \$0\.40 of today's \$0\.50/);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200); // 90%: no second 80% mail
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200); // exactly the cap
+  assert.equal(mails.length, 1);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 429);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 429);
+  assert.equal(mails.length, 2); assert.match(mails[1].subject, /cap was hit/);
+  const s = await usage(env); assert.deepEqual(s.alerts.map(a => a.kind).sort(), ['photo:80', 'photo:hit']); assert.equal(s.alertEmail, true);
+  // without ADMIN_EMAIL nothing is sent, alerts still show on /admin
+  const env2 = { ...env, ADMIN_EMAIL: undefined, USAGE: fakeUsageNS() }; mails.length = 0;
+  await ai.onRequestPost({ request: aiReq('restore'), env: env2 }); assert.equal(mails.length, 0);
+  assert.equal((await usage(env2)).alerts[0].kind, 'photo:80');
 });
