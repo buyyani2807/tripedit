@@ -23,11 +23,12 @@ const ICON = {
   wand: '<path d="M4 20L16 8M14 4v2M18 8h2M17 5l1.5-1.5M19 11l1 1M11 3l1 1"/>',
   erase: '<path d="M7 21h12M5 15l8-8 6 6-6 6H9z"/>',
   bg: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="11" r="3"/><path d="M6 20c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5"/>',
+  cheers: '<path d="M5 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM14 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM7.5 11v8M16.5 11v8M5 21h5M14 21h5"/>',
 };
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function tabbar() {
   const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
-  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['plans', 'Premium', 'star', v === 'plans']];
   el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
 }
 A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.kind === 'photos' ? 'photos' : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
@@ -113,6 +114,7 @@ async function viewHome() {
     <div class="create">
       <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
       <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
+      <button class="ctile t7" data-act="newOuting"><span class="ic">${ico('cheers')}</span><span class="go">New · outings</span><h3>Dinners & nights out</h3><p>Pub night, family lunch, dinner with friends → the best group and food shots and a 20s reel.</p></button>
       <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
       <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
       <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
@@ -130,7 +132,7 @@ async function viewHome() {
     <div class="row" style="justify-content:space-between;align-items:center"><h2>Your projects</h2>${DB.ok ? '<button class="btn sm ghost" data-act="bkRestore">Restore a backup</button>' : ''}</div>
     ${keep}
     ${extra ? `<div class="note dupn"><span>${copies.length === 1 ? `${plural(copies[0].length, 'project')} on Home are the same ${copies[0][0].collage ? 'collage' : copies[0][0].kind === 'photos' ? 'photo set' : 'trip'} (same photos).` : `${plural(extra, 'project')} on Home are copies of another one (same photos).`} The one you worked on last is kept.</span><button class="btn sm" data-act="delCopies">Remove ${plural(extra, 'copy', 'copies')}</button></div>` : ''}
-    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${p.kind === 'photos' ? (p.collage ? 'Collage · ' : 'Photo edits · ') : ''}${plural(p.items.filter(i => i.type === 'photo').length, 'photo')}${p.kind === 'photos' ? '' : ' · ' + plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p>${bkLine(p)}<div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn sm" data-act="bkMake" data-id="${p.id}">Back up</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
+    ${list.length ? `<div class="cards">${list.map(p => `<div class="card"><h3>${esc(p.title)}</h3><p class="muted small">${p.kind === 'photos' ? (p.collage ? 'Collage · ' : 'Photo edits · ') : p.outing ? 'Outing · ' : ''}${plural(p.items.filter(i => i.type === 'photo').length, 'photo')}${p.kind === 'photos' ? '' : ' · ' + plural(p.items.filter(i => i.type === 'video').length, 'video')} · started ${new Date(p.created).toLocaleDateString()}</p>${bkLine(p)}<div class="row"><button class="btn teal sm" data-act="open" data-id="${p.id}">Open</button><button class="btn sm" data-act="bkMake" data-id="${p.id}">Back up</button><button class="btn danger sm" data-act="delProject" data-id="${p.id}">Delete</button></div></div>`).join('')}</div>` : '<p class="muted">No trips yet. Your trips stay on this device until you delete them.</p>'}
     ${!DB.ok ? '<p class="note warn">This browser blocks on-device storage here, so progress won’t be kept if you close the page.</p>' : ''}
     ${PRIV}</div></section>
   ${!list.length && DB.ok ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="note dupn"><span>New phone, or TripEdit was cleared? Bring back a project you backed up.</span><button class="btn sm" data-act="bkRestore">Restore a backup</button></div></div></section>` : ''}
@@ -163,7 +165,8 @@ function aiHTML() {
       </div>
     </div></div></section>`;
 }
-A.newTrip = async () => { const P = newProject(); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
+A.newOuting = () => A.newTrip({ outing: true });
+A.newTrip = async (d) => { const P = newProject({ outing: !!d?.outing }); S.project = P; S.thumbs.clear(); S.files.clear(); S.out = { reel: null, photos: null }; await saveProject(true); requestPersist(); go('upload'); };
 A.open = async d => openProject(d.id);
 async function openProject(id, view) {
   const P = await DB.get('projects', id); if (!P) return toast('Trip not found');
@@ -204,9 +207,12 @@ function counts(P) {
 }
 function viewUpload() {
   const P = S.project;
+  const O = !!P.outing;
   main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">
-    <h1>Add your trip</h1>
-    <p class="muted">Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.</p>
+    <div class="seg3 kindsw" role="group" aria-label="What is this?"><button data-act="setKind" data-v="trip" aria-pressed="${!O}">${ico('trip', 16)} Trip</button><button data-act="setKind" data-v="outing" aria-pressed="${O}">${ico('cheers', 16)} Outing</button></div>
+    <h1>${O ? 'Add your outing' : 'Add your trip'}</h1>
+    <p class="muted">${O ? 'A dinner, lunch, pub or club night, a few hours with friends or family. Select the photos and clips from it: TripEdit picks the best group and food shots, brightens the dark ones and makes a short 15–30s reel.' : 'Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.'}</p>
+    ${O ? `<label class="small muted venue">Where was it? <span>(optional, names the album, e.g. “Friday at Toit”)</span><input data-chg="venue" value="${esc(P.venue || '')}" placeholder="Restaurant, pub, someone’s home…" maxlength="40" autocomplete="off"></label>` : ''}
     <div class="drop" id="drop">
       <button class="btn primary big" data-act="pick">Choose photos and videos</button>
       <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>
@@ -233,7 +239,9 @@ function paintProgress() {
 }
 function paintDays() {
   const P = S.project, est = ready(P).filter(i => i.timeSrc === 'file' || i.timeSrc === 'neighbor').length;
-  $('#days').innerHTML = `<h2 style="margin-top:12px">${plural(P._days.length, 'day')}${P._dests.length ? ` · ${plural(P._dests.length, 'place')}` : ''}</h2>
+  // everything from a few hours of one day: offer the outing version (short reel, night fix) once, unless they chose already
+  const hint = !P.outing && !P.kindChosen && looksLikeOuting(P) ? `<div class="note dupn"><span>These look like one outing (a few hours on one day). Make it an <b>Outing</b> for a short 20s reel, group and food picks, and brighter night shots?</span><button class="btn sm teal" data-act="setKind" data-v="outing">Make it an outing</button></div>` : '';
+  $('#days').innerHTML = `${hint}<h2 style="margin-top:12px">${P.outing && P._days.length === 1 ? esc(P.title) : plural(P._days.length, 'day')}${P._dests.length ? ` · ${plural(P._dests.length, 'place')}` : ''}</h2>
   ${est ? `<p class="note warn">${plural(est, 'file')} had no capture time, so TripEdit estimated it from neighbouring files or the file date. Check the days below and move any strays in Review.</p>` : ''}
   ${P._dests.length ? `<p class="small muted">Places are found from location data in the files. Tap a place to name it (no online lookup is used).</p><div class="row" style="margin-bottom:10px">${P._dests.map(d => `<button class="chip" data-act="renameDest" data-id="${d.id}">${esc(d.name)} · ${d.n}</button>`).join('')}</div>` : '<p class="small muted">No location data found, so the album is organised by day.</p>'}
   <div class="days">${P._days.map(d => `<div class="day"><div><strong>${esc(dayLabel(P, d.key))}</strong><br><span class="small muted">${fmtDay(d.key)}</span></div><div class="strip">${d.items.slice(0, 8).map(i => img(i.id)).join('')}</div><div class="small muted" style="text-align:right">${plural(d.items.length, 'file')}<br>${esc(destLine(P, d))}</div></div>`).join('')}</div>`;
@@ -244,6 +252,9 @@ $('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value =
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
 A.retryAll = () => { S.project.items.forEach(i => { if (i.status === 'error' && !i.needsFile) { i.status = 'queued'; i.error = null; } }); runQueue(); refresh(); };
 A.dropFailed = () => { const P = S.project; const gone = P.items.filter(i => i.status === 'error'); P.items = P.items.filter(i => i.status !== 'error'); gone.forEach(i => { DB.del('blobs', P.id + ':' + i.id); }); saveProject(); refresh(); };
+/* Trip or Outing: the same steps, a different album and reel (outing.js) */
+A.setKind = d => { const P = S.project; if (!P) return; const on = d.v === 'outing'; if (!!P.outing !== on || !P.kindChosen) { stopPreview(); setOuting(P, on); saveProject(); refresh(); if (P.highlights) toast(on ? 'Now an outing: short reel, group and food picks, night fix' : 'Now a trip: day-by-day album and a 45s reel'); } };
+A.venue = (d, el) => { const P = S.project; P.venue = el.value.trim().slice(0, 40); if (!P.titleEdited && ready(P).length) { regroup(P); paintDays(); } saveProject(); };
 A.renameDest = async d => { const P = S.project, cur = P._destName.get(d.id); const v = await askText('Name this place', cur); if (v) { P.names.dest[d.id] = v; saveProject(); if (P.highlights) curate(P); else regroup(P); refresh(); } };
 A.create = () => {
   const P = S.project; P.highlights = true; curate(P);
@@ -299,17 +310,17 @@ function reelPanel(P) {
   <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
   ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutDel">Remove this version</button> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
-  ${P.group ? ftDirHTML(P) : `<details class="dirmore"><summary class="small"><b>Pick a story direction</b> <span class="muted">· ${DIRECTIONS.map(([k]) => EDITS[k].name).join(", ")}</span></summary>${dirHTML(P)}</details>`}
+  ${P.group ? ftDirHTML(P) : `<details class="dirmore"><summary class="small"><b>Pick a story direction</b> <span class="muted">· ${directionsFor(P).map(([k]) => EDITS[k].name).join(", ")}</span></summary>${dirHTML(P)}</details>`}
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
   ${timelineHTML(P)}
   ${sndHTML(P)}
   <div class="opts">
-    <div class="seg3" role="group" aria-label="Length">${opt('reelLen', 30, '30s')}${opt('reelLen', 45, '45s')}${opt('reelLen', 60, '60s')}</div>
+    <div class="seg3" role="group" aria-label="Length">${(P.outing ? OUTING_LENS : [30, 45, 60]).map(n => opt('reelLen', n, n + 's')).join('')}</div>
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
     ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? 'My song: ' + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
-    <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> Show trip, day and place titles</label>
+    <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> ${P.outing ? 'Show the outing’s name and place' : 'Show trip, day and place titles'}</label>
     ${P.reelStale ? '<button class="btn teal" data-act="regen">Update with new picks</button>' : ''}
   </div>`;
 }
@@ -360,7 +371,7 @@ const MAX_CUTS = 8;
 function dirHTML(P) {
   const cur = P.reel || {};
   return `<div class="ftdir"><p class="small"><b>Story direction</b> <span class="muted">· each one makes a new version; your saved versions stay</span></p>
-    <div class="ftdirs">${DIRECTIONS.map(([k, d]) => `<button class="ftd ${cur.edit === k ? 'on' : ''}" data-act="dirPick" data-k="${k}" aria-pressed="${cur.edit === k}"><b>${EDITS[k].name}</b><span class="small muted">${d}</span></button>`).join('')}</div></div>`;
+    <div class="ftdirs">${directionsFor(P).map(([k, d]) => `<button class="ftd ${cur.edit === k ? 'on' : ''}" data-act="dirPick" data-k="${k}" aria-pressed="${cur.edit === k}"><b>${EDITS[k].name}</b><span class="small muted">${d}</span></button>`).join('')}</div></div>`;
 }
 const cutsFull = P => { if (reelCuts(P).length < MAX_CUTS) return false; toast(`You have ${MAX_CUTS} versions. Remove one you don’t need to make another.`); return true; };
 A.dirPick = d => {
@@ -649,7 +660,7 @@ const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'sndPlay', 'vPlay', 'vExport',
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
-window.TripEdit = { S, A, curate, planReel, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup, renderEdit, viewEdit, renderPhoto, fitPass, artPass, beautyPass, stampWords }; // handy for testing
+window.TripEdit = { S, A, curate, planReel, editPipeline, outingTitle, looksLikeOuting, setOuting, EDITS, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup, renderEdit, viewEdit, renderPhoto, fitPass, artPass, beautyPass, stampWords }; // handy for testing
 (async () => {
   /* a fresh visit (new tab, app relaunch) opens on Home; only a reload of the same tab returns to the open project.
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
