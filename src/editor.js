@@ -23,22 +23,23 @@ const STYLES_P = {
   retro: { name: 'Retro 90s', sepia: 0.3, sat: 0.18, con: 0.08, grain: 0.05, th: [12, 4, -4] },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, geo: { r: 0, fh: false, fv: false, a: 0, c: null, asp: 'free' }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] } });
-const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text and stickers', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0, teeth: 0, eyes: 0, faces: null }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, geo: { r: 0, fh: false, fv: false, a: 0, c: null, asp: 'free' }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] }, draw: [], art: { k: 'none', amt: 1 }, fit: { asp: 'none', bg: 'blur', color: '#ffffff', frame: 'none', cap: '' } });
+const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text, stickers and drawing', art: 'Premium art looks', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
   const u = [];
   if (e.adj.hi || e.adj.sh || e.adj.temp || e.adj.tint || e.adj.vib) u.push('adv');
   if (!FREE_STYLES.includes(e.style)) u.push('style');
-  if (e.retouch.smooth || e.retouch.glow) u.push('retouch');
+  if (e.retouch.smooth || e.retouch.glow || e.retouch.teeth || e.retouch.eyes) u.push('retouch');
   if (e.restore.on) u.push('restore');
   if (e.heal.length) u.push('heal');
-  if (e.over.length) u.push('over');
+  if (e.over.length || e.draw?.length) u.push('over');
+  if (e.art && !FREE_ART.includes(e.art.k)) u.push('art');
   if (e.up.scale > 1 || e.up.sharp) u.push('up');
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) u.push('bg');
   return u;
 }
-function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx, geo: e.geo || f.geo }; }
+function stripEdit(e) { if (!e) return e; const f = defEdit(); return { ...f, auto: e.auto, adj: { ...f.adj, exp: e.adj.exp, con: e.adj.con, sat: e.adj.sat }, style: FREE_STYLES.includes(e.style) ? e.style : 'none', styleAmt: e.styleAmt, fx: e.fx || f.fx, geo: e.geo || f.geo, fit: e.fit || f.fit, art: e.art && FREE_ART.includes(e.art.k) ? e.art : f.art }; }
 const isPremium = () => { if (payMode()) return !!S.ent?.premium; try { return localStorage.getItem('tripedit:plan') === 'premium'; } catch (e) { return S.premium === true; } };
 
 function blurCopy(c, radius) {
@@ -320,12 +321,18 @@ function geoBox(g, W, H, asp) {
 }
 /* keeps brush strokes and text on the same spot of the photo when the crop or turn changes */
 function geoRemap(e, g0, g1, W, H) {
-  if (!e.heal?.length && !e.over?.length) return;
+  if (!e.heal?.length && !e.over?.length && !e.draw?.length && !e.retouch?.faces?.length) return;
   const a = geoMatrix(g0, W, H), b = geoMatrix(g1, W, H), inv = a.M.inverse();
   const mv = ([u, v]) => { const p = b.M.transformPoint(inv.transformPoint(new DOMPoint(u * a.OW, v * a.OH))); return [p.x / b.OW, p.y / b.OH]; };
   const sw = (b.k / a.k) * a.OW / b.OW, sm = (b.k / a.k) * Math.max(a.OW, a.OH) / Math.max(b.OW, b.OH);
   e.heal = e.heal.map(st => ({ r: st.r * sm, pts: st.pts.map(mv) }));
   e.over = e.over.map(o => { const [x, y] = mv([o.x, o.y]); return { ...o, x, y, s: o.s * sw }; });
+  moveExtras(e, mv, sm);
+}
+/* strokes drawn on the photo and the found teeth and eyes move with it (mv maps a point, sm scales a width) */
+function moveExtras(e, mv, sm) {
+  if (e.draw?.length) e.draw = e.draw.map(s => ({ ...s, w: s.w * sm, pts: s.pts.map(mv) }));
+  if (e.retouch?.faces?.length) e.retouch.faces = e.retouch.faces.map(f => ({ m: f.m.map(mv), l: f.l.map(mv), r: f.r.map(mv) }));
 }
 /* after the frame grows, move brush strokes and overlays so they stay on the same spot of the photo */
 function reframeEdit(e, W, H, m) {
@@ -333,6 +340,7 @@ function reframeEdit(e, W, H, m) {
   const mv = ([u, v]) => [(u * W + m.left) / W2, (v * H + m.up) / H2];
   e.heal = e.heal.map(s => ({ r: s.r * sr, pts: s.pts.map(mv) }));
   e.over = e.over.map(o => { const [x, y] = mv([o.x, o.y]); return { ...o, x, y, s: o.s * sr }; });
+  moveExtras(e, mv, sr);
 }
 
 /* colour: exposure, contrast, highlights, shadows, white balance, saturation, vibrance, plus the style */
@@ -393,7 +401,10 @@ const STICKERS = {
   plane: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z',
   wave: 'M2 14c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3v3c-2.5 0-2.5-3-5-3s-2.5 3-5 3-2.5-3-5-3-2.5 3-5 3z',
 };
-const FONTS = { bold: '800 {s}px ' + FONT_DISPLAY, serif: '700 {s}px Georgia,"Times New Roman",serif', script: 'italic 600 {s}px "Brush Script MT","Segoe Script","Snell Roundhand",cursive' };
+const FONTS = { bold: '800 {s}px ' + FONT_DISPLAY, serif: '700 {s}px Georgia,"Times New Roman",serif', script: 'italic 600 {s}px "Brush Script MT","Segoe Script","Snell Roundhand",cursive', hand: '600 {s}px "Bradley Hand","Segoe Print","Marker Felt","Chalkboard SE",cursive' };
+const FONT_NAMES = { bold: 'Bold', serif: 'Classic', script: 'Script', hand: 'Handwritten' };
+const TEXT_LOOKS = { plain: 'Plain', label: 'Label', outline: 'Outline', neon: 'Neon' };
+const EMOJI_FONT = '{s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 function drawOverlays(c, over, boxes) {
   if (!over?.length) return; const x = c.getContext('2d'), W = c.width, Hh = c.height;
   over.forEach((o, i) => {
@@ -402,8 +413,15 @@ function drawOverlays(c, over, boxes) {
     if (o.type === 'text') {
       x.font = FONTS[o.font || 'bold'].replace('{s}', s.toFixed(1)); x.textAlign = 'center'; x.textBaseline = 'middle';
       const lines = String(o.text).split('\n'); bw = Math.max(...lines.map(l => x.measureText(l).width)) + s * 0.4; bh = lines.length * s * 1.15 + s * 0.2;
-      if (o.bg) { x.shadowBlur = 0; x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.roundRect ? x.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, s * 0.25) : x.rect(cx - bw / 2, cy - bh / 2, bw, bh); x.fill(); x.fillStyle = o.color || '#fff'; }
-      lines.forEach((l, k) => x.fillText(l, cx, cy + (k - (lines.length - 1) / 2) * s * 1.15));
+      const look = o.st || (o.bg ? 'label' : 'plain'), ly = k => cy + (k - (lines.length - 1) / 2) * s * 1.15;
+      if (look === 'label') { x.shadowBlur = 0; x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.roundRect ? x.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, s * 0.25) : x.rect(cx - bw / 2, cy - bh / 2, bw, bh); x.fill(); x.fillStyle = o.color || '#fff'; }
+      if (look === 'outline') { x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = s * 0.16; x.strokeStyle = (o.color || '#fff').toLowerCase() === '#111111' ? '#ffffff' : '#111111'; lines.forEach((l, k) => x.strokeText(l, cx, ly(k))); }
+      if (look === 'neon') { x.shadowColor = o.color || '#fff'; x.shadowBlur = s * 0.5; lines.forEach((l, k) => x.fillText(l, cx, ly(k))); x.shadowBlur = s * 0.15; x.fillStyle = 'rgba(255,255,255,.9)'; }
+      lines.forEach((l, k) => x.fillText(l, cx, ly(k)));
+    } else if (o.type === 'emoji') {
+      x.font = EMOJI_FONT.replace('{s}', s.toFixed(1)); x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowBlur = s * 0.08; bw = bh = s * 1.1; x.fillText(o.kind, cx, cy + s * 0.05);
+    } else if (o.type === 'stamp') {
+      x.shadowBlur = s * 0.03; x.translate(cx, cy); bw = s; bh = drawStamp(x, o, s);
     } else {
       const p = new Path2D(STICKERS[o.kind] || STICKERS.heart); bw = bh = s; x.translate(cx - s / 2, cy - s / 2); x.scale(s / 24, s / 24); x.fill(p, 'evenodd');
     }
@@ -422,10 +440,14 @@ function editPipeline(c, it, P, opt = {}) {
   if (e.auto) clarityPass(c, 0.35);
   colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt);
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
+  if (e.retouch.teeth || e.retouch.eyes) beautyPass(c, e.retouch);
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) { const m = MASKS.get(maskKey(it)); if (m) bgPass(c, e.bg, m, opt.opaque); }
   if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
+  if (e.art && e.art.k !== 'none') artPass(c, e.art, opt.artKey);
   if (e.fx && e.fx.k && e.fx.k !== 'none') drawFx(c.getContext('2d'), c.width, c.height, e.fx.k, { still: true, amt: e.fx.amt ?? 1, date: it.time, seed: fxSeed(it.id) });
+  drawPass(c, e.draw);
   drawOverlays(c, e.over, opt.boxes);
+  if (!opt.noFit) fitPass(c, e.fit, opt.opaque);
   return c;
 }
 async function editedThumb(P, it) {
