@@ -79,6 +79,9 @@ function aiConsent(what, op) {
 }
 const AI_UPSCALE_MAX_PX = 4e6;
 const aiReady = () => !!S.cfg?.ai && (!!S.ent?.ai || !!aiCode() || refCredits() > 0); // invite credits (grow.js) count too
+// shown wherever the tester code is in use: forgets only the stored code, nothing else on this device
+const aiCodeOff = () => aiCode() ? ' <button class="btn ghost sm" data-act="aiCodeOff">Stop tester access</button>' : '';
+A.aiCodeOff = () => { try { localStorage.removeItem('tripedit:aicode'); } catch (e) { } toast('Tester access is off on this device. Your projects are kept.', 5000); if (S.view === 'edit') viewEdit(); else refresh(); };
 A.aiCode = () => { const v = ($('#aiCodeIn')?.value || '').trim(); if (!v) return; try { localStorage.setItem('tripedit:aicode', v); } catch (e) { } toast('Tester code saved on this device'); if (S.view === 'edit') viewEdit(); else refresh(); };
 /* an edited source layer (AI result or on-device expand) replaces the photo underneath the recipe; the original file stays */
 async function setLayer(it, blob, reframe) {

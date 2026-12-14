@@ -28,7 +28,7 @@ const aivCost = () => S.cfg?.aiCost?.video ?? 10;
 const aivReady = () => !!S.cfg?.aiVideo && (!!S.ent?.ai || !!aiCode());
 const aivPending = j => j.state === 'waiting' || j.state === 'working';
 function aivStatus() {
-  if (aivReady()) return `<div class="ahst on"><span class="aii">${ico('studio')}</span><div><b>Premium AI is on</b><p class="small muted">Each clip uses ${plural(aivCost(), 'AI credit')}. ${aiLeftLine()}</p></div></div>`;
+  if (aivReady()) return `<div class="ahst on"><span class="aii">${ico('studio')}</span><div><b>Premium AI is on</b><p class="small muted">Each clip uses ${plural(aivCost(), 'AI credit')}. ${aiLeftLine()}${aiCodeOff()}</p></div></div>`;
   const buy = payMode() && planOn('ai');
   return `<div class="ahst"><span class="aii">${ico('studio')}</span><div><b>${S.cfg?.aiVideo ? 'AI video needs Premium AI' : 'AI video is coming soon'}</b>
     <p class="small muted">${S.cfg?.aiVideo ? `Each 5-second clip uses ${plural(aivCost(), 'AI credit')} from the Premium AI monthly credits.` : 'It isn’t switched on for this site yet.'}</p>
