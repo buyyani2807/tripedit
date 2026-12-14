@@ -38,7 +38,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 .muted{color:var(--mute)}.small{font-size:12.5px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
 .chart{position:relative}.chart svg{display:block;width:100%;height:220px}.tip{position:absolute;pointer-events:none;background:#0f111a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;white-space:nowrap;box-shadow:var(--shadow);transform:translate(-50%,-110%)}
 .legend{display:flex;gap:14px;color:var(--mute);font-size:12.5px;margin-top:8px}.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:12px;height:12px;border-radius:3px;background:var(--amber)}.sw.cap{height:0;border-top:2px dashed var(--coral);border-radius:0}
-@media(max-width:560px){.hm{display:none}}#daily td{white-space:nowrap}
+@media(max-width:560px){.hm{display:none}}#daily td,#aRows td+td{white-space:nowrap}#aRows td:first-child{word-break:break-all}
 .alert{border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:14px;border:1px solid}.alert.warn{background:rgba(255,176,103,.08);border-color:#6b4a22;color:#ffd7a8}.alert.hit{background:rgba(255,79,123,.09);border-color:#5a2a3a;color:#ffc2d1}
 .lbl{display:block;color:var(--mute);font-size:12px;font-weight:600;margin:12px 0 6px}
 .note{color:var(--mute);font-size:12.5px;margin-top:18px}[hidden]{display:none!important}
@@ -67,6 +67,18 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <div class="card"><div class="k">AI edits today</div><div class="v" id="tCalls">–</div><div class="s" id="tCallsS"></div></div>
     <div class="card"><div class="k">Credits used today</div><div class="v" id="tCredits">–</div><div class="s">Subscriber credits (tester edits use none)</div></div>
     <div class="card"><div class="k">Refused today</div><div class="v" id="tBlocked">–</div><div class="s">Unpaid edits over a cap, or the emergency brake</div></div>
+  </div>
+
+  <div class="card" style="margin-top:14px" id="acctCard"><h2>Sign-ups</h2>
+    <div class="grid tiles">
+      <div><div class="k">Accounts in all</div><div class="v" id="aTotal">–</div><div class="s" id="aSplit"></div></div>
+      <div><div class="k">New today</div><div class="v" id="aToday">–</div><div class="s">Since midnight India time</div></div>
+      <div><div class="k">New, last 7 days</div><div class="v" id="aWeek">–</div><div class="s" id="aMonth"></div></div>
+      <div><div class="k">Have a purchase</div><div class="v" id="aPaying">–</div><div class="s" id="aActive"></div></div>
+    </div>
+    <div id="aMsg" class="small muted" style="margin-top:10px" role="status"></div>
+    <h2 style="margin-top:16px">Latest sign-ups</h2>
+    <div class="scroll"><table><thead><tr><th>Email</th><th>With</th><th>Signed up</th><th class="hm">Last seen</th></tr></thead><tbody id="aRows"></tbody></table></div>
   </div>
 
   <div class="grid two" style="margin-top:14px">
@@ -168,7 +180,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   function render(s) {
-    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); }
+    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); } loadAccounts();
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
     var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0 }, p = s.photo || { cap: s.cap, spentToday: 0 };
@@ -258,6 +270,18 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     el.querySelector('svg').addEventListener('pointerleave', function () { tip.hidden = true; });
   }
 
+  var when = function (t) { return t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + (new Date(t).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(t).getFullYear() : '') : '–'; };
+  function loadAccounts() {
+    return api('accounts').then(function (a) {
+      $('aTotal').textContent = int(a.total); $('aToday').textContent = int(a.today); $('aWeek').textContent = int(a.week); $('aPaying').textContent = int(a.paying);
+      $('aSplit').textContent = int(a.google) + ' with Google · ' + int(a.email) + ' with email code';
+      $('aMonth').textContent = int(a.month) + ' in the last 30 days';
+      $('aActive').textContent = int(a.active7) + ' signed in during the last 7 days';
+      var on = a.signIn || {};
+      $('aMsg').textContent = on.on ? 'Sign-in is on: ' + [on.google ? 'Google' : '', on.email ? 'email code' : ''].filter(Boolean).join(' and ') + '.' : 'Sign-in isn’t switched on yet, so nobody can sign up. It needs TOKEN_SECRET plus GOOGLE_CLIENT_ID and/or RESEND_API_KEY in Cloudflare.';
+      $('aRows').innerHTML = a.recent && a.recent.length ? a.recent.map(function (r) { return '<tr><td>' + esc(r.email || '(no email)') + (r.paying ? ' <span class="badge" style="padding:3px 6px">paid</span>' : '') + '</td><td>' + (r.method === 'google' ? 'Google' : 'Email code') + '</td><td>' + esc(when(r.created)) + '</td><td class="hm">' + esc(when(r.seen)) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="muted">Nobody has signed up yet</td></tr>';
+    }, function (e) { $('aMsg').textContent = e.message; });
+  }
   var TPACK = { trend: 'Trend', fest: 'Festival', college: 'College', dump: 'Photo dump' }, tplOnce = false;
   function loadTpl() { return api('templates').then(renderTpl, function (e) { $('tmsg').textContent = e.message; }); }
   function renderTpl(t) {

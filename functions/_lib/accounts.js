@@ -87,6 +87,21 @@ export class AccountStore {
     const q = owners.map(() => '?').join(',');
     return { items: this.rows(`SELECT owner, ts, op, credits, left_after AS left, note FROM ledger WHERE owner IN (${q}) ORDER BY ts DESC, id DESC LIMIT ?`, ...owners, Math.max(1, Math.min(500, +limit || 200))) };
   }
+  /* For the owner's /admin page: how many people have signed up, and the latest sign-ups */
+  stats({ now = Date.now(), recent = 25 } = {}) {
+    const todayStart = Date.parse(dayKey(now) + 'T00:00:00Z') - IST;
+    const c = this.rows(`SELECT COUNT(*) AS total,
+      SUM(created >= ?) AS today, SUM(created >= ?) AS week, SUM(created >= ?) AS month,
+      SUM(google IS NOT NULL) AS google, SUM(google IS NULL) AS email, SUM(seen >= ?) AS active7
+      FROM account`, todayStart, todayStart - 6 * 864e5, todayStart - 29 * 864e5, now - 7 * 864e5)[0] || {};
+    const paying = this.rows(`SELECT COUNT(DISTINCT account) AS n FROM link WHERE owner NOT LIKE 'ref:%'`)[0]?.n || 0;
+    const list = this.rows(`SELECT a.email, a.google IS NOT NULL AS google, a.created, a.seen,
+      EXISTS (SELECT 1 FROM link l WHERE l.account = a.id AND l.owner NOT LIKE 'ref:%') AS paying
+      FROM account a ORDER BY a.created DESC LIMIT ?`, Math.max(1, Math.min(200, +recent || 25)));
+    const n = v => +v || 0;
+    return { total: n(c.total), today: n(c.today), week: n(c.week), month: n(c.month), google: n(c.google), email: n(c.email), active7: n(c.active7), paying: n(paying),
+      recent: list.map(r => ({ email: r.email, method: r.google ? 'google' : 'email', created: r.created, seen: r.seen, paying: !!r.paying })) };
+  }
   signOutAll({ account }) { this.sql.exec(`UPDATE account SET ver = ver + 1 WHERE id = ?`, account); return { ok: true }; }
   /* Delete the account: the email address and its links go. Purchases themselves stay with the payment provider and keep
      working on the phone that bought them; credit lines stay, but without anything that names a person. */
@@ -98,7 +113,7 @@ export class AccountStore {
   }
 }
 
-const METHODS = ['get', 'signInGoogle', 'codeStart', 'codeUnsend', 'codeVerify', 'link', 'owners', 'log', 'history', 'signOutAll', 'remove'];
+const METHODS = ['get', 'signInGoogle', 'codeStart', 'codeUnsend', 'codeVerify', 'link', 'owners', 'log', 'history', 'stats', 'signOutAll', 'remove'];
 export class Accounts {
   constructor(ctx) { this.store = new AccountStore(ctx.storage.sql); }
   async fetch(request) {
