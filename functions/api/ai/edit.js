@@ -9,6 +9,25 @@ import { refCall, keyHash, cleanCode } from '../../_lib/referrals.js';
 // Without Premium AI, free credits earned by inviting friends pay for the edit (ref + refkey fields; see _lib/referrals.js).
 // Every call is checked against the daily spending cap (AI_DAILY_CAP_USD, or the one set on /admin) and counted for the dashboard.
 const STABILITY = 'https://stability.comfy.org/v2beta/stable-image';
+// AI art styles (control/structure keeps the photo's shapes and layout and redraws it in the style) and sky swap
+// (edit/search-and-replace finds the sky itself, no mask needed). Only these fixed styles are accepted; sky also takes an
+// optional description. Both are $0.05 a call on Comfy's Stability endpoint (5 Stability credits), like erase and inpaint.
+export const AI_STYLES = {
+  anime: { preset: 'anime', prompt: 'anime illustration of this photo, clean line art, soft cel shading, vibrant colours, detailed background', strength: 0.75 },
+  cartoon3d: { preset: '3d-model', prompt: '3D animated movie still of this photo, cute stylised characters, soft studio lighting, smooth shading', strength: 0.7 },
+  comic: { preset: 'comic-book', prompt: 'comic book illustration of this photo, bold ink outlines, halftone shading, punchy colours', strength: 0.75 },
+  watercolor: { preset: null, prompt: 'watercolour painting of this photo, loose brush strokes, soft paper texture, gentle washes of colour', strength: 0.7 },
+  fantasy: { preset: 'fantasy-art', prompt: 'dreamy fantasy painting of this photo, glowing light, rich colours, storybook atmosphere', strength: 0.7 },
+  pixel: { preset: 'pixel-art', prompt: 'pixel art scene of this photo, retro 16-bit game style, crisp pixels', strength: 0.75 },
+};
+export const AI_SKIES = {
+  sunset: 'golden sunset sky with warm orange and pink clouds',
+  blue: 'clear bright blue sky with a few soft white clouds',
+  dramatic: 'dramatic sky with big towering clouds and sun rays',
+  dusk: 'pastel pink and purple dusk sky, soft glow',
+  stars: 'deep blue night sky full of stars and the milky way',
+  rainbow: 'fresh sky after rain with a soft rainbow',
+};
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
 function providerRequest(op, form, BASE) {
   const f = new FormData(), img = form.get('image'), mask = form.get('mask'), prompt = String(form.get('prompt') || '').slice(0, 1000);
@@ -34,6 +53,16 @@ function providerRequest(op, form, BASE) {
       f.set('prompt', 'high quality restored photograph, natural detailed faces, sharp eyes, crisp fine detail, clean skin texture, low noise, true colours'); f.set('creativity', '0.3');
       f.set('negative_prompt', 'painting, cartoon, plastic skin, oversharpened, artifacts'); return [BASE + '/upscale/conservative', f];
     case 'upscale': return [BASE + '/upscale/fast', f];
+    case 'aistyle': {
+      const st = AI_STYLES[form.get('style')]; if (!st) return [null, 'Unknown style'];
+      f.set('prompt', st.prompt); f.set('control_strength', String(st.strength)); if (st.preset) f.set('style_preset', st.preset);
+      f.set('negative_prompt', 'blurry, distorted faces, extra limbs, text, watermark, signature'); return [BASE + '/control/structure', f];
+    }
+    case 'sky': {
+      const sky = prompt || AI_SKIES[form.get('sky')]; if (!sky) return [null, 'Pick a sky'];
+      f.set('search_prompt', 'sky'); f.set('prompt', sky + ', realistic photo, natural light matching the scene'); f.set('grow_mask', '3');
+      f.set('negative_prompt', 'people, buildings, text, watermark, blurry'); return [BASE + '/edit/search-and-replace', f];
+    }
   }
   return [null, 'Unknown operation'];
 }

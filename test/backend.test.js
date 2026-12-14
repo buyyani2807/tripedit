@@ -100,6 +100,18 @@ test('Premium AI: refuses without plan, 501 until provider set, spends a credit 
   assert.match(String(seen.url), /edit\/outpaint$/); assert.equal(seen.init.body.get('left'), '200'); assert.equal(seen.init.body.get('down'), '2000');
   const f4 = new FormData(); f4.set('token', aiTok); f4.set('op', 'replace'); f4.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' }));
   assert.equal((await ai.onRequestPost({ request: new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f4 }), env })).status, 400);
+  // AI art style: fixed styles only, sent to structure control with the style's prompt and preset, 1 credit
+  const mkf = (op, extra) => { const f = new FormData(); f.set('token', aiTok); f.set('op', op); f.set('image', new File([new Uint8Array(100)], 'i.jpg', { type: 'image/jpeg' })); for (const [k, v] of Object.entries(extra)) f.set(k, v); return new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f }); };
+  const rs = await ai.onRequestPost({ request: mkf('aistyle', { style: 'anime' }), env });
+  assert.equal(rs.status, 200); assert.equal(rs.headers.get('x-credits-left'), '48');
+  assert.match(String(seen.url), /control\/structure$/); assert.equal(seen.init.body.get('style_preset'), 'anime'); assert.match(seen.init.body.get('prompt'), /anime/); assert.equal(seen.init.body.get('control_strength'), '0.75');
+  await ai.onRequestPost({ request: mkf('aistyle', { style: 'watercolor' }), env }); assert.equal(seen.init.body.get('style_preset'), null);
+  seen = null; assert.equal((await ai.onRequestPost({ request: mkf('aistyle', { style: 'anything', prompt: 'x' }), env })).status, 400); assert.equal(seen, null);
+  // sky swap: search-and-replace on "sky", a preset sky or the user's own words
+  await ai.onRequestPost({ request: mkf('sky', { sky: 'sunset' }), env });
+  assert.match(String(seen.url), /edit\/search-and-replace$/); assert.equal(seen.init.body.get('search_prompt'), 'sky'); assert.match(seen.init.body.get('prompt'), /golden sunset/);
+  await ai.onRequestPost({ request: mkf('sky', { sky: 'sunset', prompt: 'monsoon clouds over hills' }), env }); assert.match(seen.init.body.get('prompt'), /^monsoon clouds over hills/);
+  assert.equal((await ai.onRequestPost({ request: mkf('sky', {}), env })).status, 400);
 });
 
 test('Premium AI tester code works without a subscription and spends nothing', async () => {

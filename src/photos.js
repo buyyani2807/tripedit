@@ -104,7 +104,7 @@ A.photosSaveAll = () => photosSave(photoItems(S.project).filter(i => i.status ==
 A.photoDel = async d => {
   const P = S.project, it = itemById(d.id); if (!it) return;
   P.items = P.items.filter(i => i.id !== d.id); if (P.collage) P.collage.ids = P.collage.ids.filter(x => x !== d.id);
-  for (const k of ['', ':ai', ':mask']) await DB.del('blobs', P.id + ':' + d.id + k).catch(() => { });
+  for (const k of ['', ':ai', ':prestyle', ':mask']) await DB.del('blobs', P.id + ':' + d.id + k).catch(() => { });
   for (const k of ['', ':e']) await DB.del('thumbs', P.id + ':' + d.id + k).catch(() => { });
   saveProject(true); refresh();
 };
