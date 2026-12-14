@@ -1,6 +1,5 @@
 /* ---------- public landing page and the sample-trip demo ---------- */
 function landingHTML() {
-  const feat = (title, body, pic) => `<div class="feat"><div class="fpic" aria-hidden="true">${pic}</div><h3>${title}</h3><p>${body}</p></div>`;
   return `
   <section class="band"><div class="wrap">
     <h2 class="lh">From hundreds of photos to a finished album in minutes</h2>
@@ -10,12 +9,6 @@ function landingHTML() {
       <li><b>Review and share.</b> Swap any pick, lock favourites, then save a vertical reel and cropped photos for your feed.</li>
     </ol>
     <div class="row"><button class="btn primary big" data-act="newTrip">Start with your photos</button><button class="btn big" data-act="demo">Try a sample trip</button></div>
-  </div></section>
-  <section class="band alt"><div class="wrap feats">
-    ${feat('Smart picks with reasons', 'Every pick says why: “Sharpest of 5 similar photos”, “Only family photo from Day 4”. Restore anything it skipped.', '<span class="chipdemo">Sharpest of 5 similar photos</span><span class="chipdemo">Only family photo from Day 4</span><span class="chipdemo dim">Burst shot, a stronger frame was picked</span>')}
-    ${feat('A highlight reel, cut for you', '30–60 seconds, 9:16 for Reels and Stories. Strong opener, every place on screen, a memorable close, with original music.', '<span class="phone"><i></i><i></i><i></i></span>')}
-    ${feat('A photo studio in your pocket', 'One-tap enhance, colour, portrait retouch, restoration, object removal, background blur or swap, frame expansion, text and stickers, upscale. Compare with the original any time.', '<span class="split"><i></i><i></i></span>')}
-    ${feat('Private by design', 'Photos are analysed and edited on your device. Nothing is uploaded unless you choose a cloud AI edit, and location is stripped from exports.', LOCK.replace(/18/g, '64'))}
   </div></section>
   <section class="band"><div class="wrap">
     <h2 class="lh">Simple pricing</h2>
@@ -33,6 +26,7 @@ function landingHTML() {
     <details><summary>Which phones and browsers work?</summary><p>Any recent Chrome, Edge or Safari on phone or computer. Chrome, Edge and Safari export MP4 reels. Use Safari for iPhone HEIC photos.</p></details>
     <details><summary>Can I delete everything?</summary><p>Yes. Delete a trip and all of its files, edits and exports are removed from this device.</p></details>
   </div></section>
+  ${finalCtaHTML()}
   <footer class="band foot"><div class="wrap row" style="justify-content:space-between"><span><b data-noi18n>Trip<span style="color:var(--coral)">Edit</span></b> · prototype</span><span class="small">Made for families who take too many photos.</span></div><nav class="wrap row small seo-links" aria-label="Guides"><a href="/trip-reel-maker">Trip reel maker</a><a href="/photo-dump-maker">Photo dump maker</a><a href="/indian-language-captions">Captions in Indian languages</a></nav></footer>`;
 }
 
@@ -75,3 +69,96 @@ A.demo = async () => {
   const files = await makeSampleTrip(n => { const p = $('#ctaNote'); if (p) p.textContent = `Preparing sample photo ${n}…`; });
   await addFiles(files);
 };
+
+/* ---------- home showcase: hero stage, tool marquee, spotlights, stats, closing call to action.
+   All drawn with inline SVG and CSS (no images to download); motion is transform/opacity only and stops
+   when the phone asks for reduced motion. ---------- */
+/* a travel photo drawn in SVG; `bomb` adds the photobomber and the bin that the "after" side removes */
+function sceneSVG(id, bomb) {
+  return `<svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>
+  <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2b7a"/><stop offset=".45" stop-color="#ff6f61"/><stop offset=".72" stop-color="#ffc46b"/></linearGradient>
+  <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a6a"/><stop offset=".35" stop-color="#2b6f9e"/><stop offset="1" stop-color="#0f2f52"/></linearGradient>
+  <radialGradient id="${id}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffd27a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb03a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1c98c"/><stop offset="1" stop-color="#b9824f"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#${id}s)"/>
+  <circle cx="230" cy="262" r="90" fill="url(#${id}g)"/><circle cx="230" cy="262" r="30" fill="#fff1c9"/>
+  <path d="M0 250 L60 205 L110 236 L170 190 L235 246 L300 214 L400 252 V300 H0Z" fill="#5a2f6d" opacity=".75"/>
+  <rect y="262" width="400" height="120" fill="url(#${id}w)"/>
+  <g stroke="#ffe3a8" stroke-width="3" stroke-linecap="round" opacity=".7"><path d="M205 282h50M190 300h80M212 318h36M180 338h100"/></g>
+  <path d="M0 372 C90 352 170 362 250 372 S370 388 400 380 V500 H0Z" fill="url(#${id}b)"/>
+  <path d="M0 392 C100 376 210 384 400 398" stroke="#fff" stroke-opacity=".55" stroke-width="5" fill="none"/>
+  <g fill="#24123a"><path d="M42 500 C52 430 60 370 70 300 l6 1 C70 372 64 430 60 500Z"/>
+  <path d="M73 302 c-30-6-52 4-66 22 c22-14 44-16 66-10Z M73 302 c26-14 54-12 74 4 c-26-8-50-6-72 2Z M73 302 c-12-20-34-30-58-28 c22 6 40 16 52 32Z M73 302 c8-24 30-36 54-36 c-22 8-38 22-48 40Z M73 302 c-4 20-18 36-36 44 c14-12 24-28 30-46Z"/></g>
+  <g fill="#1a0d29"><circle cx="196" cy="384" r="10"/><path d="M184 396 h24 l4 46 h-32Z"/><circle cx="226" cy="392" r="8"/><path d="M216 402 h20 l3 36 h-26Z"/><circle cx="168" cy="398" r="7"/><path d="M160 407 h16 l2 30 h-20Z"/></g>
+  ${bomb ? `<g fill="#2a2333"><circle cx="128" cy="350" r="12"/><path d="M113 364 h30 l6 78 h-42Z"/><path d="M143 370 l16 34 -6 3 -15-30Z"/></g><g><rect x="250" y="412" width="30" height="40" rx="3" fill="#3f5a3f"/><rect x="246" y="406" width="38" height="8" rx="2" fill="#2e432e"/></g>` : ''}
+  </svg>`;
+}
+/* before/after card: --x is the split, from the left (0–100%) */
+function baHTML(id, cls = '') {
+  return `<div class="hba ${cls}"><div class="ba-l ba-after">${sceneSVG(id + 'a', false)}</div><div class="ba-l ba-before">${sceneSVG(id + 'b', true)}</div><span class="ba-bar" aria-hidden="true"></span><span class="ba-t l">Before</span><span class="ba-t r">After</span></div>`;
+}
+function heroStageHTML() {
+  const words = ['yeh', 'chai', 'best', 'hai'];
+  return `<div class="hstage" aria-hidden="true">
+    <div class="hstage-glow"></div>
+    ${baHTML('hb', 'auto')}
+    <div class="ph c"><div class="scr"><div class="sh"></div><div class="hook">Goa in 30 seconds</div><div class="cap wbw" data-noi18n>${words.map((w, i) => `<span style="--i:${i}">${w}</span>`).join(' ')}</div><div class="tl"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+    <span class="chipf c1"><i>✦</i>Photobomber removed</span><span class="chipf c2"><i>CC</i>Hinglish captions</span><span class="chipf c3"><i>♪</i>On the beat</span>
+  </div>`;
+}
+function marqueeHTML() {
+  const a = [['cc', 'Hinglish captions'], ['cut', 'Cut silences'], ['beat', 'Beat sync'], ['star', 'Best shots'], ['erase', 'Remove object'], ['grid', 'Collage'], ['album', 'Photo dump'], ['tag', 'Hashtags']];
+  const b = [['bg', 'Background'], ['wand', 'Enhance'], ['trip', 'Friends trip'], ['studio', 'Trend templates'], ['star', 'Upscale 4×'], ['cc', 'Captions in 12 Indian languages'], ['album', 'Trip highlights'], ['wand', 'Art looks']];
+  const row = (l, cls) => { const items = l.map(([i, t]) => `<span class="mq-i">${ico(i, 16)}${t}</span>`).join(''); return `<div class="mq-row ${cls}"><div class="mq-track">${items}<span class="mq-dup" aria-hidden="true">${items}</span></div></div>`; };
+  return `<section class="mq" aria-label="What TripEdit can do">${row(a, '')}${row(b, 'rev')}</section>`;
+}
+function spotHTML() {
+  const li = l => `<ul class="sp-li">${l.map(t => `<li>${ico('check', 16)}<span>${t}</span></li>`).join('')}</ul>`;
+  const tiles = Array.from({ length: 12 }, (_, i) => `<i class="${[1, 4, 6, 9].includes(i) ? 'pk' : ''}" style="--d:${i}"></i>`).join('');
+  return `<section class="band spots"><div class="wrap">
+    <div class="sp rv">
+      <div class="sp-vis v1" aria-hidden="true"><div class="ph d"><div class="scr"><div class="sh"></div><div class="hook">3 cafés in Bandra under ₹300</div><div class="cap wbw" data-noi18n><span style="--i:0">ekdum</span> <span style="--i:1">mast</span> <span style="--i:2">hai</span></div></div></div>
+        <div class="wave">${Array.from({ length: 28 }, (_, i) => `<i style="--d:${i % 7}"></i>`).join('')}</div>
+        <span class="chipf c4"><i>✂</i>12 pauses cut</span></div>
+      <div class="sp-tx"><p class="kicker">Reel Studio</p><h2 class="lh">Talk to the camera. <span class="grad-t">Post a reel in minutes.</span></h2>
+        <p class="muted">Drop your raw clips. TripEdit cuts the pauses and the umms, adds word-by-word captions and lands every cut on the beat.</p>
+        ${li(['Captions in Hindi, Hinglish, Tamil and 9 more', 'B-roll placed over long lines', 'Exports for Reels, Shorts and Status'])}
+        <button class="btn primary big" data-act="studio">${ico('studio', 20)} Make a reel</button></div>
+    </div>
+    <div class="sp rv flip">
+      <div class="sp-vis v2" aria-hidden="true"><div class="hgrid">${tiles}</div><span class="chipf c5"><i>★</i>Sharpest of 5 similar photos</span><span class="chipf c6"><i>✓</i>Only family photo from Day 4</span></div>
+      <div class="sp-tx"><p class="kicker">Trip highlights</p><h2 class="lh">Hundreds of photos in. <span class="grad-t">Only the best ones out.</span></h2>
+        <p class="muted">It drops the copies and blurry bursts, prefers open eyes and smiles, and balances every day and place. Every pick says why.</p>
+        ${li(['Best take from every burst', 'A day-by-day album', 'A 30–60 second highlight reel'])}
+        <button class="btn primary big" data-act="newTrip">Start with your photos</button></div>
+    </div>
+    <div class="sp rv">
+      <div class="sp-vis v3"><div class="ba-wrap">${baHTML('sb', 'drag')}<input class="ba-rng" type="range" min="0" max="100" value="50" aria-label="Compare before and after"></div><div class="sp-tools" aria-hidden="true"><span>${ico('wand', 16)}Enhance</span><span class="on">${ico('erase', 16)}Remove object</span><span>${ico('bg', 16)}Background</span></div></div>
+      <div class="sp-tx"><p class="kicker">AI photo editor</p><h2 class="lh">Bad light? Photobomber? <span class="grad-t">Fixed in a tap.</span></h2>
+        <p class="muted">Remove the photobomber, fix dull light, swap the sky or widen the frame. Drag the slider to compare.</p>
+        ${li(['One-tap enhance', 'Remove objects and people', 'New background from a sentence'])}
+        <button class="btn primary big" data-act="photoEdit">${ico('wand', 20)} Edit photos</button></div>
+    </div>
+  </div></section>
+  <section class="band stats"><div class="wrap hstats">
+    <div class="st rv"><b class="grad-t">12</b><span>caption languages</span></div>
+    <div class="st rv"><b class="grad-t">7</b><span>menu languages</span></div>
+    <div class="st rv"><b class="grad-t">0</b><span>uploads for on-device edits</span></div>
+    <div class="st rv"><b class="grad-t">1 tap</b><span>to a finished reel</span></div>
+  </div></section>`;
+}
+function finalCtaHTML() {
+  return `<section class="band"><div class="wrap"><div class="fcta rv"><div class="fcta-in">
+    <h2>Your camera roll is full of stories. <span>Let’s tell one.</span></h2>
+    <p>Free to start. Works in your browser, on your phone or computer.</p>
+    <div class="row" style="justify-content:center"><button class="btn big wht" data-act="studio">${ico('studio', 20)} Make a reel</button><button class="btn big onteal" data-act="newTrip">Trip highlights</button></div>
+  </div></div></div></section>`;
+}
+/* scroll reveal and the draggable before/after; called after Home is drawn */
+function homeFx() {
+  const rng = $('.ba-rng'); if (rng) { const ba = rng.previousElementSibling; const set = () => ba.style.setProperty('--x', rng.value + '%'); rng.oninput = set; set(); }
+  const els = [...main.querySelectorAll('.rv')];
+  if (!els.length || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach((el, i) => { el.classList.add('rv-on'); el.style.setProperty('--rd', (i % 4) * 70 + 'ms'); io.observe(el); });
+}
