@@ -432,11 +432,11 @@ function drawOverlays(c, over, boxes) {
 function editPipeline(c, it, P, opt = {}) {
   const e = opt.strip ? stripEdit(it.edit) : it.edit;
   if (e?.geo) applyGeo(c, e.geo);
-  const auto = (P.settings.enhance && !it.enhOff) || e?.auto;
-  if (!e) { if (auto) applyEnh(c, enhParams(it.m)); return c; }
+  const auto = (P.settings.enhance && !it.enhOff) || e?.auto, night = auto && P.outing && nightFixOn(it); // outing.js night fix
+  if (!e) { if (auto) { applyEnh(c, enhParams(it.m, night)); if (night) nightPass(c); } return c; }
   if (e.restore.on) restorePass(c, e.restore.str);
   if (e.heal.length) healPass(c, e.heal);
-  if (auto) applyEnh(c, enhParams(it.m));
+  if (auto) { applyEnh(c, enhParams(it.m, night)); if (night) nightPass(c); }
   if (e.auto) clarityPass(c, 0.35);
   colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt);
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);

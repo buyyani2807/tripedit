@@ -61,7 +61,7 @@ class ReelPlayer {
     const var_ = v.videoWidth / v.videoHeight, fit = !seg.fill && Math.max(var_ / this.asp, this.asp / var_) > 2.04;
     let bg = null; if (fit) { bg = canvasOf(W, H); softDraw(bg.getContext('2d'), v, cropRect(v.videoWidth, v.videoHeight, this.asp, {}), 0, 0, W, H, 0.4); }
     let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; voiceChain(this.ac, src, this.P.settings.voiceClean).connect(gain); gain.connect(this.out); } catch (e) { } }
-    return { kind: 'video', v, url, bg, fit, gain, fx: it.m?.fx ?? 0.5, fy: it.m?.fy ?? 0.5, filter: it.ccOff ? 'none' : videoFilter(it.m) };
+    return { kind: 'video', v, url, bg, fit, gain, fx: it.m?.fx ?? 0.5, fy: it.m?.fy ?? 0.5, filter: it.ccOff ? 'none' : videoFilter(it.m, this.P.outing) };
   }
   drawSeg(r, seg, lt, idx) {
     const { ctx, W, H } = this, p = clamp(lt / seg.dur, 0, 1), e = p * p * (3 - 2 * p);

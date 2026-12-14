@@ -32,7 +32,8 @@ function projectCopies(list) {
   const by = new Map(); for (const p of list) { const k = copyKey(p); by.has(k) ? by.get(k).push(p) : by.set(k, [p]); }
   return [...by.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => (b.updated || b.created) - (a.updated || a.created)));
 }
-function newProject() {
+function newProject(o = {}) {
+  if (o.outing) { const P = newProject(); P.outing = true; P.kindChosen = true; P.title = 'New outing'; P.settings.reelLen = 20; return P; }
   return { id: 'p' + uid(), title: 'New trip', created: Date.now(), items: [], names: { day: {}, dest: {} }, settings: { reelLen: 45, sound: 'music', style: 'sunny', titles: true, gps: false, enhance: true }, albumOrder: [], coverId: null, carouselIds: null, reel: null, highlights: false, titleEdited: false };
 }
 
@@ -225,9 +226,10 @@ function regroup(P) {
   for (const d of P._dests) if (!P.names.dest[d.id] && d.place) { const same = P._dests.filter(x => !P.names.dest[x.id] && x.place?.name === d.place.name); if (same.length > 1) d.name = `${d.place.name} ${same.indexOf(d) + 1}`; }
   P._destName = new Map(P._dests.map(d => [d.id, d.name]));
   for (const d of P._days) { const c = new Map(); d.items.forEach(i => i._dest && c.set(i._dest, (c.get(i._dest) || 0) + 1)); d.dests = [...c.keys()]; d.main = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; }
-  if (!P.titleEdited && items.length && P.kind !== 'photos') { P.title = autoTitle(P); }
+  P._odl = null; P._oprof = null; // outing day names (outing.js) follow new photos
+  if (!P.titleEdited && items.length && P.kind !== 'photos') { P.title = P.outing ? outingTitle(P) : autoTitle(P); }
 }
-const dayLabel = (P, key) => P.names.day[key] || `Day ${P._dayOf?.get(key)?.idx ?? '?'}`;
+const dayLabel = (P, key) => P.names.day[key] || (P.outing ? outingDayLabel(P, key) : `Day ${P._dayOf?.get(key)?.idx ?? '?'}`);
 const destLine = (P, d) => d.dests.map(id => P._destName.get(id)).join(' → ');
 
 /* ---------- picking the best moments ---------- */
@@ -239,11 +241,11 @@ function category(m) {
   return 'scenery';
 }
 const CAT = { portrait: 'portrait', candid: 'candid moment', scenery: 'scenery', detail: 'small detail' };
-function scoreItems(list) {
+function scoreItems(list, night) {
   const rank = (key, out) => { const s = [...list].sort((a, b) => a.m[key] - b.m[key]); s.forEach((it, i) => it._r[out] = s.length > 1 ? i / (s.length - 1) : 0.6); };
   list.forEach(i => i._r = {}); rank('sharp', 'sh'); rank('color', 'co'); rank('contrast', 'ct');
   for (const it of list) {
-    const m = it.m; let e = 1 - Math.abs(m.mean - 120) / 120 - (m.hi + m.lo) * 2.5; e = clamp(e, 0, 1); it._r.ex = e;
+    const m = it.m; let e = night ? 1 - Math.abs(Math.min(m.mean, 120) - 95) / 120 - m.hi * 2.5 - m.lo * 1.2 : 1 - Math.abs(m.mean - 120) / 120 - (m.hi + m.lo) * 2.5; e = clamp(e, 0, 1); it._r.ex = e;
     it._people = m.faces > 0 || m.skin > 0.015; it._cat = category(m);
     it._q = 0.36 * it._r.sh + 0.24 * e + 0.14 * it._r.co + 0.1 * it._r.ct + 0.16 * (it._people ? 1 : 0);
     if (it.type === 'video') it._q += 0.05 * clamp(it.motion * 15, 0, 1);
@@ -253,7 +255,7 @@ function scoreItems(list) {
 function curate(P) {
   regroup(P);
   const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
-  scoreItems(photos); scoreItems(vids); peopleOf(P); // who is in each photo (people.js), from faces matched on this device
+  const O = !!P.outing; scoreItems(photos, O); scoreItems(vids, O); peopleOf(P); // who is in each photo (people.js), from faces matched on this device
   items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; i._onlyWho = null; });
   // 1. group duplicates, bursts and repeated takes of the same shot (best.js), and keep the best take of each
   const groups = groupSimilar(photos), cands = [];
@@ -271,7 +273,9 @@ function curate(P) {
     P._groups.push({ id, kind, items: g, best, keep, auto: ranked[0] });
   }
   // 2. balance quality with variety across days, places, people and kinds of shot
-  const target = clamp(Math.round(photos.length * 0.2), Math.min(photos.length, 12), 80);
+  // an outing is a few hours: a smaller album, people first, and only the best couple of food shots
+  const target = O ? clamp(Math.round(photos.length * 0.3), Math.min(photos.length, 8), 30) : clamp(Math.round(photos.length * 0.2), Math.min(photos.length, 12), 80);
+  const isFood = c => c.type === 'photo' && sceneOf(c).food >= 0.5, isGroup = c => sceneOf(c).group > 0;
   const byDay = new Map(); for (const c of cands) { if (!byDay.has(c._day)) byDay.set(c._day, []); byDay.get(c._day).push(c); }
   const W = [...byDay.values()].reduce((a, l) => a + Math.sqrt(l.length), 0) || 1;
   const picks = [];
@@ -287,6 +291,7 @@ function curate(P) {
         if (c._people && !chosen.some(x => x._people)) sc += 0.15;
         const gap = chosen.length ? Math.min(...chosen.map(x => Math.abs(x.time - c.time))) : 3 * H; sc += 0.12 * Math.min(1, gap / (90 * MIN));
         sc += pplScore(P, c, picks.concat(chosen)); // favourite people, everyone included, no one person everywhere
+        if (O) { const nf = chosen.filter(isFood).length; if (isFood(c)) sc += nf ? (nf >= 2 ? -0.35 : -0.05) : 0.1; if (isGroup(c)) sc += chosen.some(isGroup) ? 0.06 : 0.16; }
         if (sc > bs) { bs = sc; bi = i; }
       });
       const c = pool[bi]; if (c._q < 0.2 && !(c._people && c._q > 0.14)) break;
@@ -294,7 +299,7 @@ function curate(P) {
     }
     picks.push(...chosen);
     const dl = dayLabel(P, day);
-    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < 45 ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : `${dl} already has stronger ${CAT[c._cat]} shots`;
+    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < (O ? 22 : 45) ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : O && isFood(c) && chosen.filter(isFood).length >= 2 ? 'Two stronger food shots are already in' : `${dl} already has stronger ${CAT[c._cat]} shots`;
   }
   // every place gets at least one photo
   for (const d of P._dests) if (!picks.some(p => p._dest === d.id)) { const c = cands.filter(c => c._dest === d.id && !picks.includes(c)).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyDest = true; } }
@@ -307,12 +312,15 @@ function curate(P) {
     if (p.locked) p._why = 'You marked this must-include';
     else if (pplWhy(P, p)) p._why = pplWhy(P, p);
     else if (p._onlyWho) p._why = 'Makes sure everyone in the trip is in the album';
+    else if (O && isGroup(p) && !dayPicks.some(x => x !== p && isGroup(x) && x._q > p._q)) p._why = 'Best group shot · everyone together';
+    else if (O && isFood(p)) p._why = picks.filter(isFood).length > 1 ? 'One of the best food shots' : 'Best food shot';
     else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only group photo from ${dl}`;
     else if (p._people && !dayPicks.some(x => x !== p && x._people)) p._why = `Best group photo from ${dl}`;
     else if (p._onlyDest) p._why = `Only pick from ${P._destName.get(p._dest)}`;
     else if (p._clWhy) p._why = p._clWhy;
     else if (p._people && p._r.sh < 0.35) p._why = 'Family moment — kept though slightly soft';
     else p._why = { portrait: 'Clear portrait', candid: 'Natural candid moment', scenery: p._r.ex > 0.7 ? 'Well-lit scenery' : 'Scenery', detail: 'Sharp close-up detail' }[p._cat] ;
+    if (O && P.settings.enhance && !p.enhOff && nightFixOn(p) && !p.locked) p._why += ' · night fix on';
   }
   for (const i of items) if (i.excluded) { i._pick = false; i._skip = 'You skipped this'; }
   for (const v of vids) if (!v.excluded) { v._pick = true; v._why = v.locked ? 'You marked this must-include' : `Best ${v.seg?.len?.toFixed(1)}s of this clip`; }

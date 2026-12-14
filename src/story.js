@@ -11,7 +11,7 @@
 function sceneOf(it) {
   const m = it.m || {};
   if (it._sc && it._scM === m && it._scF === it.fa) return it._sc;
-  const o = { beach: 0, mountain: 0, city: 0, nature: 0, water: 0, sky: 0, snow: 0, night: 0, golden: 0, people: 0, group: 0, smile: 0, wide: 0, energy: 0 };
+  const o = { beach: 0, mountain: 0, city: 0, nature: 0, water: 0, sky: 0, snow: 0, night: 0, golden: 0, people: 0, group: 0, smile: 0, wide: 0, energy: 0, food: 0 };
   const s = m.sig;
   if (s && s.length === 27) {
     const av = ks => [0, 1, 2].map(j => ks.reduce((a, k) => a + s[k * 3 + j], 0) / ks.length);
@@ -46,6 +46,7 @@ function sceneOf(it) {
   o.smile = clamp(Math.max(0, ...((it.fa?.f || []).map(x => x.sm || 0))), 0, 1);
   o.wide = (it.w || 1) > (it.h || 1) * 1.15 ? 1 : 0;
   const mo = it.type === 'video' ? clamp((it.motion || 0) * 14, 0, 1) : 0;
+  o.food = foodScore(m, faces, o); // outing.js: a plate or a drink, a guess
   o.energy = clamp(0.25 * o.people + 0.2 * o.group + 0.25 * o.smile + 0.4 * mo + (o.night && o.city > 0.5 ? 0.1 : 0), 0, 1);
   it._sc = o; it._scM = m; it._scF = it.fa; return o;
 }
@@ -54,7 +55,7 @@ function sceneOf(it) {
 function tripProfile(P) {
   const items = ready(P).filter(i => !i.excluded && i.m);
   const n = items.length || 1, f = k => items.reduce((a, i) => a + (sceneOf(i)[k] >= 0.55 ? 1 : 0), 0) / n;
-  const pr = { n: items.length, beach: f('beach'), mountain: f('mountain'), city: f('city'), nature: f('nature'), night: f('night'), golden: f('golden'), people: f('people'), group: f('group'), smile: f('smile') };
+  const pr = { n: items.length, beach: f('beach'), mountain: f('mountain'), city: f('city'), nature: f('nature'), night: f('night'), golden: f('golden'), people: f('people'), group: f('group'), smile: f('smile'), food: f('food') };
   pr.days = P._days?.length || 1; pr.places = P._dests?.length || 0;
   let km = 0; const ds = P._dests || []; for (const a of ds) for (const b of ds) km = Math.max(km, haversine(a.lat, a.lon, b.lat, b.lon)); pr.km = km;
   const vids = items.filter(i => i.type === 'video'); pr.clips = vids.length; pr.moving = vids.filter(v => (v.motion || 0) > 0.03).length;
@@ -113,9 +114,9 @@ Object.assign(EDITS, {
 });
 const DIRECTIONS = [['dCine', 'Slow reveals, held views, letterbox'], ['dFunny', 'Candid laughs, quick cuts on the beat'], ['dFamily', 'Everyone together, gentle, day by day'], ['dJournal', 'Photo by photo, with day and place titles'], ['dSocial', '18 seconds, hook first, fast cuts']];
 // approaches named after a kind of place need enough of that place; the others suit any trip with what they need
-const editSuits = (k, pr, P) => EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
-// a Friends trip ranks the group directions first; other trips never get them
-const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (!e.group || P?.group)).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
+const editSuits = (k, pr, P) => EDITS[k]?.outing ? !!P?.outing && (OUTING_SUITS[k]?.(pr) ?? true) : EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
+// a Friends trip ranks the group directions first; other trips never get them. Outings get only the outing edits (outing.js)
+const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (P?.outing ? e.outing : !e.outing && (!e.group || P?.group))).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
 
 /* beats per shot: open, base, close; clip = min/max seconds for a clip */
 const PACES = {
@@ -248,6 +249,10 @@ function planReel(P, seed = 1, o = {}) {
     const ch = []; for (const it of mid) { const k = groupKey(it); let c = ch.find(c => c.k === k); if (!c) ch.push(c = { k, items: [] }); c.items.push(it); }
     ch.sort((a, b) => byTime(a.items[0], b.items[0]));
     mid = ch.flatMap(c => { const est0 = argmax(c.items, i => 0.4 * sceneOf(i).wide + 0.3 * sceneOf(i).sky + 0.2 * (1 - sceneOf(i).people) + 0.2 * sc.get(i)); return [est0, ...c.items.filter(i => i !== est0)]; });
+  } else if (E.story === 'meal') {
+    // an outing around a table: people arriving first, then the food together in one run, then the rest of the evening
+    const food = mid.filter(i => sceneOf(i).food >= 0.5), rest = mid.filter(i => sceneOf(i).food < 0.5);
+    if (food.length && rest.length) { const at = Math.min(rest.length, Math.max(1, Math.round(rest.length * 0.3))); mid = [...rest.slice(0, at), ...food, ...rest.slice(at)]; }
   } else if (E.story === 'daynight') {
     mid.sort((a, b) => phaseOf(a) - phaseOf(b) || byTime(a, b));
   }
