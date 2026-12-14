@@ -5,9 +5,10 @@ import { hmacHex, getRecord, putRecord } from './util.js';
 
 /* Rupee prices in paise (₹1 = 100 paise). Change a price here and the next checkout uses it:
    subscriptions get a matching Razorpay plan created automatically the first time a new amount is used. */
-export const INR = { trip: 4900, month: 9900, year: 79900, ai: 39900 };
+export const INR = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900 };
+// top-up packs: worst case 25 credits cost ₹116 and 60 credits ₹278 of AI (all on $0.05 edits at ₹92.6/$)
 const PERIOD = { month: ['monthly', 60], year: ['yearly', 10], ai: ['monthly', 60] }; // [period, billing cycles before the mandate ends]
-const LABEL = { trip: 'TripEdit Premium, one trip (30 days)', month: 'TripEdit Premium, monthly', year: 'TripEdit Premium, yearly', ai: 'TripEdit Premium AI, monthly (60 AI credits)' };
+const LABEL = { trip: 'TripEdit Premium, one trip (30 days)', month: 'TripEdit Premium, monthly', year: 'TripEdit Premium, yearly', ai: 'TripEdit Premium AI, monthly (60 AI credits)', pack25: '25 TripEdit AI credits', pack60: '60 TripEdit AI credits' };
 export const rzpLabel = plan => LABEL[plan];
 
 export const rzpReady = env => !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);

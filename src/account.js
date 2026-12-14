@@ -9,12 +9,12 @@ const sessSet = t => { try { t ? localStorage.setItem('tripedit:session', t) : l
 const acctOn = () => !!S.cfg?.accounts;
 const acctIn = () => !!sessGet();
 const acctExtra = () => ({ token: tokenGet() || undefined, ...(S.ref?.key ? { ref: S.ref.code, refkey: S.ref.key } : {}) }); // this phone's purchase and invite credits join the account
-const OP_LABEL = { restore: 'AI enhance', aistyle: 'AI art style', sky: 'Sky swap', video: 'AI video', background: 'New background', remove: 'Erase object', replace: 'Replace object', expand: 'Expand photo', upscale: 'AI upscale', grant: 'Monthly AI credits', invite: 'Invite credits' };
+const OP_LABEL = { restore: 'AI enhance', aistyle: 'AI art style', sky: 'Sky swap', video: 'AI video', background: 'New background', remove: 'Erase object', replace: 'Replace object', expand: 'Expand photo', upscale: 'AI upscale', grant: 'Monthly AI credits', invite: 'Invite credits', topup: 'Credit top-up' };
 const opLabel = op => OP_LABEL[op] || op;
 function acctApply(r) {
   if (r.session) sessSet(r.session);
   S.acct = r;
-  if (r.ent) { tokenSet(r.ent); S.ent = { premium: r.premium, ai: r.ai, credits: r.credits, plan: r.plan, until: r.until, provider: r.provider, cancelAt: r.cancelAt }; }
+  if (r.ent) { tokenSet(r.ent); S.ent = { premium: r.premium, ai: r.ai, credits: r.credits, extra: r.extra || 0, plan: r.plan, until: r.until, provider: r.provider, cancelAt: r.cancelAt }; }
   if (r.note) toast(r.note, 8000);
   acctHeader();
 }
@@ -128,7 +128,7 @@ async function viewAccount() {
   const used = a.ai ? Math.max(0, a.total - a.credits) : 0, pct = a.ai ? Math.round(100 * a.credits / Math.max(a.total, a.credits, 1)) : 0;
   const byDay = []; for (const h of hist) { const d = dateFmt(h.ts, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); let g = byDay[byDay.length - 1]; if (!g || g.d !== d) byDay.push(g = { d, items: [] }); g.items.push(h); }
   const line = h => {
-    const grant = h.op === 'grant', sign = grant ? '' : h.credits > 0 ? '+' : '−', n = Math.abs(h.credits);
+    const grant = h.op === 'grant' || h.op === 'topup', sign = grant ? '' : h.credits > 0 ? '+' : '−', n = Math.abs(h.credits);
     const what = grant ? (h.note || 'Monthly AI credits') : h.note ? `${opLabel(h.op)} · ${h.note}` : opLabel(h.op);
     return `<li><span class="t">${timeFmt(h.ts)}</span><span class="w">${esc(what)}${h.from === 'invite' && h.op !== 'invite' ? ' <span class="chip">invite credits</span>' : ''}</span><span class="c ${grant || h.credits > 0 ? 'plus' : ''}">${grant ? `${n} credits` : `${sign}${n}`}</span>${h.left != null ? `<span class="l">${h.left} left</span>` : '<span class="l"></span>'}</li>`;
   };
@@ -137,10 +137,12 @@ async function viewAccount() {
     <div class="card"><p class="kicker"><i></i>Plan</p><h2>${planName(a)}</h2>
       <p class="small muted">${a.premium ? (a.until ? `Active until ${dateFmt(a.until)}.` : a.cancelAt ? `Cancelled. Active until ${dateFmt(a.cancelAt)}.` : 'Renews automatically. Cancel any time.') : 'Everything free works on this phone. Premium adds pro edits; Premium AI adds monthly cloud AI credits.'}</p>
       <div class="row">${a.premium && payMode() ? '<button class="btn sm" data-act="portal">Manage or cancel</button>' : ''}${!a.ai && payMode() ? '<button class="btn sm primary" data-act="plans">See plans</button>' : ''}</div></div>
-    ${a.ai || inv || hist.length ? `<div class="card credits"><p class="kicker"><i></i>AI credits</p>
+    ${a.ai || a.extra || inv || hist.length ? `<div class="card credits"><p class="kicker"><i></i>AI credits</p>
       ${a.ai ? `<p class="big"><b>${a.credits}</b> <span class="muted">of ${a.total} left</span></p><div class="bar"><span style="width:${pct}%"></span></div>
         <p class="small muted">${used} used this month${a.resetAt ? ` · ${a.total} new credits on ${dateFmt(a.resetAt, { day: 'numeric', month: 'short' })}` : ''}</p>` : '<p class="small muted">No Premium AI credits right now.</p>'}
+      ${a.extra ? `<p class="small">Plus <b>${plural(a.extra, 'bought credit')}</b> that never expire.</p>` : ''}
       ${inv ? `<p class="small">Plus ${plural(inv, 'free invite credit')} on this phone.</p>` : ''}
+      ${payMode() ? packsHTML() : ''}
       <div class="sechead"><h3>How your credits were used</h3><div class="seg3" role="tablist"><button role="tab" aria-selected="${span === 'month'}" data-act="acctSpan" data-v="month">${a.ai ? 'This month' : 'Last 30 days'}</button><button role="tab" aria-selected="${span === 'all'}" data-act="acctSpan" data-v="all">All time</button></div></div>
       ${rows.length ? `<ul class="brk">${rows.map(r => `<li><span>${esc(opLabel(r.op))}</span><span class="muted small">${plural(r.uses, 'use')}</span><b>${r.credits}</b></li>`).join('')}<li class="tot"><span>Total</span><span></span><b>${usedTotal}</b></li></ul>` : '<p class="small muted">No credits used yet.</p>'}
     </div>` : ''}

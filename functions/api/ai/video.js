@@ -1,5 +1,5 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
-import { reserveAI, settleAI, jobPut, jobGet, jobFinish, VIDEO_CAP_MESSAGE, USER_CAP_MESSAGE } from '../../_lib/usage.js';
+import { reserveAI, settleAI, jobPut, jobGet, jobFinish, VIDEO_CAP_MESSAGE, USER_CAP_MESSAGE, BRAKE_MESSAGE, OUT_OF_CREDIT_MESSAGE, providerOutOfCredit, isOutOfCredit } from '../../_lib/usage.js';
 import { spendPlanCredits, refundPlanCredits } from '../../_lib/credits.js';
 // Premium AI video (trial, Dec 14): a 5-second 720p clip from words, or from one trip photo brought to life.
 // Runs on ByteDance's Seedance 1.0 Pro Fast through the Comfy Router (api.comfy.org, the same Comfy account and key as the
@@ -50,15 +50,15 @@ export async function onRequestPost({ request, env }) {
   let t = null, rec = null;
   if (!tester) {
     t = await readToken(env.TOKEN_SECRET, form.get('token'));
-    if (!t?.cid) return json({ error: 'AI video needs Premium AI' }, 401);
+    if (!t?.cid) return json({ error: 'AI video needs Premium AI or AI credits' }, 401);
     const st = env.ENTITLEMENTS ? status(rec = await getRecord(env, t.cid)) : null;
-    if (!st?.ai) return json({ error: 'AI video needs Premium AI' }, 402);
-    if (st.credits < cost) return json({ error: `Not enough AI credits left this month (a video needs ${cost})` }, 402);
+    if (!st?.ai && !st?.extra) return json({ error: 'AI video needs Premium AI or AI credits' }, 402);
+    if (st.credits + st.extra < cost) return json({ error: `Not enough AI credits left (a video needs ${cost}). Buy a top-up to keep going.` }, 402);
   }
   const key = aiKey(env);
   if (!key || !env.USAGE) return json({ error: 'AI video isn’t switched on yet' }, 501);
-  const gate = await reserveAI(env, { user: tester ? 'tester' : t.cid, op: 'video', credits: tester ? 0 : cost });
-  if (!gate.ok) return json({ error: gate.user ? USER_CAP_MESSAGE : VIDEO_CAP_MESSAGE, cap: true }, 429);
+  const gate = await reserveAI(env, { user: tester ? 'tester' : t.cid, op: 'video', credits: tester ? 0 : cost, paid: !tester }); // paid: only the emergency brake
+  if (!gate.ok) return json({ error: gate.brake ? BRAKE_MESSAGE : gate.user ? USER_CAP_MESSAGE : VIDEO_CAP_MESSAGE, cap: true }, 429);
   const id = crypto.randomUUID();
   const content = [];
   const real = hasImg && form.get('real') !== '0';
@@ -77,15 +77,16 @@ export async function onRequestPost({ request, env }) {
     if (res.status === 401 || res.status === 403) return json({ error: 'AI video isn’t available right now (the AI service key was refused). No credits were spent.' }, 502);
     const why = sub?.detail ? (typeof sub.detail === 'string' ? sub.detail : JSON.stringify(sub.detail)).slice(0, 200) : '';
     console.error('AI video submit', res.status, why);
+    if (isOutOfCredit(res.status, why)) { await providerOutOfCredit(env, res.status); return json({ error: OUT_OF_CREDIT_MESSAGE }, 503); }
     return json({ error: `The AI video service said no (${res.status}${why ? ': ' + why : ''}). No credits were spent.` }, res.status === 422 || res.status === 400 ? 422 : 502);
   }
-  let left = 'tester';
+  let left = 'tester', extra;
   if (!tester) { // taken now, so two clips started at once can't overspend; given back if the clip fails
-    left = String(await spendPlanCredits(env, t.cid, rec, 'video', cost));
+    left = String(await spendPlanCredits(env, t.cid, rec, 'video', cost)); extra = String(rec.extra || 0);
   }
   const e = gate.entry || {};
   await jobPut(env, { id, rid: sub.request_id, day: e.day, user: e.user || (tester ? 'tester' : t.cid), op: 'video', credits: tester ? 0 : cost, cost: e.cost || 0, payer: tester ? 'tester' : 'plan:' + t.cid });
-  return json({ job: id, left, seconds: VIDEO_SECONDS, resolution: VIDEO_RES });
+  return json({ job: id, left, extra, seconds: VIDEO_SECONDS, resolution: VIDEO_RES });
 }
 
 export async function onRequestGet({ request, env }) {

@@ -16,7 +16,7 @@ async function initPayments() {
   const sid = new URLSearchParams(location.search).get('session_id');
   if (sid) {
     history.replaceState(null, '', location.pathname + location.hash);
-    try { const r = await api('verify', { session_id: sid }); tokenSet(r.token); S.ent = r; toast('Thanks! Premium is active'); } catch (e) { toast('We couldn’t confirm the payment yet: ' + e.message); }
+    try { const r = await api('verify', { session_id: sid, token: tokenGet() || undefined }); tokenSet(r.token); S.ent = r; toast(r.bought ? `Thanks! ${r.bought} AI credits were added` : 'Thanks! Premium is active'); } catch (e) { toast('We couldn’t confirm the payment yet: ' + e.message); }
   } else if (tokenGet()) { try { S.ent = await api('entitlement', { token: tokenGet() }); } catch (e) { S.ent = null; } }
   await acctSync(); // signed in: the account's plan and credits (from any phone), and this phone's purchase joins the account
   refresh();
@@ -25,7 +25,7 @@ function payMode() { return !!S.pay?.payments; }
 async function buy(plan) {
   if (acctOn() && !acctIn()) return acctSignIn('buy', () => buy(plan)); // purchases are saved to an account, so they work on any phone
   if (S.pay?.upi && !(S.payUsd && S.pay.stripe)) return buyUpi(plan);
-  try { const r = await api('checkout', { plan }); location.href = r.url; } catch (e) { toast('Checkout couldn’t start: ' + e.message); }
+  try { const r = await api('checkout', { plan, token: tokenGet() || undefined }); location.href = r.url; } catch (e) { toast('Checkout couldn’t start: ' + e.message); }
 }
 /* Razorpay (UPI, RuPay, cards, netbanking) opens in its own window over the app; the receipt it returns is checked on the server */
 let rzpLoad = null;
@@ -34,7 +34,7 @@ let rzpBusy = false;
 async function buyUpi(plan) {
   if (rzpBusy) return; rzpBusy = true; toast('Opening secure UPI checkout…', 2500);
   try {
-    const [o] = await Promise.all([api('rzp/checkout', { plan }), loadRzp()]);
+    const [o] = await Promise.all([api('rzp/checkout', { plan, token: tokenGet() || undefined }), loadRzp()]);
     rzpBusy = false;
     const rz = new window.Razorpay({
       key: o.key, name: 'TripEdit', description: o.description, image: location.origin + '/icons/icon-192.png',
@@ -42,7 +42,7 @@ async function buyUpi(plan) {
       theme: { color: '#e8416f' }, config: { display: { preferences: { show_default_blocks: true } } },
       handler: async r => {
         toast('Confirming your payment…', 4000);
-        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); await acctSync(); }
+        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.bought ? `Thanks! ${v.bought} AI credits were added` : v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); await acctSync(); }
         catch (e) { toast(`We couldn’t confirm the payment yet: ${e.message}. Keep this payment id for support: ${r.razorpay_payment_id}`, 12000); }
         refresh();
       },
@@ -78,7 +78,9 @@ function aiConsent(what, op) {
   });
 }
 const AI_UPSCALE_MAX_PX = 4e6;
-const aiReady = () => !!S.cfg?.ai && (!!S.ent?.ai || !!aiCode() || refCredits() > 0); // invite credits (grow.js) count too
+const aiReady = () => !!S.cfg?.ai && (!!S.ent?.ai || S.ent?.extra > 0 || !!aiCode() || refCredits() > 0); // bought top-up and invite credits (grow.js) count too
+/* after an AI use, the credits the server says are left: monthly Premium AI credits, and bought top-up credits */
+function aiLeftSet(left, extra) { if (!S.ent || !left || left === 'tester') return; S.ent.credits = +left; if (extra != null && extra !== '') S.ent.extra = +extra; }
 // shown wherever the tester code is in use: forgets only the stored code, nothing else on this device
 const aiCodeOff = () => aiCode() ? ' <button class="btn ghost sm" data-act="aiCodeOff">Stop tester access</button>' : '';
 A.aiCodeOff = () => { try { localStorage.removeItem('tripedit:aicode'); } catch (e) { } toast('Tester access is off on this device. Your projects are kept.', 5000); if (S.view === 'edit') viewEdit(); else refresh(); };
@@ -115,7 +117,7 @@ async function aiEdit(op, label, opts = {}) {
     const mk = canvasOf(c.width, c.height), mx = mk.getContext('2d');
     if ((op === 'remove' || op === 'replace') && ed.stroke?.length) { const S0 = Math.max(c.width, c.height); mx.fillStyle = '#000'; mx.fillRect(0, 0, mk.width, mk.height); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round'; for (const s of ed.stroke) { mx.lineWidth = s.r * S0 * 2; mx.beginPath(); s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * c.width, v * c.height) : mx.moveTo(u * c.width, v * c.height)); if (s.pts.length === 1) { mx.arc(s.pts[0][0] * c.width, s.pts[0][1] * c.height, s.r * S0, 0, 7); mx.fill(); } else mx.stroke(); } fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); }
     if (op === 'background') { mx.drawImage(mask, 0, 0, mk.width, mk.height); mx.globalCompositeOperation = 'difference'; mx.fillStyle = '#fff'; mx.fillRect(0, 0, mk.width, mk.height); fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); } // white = background to repaint
-    fd.set('stream', '1'); const { out, left, from } = await aiFetch(fd); if (from === 'invite') { S.ref.credits = +left; refSave(); } else if (S.ent && left && left !== 'tester') S.ent.credits = +left;
+    fd.set('stream', '1'); const { out, left, extra, from } = await aiFetch(fd); if (from === 'invite') { S.ref.credits = +left; refSave(); } else aiLeftSet(left, extra);
     if (op === 'aistyle' && !restyle) { // keep what the style was painted over (an earlier AI edit, or nothing: the original file)
       const prev = it.aiLayer ? await DB.get('blobs', S.project.id + ':' + it.id + ':ai').catch(() => null) : null;
       if (prev) await DB.put('blobs', S.project.id + ':' + it.id + ':prestyle', prev); it.preStyle = !!prev;
@@ -163,14 +165,14 @@ async function aiShowDiff(before, out, op, autoAdded) {
    doesn't give up on a silent request), then "TRIPEDIT-IMAGE {meta}\n" and the image, or "TRIPEDIT-ERROR {error,status}\n". */
 async function aiFetch(fd) {
   let r; try { r = await api('ai/edit', fd); } catch (e) { if (e instanceof TypeError) e.dropped = true; throw e; }
-  if (!r.headers.get('x-tripedit-stream')) return { out: await r.blob(), left: r.headers.get('x-credits-left'), from: r.headers.get('x-credits-from') }; // older server
+  if (!r.headers.get('x-tripedit-stream')) return { out: await r.blob(), left: r.headers.get('x-credits-left'), extra: r.headers.get('x-credits-extra'), from: r.headers.get('x-credits-from') }; // older server
   let buf; try { buf = new Uint8Array(await r.arrayBuffer()); } catch (e) { throw Object.assign(new Error('connection dropped'), { dropped: true }); }
   let i = 0; while (i < buf.length && (buf[i] === 10 || buf[i] === 13 || buf[i] === 32)) i++;
   const nl = buf.indexOf(10, i); if (nl < 0) throw Object.assign(new Error('connection dropped'), { dropped: true });
   const line = new TextDecoder().decode(buf.subarray(i, nl)), sp = line.indexOf(' '), tag = line.slice(0, sp); let meta = {}; try { meta = JSON.parse(line.slice(sp + 1)); } catch (x) { }
   if (tag === 'TRIPEDIT-ERROR') throw Object.assign(new Error(meta.error || 'Server error'), { status: meta.cap ? 429 : meta.status });
   if (tag !== 'TRIPEDIT-IMAGE' || nl + 1 >= buf.length) throw Object.assign(new Error('connection dropped'), { dropped: true });
-  return { out: new Blob([buf.subarray(nl + 1)], { type: meta.type || 'image/png' }), left: meta.left, from: meta.from };
+  return { out: new Blob([buf.subarray(nl + 1)], { type: meta.type || 'image/png' }), left: meta.left, extra: meta.extra, from: meta.from };
 }
 A.aiRemove = () => { const p = ($('#aiRepl')?.value || '').trim(); if (!S.edit.stroke?.length) return toast('Brush over the object first'); aiEdit(p ? 'replace' : 'remove', p ? 'Replacing the marked area' : 'Removing the marked object', { prompt: p }); };
 A.aiBg = () => { const p = ($('#aiPrompt')?.value || '').trim(); if (!p) return toast('Describe the new background first'); aiEdit('background', 'Painting a new background', { prompt: p }); };

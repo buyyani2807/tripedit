@@ -11,16 +11,19 @@ export const AI_PRICE_USD = { remove: 0.05, replace: 0.05, background: 0.05, exp
 export const DEFAULT_DAILY_CAP_USD = 5;
 // AI videos have their own daily limit, so a few clips can't use up the photo edits' budget (and the other way round).
 export const DEFAULT_VIDEO_CAP_USD = 3;
-// Launch safety (Dec 14): each cap grows with the number of active Premium AI subscribers. The amounts above become the floor,
-// and the cap is max(floor, per-subscriber amount x subscribers). A Premium AI user can spend at most 60 credits a month
-// (~$3 of photo edits, ~$0.10 a day on average), so $0.20 a day each leaves 2x room for busy days; videos (10 credits, $0.12
-// a clip) average under $0.03 a day each, so $0.05. Both can be changed on /admin or with the Worker variables below.
-export const DEFAULT_PER_SUB_USD = 0.20;        // AI_CAP_PER_SUB_USD
-export const DEFAULT_VIDEO_PER_SUB_USD = 0.05;  // AI_VIDEO_CAP_PER_SUB_USD
-// No single account (a subscriber, an invite wallet, or "tester", which everyone with the tester code shares) can spend more
-// than this a day on photo edits and videos together, so one account can't drain the pool. 0 turns it off.
+// Paying users are never capped (Dec 14, Sudheer): an AI use paid for with credits (Premium AI's monthly credits or a top-up
+// pack) always runs, because the money is already in. The two caps above and the one-account limit below apply only to
+// unpaid use: the tester code and free invite credits.
+// For paid use there is only a high emergency brake, against a bug that calls the AI in a loop: by default the dollar value of
+// every credit sold in the last 30 days (at most $0.05 per credit), so customers could spend everything they bought in one day
+// without reaching it, and never less than $25. It can be set on /admin or with AI_BRAKE_USD.
+export const CREDIT_USD = 0.05;                 // the most one credit can cost us (restore: 8 credits = $0.40)
+export const BRAKE_MIN_USD = 25;
+// No single unpaid account ("tester", which everyone with the tester code shares, or an invite wallet) can spend more than
+// this a day on photo edits and videos together. 0 turns it off.
 export const DEFAULT_USER_CAP_USD = 3;          // AI_USER_DAILY_CAP_USD
 export const ALERT_AT = 0.8;                    // warn the owner when a cap is 80% used
+export const DEFAULT_COMFY_LOW_USD = 5;         // warn when the estimated Comfy balance falls under this
 const VIDEO_OPS = ['video'];
 const isVideo = op => VIDEO_OPS.includes(op);
 const KEEP_DAYS = 120;
@@ -31,8 +34,7 @@ const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(
 const r2 = v => Math.round(v * 1e4) / 1e4;
 const cents = v => Math.round(v * 100) / 100;
 /* The Worker variables the meter reads, in one object (the DO can't see env itself). */
-export const capVars = env => ({ envCap: env.AI_DAILY_CAP_USD, envVideoCap: env.AI_VIDEO_DAILY_CAP_USD, envPerSub: env.AI_CAP_PER_SUB_USD,
-  envVideoPerSub: env.AI_VIDEO_CAP_PER_SUB_USD, envUserCap: env.AI_USER_DAILY_CAP_USD });
+export const capVars = env => ({ envCap: env.AI_DAILY_CAP_USD, envVideoCap: env.AI_VIDEO_DAILY_CAP_USD, envUserCap: env.AI_USER_DAILY_CAP_USD, envBrake: env.AI_BRAKE_USD });
 
 /* The counting logic, given a Durable Object SQL handle (ctx.storage.sql). Every method is synchronous, so a call can't interleave with another. */
 export class UsageStore {
@@ -42,28 +44,37 @@ export class UsageStore {
     sql.exec(`CREATE TABLE IF NOT EXISTS user_day (day TEXT NOT NULL, user TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, credits INTEGER NOT NULL DEFAULT 0, cost REAL NOT NULL DEFAULT 0, PRIMARY KEY (day, user))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS op_day (day TEXT NOT NULL, op TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, cost REAL NOT NULL DEFAULT 0, PRIMARY KEY (day, op))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS setting (k TEXT PRIMARY KEY, v TEXT)`);
-    // AI video jobs: what was booked for each clip, so a failed clip is refunded exactly once however often the app asks
     // Active Premium AI subscribers (purchase id -> paid-until time, null = until cancelled), kept in step by putRecord.
     sql.exec(`CREATE TABLE IF NOT EXISTS sub (id TEXT PRIMARY KEY, until INTEGER, updated INTEGER NOT NULL)`);
-    try { sql.exec(`ALTER TABLE day ADD COLUMN ublocked INTEGER NOT NULL DEFAULT 0`); } catch (e) { } // calls stopped by the per-account limit
+    // AI credits sold per day (Premium AI months and top-up packs): sizes the emergency brake
+    sql.exec(`CREATE TABLE IF NOT EXISTS sold (day TEXT PRIMARY KEY, credits INTEGER NOT NULL DEFAULT 0)`);
+    // ublocked: calls stopped by the one-account limit; pcost/pvcost: spend paid for with credits (all, and videos only)
+    for (const c of ['ublocked INTEGER NOT NULL DEFAULT 0', 'pcost REAL NOT NULL DEFAULT 0', 'pvcost REAL NOT NULL DEFAULT 0', 'bblocked INTEGER NOT NULL DEFAULT 0'])
+      try { sql.exec(`ALTER TABLE day ADD COLUMN ${c}`); } catch (e) { } // already there
+    // AI video jobs: what was booked for each clip, so a failed clip is refunded exactly once however often the app asks
     sql.exec(`CREATE TABLE IF NOT EXISTS vjob (id TEXT PRIMARY KEY, rid TEXT, day TEXT NOT NULL, user TEXT NOT NULL, op TEXT NOT NULL, credits INTEGER NOT NULL DEFAULT 0, cost REAL NOT NULL DEFAULT 0, payer TEXT, state TEXT NOT NULL DEFAULT 'running', created INTEGER NOT NULL)`);
   }
   rows(q, ...b) { return [...this.sql.exec(q, ...b)]; }
   capOverride(k = 'cap') { const r = this.rows(`SELECT v FROM setting WHERE k = ?`, k)[0]; return r ? num(r.v) : null; }
   setting(k) { return this.capOverride(k); }
   setCap(v, k = 'cap') { const c = num(v); if (c === null) this.sql.exec(`DELETE FROM setting WHERE k = ?`, k); else this.sql.exec(`INSERT INTO setting (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, String(c)); return c; }
-  /* Today's cap for photo edits or videos: max(floor, per-subscriber x subscribers). A floor of $0 pauses that kind of AI. */
-  capInfo(video, v = {}, now = Date.now()) {
-    const k = video ? 'vcap' : 'cap', pk = video ? 'vpsub' : 'psub';
-    const floor = this.capOverride(k) ?? num(video ? v.envVideoCap : v.envCap) ?? (video ? DEFAULT_VIDEO_CAP_USD : DEFAULT_DAILY_CAP_USD);
-    const perSub = this.capOverride(pk) ?? num(video ? v.envVideoPerSub : v.envPerSub) ?? (video ? DEFAULT_VIDEO_PER_SUB_USD : DEFAULT_PER_SUB_USD);
-    const subs = this.subCount(now), scaled = cents(perSub * subs);
-    return { cap: floor === 0 ? 0 : Math.max(floor, scaled), floor, perSub, subs, scaled, paused: floor === 0,
-      floorFrom: this.capOverride(k) !== null ? 'admin' : num(video ? v.envVideoCap : v.envCap) !== null ? 'env' : 'default',
-      perSubFrom: this.capOverride(pk) !== null ? 'admin' : num(video ? v.envVideoPerSub : v.envPerSub) !== null ? 'env' : 'default' };
+  /* Today's cap for unpaid photo edits or videos. $0 pauses that kind of unpaid AI. */
+  capInfo(video, v = {}) {
+    const k = video ? 'vcap' : 'cap', envV = num(video ? v.envVideoCap : v.envCap);
+    const cap = this.capOverride(k) ?? envV ?? (video ? DEFAULT_VIDEO_CAP_USD : DEFAULT_DAILY_CAP_USD);
+    return { cap, paused: cap === 0, from: this.capOverride(k) !== null ? 'admin' : envV !== null ? 'env' : 'default' };
   }
   userCap(v = {}) { return this.capOverride('ucap') ?? num(v.envUserCap) ?? DEFAULT_USER_CAP_USD; }
+  cap(envCap, v = {}) { return this.capInfo(false, { ...v, envCap }).cap; }
   videoCap(envVideoCap, v = {}) { return this.capInfo(true, { ...v, envVideoCap }).cap; }
+  /* the emergency brake on paid AI: set on /admin, else AI_BRAKE_USD, else the value of the credits sold in the last 30 days */
+  soldSince(day) { return this.rows(`SELECT SUM(credits) AS n FROM sold WHERE day > ?`, day)[0]?.n || 0; }
+  addSold(day, credits) { if (credits > 0) this.sql.exec(`INSERT INTO sold (day, credits) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET credits = credits + excluded.credits`, day, Math.round(credits)); }
+  brakeInfo(day, v = {}) {
+    const sold30 = this.soldSince(dayKey(Date.parse(day + 'T12:00:00Z') - 30 * 864e5)), auto = Math.max(BRAKE_MIN_USD, cents(sold30 * CREDIT_USD));
+    const set = this.capOverride('brake'), envB = num(v.envBrake);
+    return { cap: set ?? envB ?? auto, auto, sold30, from: set !== null ? 'admin' : envB !== null ? 'env' : 'auto' };
+  }
   /* subscribers */
   subSet(id, active, until = null) {
     if (!id) return; id = String(id);
@@ -79,50 +90,84 @@ export class UsageStore {
     this.sql.exec(`INSERT INTO setting (k, v) VALUES (?, ?)`, k, String(Date.now())); return true;
   }
   alertsOn(day) { return this.rows(`SELECT k, v FROM setting WHERE k LIKE ? ORDER BY v`, `alert:${day}:%`).map(r => ({ kind: r.k.split(':').slice(2).join(':'), at: +r.v })); }
+  /* Comfy balance: Comfy has no API to read it, so the owner types it in after a top-up and the meter counts estimated spend since. */
+  comfy() {
+    const bal = this.capOverride('comfy_bal'); if (bal === null) return null;
+    const used = this.capOverride('comfy_used') || 0, low = this.capOverride('comfy_low') ?? DEFAULT_COMFY_LOW_USD;
+    return { balance: bal, used: cents(used), left: cents(bal - used), low, at: this.capOverride('comfy_at') };
+  }
+  setComfy(balance, low) {
+    if (balance === null) { for (const k of ['comfy_bal', 'comfy_used', 'comfy_at', 'comfy_low']) this.setCap(null, k); return null; }
+    if (num(balance) !== null) { this.setCap(balance, 'comfy_bal'); this.setCap(0, 'comfy_used'); this.setCap(Date.now(), 'comfy_at'); }
+    if (low !== undefined) this.setCap(low, 'comfy_low');
+    return this.comfy();
+  }
+  comfyUse(delta) { if (this.capOverride('comfy_bal') !== null) this.sql.exec(`UPDATE setting SET v = CAST(MAX(0, CAST(v AS REAL) + ?) AS TEXT) WHERE k = 'comfy_used'`, delta); }
   videoSpent(day) { return this.rows(`SELECT SUM(cost) AS c FROM op_day WHERE day = ? AND op IN (${VIDEO_OPS.map(() => '?').join(',')})`, day, ...VIDEO_OPS)[0]?.c || 0; }
   /* trend template changes made on the dashboard: {featured, hidden, add}, stored as JSON */
   templates() { const r = this.rows(`SELECT v FROM setting WHERE k = 'templates'`)[0]; try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } }
   setTemplates(v) { if (v == null) this.sql.exec(`DELETE FROM setting WHERE k = 'templates'`); else this.sql.exec(`INSERT INTO setting (k, v) VALUES ('templates', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, JSON.stringify(v)); return this.templates(); }
-  cap(envCap, v = {}) { return this.capInfo(false, { ...v, envCap }).cap; }
-  spent(day) { return this.rows(`SELECT cost FROM day WHERE day = ?`, day)[0]?.cost || 0; }
+  dayRow(day) { return this.rows(`SELECT * FROM day WHERE day = ?`, day)[0] || { cost: 0, pcost: 0, pvcost: 0, ublocked: 0, bblocked: 0, blocked: 0 }; }
+  spent(day) { return this.dayRow(day).cost || 0; }
+  /* spend today by kind: all, paid, and unpaid photo edits / videos (the part the caps apply to) */
+  pools(day) {
+    const d = this.dayRow(day), vs = this.videoSpent(day);
+    return { all: d.cost || 0, paid: d.pcost || 0, photo: Math.max(0, (d.cost || 0) - vs - ((d.pcost || 0) - (d.pvcost || 0))), video: Math.max(0, vs - (d.pvcost || 0)) };
+  }
   ensure(day) { this.sql.exec(`INSERT OR IGNORE INTO day (day) VALUES (?)`, day); }
 
-  /* Before calling the AI: book the estimated cost if it fits under today's cap, else count a blocked call. */
-  reserve({ day, user, op, credits = 0, cost = 0, ...v }) {
-    // photo edits and AI videos each have their own cap; the day's totals (and the dashboard chart) include both
-    const video = isVideo(op), vs = this.videoSpent(day), pool = video ? 'video' : 'photo';
-    const cap = this.capInfo(video, v).cap, spent = video ? vs : Math.max(0, this.spent(day) - vs);
-    const alerts = [], raise = (kind, extra) => { if (this.alertOnce(day, kind)) alerts.push({ kind, pool, cap: cents(cap), ...extra }); };
+  /* Before calling the AI: book the estimated cost if it is allowed, else count a blocked call.
+     paid (credits bought): only the emergency brake applies. Unpaid (tester, invite credits): the photo or video cap and the one-account limit. */
+  reserve({ day, user, op, credits = 0, cost = 0, paid = false, ...v }) {
+    const video = isVideo(op), pools = this.pools(day), alerts = [];
+    const raise = (kind, extra) => { if (this.alertOnce(day, kind)) alerts.push({ kind, ...extra }); };
     this.ensure(day);
-    if (spent + cost > cap + 1e-9) {
-      this.sql.exec(`UPDATE day SET blocked = blocked + 1 WHERE day = ?`, day);
-      if (cap > 0) raise(pool + ':hit', { spent: cents(spent) });
-      return { ok: false, cap, spent: r2(spent), alerts };
+    let cap, spent, pool;
+    if (paid) {
+      pool = 'brake'; cap = this.brakeInfo(day, v).cap; spent = pools.all;
+      if (spent + cost > cap + 1e-9) {
+        this.sql.exec(`UPDATE day SET blocked = blocked + 1, bblocked = bblocked + 1 WHERE day = ?`, day);
+        raise('brake:hit', { pool, cap: cents(cap), spent: cents(spent) });
+        return { ok: false, brake: true, cap, spent: r2(spent), alerts };
+      }
+    } else {
+      pool = video ? 'video' : 'photo'; cap = this.capInfo(video, v).cap; spent = pools[pool];
+      if (spent + cost > cap + 1e-9) {
+        this.sql.exec(`UPDATE day SET blocked = blocked + 1 WHERE day = ?`, day);
+        if (cap > 0) raise(pool + ':hit', { pool, cap: cents(cap), spent: cents(spent) });
+        return { ok: false, cap, spent: r2(spent), alerts };
+      }
+      // one unpaid account's own daily limit (photo edits and videos together)
+      const ucap = this.userCap(v), uspent = this.userSpent(day, user);
+      if (ucap > 0 && uspent + cost > ucap + 1e-9) {
+        this.sql.exec(`UPDATE day SET blocked = blocked + 1, ublocked = ublocked + 1 WHERE day = ?`, day);
+        raise('user', { pool, user, spent: cents(uspent), cap: cents(ucap) });
+        return { ok: false, user: true, cap: ucap, spent: r2(uspent), alerts };
+      }
     }
-    // one account's own daily limit (photo edits and videos together)
-    const ucap = this.userCap(v), uspent = this.userSpent(day, user);
-    if (ucap > 0 && uspent + cost > ucap + 1e-9) {
-      this.sql.exec(`UPDATE day SET blocked = blocked + 1, ublocked = ublocked + 1 WHERE day = ?`, day);
-      raise('user', { user, spent: cents(uspent), cap: cents(ucap) });
-      return { ok: false, user: true, cap: ucap, spent: r2(uspent), alerts };
-    }
-    this.sql.exec(`UPDATE day SET calls = calls + 1, credits = credits + ?, cost = cost + ? WHERE day = ?`, credits, cost, day);
+    this.sql.exec(`UPDATE day SET calls = calls + 1, credits = credits + ?, cost = cost + ?, pcost = pcost + ?, pvcost = pvcost + ? WHERE day = ?`, credits, cost, paid ? cost : 0, paid && video ? cost : 0, day);
     this.sql.exec(`INSERT INTO user_day (day, user, calls, credits, cost) VALUES (?, ?, 1, ?, ?) ON CONFLICT(day, user) DO UPDATE SET calls = calls + 1, credits = credits + excluded.credits, cost = cost + excluded.cost`, day, user, credits, cost);
     this.sql.exec(`INSERT INTO op_day (day, op, calls, cost) VALUES (?, ?, 1, ?) ON CONFLICT(day, op) DO UPDATE SET calls = calls + 1, cost = cost + excluded.cost`, day, op, cost);
+    this.comfyUse(cost);
     if (Math.random() < 0.02) this.prune(day);
-    if (cap > 0 && spent + cost >= cap * ALERT_AT - 1e-9) raise(pool + ':80', { spent: cents(spent + cost) });
+    if (cap > 0 && spent + cost >= cap * ALERT_AT - 1e-9) raise(pool + ':80', { pool, cap: cents(cap), spent: cents(spent + cost) });
+    const c = this.comfy(); if (c && c.left < c.low) raise('comfy:low', { pool: 'comfy', left: c.left, cap: c.balance });
     return { ok: true, cap, spent: r2(spent + cost), alerts };
   }
   /* After the AI answers: a success is counted; a failure gives the booked cost and credits back (the provider doesn't charge for errors). */
-  settle({ day, user, op, credits = 0, cost = 0, success }) {
+  settle({ day, user, op, credits = 0, cost = 0, paid = false, success }) {
     if (success) { this.sql.exec(`UPDATE day SET ok = ok + 1 WHERE day = ?`, day); return; }
-    this.sql.exec(`UPDATE day SET failed = failed + 1, credits = MAX(0, credits - ?), cost = MAX(0, cost - ?) WHERE day = ?`, credits, cost, day);
+    const pc = paid ? cost : 0, pvc = paid && isVideo(op) ? cost : 0;
+    this.sql.exec(`UPDATE day SET failed = failed + 1, credits = MAX(0, credits - ?), cost = MAX(0, cost - ?), pcost = MAX(0, pcost - ?), pvcost = MAX(0, pvcost - ?) WHERE day = ?`, credits, cost, pc, pvc, day);
     this.sql.exec(`UPDATE user_day SET credits = MAX(0, credits - ?), cost = MAX(0, cost - ?) WHERE day = ? AND user = ?`, credits, cost, day, user);
     this.sql.exec(`UPDATE op_day SET cost = MAX(0, cost - ?) WHERE day = ? AND op = ?`, cost, day, op);
+    this.comfyUse(-cost);
   }
+  /* an owner alert raised outside reserve (e.g. Comfy refused a call for lack of credit) */
+  alert(day, kind, extra = {}) { return this.alertOnce(day, kind) ? [{ kind, ...extra }] : []; }
   prune(day) {
     const old = dayKey(Date.parse(day + 'T12:00:00Z') - KEEP_DAYS * 864e5);
-    for (const t of ['day', 'user_day', 'op_day']) this.sql.exec(`DELETE FROM ${t} WHERE day < ?`, old);
+    for (const t of ['day', 'user_day', 'op_day', 'sold']) this.sql.exec(`DELETE FROM ${t} WHERE day < ?`, old);
     this.sql.exec(`DELETE FROM vjob WHERE created < ?`, Date.now() - 7 * 864e5);
     this.sql.exec(`DELETE FROM setting WHERE k LIKE 'alert:%' AND k < ?`, 'alert:' + dayKey(Date.parse(day + 'T12:00:00Z') - 7 * 864e5));
     this.sql.exec(`DELETE FROM sub WHERE until IS NOT NULL AND until < ?`, Date.now() - 30 * 864e5);
@@ -134,7 +179,7 @@ export class UsageStore {
   jobFinish(id, success) {
     const j = this.jobGet(id); if (!j || j.state !== 'running') return { changed: false, job: j };
     this.sql.exec(`UPDATE vjob SET state = ? WHERE id = ?`, success ? 'done' : 'failed', j.id);
-    this.settle({ day: j.day, user: j.user, op: j.op, credits: j.credits, cost: j.cost, success });
+    this.settle({ day: j.day, user: j.user, op: j.op, credits: j.credits, cost: j.cost, paid: !!j.payer?.startsWith('plan:'), success });
     return { changed: true, job: this.jobGet(id) };
   }
   stats({ today, days = 30, ...v }) {
@@ -144,13 +189,14 @@ export class UsageStore {
     const usersPeriod = this.rows(`SELECT user, SUM(calls) AS calls, SUM(credits) AS credits, SUM(cost) AS cost, COUNT(*) AS days FROM user_day WHERE day >= ? GROUP BY user ORDER BY cost DESC, calls DESC LIMIT 20`, from).map(u => ({ ...u, cost: r2(u.cost) }));
     const ops = this.rows(`SELECT op, SUM(calls) AS calls, SUM(cost) AS cost FROM op_day WHERE day >= ? GROUP BY op ORDER BY calls DESC`, from).map(o => ({ ...o, cost: r2(o.cost) }));
     const activeUsers = this.rows(`SELECT COUNT(DISTINCT user) AS n FROM user_day WHERE day >= ?`, from)[0]?.n || 0;
-    const pi = this.capInfo(false, v), vi = this.capInfo(true, v), vs = this.videoSpent(today), dt = this.rows(`SELECT cost, ublocked FROM day WHERE day = ?`, today)[0] || { cost: 0, ublocked: 0 };
-    const video = { cap: vi.cap, capOverride: this.capOverride('vcap'), envCap: num(v.envVideoCap), defaultCap: DEFAULT_VIDEO_CAP_USD, spentToday: r2(vs),
-      clipsToday: this.rows(`SELECT calls FROM op_day WHERE day = ? AND op = 'video'`, today)[0]?.calls || 0, ...vi, defaultPerSub: DEFAULT_VIDEO_PER_SUB_USD };
-    const photo = { ...pi, spentToday: r2(Math.max(0, dt.cost - vs)), defaultCap: DEFAULT_DAILY_CAP_USD, defaultPerSub: DEFAULT_PER_SUB_USD };
+    const pi = this.capInfo(false, v), vi = this.capInfo(true, v), pools = this.pools(today), dt = this.dayRow(today);
+    const video = { cap: vi.cap, paused: vi.paused, from: vi.from, capOverride: this.capOverride('vcap'), envCap: num(v.envVideoCap), defaultCap: DEFAULT_VIDEO_CAP_USD,
+      spentToday: r2(pools.video), allToday: r2(this.videoSpent(today)), clipsToday: this.rows(`SELECT calls FROM op_day WHERE day = ? AND op = 'video'`, today)[0]?.calls || 0 };
+    const photo = { ...pi, spentToday: r2(pools.photo), defaultCap: DEFAULT_DAILY_CAP_USD };
+    const brake = { ...this.brakeInfo(today, v), spentToday: r2(pools.all), paidToday: r2(pools.paid), blockedToday: dt.bblocked || 0, min: BRAKE_MIN_USD, creditUsd: CREDIT_USD };
     const user = { cap: this.userCap(v), override: this.capOverride('ucap'), env: num(v.envUserCap), defaultCap: DEFAULT_USER_CAP_USD, blockedToday: dt.ublocked || 0 };
     return { today, days, from, cap: pi.cap, capOverride: this.capOverride(), envCap: num(v.envCap), defaultCap: DEFAULT_DAILY_CAP_USD, daily, usersToday, usersPeriod, ops, activeUsers, video,
-      photo, user, subs: pi.subs, alertAt: ALERT_AT, alerts: this.alertsOn(today) };
+      photo, user, brake, comfy: this.comfy(), subs: this.subCount(), alertAt: ALERT_AT, alerts: this.alertsOn(today) };
   }
 }
 
@@ -163,7 +209,10 @@ export class UsageMeter {
     if (path === '/settle') { this.store.settle(body); return json({ ok: true }); }
     if (path === '/stats') return json(this.store.stats(body.today ? body : Object.fromEntries(new URL(request.url).searchParams)));
     if (path === '/cap') return json({ cap: this.store.setCap(body.cap, body.video ? 'vcap' : 'cap') });
-    if (path === '/setting') return json({ value: this.store.setCap(body.value, body.key) }); // psub, vpsub, ucap
+    if (path === '/setting') return json({ value: this.store.setCap(body.value, body.key) }); // ucap, brake
+    if (path === '/comfy') return json({ comfy: this.store.setComfy(body.balance, body.low) });
+    if (path === '/sold') { this.store.addSold(body.day, +body.credits || 0); return json({ ok: true }); }
+    if (path === '/alert') return json({ alerts: this.store.alert(body.day, body.kind, body.extra) });
     if (path === '/sub') { this.store.subSet(body.id, !!body.active, body.until); return json({ subs: this.store.subCount() }); }
     if (path === '/subs') return json({ subs: this.store.subReplace(body.list || []) });
     if (path === '/job/put') return json({ job: this.store.jobPut(body) });
@@ -182,12 +231,13 @@ async function call(env, path, body) {
   if (!r.ok) throw new Error('usage meter ' + r.status);
   return r.json();
 }
-export async function reserveAI(env, { user, op, credits }) {
-  const entry = { day: dayKey(), user, op, credits, cost: AI_PRICE_USD[op] ?? 0.05 };
+/* paid: the use is paid for with bought credits (only the emergency brake applies); otherwise tester or invite credits */
+export async function reserveAI(env, { user, op, credits, paid = false }) {
+  const entry = { day: dayKey(), user, op, credits, cost: AI_PRICE_USD[op] ?? 0.05, paid: !!paid };
   try {
     const r = await call(env, '/reserve', { ...entry, ...capVars(env) });
     if (r?.alerts?.length) await emailOwner(env, r.alerts).catch(e => console.error('cap alert email failed', e));
-    return { ok: r ? r.ok : true, user: !!r?.user, entry: r ? entry : null };
+    return { ok: r ? r.ok : true, user: !!r?.user, brake: !!r?.brake, entry: r ? entry : null };
   } catch (e) { console.error('usage reserve failed', e); return { ok: true, entry: null }; }
 }
 export async function settleAI(env, entry, success) {
@@ -199,6 +249,16 @@ export async function usageStats(env, days = 30) {
 }
 export async function setCap(env, cap, video = false) { return call(env, '/cap', { cap, video }); }
 export async function setSetting(env, key, value) { return call(env, '/setting', { key, value }); }
+export async function setComfy(env, balance, low) { return call(env, '/comfy', { balance, low }); }
+/* AI credits sold (a Premium AI month or a top-up pack): the emergency brake grows with them */
+export async function noteSold(env, credits) { try { await call(env, '/sold', { day: dayKey(), credits }); } catch (e) { console.error('credits sold count failed', e); } }
+/* The AI service refused a call for lack of Comfy credit: tell the owner (once a day) */
+export async function providerOutOfCredit(env, status) {
+  try { const r = await call(env, '/alert', { day: dayKey(), kind: 'comfy:out', extra: { pool: 'comfy', status } }); if (r?.alerts?.length) await emailOwner(env, r.alerts); }
+  catch (e) { console.error('out-of-credit alert failed', e); }
+}
+/* Comfy answers 402 (or an error that mentions credit/balance) when the account has run out */
+export const isOutOfCredit = (status, text = '') => status === 402 || /insufficient|credit|balance/i.test(text) && (status === 400 || status === 403 || status === 429);
 /* Is this purchase record an active Premium AI subscription? Called on every record write (see putRecord in util.js). */
 export async function syncSub(env, cid, rec) {
   const active = !!rec && rec.tier === 'ai' && rec.status === 'active' && (!rec.until || rec.until > Date.now());
@@ -208,9 +268,13 @@ export async function replaceSubs(env, list) { return call(env, '/subs', { list 
 
 /* Email the owner about a cap (Resend, same key as sign-in codes). Needs ADMIN_EMAIL (a Worker variable); without it the
    alerts only show on /admin. Each kind of alert is sent at most once a day. */
-const POOL = { photo: 'AI photo edits', video: 'AI videos' };
+const POOL = { photo: 'Unpaid AI photo edits (tester and invite credits)', video: 'Unpaid AI videos (tester)' };
 export function alertText(a) {
   const usd = v => '$' + (+v).toFixed(2);
+  if (a.kind === 'comfy:out') return `Comfy refused an AI call because your Comfy balance has run out. AI edits fail (customers' credits are given back) until you top up at platform.comfy.org. Turning on auto top-up there prevents this.`;
+  if (a.kind === 'comfy:low') return `Your Comfy balance is getting low: about ${usd(a.left)} left by TripEdit's estimate. Top up at platform.comfy.org (or turn on auto top-up), then enter the new balance on /admin.`;
+  if (a.kind === 'brake:hit') return `Paid AI use reached the emergency brake of ${usd(a.cap)} for today. This is far more than customers normally use, so it may be a bug. Paying customers are now refused until midnight India time; raise the brake on /admin if this is real use.`;
+  if (a.kind === 'brake:80') return `Total AI spend today is ${usd(a.spent)}, 80% of the ${usd(a.cap)} emergency brake. Check /admin for anything unusual.`;
   if (a.kind === 'user') return `One account reached its own daily AI limit of ${usd(a.cap)} (${a.user}). Its further AI calls are refused until midnight India time. If this is the tester code, someone may be sharing it.`;
   if (a.kind.endsWith(':hit')) return `${POOL[a.pool]} hit today's cap of ${usd(a.cap)}. New ${a.pool === 'video' ? 'videos' : 'edits'} are refused until midnight India time. Raise the cap on /admin if this is real use.`;
   return `${POOL[a.pool]} have used ${usd(a.spent)} of today's ${usd(a.cap)} cap (80% or more).`;
@@ -218,7 +282,9 @@ export function alertText(a) {
 async function emailOwner(env, alerts) {
   if (!env.ADMIN_EMAIL || !env.RESEND_API_KEY) return false;
   const lines = alerts.map(alertText), home = 'https://mytripedit.com';
-  const subject = 'TripEdit AI spending: ' + (alerts.some(a => a.kind !== 'user' && a.kind.endsWith(':hit')) ? 'a daily cap was hit' : alerts.some(a => a.kind === 'user') ? 'an account hit its limit' : '80% of a daily cap used');
+  const k = alerts.map(a => a.kind);
+  const subject = 'TripEdit AI: ' + (k.includes('comfy:out') ? 'Comfy balance ran out' : k.includes('brake:hit') ? 'emergency brake hit' : k.includes('comfy:low') ? 'Comfy balance low'
+    : k.some(x => x.endsWith(':hit')) ? 'a daily cap was hit' : k.includes('user') ? 'an account hit its limit' : '80% of a daily limit used');
   const text = lines.join('\n\n') + `\n\nDashboard: ${home}/admin`;
   const r = await fetch((env.RESEND_BASE || 'https://api.resend.com') + '/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
     body: JSON.stringify({ from: env.EMAIL_FROM || 'TripEdit <login@mytripedit.com>', to: String(env.ADMIN_EMAIL).split(',').map(s => s.trim()).filter(Boolean), subject, text }) });
@@ -226,6 +292,8 @@ async function emailOwner(env, alerts) {
   return true;
 }
 export const CAP_MESSAGE = 'Today’s AI edits are all used up. Please try again tomorrow. No credits were spent.';
+export const BRAKE_MESSAGE = 'AI is unusually busy right now. Please try again later. No credits were spent.';
+export const OUT_OF_CREDIT_MESSAGE = 'Premium AI is paused for a short while. Please try again later. No credits were spent.';
 export const USER_CAP_MESSAGE = 'You’ve reached today’s AI limit for one account. Please try again tomorrow. No credits were spent.';
 export const VIDEO_CAP_MESSAGE = 'Today’s AI videos are all used up. Please try again tomorrow. No credits were spent.';
 /* AI video jobs (these need the USAGE binding: without it a failed clip couldn't be refunded safely, so video stays off) */

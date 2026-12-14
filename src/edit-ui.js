@@ -352,8 +352,13 @@ A.editAnother = () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
-const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900 }; // paise; the live list comes from /api/config (functions/_lib/razorpay.js)
+const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
+const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900 };
+const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, never expire, work with or without a plan
+function packsHTML() {
+  const on = PACKS.filter(([k]) => planOn(k)); if (!payMode() || !on.length) return '';
+  return `<div class="packs"><p class="small"><b>Need more AI credits?</b> Top up any time. Bought credits never expire${S.ent?.extra > 0 ? ` · you have ${S.ent.extra}` : ''}.</p><div class="row">${on.map(([k, n]) => `<button class="btn${S.ent?.ai || S.ent?.extra > 0 ? ' primary' : ''}" data-act="buy" data-plan="${k}">${n} credits · ${price(k)}</button>`).join('')}</div></div>`;
+} // paise; the live list comes from /api/config (functions/_lib/razorpay.js)
 const inUsd = () => !!S.pay?.stripe && (!S.pay?.upi || S.payUsd); // rupees unless only Stripe is set up, or the buyer picked dollars
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
@@ -377,7 +382,7 @@ function viewPlans() {
     <div class="card hl"><h2>Premium</h2><p class="price">${price('month')}<small>/month</small></p><p class="small">or ${price('year')}/year · or ${price('trip')} for a single trip</p><p class="small muted">Adds pro colour, all styles, portrait retouch, restoration, object and spot removal, text and stickers, upscale and sharpen.</p>
      ${payMode() ? (prem ? '<button class="btn" data-act="portal">Manage or cancel your plan</button>' : `<div class="row">${planOn('month') ? `<button class="btn primary" data-act="buy" data-plan="month">${price('month')}/month</button>` : ''}${planOn('year') ? `<button class="btn primary" data-act="buy" data-plan="year">${price('year')}/year</button>` : ''}${planOn('trip') ? `<button class="btn" data-act="buy" data-plan="trip">${price('trip')} one trip</button>` : ''}</div><p class="small muted">${payNote()}</p>`)
       : prem ? '<button class="btn" data-act="unsub">Turn off Premium on this device</button>' : '<button class="btn primary big" data-act="unlock">Start Premium</button><p class="small muted">Test mode: payments aren’t connected here, so this unlocks Premium on this device for free.</p>'}</div>
-    <div class="card"><h2>Premium AI</h2><p class="price">${payMode() && planOn('ai') ? `${price('ai')}<small>/month</small>` : 'Coming soon'}</p>${payMode() && planOn('ai') ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month${acctOn() ? ' <button class="btn ghost sm" data-act="account">See how they were used</button>' : ''}</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">Cloud generative editing with monthly credits: replace or remove large objects, swap backgrounds, expand the frame, restore damaged faces, generative upscale. Each use asks before a photo leaves your device.</p></div>
+    <div class="card"><h2>Premium AI</h2><p class="price">${payMode() && planOn('ai') ? `${price('ai')}<small>/month</small>` : 'Coming soon'}</p>${payMode() && planOn('ai') ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month${acctOn() ? ' <button class="btn ghost sm" data-act="account">See how they were used</button>' : ''}</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}${packsHTML()}<p class="small muted">Cloud generative editing with monthly credits: replace or remove large objects, swap backgrounds, expand the frame, restore damaged faces, generative upscale. Each use asks before a photo leaves your device.</p></div>
    </div>
    <div class="scroll"><table class="cmpT"><thead><tr><th>Feature</th><th>Free</th><th>Premium</th><th>Premium AI</th></tr></thead><tbody>
     ${row('Curated album, carousel, highlight reel', y, y, y)}${row('One-click AI enhancer', y, y, y)}${row('Exposure, contrast, saturation', y, y, y)}${row('Highlights, shadows, white balance, vibrance', n, y, y)}

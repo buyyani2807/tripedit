@@ -27,7 +27,7 @@ const PORT = +process.env.PORT || 8090; const sessions = new Map(), vruns = new 
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   url = String(url);
-  if (url.startsWith('https://api.stripe.com/v1/checkout/sessions') && init?.method === 'POST') { const p = new URLSearchParams(init.body); const id = 'cs_test_' + (++n); sessions.set(id, { id, status: 'complete', payment_status: 'paid', customer: 'cus_' + n, subscription: 'sub_' + n, metadata: { plan: p.get('metadata[plan]') } }); return Response.json({ url: `http://localhost:${PORT}/?session_id=${id}` }); }
+  if (url.startsWith('https://api.stripe.com/v1/checkout/sessions') && init?.method === 'POST') { const p = new URLSearchParams(init.body); const id = 'cs_test_' + (++n); sessions.set(id, { id, status: 'complete', payment_status: 'paid', customer: 'cus_' + n, subscription: 'sub_' + n, metadata: { plan: p.get('metadata[plan]'), ...(p.get('metadata[target]') ? { target: p.get('metadata[target]') } : {}) } }); return Response.json({ url: `http://localhost:${PORT}/?session_id=${id}` }); }
   if (url.startsWith('https://fake-ai.test/')) { if (process.env.FAKE_AI_DELAY) await new Promise(r => setTimeout(r, +process.env.FAKE_AI_DELAY)); const png = process.env.FAKE_AI_IMAGE ? fs.readFileSync(process.env.FAKE_AI_IMAGE) : fs.readFileSync('public/icons/' + fs.readdirSync('public/icons').find(f => f.endsWith('.png'))); return new Response(png, { headers: { 'content-type': 'image/png' } }); }
   // Comfy Router queue for AI video: each status read moves a clip one step (queue, working, done); FAKE_AI_VIDEO is the clip
   if (url.startsWith('https://fake-router.test/')) {
