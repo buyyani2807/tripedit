@@ -106,6 +106,14 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <div id="tmsg" class="small muted" role="status" style="margin-top:8px"></div>
   </div>
 
+  <div class="card" style="margin-top:14px"><h2>Print prices (Gelato)</h2>
+    <div class="muted small">What Gelato charges for one copy, delivered to a postcode, and which country prints it. Customers can’t order yet; this is for setting prices.</div>
+    <div class="row" style="margin-top:10px"><select id="prProd"><option value="sq">Photo book 20 × 20 cm</option><option value="pt">Photo book 21 × 28 cm</option><option value="cal">A4 wall calendar</option></select>
+      <select id="prPages"><option>24</option><option>32</option><option>40</option><option>48</option><option>60</option></select>
+      <input id="prPin" value="560001" size="8" aria-label="Postcode"><button id="prGo" class="primary">Check price</button></div>
+    <div id="prOut" class="small" role="status" style="margin-top:8px"></div>
+  </div>
+
   <p class="note">Days run midnight to midnight India time. Costs are estimates from Stability AI list prices (failed edits are not counted); your Comfy account (platform.comfy.org → Billing) shows the exact bill. Users are shown by their Stripe customer id; “tester” is anyone using the tester code. No photos or prompts are stored.</p>
 </main>
 </div>
@@ -211,6 +219,13 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     if (txt) { try { add = JSON.parse(txt); if (!Array.isArray(add)) add = [add]; } catch (e) { $('tmsg').textContent = 'The templates box isn’t valid JSON: ' + e.message; return; } }
     $('tmsg').textContent = 'Saving…';
     api('templates', { featured: ticked('f'), hidden: ticked('h'), add: add }).then(function (r) { renderTpl(r); $('tmsg').textContent = 'Saved. Reel Studio shows it within about 15 minutes.'; }, function (e) { $('tmsg').textContent = e.message; });
+  });
+  $('prGo').addEventListener('click', function () {
+    $('prOut').textContent = 'Asking Gelato…';
+    api('print', { product: $('prProd').value, pages: +$('prPages').value, postCode: $('prPin').value.trim() }).then(function (q) {
+      var m = function (v) { return v == null ? '–' : q.currency + ' ' + (+v).toFixed(2); };
+      $('prOut').innerHTML = '<b>' + esc(q.name) + (q.pages ? ', ' + q.pages + ' pages' : '') + '</b><br>Printing ' + m(q.productPrice) + ' · delivery ' + m(q.shipping) + ' · <b>total ' + m(q.total) + '</b><br>Printed in ' + esc(q.printedIn || '?') + (q.delivery ? ' · ' + esc(q.delivery.name) + ', ' + q.delivery.minDays + '–' + q.delivery.maxDays + ' days' : '');
+    }, function (e) { $('prOut').textContent = e.message; });
   });
   $('tplReset').addEventListener('click', function () { if (!confirm('Undo every template change made on this dashboard?')) return; api('templates', { reset: true }).then(function (r) { renderTpl(r); $('tmsg').textContent = 'Back to the built-in templates.'; }, function (e) { $('tmsg').textContent = e.message; }); });
 

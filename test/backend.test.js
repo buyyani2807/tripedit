@@ -844,3 +844,22 @@ test('AI video: "Keep it real" guidance only for photo clips, and off when the u
   assert.equal(sent[0], 'family walking. ' + aiVideo.KEEP_REAL); assert.equal(sent[1], aiVideo.KEEP_REAL);
   assert.equal(sent[2], 'turn the street into a beach'); assert.equal(sent[3], 'a temple at dawn');
 });
+
+// --- Print (Gelato) price check, owner only ---
+import * as adminPrint from '../functions/api/admin/print.js';
+import { gelatoQuote, gelatoPageCount } from '../functions/_lib/print.js';
+test('print: admin price check asks Gelato and sums product + cheapest delivery', async () => {
+  const env = { ADMIN_TOKEN: 'owner-secret-123' };
+  assert.equal((await adminPrint.onRequestPost({ request: admin('print', 'wrong-token-xyz', { product: 'sq' }), env })).status, 401);
+  assert.equal((await adminPrint.onRequestPost({ request: admin('print', 'owner-secret-123', { product: 'sq' }), env })).status, 503); // no key yet
+  let sent = null;
+  const fake = async (url, init) => { sent = { url, init, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ quotes: [{ fulfillmentCountry: 'IN', shipmentMethods: [{ name: 'Express', price: 400, minDeliveryDays: 2, maxDeliveryDays: 3 }, { name: 'Standard', price: 150, minDeliveryDays: 4, maxDeliveryDays: 7 }], products: [{ price: 899.5, currency: 'INR' }] }] }), { status: 200 }); };
+  const q = await gelatoQuote({ GELATO_API_KEY: 'k' }, { product: 'sq', pages: 32, postCode: '560001' }, fake);
+  assert.equal(sent.url, 'https://order.gelatoapis.com/v4/orders:quote'); assert.equal(sent.init.headers['x-api-key'], 'k');
+  assert.equal(sent.body.products[0].pageCount, gelatoPageCount(32)); assert.equal(sent.body.recipient.country, 'IN'); assert.equal(sent.body.currency, 'INR');
+  assert.deepEqual([q.productPrice, q.shipping, q.total, q.printedIn, q.delivery.name], [899.5, 150, 1049.5, 'IN', 'Standard']);
+  await assert.rejects(gelatoQuote({ GELATO_API_KEY: 'k' }, { product: 'cal' }, fake), /GELATO_PRODUCTS/);
+  const q2 = await gelatoQuote({ GELATO_API_KEY: 'k', GELATO_PRODUCTS: '{"cal":"calendars_x"}' }, { product: 'cal' }, fake);
+  assert.equal(sent.body.products[0].productUid, 'calendars_x'); assert.equal(sent.body.products[0].pageCount, undefined); assert.equal(q2.total, 1049.5);
+  const cfg = await (await config.onRequestGet({ env: { GELATO_API_KEY: 'k' } })).json(); assert.equal(cfg.printOrders, false);
+});
