@@ -39,6 +39,8 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 .chart{position:relative}.chart svg{display:block;width:100%;height:220px}.tip{position:absolute;pointer-events:none;background:#0f111a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;white-space:nowrap;box-shadow:var(--shadow);transform:translate(-50%,-110%)}
 .legend{display:flex;gap:14px;color:var(--mute);font-size:12.5px;margin-top:8px}.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:12px;height:12px;border-radius:3px;background:var(--amber)}.sw.cap{height:0;border-top:2px dashed var(--coral);border-radius:0}
 @media(max-width:560px){.hm{display:none}}#daily td{white-space:nowrap}
+.alert{border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:14px;border:1px solid}.alert.warn{background:rgba(255,176,103,.08);border-color:#6b4a22;color:#ffd7a8}.alert.hit{background:rgba(255,79,123,.09);border-color:#5a2a3a;color:#ffc2d1}
+.lbl{display:block;color:var(--mute);font-size:12px;font-weight:600;margin:12px 0 6px}
 .note{color:var(--mute);font-size:12.5px;margin-top:18px}[hidden]{display:none!important}
 </style></head><body><div class="wrap">
 
@@ -58,36 +60,67 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <button id="refresh">Refresh</button><button id="out">Sign out</button></div>
   </div>
   <div id="warn" class="card err" style="margin-bottom:14px" hidden></div>
+  <div id="alerts" role="alert"></div>
 
   <div class="grid tiles">
     <div class="card"><div class="k">Spent today (estimate)</div><div class="v" id="tSpent">–</div><div class="s" id="tCap"></div><div class="meter"><i id="tMeter" style="width:0"></i></div><div class="status" id="tStatus"></div></div>
     <div class="card"><div class="k">AI edits today</div><div class="v" id="tCalls">–</div><div class="s" id="tCallsS"></div></div>
     <div class="card"><div class="k">Credits used today</div><div class="v" id="tCredits">–</div><div class="s">Subscriber credits (tester edits use none)</div></div>
-    <div class="card"><div class="k">Stopped by the cap today</div><div class="v" id="tBlocked">–</div><div class="s">Edits refused because the limit was hit</div></div>
+    <div class="card"><div class="k">Refused today</div><div class="v" id="tBlocked">–</div><div class="s">Unpaid edits over a cap, or the emergency brake</div></div>
   </div>
 
   <div class="grid two" style="margin-top:14px">
-    <div class="card"><h2>Daily spending cap</h2>
+    <div class="card"><h2>Paying customers</h2>
+      <div class="muted small">AI paid for with credits (Premium AI’s monthly credits or a top-up) is never held back by the daily caps below. Only an emergency brake stops it, in case a bug calls the AI in a loop.</div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Premium AI subscribers</div><div class="v" id="sSubs">–</div></div><div><div class="k">Paid AI today</div><div class="v" id="bPaid">–</div></div><div><div class="k">Brake today</div><div class="v" id="bCap">–</div></div></div>
+      <div class="meter"><i id="bMeter" style="width:0"></i></div>
+      <div class="muted small" id="bSrc" style="margin-top:8px"></div>
+      <form id="bf"><label class="lbl" for="brakeIn">Emergency brake, all AI spend per day</label><div class="row"><span style="font-weight:700">$</span><input id="brakeIn" type="number" min="1" max="100000" step="1" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="breset">Automatic</button></div></form>
+      <div class="row" style="margin-top:10px"><button id="recount">Recount subscribers</button></div>
+      <div id="bmsg" class="small muted" style="margin-top:10px" role="status"></div>
+    </div>
+    <div class="card"><h2>Comfy balance</h2>
+      <div class="muted small">Comfy pays for every AI edit and video. If its balance runs out, AI edits fail for everyone (customers’ credits are given back). Turn on <b>auto top-up</b> at platform.comfy.org (Settings → Workspace → Billing) so it never runs out. Comfy doesn’t let apps read the balance, so type it here after each top-up and TripEdit subtracts its own estimate of what was spent since.</div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Estimated left</div><div class="v" id="cLeft">–</div></div><div><div class="k">Spent since you entered it</div><div class="v" id="cUsed">–</div></div></div>
+      <div class="meter"><i id="cMeter" style="width:0"></i></div>
+      <div class="muted small" id="cSrc" style="margin-top:8px"></div>
+      <form id="kf"><label class="lbl" for="cBalIn">Balance now, in dollars (from platform.comfy.org)</label><div class="row"><span style="font-weight:700">$</span><input id="cBalIn" type="number" min="0" max="100000" step="0.01" inputmode="decimal" style="width:110px"><button class="primary">Save balance</button></div></form>
+      <form id="klf"><label class="lbl" for="cLowIn">Warn me when less than</label><div class="row"><span style="font-weight:700">$</span><input id="cLowIn" type="number" min="0" max="100000" step="1" inputmode="decimal" style="width:110px"><button>Save</button><button type="button" id="cforget">Stop tracking</button></div></form>
+      <div id="kmsg" class="small muted" style="margin-top:10px" role="status"></div>
+    </div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="card"><h2>Unpaid AI photo edits</h2>
       <div class="muted small" id="capSrc"></div>
-      <form id="cf" class="row" style="margin-top:12px"><span style="font-weight:700">$</span><input id="capIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:120px" aria-label="Daily cap in US dollars"><button class="primary">Save cap</button></form>
-      <div class="row" style="margin-top:10px"><button id="pause" class="danger">Pause all AI ($0)</button><button id="reset">Use default</button></div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Spent today</div><div class="v" id="pSpent">–</div></div><div><div class="k">Daily cap</div><div class="v" id="pCap">–</div></div></div>
+      <div class="meter"><i id="pMeter" style="width:0"></i></div>
+      <form id="cf"><label class="lbl" for="capIn">Daily cap for tester and invite-credit edits</label><div class="row"><span style="font-weight:700">$</span><input id="capIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="reset">Use default</button></div></form>
+      <div class="row" style="margin-top:12px"><button id="pause" class="danger">Pause unpaid AI photo edits ($0)</button></div>
       <div id="cmsg" class="small muted" style="margin-top:10px" role="status"></div>
     </div>
-    <div class="card"><h2>AI videos (own daily cap)</h2>
+    <div class="card"><h2>Unpaid AI videos</h2>
       <div class="muted small" id="vSrc"></div>
-      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Clips today</div><div class="v" id="vClips">–</div></div><div><div class="k">Spent today</div><div class="v" id="vSpent">–</div></div></div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Clips today (all)</div><div class="v" id="vClips">–</div></div><div><div class="k">Unpaid spent</div><div class="v" id="vSpent">–</div></div><div><div class="k">Daily cap</div><div class="v" id="vCap">–</div></div></div>
       <div class="meter"><i id="vMeter" style="width:0"></i></div>
-      <form id="vf" class="row" style="margin-top:12px"><span style="font-weight:700">$</span><input id="vcapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:120px" aria-label="Daily AI video cap in US dollars"><button class="primary">Save video cap</button><button type="button" id="vreset">Use default</button></form>
+      <form id="vf"><label class="lbl" for="vcapIn">Daily cap for tester videos</label><div class="row"><span style="font-weight:700">$</span><input id="vcapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="vreset">Use default</button></div></form>
+      <div class="row" style="margin-top:12px"><button id="vpause" class="danger">Pause unpaid AI videos ($0)</button></div>
       <div id="vmsg" class="small muted" style="margin-top:10px" role="status"></div>
     </div>
   </div>
   <div class="grid two" style="margin-top:14px">
+    <div class="card"><h2>One account’s limit (unpaid)</h2>
+      <div class="row" style="gap:18px"><div><div class="k">Stopped by it today</div><div class="v" id="sUblk">–</div></div></div>
+      <form id="uf"><label class="lbl" for="ucapIn">Per day, photo edits and videos together (0 = no limit)</label><div class="row"><span style="font-weight:700">$</span><input id="ucapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="ureset">Use default</button></div></form>
+      <div class="muted small" id="uSrc" style="margin-top:8px"></div>
+      <div class="muted small" id="mailS" style="margin-top:10px"></div>
+      <div id="smsg" class="small muted" style="margin-top:10px" role="status"></div>
+    </div>
     <div class="card"><h2>By edit type</h2><table><thead><tr><th>Edit</th><th class="n">Edits</th><th class="n">Est. cost</th></tr></thead><tbody id="ops"></tbody></table></div>
   </div>
 
   <div class="card" style="margin-top:14px"><h2 id="chartT">Estimated AI spend per day</h2>
     <div class="chart" id="chart"></div>
-    <div class="legend"><span><i class="sw"></i>Estimated spend</span><span><i class="sw cap"></i>Today’s cap</span></div>
+    <div class="legend"><span><i class="sw"></i>Estimated spend</span><span><i class="sw cap"></i>Emergency brake</span></div>
   </div>
 
   <div class="grid two" style="margin-top:14px">
@@ -106,7 +139,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <div id="tmsg" class="small muted" role="status" style="margin-top:8px"></div>
   </div>
 
-  <p class="note">Days run midnight to midnight India time. Costs are estimates from Stability AI list prices (failed edits are not counted); your Comfy account (platform.comfy.org → Billing) shows the exact bill. Users are shown by their Stripe customer id; “tester” is anyone using the tester code. No photos or prompts are stored.</p>
+  <p class="note">Days run midnight to midnight India time. Costs are estimates from Stability AI list prices (failed edits are not counted); your Comfy account (platform.comfy.org → Billing) shows the exact bill. Users are shown by their purchase id; “tester” is anyone using the tester code, “invite:…” free invite credits. No photos or prompts are stored.</p>
 </main>
 </div>
 <script>
@@ -138,21 +171,52 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); }
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
-    var pct = s.cap > 0 ? Math.min(100, t.cost / s.cap * 100) : 100, hit = t.blocked > 0 || t.cost >= s.cap;
-    $('tSpent').textContent = usd(t.cost); $('tCap').textContent = s.cap > 0 ? 'of ' + usd(s.cap) + ' daily cap' : 'AI is paused (cap $0)';
-    var st = hit ? ['#ff4f7b', s.cap > 0 ? 'Cap reached: AI stopped for today' : 'Paused'] : pct >= 75 ? ['#ffb067', 'Close to the cap'] : ['#5fd39a', 'Under the cap'];
+    var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0 }, p = s.photo || { cap: s.cap, spentToday: 0 };
+    var b = s.brake || { cap: 0, spentToday: t.cost, paidToday: 0, blockedToday: 0, sold30: 0, auto: 0, from: 'auto' };
+    var pct = b.cap > 0 ? Math.min(100, t.cost / b.cap * 100) : 0, hit = b.blockedToday > 0;
+    $('tSpent').textContent = usd(t.cost); $('tCap').textContent = usd(b.paidToday) + ' paid with credits · ' + usd(Math.max(0, t.cost - b.paidToday)) + ' unpaid (tester, invites)';
+    var st = hit ? ['#ff4f7b', 'Emergency brake hit: paid AI stopped for today'] : pct >= 80 ? ['#ffb067', 'Close to the emergency brake'] : ['#5fd39a', 'Normal'];
     $('tMeter').style.width = pct + '%'; $('tMeter').style.background = st[0];
     $('tStatus').innerHTML = '<b style="background:' + st[0] + '"></b>' + esc(st[1]);
     $('tCalls').textContent = int(t.calls); $('tCallsS').textContent = int(t.ok) + ' worked, ' + int(t.failed) + ' failed (not charged)';
     $('tCredits').textContent = int(t.credits); $('tBlocked').textContent = int(t.blocked);
     if (!s.aiOn) { $('warn').hidden = false; $('warn').textContent = 'Premium AI is switched off on this site (no COMFY_API_KEY), so there will be no AI spend.'; }
 
-    $('capSrc').textContent = 'Now ' + usd(s.cap) + ' a day. ' + (s.capOverride !== null ? 'Set on this dashboard.' : s.envCap !== null ? 'From the AI_DAILY_CAP_USD setting in Cloudflare.' : 'Built-in default.') + ' When today’s estimated spend reaches it, new AI edits are refused with a friendly message until midnight India time.';
-    if (document.activeElement !== $('capIn')) $('capIn').value = s.cap;
-    var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0, capOverride: null, envCap: null };
-    $('vSrc').textContent = 'Now ' + usd(v.cap) + ' a day (' + (v.capOverride !== null ? 'set on this dashboard' : v.envCap !== null ? 'from the AI_VIDEO_DAILY_CAP_USD setting' : 'built-in default') + '), about ' + Math.floor(v.cap / 0.12) + ' clips at ~$0.11 each. Separate from the photo-edit cap above; the spend tiles and chart include both.';
-    $('vClips').textContent = int(v.clipsToday); $('vSpent').textContent = usd(v.spentToday); $('vMeter').style.width = (v.cap > 0 ? Math.min(100, v.spentToday / v.cap * 100) : 100) + '%';
-    if (document.activeElement !== $('vcapIn')) $('vcapIn').value = v.cap;
+    var from = function (f, env) { return f === 'admin' ? 'set here' : f === 'env' ? 'from ' + env + ' in Cloudflare' : 'default'; };
+    var meter = function (el, spent, cap) { var q = cap > 0 ? Math.min(100, spent / cap * 100) : 100; $(el).style.width = q + '%'; $(el).style.background = q >= 100 ? '#ff4f7b' : q >= 80 ? '#ffb067' : '#5fd39a'; };
+    var setIn = function (id, val) { if (document.activeElement !== $(id)) $(id).value = val; };
+    // paying customers + emergency brake
+    $('sSubs').textContent = int(s.subs || 0); $('bPaid').textContent = usd(b.paidToday); $('bCap').textContent = usd(b.cap); meter('bMeter', b.spentToday, b.cap);
+    $('bSrc').textContent = (b.from === 'auto' ? 'Automatic: ' + int(b.sold30) + ' credits sold in the last 30 days × $' + (b.creditUsd || 0.05).toFixed(2) + ' (the most a credit can cost), never under ' + usd(b.min) + '. Customers could use everything they bought in one day without reaching it.' : 'Fixed at ' + usd(b.cap) + ' (' + from(b.from, 'AI_BRAKE_USD') + '). Automatic would be ' + usd(b.auto) + '.') + ' It counts all AI spend today (' + usd(b.spentToday) + ').' + (s.payments ? '' : ' Payments aren’t switched on yet, so there are no subscribers or credit sales.');
+    setIn('brakeIn', b.cap); $('recount').disabled = !s.payments;
+    // Comfy balance
+    var c = s.comfy;
+    $('cLeft').textContent = c ? usd(c.left) : 'Not set'; $('cUsed').textContent = c ? usd(c.used) : '–';
+    if (c) { var q = c.balance > 0 ? Math.max(0, Math.min(100, c.left / c.balance * 100)) : 0; $('cMeter').style.width = q + '%'; $('cMeter').style.background = c.left < c.low ? '#ff4f7b' : q < 30 ? '#ffb067' : '#5fd39a'; } else $('cMeter').style.width = '0';
+    $('cSrc').textContent = c ? 'You entered ' + usd(c.balance) + (c.at ? ' on ' + new Date(c.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + '. Warning below ' + usd(c.low) + '.' : 'Enter your Comfy balance to get a warning before it runs out.';
+    if (c) setIn('cLowIn', c.low);
+    // unpaid caps
+    $('capSrc').textContent = (p.paused ? 'Paused: unpaid AI photo edits are off until you raise the cap.' : 'Tester-code edits and edits paid with free invite credits can spend up to ' + usd(p.cap) + ' a day (' + from(p.from, 'AI_DAILY_CAP_USD') + ').') + ' Paying customers are not affected.';
+    $('pSpent').textContent = usd(p.spentToday); $('pCap').textContent = usd(p.cap); meter('pMeter', p.spentToday, p.cap); setIn('capIn', p.cap);
+    $('vSrc').textContent = (v.paused ? 'Paused: tester videos are off until you raise the cap.' : 'Tester videos can spend up to ' + usd(v.cap) + ' a day (' + from(v.from, 'AI_VIDEO_DAILY_CAP_USD') + '), about ' + Math.floor(v.cap / 0.12) + ' clips.') + ' Paying customers are not affected.';
+    $('vClips').textContent = int(v.clipsToday); $('vSpent').textContent = usd(v.spentToday); $('vCap').textContent = usd(v.cap); meter('vMeter', v.spentToday, v.cap); setIn('vcapIn', v.cap);
+    var u = s.user || { cap: 0, blockedToday: 0 };
+    $('sUblk').textContent = int(u.blockedToday); setIn('ucapIn', u.cap);
+    $('uSrc').textContent = u.cap > 0 ? 'Now ' + usd(u.cap) + ' a day (' + (u.override !== null ? 'set here' : u.env !== null ? 'from AI_USER_DAILY_CAP_USD in Cloudflare' : 'default') + '). Applies only to unpaid use. Everyone using the tester code counts as one account, so a shared code can’t use up the day.' : 'Off: one unpaid account can use the whole daily cap.';
+    $('mailS').textContent = s.alertEmail ? 'Email alerts are on: the Comfy balance running low or out, the emergency brake, and unpaid caps (each at most once a day).' : 'Email alerts are off. To get them, set ADMIN_EMAIL (your address) as a variable and RESEND_API_KEY as a secret in Cloudflare. The warnings at the top show here either way.';
+    // warnings at the top
+    var al = [], seen = {}; (s.alerts || []).forEach(function (a) { seen[a.kind] = a.at; });
+    if (seen['comfy:out']) al.push(['hit', 'Comfy refused an AI call today because your Comfy balance ran out. Top up at platform.comfy.org now (and turn on auto top-up), then enter the new balance below.']);
+    else if (c && c.left < c.low) al.push(['warn', 'Your Comfy balance is low: about ' + usd(c.left) + ' left by TripEdit’s estimate. Top up at platform.comfy.org, then enter the new balance below.']);
+    if (hit || seen['brake:hit']) al.push(['hit', 'Paid AI reached the ' + usd(b.cap) + ' emergency brake today, so paying customers are being refused until midnight India time. Raise the brake below if this is real use.']);
+    else if (b.cap > 0 && b.spentToday >= b.cap * (s.alertAt || 0.8)) al.push(['warn', 'AI spend today is ' + usd(b.spentToday) + ', ' + Math.round(b.spentToday / b.cap * 100) + '% of the emergency brake. Check for anything unusual.']);
+    [['photo', 'Unpaid AI photo edits', p], ['video', 'Unpaid AI videos', v]].forEach(function (x) {
+      var cc = x[2]; if (!(cc.cap > 0)) return;
+      if (seen[x[0] + ':hit'] || cc.spentToday >= cc.cap - 1e-9) al.push(['warn', x[1] + ' hit today’s ' + usd(cc.cap) + ' cap; testers and invite credits wait until midnight India time. Paying customers are not affected.']);
+      else if (cc.spentToday >= cc.cap * (s.alertAt || 0.8)) al.push(['warn', x[1] + ' have used ' + usd(cc.spentToday) + ' of today’s ' + usd(cc.cap) + ' cap.']);
+    });
+    if (u.blockedToday) al.push(['warn', int(u.blockedToday) + ' unpaid AI call' + (u.blockedToday === 1 ? ' was' : 's were') + ' refused today because one account reached its ' + usd(u.cap) + ' daily limit. If it is “tester”, someone may be sharing the tester code.']);
+    $('alerts').innerHTML = al.map(function (a) { return '<div class="alert ' + a[0] + '">' + (a[0] === 'hit' ? '⛔ ' : '⚠️ ') + esc(a[1]) + '</div>'; }).join('');
 
     $('ops').innerHTML = s.ops.length ? s.ops.map(function (o) { return '<tr><td>' + esc(OPS[o.op] || o.op) + '</td><td class="n">' + int(o.calls) + '</td><td class="n">' + usd(o.cost) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">No AI edits yet</td></tr>';
     var urow = function (u) { return '<tr><td class="mono" title="' + esc(u.user) + '">' + esc(short(u.user)) + '</td><td class="n">' + int(u.calls) + '</td><td class="n">' + int(u.credits) + '</td><td class="n">' + usd(u.cost) + '</td></tr>'; };
@@ -165,7 +229,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     for (var i = 0; i < s.days; i++) { var k = new Date(d0 + i * 864e5).toISOString().slice(0, 10); all.push(byDay[k] || { day: k, calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 }); }
     $('daily').innerHTML = all.slice().reverse().map(function (d) { return '<tr><td>' + esc(fmtDay(d.day)) + '</td><td class="n">' + int(d.calls) + '</td><td class="n hm">' + int(d.ok) + '</td><td class="n hm">' + int(d.failed) + '</td><td class="n">' + int(d.blocked) + '</td><td class="n">' + int(d.credits) + '</td><td class="n">' + usd(d.cost) + '</td></tr>'; }).join('');
     $('chartT').textContent = 'Estimated AI spend per day, last ' + s.days + ' days';
-    last = [all, s.cap]; chart(all, s.cap);
+    last = [all, b.cap]; chart(all, b.cap);
   }
   function fmtDay(k) { return new Date(k + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
 
@@ -216,17 +280,31 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 
   function saveCap(v) {
     $('cmsg').textContent = 'Saving…';
-    api('cap', { cap: v }).then(function (r) { $('cmsg').textContent = r.cap === null ? 'Back to the default cap.' : r.cap === 0 ? 'All AI edits are paused until you raise the cap.' : 'Saved: ' + usd(r.cap) + ' a day.'; return load(); }, function (e) { $('cmsg').textContent = e.message; });
+    api('cap', { cap: v }).then(function (r) { $('cmsg').textContent = r.cap === null ? 'Back to the default cap.' : r.cap === 0 ? 'Unpaid AI photo edits are paused.' : 'Saved: ' + usd(r.cap) + ' a day.'; return load(); }, function (e) { $('cmsg').textContent = e.message; });
   }
   function saveVcap(v) {
     $('vmsg').textContent = 'Saving…';
-    api('cap', { cap: v, video: true }).then(function (r) { $('vmsg').textContent = r.cap === null ? 'Back to the default video cap.' : r.cap === 0 ? 'AI videos are paused until you raise the cap.' : 'Saved: ' + usd(r.cap) + ' a day for videos.'; return load(); }, function (e) { $('vmsg').textContent = e.message; });
+    api('cap', { cap: v, video: true }).then(function (r) { $('vmsg').textContent = r.cap === null ? 'Back to the default cap.' : r.cap === 0 ? 'Tester videos are paused.' : 'Saved: ' + usd(r.cap) + ' a day for tester videos.'; return load(); }, function (e) { $('vmsg').textContent = e.message; });
   }
+  function saveSetting(body, msgEl, done) {
+    $(msgEl).textContent = 'Saving…';
+    api('cap', body).then(function (r) { $(msgEl).textContent = done(r); return load(); }, function (e) { $(msgEl).textContent = e.message; });
+  }
+  function amountFrom(id, msgEl, fn) { return function (e) { e.preventDefault(); var v = parseFloat($(id).value); if (!(v >= 0)) { $(msgEl).textContent = 'Enter an amount in dollars.'; return; } fn(v); }; }
+  $('bf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('brakeIn').value); if (!(v >= 1)) { $('bmsg').textContent = 'Enter at least $1.'; return; } saveSetting({ brake: v }, 'bmsg', function (r) { return 'Saved: emergency brake ' + usd(r.brake) + ' a day.'; }); });
+  $('breset').addEventListener('click', function () { saveSetting({ brake: null }, 'bmsg', function () { return 'Back to automatic.'; }); });
+  $('kf').addEventListener('submit', amountFrom('cBalIn', 'kmsg', function (v) { saveSetting({ comfy: { balance: v } }, 'kmsg', function (r) { $('cBalIn').value = ''; return 'Saved: ' + usd(r.comfy.balance) + '. Spend is counted from now.'; }); }));
+  $('klf').addEventListener('submit', amountFrom('cLowIn', 'kmsg', function (v) { saveSetting({ comfy: { low: v } }, 'kmsg', function () { return 'Saved: warning below ' + usd(v) + '.'; }); }));
+  $('cforget').addEventListener('click', function () { saveSetting({ comfy: null }, 'kmsg', function () { return 'Stopped tracking the Comfy balance.'; }); });
+  $('vpause').addEventListener('click', function () { if (confirm('Pause tester AI videos until you raise the cap? Paying customers are not affected.')) saveVcap(0); });
+  $('uf').addEventListener('submit', amountFrom('ucapIn', 'smsg', function (v) { saveSetting({ userCap: v }, 'smsg', function (r) { return r.userCap === 0 ? 'One-account limit turned off.' : 'Saved: ' + usd(r.userCap) + ' a day per account.'; }); }));
+  $('ureset').addEventListener('click', function () { saveSetting({ userCap: null }, 'smsg', function () { return 'Back to the default limit.'; }); });
+  $('recount').addEventListener('click', function () { $('bmsg').textContent = 'Counting…'; api('subs', {}).then(function (r) { $('bmsg').textContent = int(r.subs) + ' active Premium AI subscriber' + (r.subs === 1 ? '' : 's') + ' (' + int(r.checked) + ' purchases checked).'; return load(); }, function (e) { $('bmsg').textContent = e.message; }); });
   $('vf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('vcapIn').value); if (!(v >= 0)) { $('vmsg').textContent = 'Enter an amount in dollars.'; return; } saveVcap(v); });
   $('vreset').addEventListener('click', function () { saveVcap(null); });
   $('lf').addEventListener('submit', function (e) { e.preventDefault(); forget(); token = $('tok').value.trim(); ($('rem').checked ? localStorage : sessionStorage).setItem(KEY, token); $('tok').value = ''; load(); });
   $('cf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('capIn').value); if (!(v >= 0)) { $('cmsg').textContent = 'Enter an amount in dollars.'; return; } saveCap(v); });
-  $('pause').addEventListener('click', function () { if (confirm('Pause all Premium AI edits for everyone until you raise the cap?')) saveCap(0); });
+  $('pause').addEventListener('click', function () { if (confirm('Pause unpaid AI photo edits (tester and invite credits) until you raise the cap? Paying customers are not affected.')) saveCap(0); });
   $('reset').addEventListener('click', function () { saveCap(null); });
   $('refresh').addEventListener('click', load); $('days').addEventListener('change', load);
   $('out').addEventListener('click', function () { forget(); showLogin(''); });

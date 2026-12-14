@@ -140,7 +140,7 @@ A.invite = async d => {
 };
 function aiLeftLine() {
   if (aiCode()) return 'Tester access: no credits are used.';
-  const parts = []; if (S.ent?.ai) parts.push(`${S.ent.credits} AI credits left this month`); if (refCredits()) parts.push(`${plural(refCredits(), 'free invite credit')} left`);
+  const parts = []; if (S.ent?.ai) parts.push(`${S.ent.credits} AI credits left this month`); if (S.ent?.extra > 0) parts.push(`${plural(S.ent.extra, 'bought AI credit')} left`); if (refCredits()) parts.push(`${plural(refCredits(), 'free invite credit')} left`);
   return (parts.join(' · ') || 'No AI credits left') + '.';
 }
 function inviteNudge() { return S.cfg?.invites ? `<p class="small">Or get free AI edits: invite friends and you both get credits. <button class="btn sm teal" data-act="invite" data-p="${onPhone() ? 'share' : 'whatsapp'}">Invite a friend</button></p>` : ''; }

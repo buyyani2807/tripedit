@@ -9,8 +9,8 @@ export const onRequestGet = ({ env }) => {
   const upi = base && rzpReady(env);
   return json({
     payments: stripe || upi,
-    plans: Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, (stripe && !!env[p.env]) || (upi && !!INR[k])])),
-    stripe, stripePlans: Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, stripe && !!env[p.env]])),
+    plans: Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, (stripe && (!!env[p.env] || !!p.usd)) || (upi && !!INR[k])])),
+    stripe, stripePlans: Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, stripe && (!!env[p.env] || !!p.usd)])), // packs need no Stripe price id
     upi, inr: upi ? INR : null,
     ai: !!aiKey(env),
     aiTest: !!(aiKey(env) && env.AI_TEST_CODE),

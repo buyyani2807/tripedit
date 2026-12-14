@@ -712,12 +712,12 @@ test('AI video: Premium AI only, 10 credits, separate daily cap, polled to done,
   assert.equal((await poll('00000000-0000-0000-0000-000000000000')).status, 404);
   // dashboard: video spend shown on its own; owner can set the video cap; at $0 videos stop with a friendly 429
   let s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
-  assert.equal(s.video.cap, 3); assert.equal(s.video.clipsToday, 2); assert.equal(s.video.spentToday, AI_PRICE_USD.video);
+  assert.equal(s.video.cap, 3); assert.equal(s.video.clipsToday, 2); assert.equal(s.video.allToday, AI_PRICE_USD.video);
   assert.equal(s.ops.find(o => o.op === 'video').calls, 2);
   await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 0, video: true }), env });
   const capped = await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'x' }), env });
   assert.equal(capped.status, 429); assert.match((await capped.json()).error, /AI videos are all used up/);
-  s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json(); assert.equal(s.video.cap, 0); assert.equal(s.cap, 0.05);
+  s = await (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json(); assert.equal(s.video.cap, 0); assert.equal(s.subs, 1); assert.equal(s.cap, 0.05);
   // photo edits still work under their own cap even though videos spent more than it today
   mockFetch(() => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
   assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200);
@@ -843,4 +843,138 @@ test('AI video: "Keep it real" guidance only for photo clips, and off when the u
   await aiVideo.onRequestPost({ request: vreq({ code: 'letmein', prompt: 'a temple at dawn' }), env });
   assert.equal(sent[0], 'family walking. ' + aiVideo.KEEP_REAL); assert.equal(sent[1], aiVideo.KEEP_REAL);
   assert.equal(sent[2], 'turn the street into a beach'); assert.equal(sent[3], 'a temple at dawn');
+});
+
+// --- Launch safety: paying users never capped, top-up packs, emergency brake, one-account limit for unpaid use, owner alerts ---
+import * as adminSubs from '../functions/api/admin/subs.js';
+import * as rzpCheckout from '../functions/api/rzp/checkout.js';
+import * as rzpVerify from '../functions/api/rzp/verify.js';
+import * as rzpWebhook from '../functions/api/rzp/webhook.js';
+import * as aiVideo2 from '../functions/api/ai/video.js';
+import { putRecord, status as recStatus } from '../functions/_lib/util.js';
+import { DEFAULT_USER_CAP_USD, BRAKE_MIN_USD } from '../functions/_lib/usage.js';
+const kvList = () => { const k = kv(); k.list = async ({ prefix }) => ({ keys: [...k.m.keys()].filter(x => x.startsWith(prefix)).map(name => ({ name })), list_complete: true }); return k; };
+const usage = async env => (await adminUsage.onRequestGet({ request: admin('usage', 'owner-secret-123'), env })).json();
+const png = () => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } });
+const tokReq = (tok, op = 'remove') => { const f = new FormData(); f.set('token', tok); f.set('op', op); f.set('image', new File([new Uint8Array(10)], 'i.jpg')); return new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }); };
+test('subscriber count follows purchase records; recount rebuilds it from KV', async () => {
+  const env = { ...baseEnv(), ENTITLEMENTS: kvList(), USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123' };
+  let s = await usage(env);
+  assert.equal(s.subs, 0); assert.equal(s.cap, 5); assert.equal(s.video.cap, 3); assert.equal(s.user.cap, DEFAULT_USER_CAP_USD); assert.equal(s.brake.cap, BRAKE_MIN_USD);
+  for (let i = 0; i < 40; i++) await putRecord(env, 'cus_' + i, { tier: 'ai', status: 'active', credits: 60 });
+  await putRecord(env, 'cus_p', { tier: 'premium', status: 'active' });
+  await putRecord(env, 'cus_old', { tier: 'ai', status: 'active', until: Date.now() - 1000 });
+  await putRecord(env, 'cus_c', { tier: 'credits', status: 'none', extra: 25 }); // top-up only: not a subscriber, not Premium
+  assert.equal(recStatus({ tier: 'credits', status: 'active', extra: 3 }).premium, false);
+  s = await usage(env); assert.equal(s.subs, 40); assert.equal(s.cap, 5); // unpaid caps no longer move with subscribers
+  await putRecord(env, 'cus_0', { tier: 'ai', status: 'canceled' }); assert.equal((await usage(env)).subs, 39);
+  env.ENTITLEMENTS.m.delete('cust:cus_1'); env.ENTITLEMENTS.m.delete('cust:cus_2');
+  const rc = await (await adminSubs.onRequestPost({ request: admin('subs', 'owner-secret-123', {}), env })).json();
+  assert.equal(rc.subs, 37); assert.equal((await usage(env)).subs, 37);
+  assert.equal((await adminSubs.onRequestPost({ request: admin('subs', 'wrong-password', {}), env })).status, 401);
+});
+test('paying users are never held back by the daily caps or the one-account limit; only the emergency brake', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', AI_DAILY_CAP_USD: '0', AI_USER_DAILY_CAP_USD: '0.1' };
+  const tok = await signToken('tok_secret', { cid: 'cus_rich' });
+  await putRecord(env, 'cus_rich', { tier: 'ai', status: 'active', credits: 60, creditsReset: Date.now() + 864e5, extra: 200 });
+  mockFetch(png);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 429); // tester: unpaid cap is $0
+  for (let i = 0; i < 10; i++) assert.equal((await ai.onRequestPost({ request: tokReq(tok, 'restore'), env })).status, 200); // $4 paid: caps and $0.10 limit don't apply
+  const rec = JSON.parse(env.ENTITLEMENTS.m.get('cust:cus_rich'));
+  assert.equal(rec.credits, 0); assert.equal(rec.extra, 180); // monthly credits first, then bought ones
+  let s = await usage(env); assert.equal(s.brake.paidToday, 4); assert.equal(s.user.blockedToday, 0);
+  // the brake: $25 minimum, or the value of credits sold in 30 days; a $0 brake is refused
+  assert.equal((await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { brake: 0 }), env })).status, 400);
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { brake: 4.2 }), env });
+  assert.equal((await ai.onRequestPost({ request: tokReq(tok, 'restore'), env })).status, 429);
+  const r = await ai.onRequestPost({ request: tokReq(tok, 'remove'), env }); assert.equal(r.status, 200); // $4.05 still fits
+  s = await usage(env); assert.equal(s.brake.blockedToday, 1); assert.ok(s.alerts.some(a => a.kind === 'brake:hit'));
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:cus_rich')).extra, 179); // the refused call cost nothing
+});
+test('top-up packs: Razorpay order adds bought credits to this phone’s purchase, once; Stripe makes its own price; config lists packs', async () => {
+  const env = { ...baseEnv(), RAZORPAY_KEY_ID: 'rzp_k', RAZORPAY_KEY_SECRET: 'rzp_s', RAZORPAY_WEBHOOK_SECRET: 'rzp_wh', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', STABILITY_API_KEY: 'k' };
+  const c = await (await config.onRequestGet({ env })).json(); assert.equal(c.plans.pack25, true); assert.equal(c.inr.pack25, 19900); assert.equal(c.inr.pack60, 44900); assert.equal(c.stripePlans.pack25, true);
+  await putRecord(env, 'cus_ai', { tier: 'ai', status: 'active', credits: 2, creditsReset: Date.now() + 864e5 });
+  const tok = await signToken('tok_secret', { cid: 'cus_ai' });
+  let orderNotes = null;
+  mockFetch((url, init) => {
+    if (url.endsWith('/orders')) { orderNotes = JSON.parse(init.body).notes; return jres({ id: 'order_P1' }); }
+    if (url.includes('/payments/pay_P1')) return jres({ id: 'pay_P1', status: 'captured', order_id: 'order_P1' });
+    if (url.includes('/orders/order_P1')) return jres({ id: 'order_P1', amount: 19900, notes: orderNotes });
+    return jres({});
+  });
+  const o = await (await rzpCheckout.onRequestPost({ request: post('/api/rzp/checkout', { plan: 'pack25', token: tok }), env })).json();
+  assert.equal(o.amount, 19900); assert.deepEqual(orderNotes, { plan: 'pack25', target: 'cus_ai' });
+  const sig = await hmacHex('rzp_s', 'order_P1|pay_P1');
+  const v = await (await rzpVerify.onRequestPost({ request: post('/api/rzp/verify', { razorpay_payment_id: 'pay_P1', razorpay_order_id: 'order_P1', razorpay_signature: sig, token: tok }), env })).json();
+  assert.equal(v.bought, 25); assert.equal(v.extra, 25); assert.equal(v.ai, true); assert.equal(v.credits, 2);
+  // the order.paid webhook for the same payment adds nothing more
+  const wb = JSON.stringify({ event: 'order.paid', payload: { order: { entity: { id: 'order_P1', notes: orderNotes } }, payment: { entity: { id: 'pay_P1' } } } });
+  await rzpWebhook.onRequestPost({ request: post('/api/rzp/webhook', wb, { 'x-razorpay-signature': await hmacHex('rzp_wh', wb) }), env });
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:cus_ai')).extra, 25);
+  assert.equal((await usage(env)).brake.sold30, 25); // credits sold raise the automatic brake
+  // a 6-credit edit uses the 2 monthly credits, then 4 bought ones
+  mockFetch(png);
+  const r = await ai.onRequestPost({ request: tokReq(tok, 'restore'), env }); assert.equal(r.status, 200);
+  assert.equal(r.headers.get('x-credits-left'), '0'); assert.equal(r.headers.get('x-credits-extra'), '19');
+  // a phone with no purchase: the webhook alone creates a credits-only record
+  const wb2 = JSON.stringify({ event: 'order.paid', payload: { order: { entity: { id: 'order_P2', notes: { plan: 'pack60' } } }, payment: { entity: { id: 'pay_P2' } } } });
+  await rzpWebhook.onRequestPost({ request: post('/api/rzp/webhook', wb2, { 'x-razorpay-signature': await hmacHex('rzp_wh', wb2) }), env });
+  const nr = JSON.parse(env.ENTITLEMENTS.m.get('cust:rzp_pay_P2')); assert.equal(nr.extra, 60); assert.equal(nr.tier, 'credits');
+  assert.deepEqual([recStatus(nr).premium, recStatus(nr).ai, recStatus(nr).extra], [false, false, 60]);
+  // a credits-only buyer can use AI edits and AI video
+  const tok2 = await signToken('tok_secret', { cid: 'rzp_pay_P2' });
+  assert.equal((await ai.onRequestPost({ request: tokReq(tok2, 'remove'), env })).status, 200);
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:rzp_pay_P2')).extra, 59);
+  // Stripe: no price id needed for a pack, and it pays into this phone's purchase
+  let params = null; mockFetch((url, init) => { params = new URLSearchParams(init.body); return jres({ url: 'https://checkout.stripe.com/x' }); });
+  assert.equal((await checkout.onRequestPost({ request: post('/api/checkout', { plan: 'pack60', token: tok }), env })).status, 200);
+  assert.equal(params.get('line_items[0][price_data][unit_amount]'), '549'); assert.equal(params.get('metadata[target]'), 'cus_ai'); assert.equal(params.get('mode'), 'payment');
+  mockFetch(() => jres({ id: 'cs_P', status: 'complete', payment_status: 'paid', customer: 'cus_new', metadata: { plan: 'pack60', target: 'cus_ai' } }));
+  const sv = await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_P', token: tok }), env })).json();
+  assert.equal(sv.bought, 60); assert.equal(sv.extra, 79); assert.equal(env.ENTITLEMENTS.m.get('cust:cus_new'), undefined);
+});
+test('one unpaid account can’t drain the pool: per-account daily limit, tester counts as one account', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', AI_USER_DAILY_CAP_USD: '0.85' };
+  mockFetch(png);
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200);
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200); // exactly $0.85
+  const blocked = await ai.onRequestPost({ request: aiReq('upscale'), env });
+  assert.equal(blocked.status, 429); assert.match((await blocked.json()).error, /limit for one account/);
+  const s = await usage(env); assert.equal(s.user.blockedToday, 1); assert.ok(s.alerts.some(a => a.kind === 'user'));
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { userCap: 0 }), env });
+  assert.equal((await ai.onRequestPost({ request: aiReq('upscale'), env })).status, 200);
+});
+test('owner alerts: 80% and cap hit once a day by email; Comfy balance low and out', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', AI_DAILY_CAP_USD: '0.5',
+    RESEND_API_KEY: 're_x', ADMIN_EMAIL: 'owner@example.com' };
+  const mails = []; let provider = png;
+  mockFetch((url, init) => { if (url.includes('resend')) { mails.push(JSON.parse(init.body)); return jres({ id: 'm' }); } return provider(); });
+  assert.equal((await ai.onRequestPost({ request: aiReq('restore'), env })).status, 200); // $0.40 = 80%
+  assert.equal(mails.length, 1); assert.deepEqual(mails[0].to, ['owner@example.com']); assert.match(mails[0].subject, /80%/); assert.match(mails[0].text, /\$0\.40 of today's \$0\.50/);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 200); // exactly the cap
+  assert.equal(mails.length, 1);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 429);
+  assert.equal((await ai.onRequestPost({ request: aiReq('remove'), env })).status, 429);
+  assert.equal(mails.length, 2); assert.match(mails[1].subject, /cap was hit/);
+  let s = await usage(env); assert.deepEqual(s.alerts.map(a => a.kind).sort(), ['photo:80', 'photo:hit']); assert.equal(s.alertEmail, true);
+  // Comfy balance typed in on /admin; estimated spend counts down; warning below the low mark
+  await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { cap: 100 }), env });
+  const cr = await (await adminCap.onRequestPost({ request: admin('cap', 'owner-secret-123', { comfy: { balance: 1, low: 0.5 } }), env })).json();
+  assert.equal(cr.comfy.left, 1);
+  await ai.onRequestPost({ request: aiReq('restore'), env }); // $0.40 -> $0.60 left
+  assert.equal((await usage(env)).comfy.left, 0.6); assert.equal(mails.length, 2);
+  await ai.onRequestPost({ request: aiReq('restore'), env }); // $0.20 left
+  assert.equal(mails.length, 3); assert.match(mails[2].subject, /Comfy balance low/);
+  provider = () => jres({ errors: ['insufficient credits'] }, 402);
+  const out = await ai.onRequestPost({ request: aiReq('remove'), env });
+  assert.equal(out.status, 503); assert.match((await out.json()).error, /paused for a short while/);
+  assert.equal(mails.length, 4); assert.match(mails[3].subject, /ran out/);
+  s = await usage(env); assert.ok(s.alerts.some(a => a.kind === 'comfy:out')); assert.equal(s.comfy.left, 0.2); // the failed call isn't counted
+  // without ADMIN_EMAIL nothing is sent, alerts still show on /admin
+  const env2 = { ...env, ADMIN_EMAIL: undefined, USAGE: fakeUsageNS() }; mails.length = 0; provider = png;
+  await ai.onRequestPost({ request: aiReq('restore'), env: env2 }); assert.equal(mails.length, 0);
+  assert.equal((await usage(env2)).alerts[0].kind, 'photo:80');
 });
