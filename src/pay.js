@@ -81,14 +81,16 @@ A.aiCode = () => { const v = ($('#aiCodeIn')?.value || '').trim(); if (!v) retur
 /* an edited source layer (AI result or on-device expand) replaces the photo underneath the recipe; the original file stays */
 async function setLayer(it, blob, reframe) {
   const P = S.project, e = it.edit || (it.edit = defEdit());
-  await DB.put('blobs', P.id + ':' + it.id + ':ai', blob); it.aiLayer = true;
+  await DB.put('blobs', P.id + ':' + it.id + ':ai', blob); it.aiLayer = { t: Date.now() }; // t: a new layer redraws cached art looks
   if (reframe) { if (!it.preLayerEdit) it.preLayerEdit = JSON.stringify(e); reframeEdit(e, reframe.W, reframe.H, reframe.m); if (e.bg?.mask) e.bg = defEdit().bg; } // the old mask stays stored, so undo can bring it back
   saveProject(); S.edit.stroke = null; S.edit.base = null;
 }
 async function aiEdit(op, label, opts = {}) {
   const ed = S.edit, it = itemById(ed.id);
   if (!aiReady()) { A.plans(); return; }
-  const bmp0 = await decodeImage(await getSource(it)), W0 = srcW(bmp0), H0 = srcH(bmp0), ar = W0 / H0;
+  // a new AI art style starts again from the photo before the last style, so styles replace each other instead of stacking
+  const restyle = op === 'aistyle' && it.aiOp === 'aistyle' && it.preStyle !== undefined;
+  const bmp0 = await decodeImage(restyle ? (it.preStyle && await DB.get('blobs', S.project.id + ':' + it.id + ':prestyle').catch(() => null)) || await getBlob(it) : await getSource(it)), W0 = srcW(bmp0), H0 = srcH(bmp0), ar = W0 / H0;
   if (op !== 'upscale' && (ar > 2.5 || ar < 0.4)) { if (bmp0.close) bmp0.close(); return toast('AI edits need a photo no wider than 2.5 to 1. Crop it first.'); }
   // AI upscale works from at most 1 megapixel, so on a photo that is already big it adds nothing you can see (and still costs money)
   if (op === 'upscale' && W0 * H0 > AI_UPSCALE_MAX_PX) { if (bmp0.close) bmp0.close(); return toast(`This photo is already ${W0} × ${H0}, so AI upscale wouldn’t add visible detail. It’s for small or cropped photos (under 4 megapixels).`); }
@@ -102,19 +104,24 @@ async function aiEdit(op, label, opts = {}) {
     const side = op === 'upscale' ? Math.min(1536, Math.sqrt(1e6 * Math.max(ar, 1 / ar))) : op === 'restore' ? 1536 : 2048;
     const c = scaled(bmp0, side); if (bmp0.close) bmp0.close();
     const fd = new FormData(); if (aiCode()) fd.set('code', aiCode()); else { if (tokenGet()) fd.set('token', tokenGet()); if (S.ref?.key) { fd.set('ref', S.ref.code); fd.set('refkey', S.ref.key); } }
-    fd.set('op', op); fd.set('image', await toBlob(c, 'image/jpeg', 0.92), 'image.jpg'); if (opts.prompt) fd.set('prompt', opts.prompt);
+    fd.set('op', op); fd.set('image', await toBlob(c, 'image/jpeg', 0.92), 'image.jpg'); if (opts.prompt) fd.set('prompt', opts.prompt); if (opts.style) fd.set('style', opts.style); if (opts.sky) fd.set('sky', opts.sky);
     let m = null;
     if (op === 'expand') { m = expandMargins(c.width, c.height, ed.expTo ?? 'more'); if (!m) { toast('The photo is already that shape'); bz.hidden = true; return; } for (const k of ['left', 'right', 'up', 'down']) { m[k] = Math.min(2000, m[k]); fd.set(k, String(m[k])); } }
     const mk = canvasOf(c.width, c.height), mx = mk.getContext('2d');
     if ((op === 'remove' || op === 'replace') && ed.stroke?.length) { const S0 = Math.max(c.width, c.height); mx.fillStyle = '#000'; mx.fillRect(0, 0, mk.width, mk.height); mx.strokeStyle = mx.fillStyle = '#fff'; mx.lineCap = mx.lineJoin = 'round'; for (const s of ed.stroke) { mx.lineWidth = s.r * S0 * 2; mx.beginPath(); s.pts.forEach(([u, v], i) => i ? mx.lineTo(u * c.width, v * c.height) : mx.moveTo(u * c.width, v * c.height)); if (s.pts.length === 1) { mx.arc(s.pts[0][0] * c.width, s.pts[0][1] * c.height, s.r * S0, 0, 7); mx.fill(); } else mx.stroke(); } fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); }
     if (op === 'background') { mx.drawImage(mask, 0, 0, mk.width, mk.height); mx.globalCompositeOperation = 'difference'; mx.fillStyle = '#fff'; mx.fillRect(0, 0, mk.width, mk.height); fd.set('mask', await toBlob(mk, 'image/png'), 'mask.png'); } // white = background to repaint
     fd.set('stream', '1'); const { out, left, from } = await aiFetch(fd); if (from === 'invite') { S.ref.credits = +left; refSave(); } else if (S.ent && left && left !== 'tester') S.ent.credits = +left;
+    if (op === 'aistyle' && !restyle) { // keep what the style was painted over (an earlier AI edit, or nothing: the original file)
+      const prev = it.aiLayer ? await DB.get('blobs', S.project.id + ':' + it.id + ':ai').catch(() => null) : null;
+      if (prev) await DB.put('blobs', S.project.id + ':' + it.id + ':prestyle', prev); it.preStyle = !!prev;
+    }
     await setLayer(it, out, op === 'expand' ? { W: c.width, H: c.height, m } : null);
-    if (op === 'background') { it.edit.bg.mode = 'none'; saveProject(); }
+    if (op === 'background') { it.edit.bg.mode = 'none'; }
+    it.aiOp = op; if (op !== 'aistyle') delete it.preStyle; saveProject();
     // AI enhance = the cloud detail pass plus the on-device light and colour fix, so the whole photo looks better, not only zoomed-in detail
     const autoAdded = op === 'restore' && !it.edit.auto; if (autoAdded) { it.edit.auto = true; saveProject(); }
     let dims = ''; try { const b = await createImageBitmap(out); dims = `${b.width} × ${b.height}`; if (b.close) b.close(); } catch (x) { }
-    if (op === 'restore' || op === 'upscale') await aiShowDiff(c, out, op, autoAdded).catch(x => console.warn(x));
+    if (['restore', 'upscale', 'aistyle', 'sky'].includes(op)) await aiShowDiff(c, out, op, autoAdded).catch(x => console.warn(x));
     else toast('AI edit applied. Hold “Hold to compare” for before and after. The original is still kept.', 7000);
     if (op === 'upscale' && dims) toast(`Upscaled from ${W0} × ${H0} to ${dims}.`, 5000);
   } catch (e) {
@@ -132,14 +139,18 @@ async function aiShowDiff(before, out, op, autoAdded) {
   const sm = scaled(before, 96), [, im] = px(sm), d = im.data; let sx = 0, sy = 0, n = 0;
   for (let i = 0, k = 0; i < d.length; i += 4, k++) if (isSkinPx(d[i], d[i + 1], d[i + 2])) { sx += k % sm.width; sy += Math.floor(k / sm.width); n++; }
   const face = n > sm.width * sm.height * 0.01, cx = face ? sx / n / sm.width : 0.5, cy = face ? sy / n / sm.height : 0.45;
-  const f = 0.32 * Math.min(W, H), u = clamp(cx * W - f / 2, 0, W - f), v = clamp(cy * H - f / 2, 0, H - f), D = Math.min(720, Math.round(f * 1.5)); // crop square in result pixels
-  const mk = (src, sw, sh) => { const c = canvasOf(D, D), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; const kx = sw / W, ky = sh / H; x.drawImage(src, u * kx, v * ky, f * kx, f * ky, 0, 0, D, D); return c; };
+  const whole = op === 'aistyle' || op === 'sky'; // a new look or sky shows on the whole photo; enhance and upscale show best zoomed in
+  const f = 0.32 * Math.min(W, H), fw = whole ? W : f, fh = whole ? H : f, u = whole ? 0 : clamp(cx * W - f / 2, 0, W - f), v = whole ? 0 : clamp(cy * H - f / 2, 0, H - f);
+  const D = whole ? 720 : Math.min(720, Math.round(f * 1.5)), DW = whole && W < H ? Math.round(D * W / H) : D, DH = whole && W > H ? Math.round(D * H / W) : D; // crop in result pixels
+  const mk = (src, sw, sh) => { const c = canvasOf(DW, DH), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; const kx = sw / W, ky = sh / H; x.drawImage(src, u * kx, v * ky, fw * kx, fh * ky, 0, 0, DW, DH); return c; };
+  const title = { upscale: 'AI upscale', restore: 'AI enhance', aistyle: 'AI art style', sky: 'Sky swap' }[op];
+  const note = op === 'upscale' ? 'The photo is now 4× bigger with new detail, which shows when you zoom in or print.' : op === 'aistyle' ? 'The AI redrew the whole photo in the new style. Try another style any time: it starts again from your photo, so styles don’t pile up.' : op === 'sky' ? 'The AI found the sky and painted a new one. Everything else stays as it was.' : `Faces and fine detail were redrawn by the AI${autoAdded ? ', and light and colour were fixed on your phone (you can switch that off in the Auto tab)' : ''}. Old, blurry or low-light photos change most.`;
   const cb = mk(before, before.width, before.height), ca = mk(af, W, H); if (af.close) af.close();
-  const dl = dialog(`<h3>${op === 'upscale' ? 'AI upscale' : 'AI enhance'}: before and after</h3><p class="small muted">Zoomed in on ${face ? 'the face' : 'the middle of the photo'}, where the change is easiest to see. Drag the slider.</p>
-    <div class="ba"><span class="bal">Before</span><span class="bar">After</span></div><input type="range" id="baR" min="0" max="100" value="50" aria-label="Before and after">
-    <p class="small">${op === 'upscale' ? 'The photo is now 4× bigger with new detail, which shows when you zoom in or print.' : `Faces and fine detail were redrawn by the AI${autoAdded ? ', and light and colour were fixed on your phone (you can switch that off in the Auto tab)' : ''}. Old, blurry or low-light photos change most.`} Hold “Hold to compare” on the editor to see the whole photo before and after.</p>
+  const dl = dialog(`<h3>${title}: before and after</h3><p class="small muted">${whole ? 'Drag the slider to compare.' : `Zoomed in on ${face ? 'the face' : 'the middle of the photo'}, where the change is easiest to see. Drag the slider.`}</p>
+    <div class="ba"><span class="bal">Before</span><span class="bar2">After</span></div><input type="range" id="baR" min="0" max="100" value="50" aria-label="Before and after">
+    <p class="small">${note} Hold “Hold to compare” on the editor to see the whole photo before and after.</p>
     <div class="row"><button class="btn primary" id="baOk">Done</button></div>`);
-  const box = dl.querySelector('.ba'); cb.className = 'bab'; ca.className = 'baa'; box.prepend(cb, ca);
+  const box = dl.querySelector('.ba'); if (whole) box.style.aspectRatio = DW + '/' + DH; cb.className = 'bab'; ca.className = 'baa'; box.prepend(cb, ca);
   const set = () => { ca.style.clipPath = `inset(0 0 0 ${$('#baR').value}%)`; }; $('#baR').oninput = set; set();
   await new Promise(r => { $('#baOk').onclick = () => { dl.hidden = true; r(); }; });
 }
@@ -161,6 +172,12 @@ A.aiBg = () => { const p = ($('#aiPrompt')?.value || '').trim(); if (!p) return 
 A.aiExpand = () => aiEdit('expand', 'Expanding the frame', { prompt: ($('#aiExpPrompt')?.value || '').trim() });
 A.aiRestore = () => aiEdit('restore', 'Restoring faces and damage');
 A.aiUpscale = () => aiEdit('upscale', 'Upscaling 4×');
-A.aiUndo = async () => { const it = itemById(S.edit.id); pushUndo(); await DB.del('blobs', S.project.id + ':' + it.id + ':ai').catch(() => { }); it.aiLayer = false; if (it.preLayerEdit) { it.edit = JSON.parse(it.preLayerEdit); delete it.preLayerEdit; } S.edit.base = null; saveProject(); viewEdit(); };
+const AI_STYLE_NAMES = { anime: 'Anime', cartoon3d: '3D cartoon', comic: 'Comic book', watercolor: 'Watercolour', fantasy: 'Fantasy', pixel: 'Pixel art' };
+const AI_SKY_NAMES = { sunset: 'Golden sunset', blue: 'Clear blue', dramatic: 'Dramatic clouds', dusk: 'Pink dusk', stars: 'Starry night', rainbow: 'Rainbow' };
+A.eAiStyle = d => { S.edit.aiStyle = d.k; refreshPanel(); };
+A.eAiSky = d => { S.edit.aiSky = d.k; refreshPanel(); };
+A.aiStyle = () => { const k = S.edit.aiStyle || 'anime'; aiEdit('aistyle', `Redrawing the photo as ${AI_STYLE_NAMES[k]}`, { style: k }); };
+A.aiSky = () => { const p = ($('#aiSkyPrompt')?.value || '').trim(), k = S.edit.aiSky || 'sunset'; aiEdit('sky', `Swapping the sky for ${p ? '“' + p + '”' : AI_SKY_NAMES[k].toLowerCase()}`, p ? { prompt: p, sky: k } : { sky: k }); };
+A.aiUndo = async () => { const it = itemById(S.edit.id); pushUndo(); await DB.del('blobs', S.project.id + ':' + it.id + ':ai').catch(() => { }); it.aiLayer = false; delete it.aiOp; delete it.preStyle; await DB.del('blobs', S.project.id + ':' + it.id + ':prestyle').catch(() => { }); if (it.preLayerEdit) { it.edit = JSON.parse(it.preLayerEdit); delete it.preLayerEdit; } S.edit.base = null; saveProject(); viewEdit(); };
 async function getSource(it) { if (it.aiLayer) { const b = await DB.get('blobs', S.project.id + ':' + it.id + ':ai').catch(() => null); if (b) return b; } return getBlob(it); }
 initPayments();
