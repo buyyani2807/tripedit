@@ -732,7 +732,7 @@ test('AI video: Premium AI only, 10 credits, separate daily cap, polled to done,
 });
 
 // --- accounts: Google / email-code sign-in, purchases follow the account, credit history (Durable Object emulated with node:sqlite) ---
-import { Accounts, _resetGoogleKeys } from '../functions/_lib/accounts.js';
+import { Accounts, _resetGoogleKeys, acctCall } from '../functions/_lib/accounts.js';
 import * as accountApi from '../functions/api/account.js';
 import { refundPlanCredits } from '../functions/_lib/credits.js';
 const b64u = s => Buffer.from(s).toString('base64url');
@@ -977,4 +977,22 @@ test('owner alerts: 80% and cap hit once a day by email; Comfy balance low and o
   const env2 = { ...env, ADMIN_EMAIL: undefined, USAGE: fakeUsageNS() }; mails.length = 0; provider = png;
   await ai.onRequestPost({ request: aiReq('restore'), env: env2 }); assert.equal(mails.length, 0);
   assert.equal((await usage(env2)).alerts[0].kind, 'photo:80');
+});
+test('admin: sign-up counts (total, today, last 7 days, Google vs email, paying) are owner only', async () => {
+  const adminAccounts = await import('../functions/api/admin/accounts.js');
+  const env = { ...acctEnv(), ADMIN_TOKEN: 'owner-secret-123' };
+  assert.equal((await adminAccounts.onRequestGet({ request: admin('accounts', 'wrong-token-xyz'), env })).status, 401);
+  const now = Date.now(), call = (m, b) => acctCall(env, m, b);
+  await call('signInGoogle', { sub: 'g-1', email: 'old@example.com', now: now - 20 * 864e5 });
+  await call('signInGoogle', { sub: 'g-2', email: 'mid@example.com', now: now - 3 * 864e5 });
+  const s = await call('codeStart', { email: 'new@example.in', hash: 'h', ip: '1.1.1.1', now }); assert.ok(s.ok);
+  const v = await call('codeVerify', { email: 'new@example.in', hash: 'h', now }); assert.ok(v.ok);
+  await call('link', { account: v.account.id, owner: 'cus_1' });
+  await call('link', { account: v.account.id, owner: 'ref:ABC' });
+  const r = await adminAccounts.onRequestGet({ request: admin('accounts', 'owner-secret-123'), env });
+  assert.equal(r.status, 200); const j = await r.json();
+  assert.equal(j.total, 3); assert.equal(j.today, 1); assert.equal(j.week, 2); assert.equal(j.month, 3);
+  assert.equal(j.google, 2); assert.equal(j.email, 1); assert.equal(j.paying, 1); assert.equal(j.signIn.on, true);
+  assert.deepEqual(j.recent.map(x => [x.email, x.method, x.paying]), [['new@example.in', 'email', true], ['mid@example.com', 'google', false], ['old@example.com', 'google', false]]);
+  assert.equal((await adminAccounts.onRequestGet({ request: admin('accounts', 'owner-secret-123'), env: { ...env, ACCOUNTS: undefined } })).status, 503);
 });
