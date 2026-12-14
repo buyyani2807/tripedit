@@ -77,7 +77,7 @@ function aiConsent(what, op) {
 }
 const AI_UPSCALE_MAX_PX = 4e6;
 const aiReady = () => !!S.cfg?.ai && (!!S.ent?.ai || !!aiCode() || refCredits() > 0); // invite credits (grow.js) count too
-A.aiCode = () => { const v = ($('#aiCodeIn')?.value || '').trim(); if (!v) return; try { localStorage.setItem('tripedit:aicode', v); } catch (e) { } toast('Tester code saved on this device'); viewEdit(); };
+A.aiCode = () => { const v = ($('#aiCodeIn')?.value || '').trim(); if (!v) return; try { localStorage.setItem('tripedit:aicode', v); } catch (e) { } toast('Tester code saved on this device'); if (S.view === 'edit') viewEdit(); else refresh(); };
 /* an edited source layer (AI result or on-device expand) replaces the photo underneath the recipe; the original file stays */
 async function setLayer(it, blob, reframe) {
   const P = S.project, e = it.edit || (it.edit = defEdit());
