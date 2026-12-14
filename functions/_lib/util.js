@@ -1,4 +1,5 @@
 // Shared helpers for the TripEdit Cloudflare Pages Functions.
+import { syncSub } from './usage.js';
 // No photo is ever written to storage here: KV holds only purchase records keyed by Stripe customer id or Razorpay subscription/payment id.
 
 export const json = (data, status = 200, headers = {}) =>
@@ -69,7 +70,8 @@ export const AI_CREDITS = 60;
 export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8, aistyle: 1, sky: 1, video: 10 }; // video: one 5 s AI clip (~$0.11)
 
 export async function getRecord(env, cid) { const r = await env.ENTITLEMENTS.get(`cust:${cid}`); return r ? JSON.parse(r) : null; }
-export async function putRecord(env, cid, rec) { await env.ENTITLEMENTS.put(`cust:${cid}`, JSON.stringify(rec)); }
+// Every record write also updates the count of active Premium AI subscribers, which the daily AI caps grow with.
+export async function putRecord(env, cid, rec) { await env.ENTITLEMENTS.put(`cust:${cid}`, JSON.stringify(rec)); await syncSub(env, cid, rec); }
 
 /* What a record allows right now. */
 export function status(rec, now = Date.now()) {

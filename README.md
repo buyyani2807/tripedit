@@ -126,7 +126,10 @@ On-device features (background, tap-to-select, expand) use MediaPipe models in `
 Every AI call is checked against a daily spending cap before it reaches Stability AI. When today's estimated spend (India time) would pass the cap, the app gets a friendly "try again tomorrow" message (HTTP 429) and no credits are spent. Failed calls are refunded in the count.
 
 - Storage: the `UsageMeter` Durable Object (SQLite, binding `USAGE`) in `functions/_lib/usage.js`. Cloudflare creates it on deploy from `wrangler.toml`. It stores counts only (day, edit type, credits, estimated dollars, Stripe customer id or "tester"). If it's missing or errors, AI keeps working and nothing is counted.
-- Cap: set on the dashboard, else the `AI_DAILY_CAP_USD` Worker variable, else $5. $0 pauses all AI. Estimated prices per call are in `AI_PRICE_USD`.
+- Minimum cap (floor): set on the dashboard, else the `AI_DAILY_CAP_USD` Worker variable, else $5. $0 pauses all AI. Estimated prices per call are in `AI_PRICE_USD`.
+- Caps grow with paying users: today's cap = max(floor, per-subscriber amount × active Premium AI subscribers). Per subscriber: $0.20/day for photo edits (`AI_CAP_PER_SUB_USD`) and $0.05/day for videos (`AI_VIDEO_CAP_PER_SUB_USD`; video floor `AI_VIDEO_DAILY_CAP_USD`, $3). All are settable on /admin. The subscriber count is kept in the meter by `putRecord` on every purchase, renewal and cancellation; /admin has a "Recount subscribers" button (`POST /api/admin/subs`) that rebuilds it from KV.
+- One-account limit: no single account (subscriber, invite wallet, or "tester", shared by everyone with the tester code) can spend more than $3 a day on photo edits and videos together (`AI_USER_DAILY_CAP_USD`, /admin; 0 = off).
+- Alerts: /admin shows a warning at 80% of a cap, when a cap is hit, and when an account hits its limit. With `ADMIN_EMAIL` (variable) and `RESEND_API_KEY` (secret) set, each alert is also emailed once a day.
 - Dashboard: `/admin`, not linked from the app and marked noindex. It needs the `ADMIN_TOKEN` Worker secret (at least 12 characters); without it the admin API answers 404.
 
 ## API

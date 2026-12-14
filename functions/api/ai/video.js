@@ -1,5 +1,5 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
-import { reserveAI, settleAI, jobPut, jobGet, jobFinish, VIDEO_CAP_MESSAGE } from '../../_lib/usage.js';
+import { reserveAI, settleAI, jobPut, jobGet, jobFinish, VIDEO_CAP_MESSAGE, USER_CAP_MESSAGE } from '../../_lib/usage.js';
 import { spendPlanCredits, refundPlanCredits } from '../../_lib/credits.js';
 // Premium AI video (trial, Dec 14): a 5-second 720p clip from words, or from one trip photo brought to life.
 // Runs on ByteDance's Seedance 1.0 Pro Fast through the Comfy Router (api.comfy.org, the same Comfy account and key as the
@@ -58,7 +58,7 @@ export async function onRequestPost({ request, env }) {
   const key = aiKey(env);
   if (!key || !env.USAGE) return json({ error: 'AI video isn’t switched on yet' }, 501);
   const gate = await reserveAI(env, { user: tester ? 'tester' : t.cid, op: 'video', credits: tester ? 0 : cost });
-  if (!gate.ok) return json({ error: VIDEO_CAP_MESSAGE, cap: true }, 429);
+  if (!gate.ok) return json({ error: gate.user ? USER_CAP_MESSAGE : VIDEO_CAP_MESSAGE, cap: true }, 429);
   const id = crypto.randomUUID();
   const content = [];
   const real = hasImg && form.get('real') !== '0';

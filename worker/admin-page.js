@@ -39,6 +39,8 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 .chart{position:relative}.chart svg{display:block;width:100%;height:220px}.tip{position:absolute;pointer-events:none;background:#0f111a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;white-space:nowrap;box-shadow:var(--shadow);transform:translate(-50%,-110%)}
 .legend{display:flex;gap:14px;color:var(--mute);font-size:12.5px;margin-top:8px}.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:12px;height:12px;border-radius:3px;background:var(--amber)}.sw.cap{height:0;border-top:2px dashed var(--coral);border-radius:0}
 @media(max-width:560px){.hm{display:none}}#daily td{white-space:nowrap}
+.alert{border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:14px;border:1px solid}.alert.warn{background:rgba(255,176,103,.08);border-color:#6b4a22;color:#ffd7a8}.alert.hit{background:rgba(255,79,123,.09);border-color:#5a2a3a;color:#ffc2d1}
+.lbl{display:block;color:var(--mute);font-size:12px;font-weight:600;margin:12px 0 6px}
 .note{color:var(--mute);font-size:12.5px;margin-top:18px}[hidden]{display:none!important}
 </style></head><body><div class="wrap">
 
@@ -58,6 +60,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <button id="refresh">Refresh</button><button id="out">Sign out</button></div>
   </div>
   <div id="warn" class="card err" style="margin-bottom:14px" hidden></div>
+  <div id="alerts" role="alert"></div>
 
   <div class="grid tiles">
     <div class="card"><div class="k">Spent today (estimate)</div><div class="v" id="tSpent">–</div><div class="s" id="tCap"></div><div class="meter"><i id="tMeter" style="width:0"></i></div><div class="status" id="tStatus"></div></div>
@@ -67,21 +70,35 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   </div>
 
   <div class="grid two" style="margin-top:14px">
-    <div class="card"><h2>Daily spending cap</h2>
+    <div class="card"><h2>Daily cap for AI photo edits</h2>
       <div class="muted small" id="capSrc"></div>
-      <form id="cf" class="row" style="margin-top:12px"><span style="font-weight:700">$</span><input id="capIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:120px" aria-label="Daily cap in US dollars"><button class="primary">Save cap</button></form>
-      <div class="row" style="margin-top:10px"><button id="pause" class="danger">Pause all AI ($0)</button><button id="reset">Use default</button></div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Spent today</div><div class="v" id="pSpent">–</div></div><div><div class="k">Today’s cap</div><div class="v" id="pCap">–</div></div></div>
+      <div class="meter"><i id="pMeter" style="width:0"></i></div>
+      <form id="cf"><label class="lbl" for="capIn">Minimum cap, whatever the number of subscribers</label><div class="row"><span style="font-weight:700">$</span><input id="capIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="reset">Use default</button></div></form>
+      <form id="pf"><label class="lbl" for="psubIn">Extra per Premium AI subscriber, per day</label><div class="row"><span style="font-weight:700">$</span><input id="psubIn" type="number" min="0" max="1000" step="0.01" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="preset">Use default</button></div></form>
+      <div class="row" style="margin-top:12px"><button id="pause" class="danger">Pause all AI photo edits ($0)</button></div>
       <div id="cmsg" class="small muted" style="margin-top:10px" role="status"></div>
     </div>
-    <div class="card"><h2>AI videos (own daily cap)</h2>
+    <div class="card"><h2>Daily cap for AI videos</h2>
       <div class="muted small" id="vSrc"></div>
-      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Clips today</div><div class="v" id="vClips">–</div></div><div><div class="k">Spent today</div><div class="v" id="vSpent">–</div></div></div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><div class="k">Clips today</div><div class="v" id="vClips">–</div></div><div><div class="k">Spent today</div><div class="v" id="vSpent">–</div></div><div><div class="k">Today’s cap</div><div class="v" id="vCap">–</div></div></div>
       <div class="meter"><i id="vMeter" style="width:0"></i></div>
-      <form id="vf" class="row" style="margin-top:12px"><span style="font-weight:700">$</span><input id="vcapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:120px" aria-label="Daily AI video cap in US dollars"><button class="primary">Save video cap</button><button type="button" id="vreset">Use default</button></form>
+      <form id="vf"><label class="lbl" for="vcapIn">Minimum cap, whatever the number of subscribers</label><div class="row"><span style="font-weight:700">$</span><input id="vcapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="vreset">Use default</button></div></form>
+      <form id="vpf"><label class="lbl" for="vpsubIn">Extra per Premium AI subscriber, per day</label><div class="row"><span style="font-weight:700">$</span><input id="vpsubIn" type="number" min="0" max="1000" step="0.01" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="vpreset">Use default</button></div></form>
+      <div class="row" style="margin-top:12px"><button id="vpause" class="danger">Pause AI videos ($0)</button></div>
       <div id="vmsg" class="small muted" style="margin-top:10px" role="status"></div>
     </div>
   </div>
   <div class="grid two" style="margin-top:14px">
+    <div class="card"><h2>Launch safety</h2>
+      <div class="row" style="gap:18px"><div><div class="k">Active Premium AI subscribers</div><div class="v" id="sSubs">–</div></div><div><div class="k">Stopped by one-account limit today</div><div class="v" id="sUblk">–</div></div></div>
+      <div class="muted small" id="sSubsS" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:10px"><button id="recount">Recount subscribers</button></div>
+      <form id="uf"><label class="lbl" for="ucapIn">One account’s limit per day (photo edits and videos together, 0 = no limit)</label><div class="row"><span style="font-weight:700">$</span><input id="ucapIn" type="number" min="0" max="1000" step="0.5" inputmode="decimal" style="width:110px"><button class="primary">Save</button><button type="button" id="ureset">Use default</button></div></form>
+      <div class="muted small" id="uSrc" style="margin-top:8px"></div>
+      <div class="muted small" id="mailS" style="margin-top:10px"></div>
+      <div id="smsg" class="small muted" style="margin-top:10px" role="status"></div>
+    </div>
     <div class="card"><h2>By edit type</h2><table><thead><tr><th>Edit</th><th class="n">Edits</th><th class="n">Est. cost</th></tr></thead><tbody id="ops"></tbody></table></div>
   </div>
 
@@ -138,21 +155,42 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); }
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
-    var pct = s.cap > 0 ? Math.min(100, t.cost / s.cap * 100) : 100, hit = t.blocked > 0 || t.cost >= s.cap;
-    $('tSpent').textContent = usd(t.cost); $('tCap').textContent = s.cap > 0 ? 'of ' + usd(s.cap) + ' daily cap' : 'AI is paused (cap $0)';
-    var st = hit ? ['#ff4f7b', s.cap > 0 ? 'Cap reached: AI stopped for today' : 'Paused'] : pct >= 75 ? ['#ffb067', 'Close to the cap'] : ['#5fd39a', 'Under the cap'];
+    var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0, capOverride: null, envCap: null };
+    var p = s.photo || { cap: s.cap, spentToday: Math.max(0, t.cost - v.spentToday), floor: s.cap, perSub: 0, subs: 0, scaled: 0 };
+    var allCap = p.cap + v.cap, pct = allCap > 0 ? Math.min(100, t.cost / allCap * 100) : 100, hit = p.spentToday >= p.cap || v.spentToday >= v.cap && v.cap > 0 || t.blocked > 0;
+    $('tSpent').textContent = usd(t.cost); $('tCap').textContent = allCap > 0 ? 'of ' + usd(allCap) + ' (photo edits ' + usd(p.cap) + ' + videos ' + usd(v.cap) + ')' : 'All AI is paused (caps $0)';
+    var st = hit ? ['#ff4f7b', s.cap > 0 ? 'Cap reached: AI stopped for today' : 'Paused'] : pct >= 80 ? ['#ffb067', 'Close to the cap'] : ['#5fd39a', 'Under the cap'];
     $('tMeter').style.width = pct + '%'; $('tMeter').style.background = st[0];
     $('tStatus').innerHTML = '<b style="background:' + st[0] + '"></b>' + esc(st[1]);
     $('tCalls').textContent = int(t.calls); $('tCallsS').textContent = int(t.ok) + ' worked, ' + int(t.failed) + ' failed (not charged)';
     $('tCredits').textContent = int(t.credits); $('tBlocked').textContent = int(t.blocked);
     if (!s.aiOn) { $('warn').hidden = false; $('warn').textContent = 'Premium AI is switched off on this site (no COMFY_API_KEY), so there will be no AI spend.'; }
 
-    $('capSrc').textContent = 'Now ' + usd(s.cap) + ' a day. ' + (s.capOverride !== null ? 'Set on this dashboard.' : s.envCap !== null ? 'From the AI_DAILY_CAP_USD setting in Cloudflare.' : 'Built-in default.') + ' When today’s estimated spend reaches it, new AI edits are refused with a friendly message until midnight India time.';
-    if (document.activeElement !== $('capIn')) $('capIn').value = s.cap;
-    var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0, capOverride: null, envCap: null };
-    $('vSrc').textContent = 'Now ' + usd(v.cap) + ' a day (' + (v.capOverride !== null ? 'set on this dashboard' : v.envCap !== null ? 'from the AI_VIDEO_DAILY_CAP_USD setting' : 'built-in default') + '), about ' + Math.floor(v.cap / 0.12) + ' clips at ~$0.11 each. Separate from the photo-edit cap above; the spend tiles and chart include both.';
-    $('vClips').textContent = int(v.clipsToday); $('vSpent').textContent = usd(v.spentToday); $('vMeter').style.width = (v.cap > 0 ? Math.min(100, v.spentToday / v.cap * 100) : 100) + '%';
-    if (document.activeElement !== $('vcapIn')) $('vcapIn').value = v.cap;
+    var from = function (f, env) { return f === 'admin' ? 'set here' : f === 'env' ? 'from ' + env + ' in Cloudflare' : 'default'; };
+    var how = function (c, envFloor, envPer) { return c.paused ? 'Paused: the minimum is $0, so nothing runs until you raise it.' : 'Today’s cap is the larger of the minimum, ' + usd(c.floor) + ' (' + from(c.floorFrom, envFloor) + '), and ' + usd(c.perSub) + ' (' + from(c.perSubFrom, envPer) + ') × ' + int(c.subs) + ' subscriber' + (c.subs === 1 ? '' : 's') + ' = ' + usd(c.scaled) + '.'; };
+    var meter = function (el, spent, cap) { var q = cap > 0 ? Math.min(100, spent / cap * 100) : 100; $(el).style.width = q + '%'; $(el).style.background = q >= 100 ? '#ff4f7b' : q >= 80 ? '#ffb067' : '#5fd39a'; };
+    var setIn = function (id, val) { if (document.activeElement !== $(id)) $(id).value = val; };
+    $('capSrc').textContent = how(p, 'AI_DAILY_CAP_USD', 'AI_CAP_PER_SUB_USD') + ' When it is reached, new AI photo edits are refused with a friendly message until midnight India time.';
+    $('pSpent').textContent = usd(p.spentToday); $('pCap').textContent = usd(p.cap); meter('pMeter', p.spentToday, p.cap);
+    setIn('capIn', p.floor); setIn('psubIn', p.perSub);
+    $('vSrc').textContent = how(v, 'AI_VIDEO_DAILY_CAP_USD', 'AI_VIDEO_CAP_PER_SUB_USD') + ' That is about ' + Math.floor(v.cap / 0.12) + ' clips at ~$0.11 each.';
+    $('vClips').textContent = int(v.clipsToday); $('vSpent').textContent = usd(v.spentToday); $('vCap').textContent = usd(v.cap); meter('vMeter', v.spentToday, v.cap);
+    setIn('vcapIn', v.floor !== undefined ? v.floor : v.cap); setIn('vpsubIn', v.perSub || 0);
+    var u = s.user || { cap: 0, blockedToday: 0 };
+    $('sSubs').textContent = int(s.subs || 0); $('sUblk').textContent = int(u.blockedToday);
+    $('sSubsS').textContent = s.payments ? 'Counted from purchases, renewals and cancellations as they happen. Recount if it looks wrong.' : 'Payments aren’t switched on yet, so this stays 0 and the minimum caps apply.';
+    $('recount').disabled = !s.payments;
+    setIn('ucapIn', u.cap);
+    $('uSrc').textContent = u.cap > 0 ? 'Now ' + usd(u.cap) + ' a day (' + (u.override !== null ? 'set here' : u.env !== null ? 'from AI_USER_DAILY_CAP_USD in Cloudflare' : 'default') + '). A Premium AI subscriber’s 60 credits cost at most about $3, so this mainly stops a shared tester code or a bug. Everyone using the tester code counts as one account.' : 'Off: one account can use the whole daily cap.';
+    $('mailS').textContent = s.alertEmail ? 'Email alerts are on: you get an email at 80% of a cap, when a cap is hit, and when an account hits its limit (each at most once a day).' : 'Email alerts are off. To get them, set ADMIN_EMAIL (your address) as a variable and RESEND_API_KEY as a secret in Cloudflare. The warnings above show here either way.';
+    var al = [], seen = {}; (s.alerts || []).forEach(function (a) { seen[a.kind] = a.at; });
+    [['photo', 'AI photo edits', p], ['video', 'AI videos', v]].forEach(function (x) {
+      var c = x[2]; if (!(c.cap > 0)) return;
+      if (seen[x[0] + ':hit'] || c.spentToday >= c.cap - 1e-9) al.push(['hit', x[1] + ' hit today’s ' + usd(c.cap) + ' cap. New ones are refused until midnight India time. Raise the minimum below if this is real use.']);
+      else if (c.spentToday >= c.cap * (s.alertAt || 0.8)) al.push(['warn', x[1] + ' have used ' + usd(c.spentToday) + ' of today’s ' + usd(c.cap) + ' cap (' + Math.round(c.spentToday / c.cap * 100) + '%).']);
+    });
+    if (u.blockedToday) al.push(['warn', int(u.blockedToday) + ' AI call' + (u.blockedToday === 1 ? ' was' : 's were') + ' refused today because one account reached its ' + usd(u.cap) + ' daily limit. Check “Top users today”: if it is “tester”, someone may be sharing the tester code.']);
+    $('alerts').innerHTML = al.map(function (a) { return '<div class="alert ' + a[0] + '">' + (a[0] === 'hit' ? '⛔ ' : '⚠️ ') + esc(a[1]) + '</div>'; }).join('');
 
     $('ops').innerHTML = s.ops.length ? s.ops.map(function (o) { return '<tr><td>' + esc(OPS[o.op] || o.op) + '</td><td class="n">' + int(o.calls) + '</td><td class="n">' + usd(o.cost) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">No AI edits yet</td></tr>';
     var urow = function (u) { return '<tr><td class="mono" title="' + esc(u.user) + '">' + esc(short(u.user)) + '</td><td class="n">' + int(u.calls) + '</td><td class="n">' + int(u.credits) + '</td><td class="n">' + usd(u.cost) + '</td></tr>'; };
@@ -165,7 +203,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     for (var i = 0; i < s.days; i++) { var k = new Date(d0 + i * 864e5).toISOString().slice(0, 10); all.push(byDay[k] || { day: k, calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 }); }
     $('daily').innerHTML = all.slice().reverse().map(function (d) { return '<tr><td>' + esc(fmtDay(d.day)) + '</td><td class="n">' + int(d.calls) + '</td><td class="n hm">' + int(d.ok) + '</td><td class="n hm">' + int(d.failed) + '</td><td class="n">' + int(d.blocked) + '</td><td class="n">' + int(d.credits) + '</td><td class="n">' + usd(d.cost) + '</td></tr>'; }).join('');
     $('chartT').textContent = 'Estimated AI spend per day, last ' + s.days + ' days';
-    last = [all, s.cap]; chart(all, s.cap);
+    last = [all, allCap]; chart(all, allCap);
   }
   function fmtDay(k) { return new Date(k + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
 
@@ -216,17 +254,31 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
 
   function saveCap(v) {
     $('cmsg').textContent = 'Saving…';
-    api('cap', { cap: v }).then(function (r) { $('cmsg').textContent = r.cap === null ? 'Back to the default cap.' : r.cap === 0 ? 'All AI edits are paused until you raise the cap.' : 'Saved: ' + usd(r.cap) + ' a day.'; return load(); }, function (e) { $('cmsg').textContent = e.message; });
+    api('cap', { cap: v }).then(function (r) { $('cmsg').textContent = r.cap === null ? 'Back to the default minimum.' : r.cap === 0 ? 'AI photo edits are paused until you raise the minimum.' : 'Saved: minimum ' + usd(r.cap) + ' a day.'; return load(); }, function (e) { $('cmsg').textContent = e.message; });
   }
   function saveVcap(v) {
     $('vmsg').textContent = 'Saving…';
-    api('cap', { cap: v, video: true }).then(function (r) { $('vmsg').textContent = r.cap === null ? 'Back to the default video cap.' : r.cap === 0 ? 'AI videos are paused until you raise the cap.' : 'Saved: ' + usd(r.cap) + ' a day for videos.'; return load(); }, function (e) { $('vmsg').textContent = e.message; });
+    api('cap', { cap: v, video: true }).then(function (r) { $('vmsg').textContent = r.cap === null ? 'Back to the default minimum.' : r.cap === 0 ? 'AI videos are paused until you raise the minimum.' : 'Saved: minimum ' + usd(r.cap) + ' a day for videos.'; return load(); }, function (e) { $('vmsg').textContent = e.message; });
   }
+  function saveSetting(body, msgEl, done) {
+    $(msgEl).textContent = 'Saving…';
+    api('cap', body).then(function (r) { $(msgEl).textContent = done(r); return load(); }, function (e) { $(msgEl).textContent = e.message; });
+  }
+  function amountFrom(id, msgEl, fn) { return function (e) { e.preventDefault(); var v = parseFloat($(id).value); if (!(v >= 0)) { $(msgEl).textContent = 'Enter an amount in dollars.'; return; } fn(v); }; }
+  var perMsg = function (k) { return function (r) { return r[k] === null ? 'Back to the default.' : 'Saved: ' + usd(r[k]) + '.'; }; };
+  $('pf').addEventListener('submit', amountFrom('psubIn', 'cmsg', function (v) { saveSetting({ perSub: v }, 'cmsg', perMsg('perSub')); }));
+  $('preset').addEventListener('click', function () { saveSetting({ perSub: null }, 'cmsg', perMsg('perSub')); });
+  $('vpf').addEventListener('submit', amountFrom('vpsubIn', 'vmsg', function (v) { saveSetting({ perSub: v, video: true }, 'vmsg', perMsg('perSub')); }));
+  $('vpreset').addEventListener('click', function () { saveSetting({ perSub: null, video: true }, 'vmsg', perMsg('perSub')); });
+  $('vpause').addEventListener('click', function () { if (confirm('Pause AI videos for everyone until you raise the minimum?')) saveVcap(0); });
+  $('uf').addEventListener('submit', amountFrom('ucapIn', 'smsg', function (v) { saveSetting({ userCap: v }, 'smsg', function (r) { return r.userCap === 0 ? 'One-account limit turned off.' : 'Saved: ' + usd(r.userCap) + ' a day per account.'; }); }));
+  $('ureset').addEventListener('click', function () { saveSetting({ userCap: null }, 'smsg', function () { return 'Back to the default limit.'; }); });
+  $('recount').addEventListener('click', function () { $('smsg').textContent = 'Counting…'; api('subs', {}).then(function (r) { $('smsg').textContent = int(r.subs) + ' active Premium AI subscriber' + (r.subs === 1 ? '' : 's') + ' (' + int(r.checked) + ' purchases checked).'; return load(); }, function (e) { $('smsg').textContent = e.message; }); });
   $('vf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('vcapIn').value); if (!(v >= 0)) { $('vmsg').textContent = 'Enter an amount in dollars.'; return; } saveVcap(v); });
   $('vreset').addEventListener('click', function () { saveVcap(null); });
   $('lf').addEventListener('submit', function (e) { e.preventDefault(); forget(); token = $('tok').value.trim(); ($('rem').checked ? localStorage : sessionStorage).setItem(KEY, token); $('tok').value = ''; load(); });
   $('cf').addEventListener('submit', function (e) { e.preventDefault(); var v = parseFloat($('capIn').value); if (!(v >= 0)) { $('cmsg').textContent = 'Enter an amount in dollars.'; return; } saveCap(v); });
-  $('pause').addEventListener('click', function () { if (confirm('Pause all Premium AI edits for everyone until you raise the cap?')) saveCap(0); });
+  $('pause').addEventListener('click', function () { if (confirm('Pause all AI photo edits for everyone until you raise the minimum?')) saveCap(0); });
   $('reset').addEventListener('click', function () { saveCap(null); });
   $('refresh').addEventListener('click', load); $('days').addEventListener('change', load);
   $('out').addEventListener('click', function () { forget(); showLogin(''); });

@@ -1,5 +1,5 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
-import { reserveAI, settleAI, CAP_MESSAGE } from '../../_lib/usage.js';
+import { reserveAI, settleAI, CAP_MESSAGE, USER_CAP_MESSAGE } from '../../_lib/usage.js';
 import { refCall, keyHash, cleanCode } from '../../_lib/referrals.js';
 import { spendPlanCredits } from '../../_lib/credits.js';
 import { logCredits } from '../../_lib/accounts.js';
@@ -98,7 +98,7 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
   }
   const refund = () => wallet ? refCall(env, 'refund', { code: wallet.code, cost }).catch(e => console.error('referral refund failed', e)) : null;
   const gate = await reserveAI(env, { user: tester ? 'tester' : wallet ? 'invite:' + wallet.code : t.cid, op, credits: tester ? 0 : cost });
-  if (!gate.ok) { await refund(); return json({ error: CAP_MESSAGE, cap: true }, 429); }
+  if (!gate.ok) { await refund(); return json({ error: gate.user ? USER_CAP_MESSAGE : CAP_MESSAGE, cap: true }, 429); }
   // The provider call, its accounting and its answer. Resolves to { body, type, left, from } or { error, status, cap }.
   const run = async () => {
     let res;
