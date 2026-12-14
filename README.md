@@ -49,6 +49,12 @@ Test: `test/make_clips.sh` makes clips, then serve `public/` on :8091 and run `n
 
 The **AI** tab (phone tab bar), **AI tools** (desktop header), **All AI tools** on Home, and `/#ai` open one screen listing every AI tool (`src/aihub.js`, list `AI_HUB`): Premium AI cloud tools (AI enhance, AI art styles, sky swap, new background from words, remove or replace big objects, expand with new scenery, AI upscale), on-device AI (one-tap enhance, cut-out and background blur, magic eraser, smile/eyes/skin, sketch and cartoon looks, old photo repair, expand on this device) and reel/trip AI (captions, cutting pauses, best shots, trend templates), each marked Free, Premium or Premium AI with its credit cost. Picking a photo tool and then a photo opens the editor on that tool (`S.aiPick`, used once by `A.edit`); the editor's own tabs and shortcuts are unchanged. Cloud tools without Premium AI go to the plan (or say it's coming soon); credits, tester code, consent and the daily spend cap work exactly as inside the editor. Test: `python3 test/ai_styles_fixtures.py /tmp/ais`, `PORT=8097 AI_TEST_CODE=letmein FAKE_AI_IMAGE=/tmp/ais/after.png node test/mock-server.js &`, `node test/e2e-ai-hub.cjs`.
 
+## Accounts and credit history
+
+Optional sign-in (`#account`, the header's Sign in button): Google, or a 6-digit code by email. Free, on-device use never needs it; buying a plan asks to sign in first when accounts are on. Purchases and AI credits join the account, so a new phone gets them back after signing in. The account screen shows the plan, AI credits left of 60, the renewal date, credits used per tool (this month / all time) and a dated history of every credit used, refunded or added. Only the email, which purchases are yours and one line per credit change are stored (Durable Object `Accounts`, created on deploy); never photos or prompts.
+
+Turn on with `GOOGLE_CLIENT_ID` (variable: a Google Cloud OAuth "Web application" client id with `https://mytripedit.com` as an authorized JavaScript origin) and/or `RESEND_API_KEY` (secret: Resend's free plan, 100 emails a day, with mytripedit.com verified there; `EMAIL_FROM` sets the sender, default `TripEdit <login@mytripedit.com>`). `TOKEN_SECRET` signs sessions. `EMAIL_DAILY_MAX` (default 90) caps codes per day. Test: `test/e2e-account.cjs`.
+
 ## Build and test
 
 ```sh

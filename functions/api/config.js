@@ -1,5 +1,7 @@
 import { json, PLANS, AI_COST, aiKey } from '../_lib/util.js';
 import { INR, rzpReady } from '../_lib/razorpay.js';
+import { accountsReady } from './account.js';
+import { emailReady } from '../_lib/accounts.js';
 // Tells the app what this deployment can do. With nothing configured the app stays in test mode.
 export const onRequestGet = ({ env }) => {
   const base = !!(env.TOKEN_SECRET && env.ENTITLEMENTS);
@@ -16,5 +18,6 @@ export const onRequestGet = ({ env }) => {
     aiVideo: !!(aiKey(env) && env.USAGE), // Premium AI video clips (functions/api/ai/video.js)
     trips: !!(env.TRIPS && env.TRIPS_DB), // Friends trips (shared albums)
     invites: !!(env.REFERRALS && aiKey(env)), // invite-a-friend rewards (free AI credits)
+    accounts: accountsReady(env) ? { google: env.GOOGLE_CLIENT_ID ? String(env.GOOGLE_CLIENT_ID).split(',')[0].trim() : null, email: emailReady(env) } : null, // sign-in (functions/api/account.js)
   });
 };

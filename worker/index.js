@@ -16,6 +16,7 @@ import * as trends from '../functions/api/trends.js';
 import * as templates from '../functions/api/templates.js';
 import * as adminTemplates from '../functions/api/admin/templates.js';
 import * as ref from '../functions/api/ref.js';
+import * as account from '../functions/api/account.js';
 import * as adminUsage from '../functions/api/admin/usage.js';
 import * as adminCap from '../functions/api/admin/cap.js';
 import * as trip from '../functions/api/trip.js';
@@ -26,11 +27,12 @@ import { homeLang, localizeHome, localizeTags } from './seo.js';
 export { UsageMeter } from '../functions/_lib/usage.js'; // Durable Object: AI spending cap + usage log
 export { Referrals } from '../functions/_lib/referrals.js'; // Durable Object: invite codes and free AI credits
 export { Trips } from '../functions/_lib/trips.js'; // Durable Object: Friends trips (shared albums), members and items
+export { Accounts } from '../functions/_lib/accounts.js'; // Durable Object: sign-in accounts, their purchases and credit history
 import { json } from '../functions/_lib/util.js';
 
 const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
-  '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/ai/video': aiVideo, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref,
+  '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/ai/video': aiVideo, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref, '/api/account': account,
   '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
   '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/templates': adminTemplates,
   '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,

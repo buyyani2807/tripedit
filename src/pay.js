@@ -12,16 +12,18 @@ async function initPayments() {
   if (!/^https?:$/.test(location.protocol)) return;
   try { const c = await Promise.race([api('config'), sleep(4000).then(() => null)]); if (c) S.cfg = c; if (c?.payments) S.pay = c; } catch (e) { }
   growInit();
-  if (!S.pay) { if (S.cfg?.ai) refresh(); return; }
+  if (!S.pay) { await acctSync(); if (S.cfg?.ai || S.cfg?.accounts) refresh(); return; }
   const sid = new URLSearchParams(location.search).get('session_id');
   if (sid) {
     history.replaceState(null, '', location.pathname + location.hash);
     try { const r = await api('verify', { session_id: sid }); tokenSet(r.token); S.ent = r; toast('Thanks! Premium is active'); } catch (e) { toast('We couldn’t confirm the payment yet: ' + e.message); }
   } else if (tokenGet()) { try { S.ent = await api('entitlement', { token: tokenGet() }); } catch (e) { S.ent = null; } }
+  await acctSync(); // signed in: the account's plan and credits (from any phone), and this phone's purchase joins the account
   refresh();
 }
 function payMode() { return !!S.pay?.payments; }
 async function buy(plan) {
+  if (acctOn() && !acctIn()) return acctSignIn('buy', () => buy(plan)); // purchases are saved to an account, so they work on any phone
   if (S.pay?.upi && !(S.payUsd && S.pay.stripe)) return buyUpi(plan);
   try { const r = await api('checkout', { plan }); location.href = r.url; } catch (e) { toast('Checkout couldn’t start: ' + e.message); }
 }
@@ -40,7 +42,7 @@ async function buyUpi(plan) {
       theme: { color: '#e8416f' }, config: { display: { preferences: { show_default_blocks: true } } },
       handler: async r => {
         toast('Confirming your payment…', 4000);
-        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); }
+        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); await acctSync(); }
         catch (e) { toast(`We couldn’t confirm the payment yet: ${e.message}. Keep this payment id for support: ${r.razorpay_payment_id}`, 12000); }
         refresh();
       },
