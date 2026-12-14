@@ -730,6 +730,108 @@ test('AI video: Premium AI only, 10 credits, separate daily cap, polled to done,
   assert.equal((await (await config.onRequestGet({ env })).json()).aiVideo, true);
   assert.equal((await (await config.onRequestGet({ env: { ...env, USAGE: undefined } })).json()).aiVideo, false);
 });
+
+// --- accounts: Google / email-code sign-in, purchases follow the account, credit history (Durable Object emulated with node:sqlite) ---
+import { Accounts, _resetGoogleKeys } from '../functions/_lib/accounts.js';
+import * as accountApi from '../functions/api/account.js';
+import { refundPlanCredits } from '../functions/_lib/credits.js';
+const b64u = s => Buffer.from(s).toString('base64url');
+async function googleKit(aud = 'gid.apps.googleusercontent.com') {
+  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), kid: 'k1', use: 'sig', alg: 'RS256' };
+  const sign = async (claims, kid = 'k1') => {
+    const h = b64u(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' })), p = b64u(JSON.stringify({ iss: 'https://accounts.google.com', aud, exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000), ...claims }));
+    return `${h}.${p}.${Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', kp.privateKey, new TextEncoder().encode(h + '.' + p))).toString('base64url')}`;
+  };
+  return { jwk, sign };
+}
+const acctReq = (body, ip = '2.2.2.2') => new Request('https://x.example/api/account', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
+const acct = async (env, body, ip) => { const r = await accountApi.onRequestPost({ request: acctReq(body, ip), env }); return { status: r.status, j: await r.json() }; };
+const acctEnv = () => ({ ...baseEnv(), STABILITY_API_KEY: 'k', USAGE: fakeUsageNS(), ACCOUNTS: fakeNS(Accounts), REFERRALS: fakeNS(Referrals), GOOGLE_CLIENT_ID: 'gid.apps.googleusercontent.com', RESEND_API_KEY: 're_x', RESEND_BASE: 'https://resend.test' });
+
+test('accounts: off until set up; config says which sign-ins exist', async () => {
+  assert.equal((await acct({ ...baseEnv() }, { action: 'me' })).status, 501);
+  assert.equal((await (await config.onRequestGet({ env: baseEnv() })).json()).accounts, null);
+  const c = await (await config.onRequestGet({ env: acctEnv() })).json();
+  assert.deepEqual(c.accounts, { google: 'gid.apps.googleusercontent.com', email: true });
+  const g = await (await config.onRequestGet({ env: { ...acctEnv(), RESEND_API_KEY: undefined } })).json();
+  assert.deepEqual(g.accounts, { google: 'gid.apps.googleusercontent.com', email: false });
+});
+test('accounts: Google sign-in checks signature, audience and expiry; same email = same account', async () => {
+  _resetGoogleKeys(); const env = acctEnv(), kit = await googleKit(), other = await googleKit('someone-else');
+  mockFetch(url => url.includes('googleapis.com/oauth2/v3/certs') ? new Response(JSON.stringify({ keys: [kit.jwk] }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } }) : jres({}, 404));
+  const ok = await acct(env, { action: 'google', credential: await kit.sign({ sub: 'g-1', email: 'Asha@Example.com', email_verified: true, name: 'Asha' }) });
+  assert.equal(ok.status, 200); assert.ok(ok.j.session); assert.equal(ok.j.account.email, 'asha@example.com'); assert.equal(ok.j.premium, false); assert.deepEqual(ok.j.history, []);
+  assert.equal((await acct(env, { action: 'google', credential: await other.sign({ sub: 'g-1' }) })).status, 401); // signed by another key
+  assert.equal((await acct(env, { action: 'google', credential: await kit.sign({ sub: 'g-1', aud: 'not-us' }) })).status, 401);
+  assert.equal((await acct(env, { action: 'google', credential: await kit.sign({ sub: 'g-1', exp: Math.floor(Date.now() / 1000) - 3600 }) })).status, 401);
+  const tampered = (await kit.sign({ sub: 'g-1' })).split('.'); tampered[1] = b64u(JSON.stringify({ iss: 'accounts.google.com', aud: 'gid.apps.googleusercontent.com', sub: 'g-2', exp: 9e9 }));
+  assert.equal((await acct(env, { action: 'google', credential: tampered.join('.') })).status, 401);
+  // the same person later uses an emailed code: same account
+  let sent = null; mockFetch((url, init) => { if (url.startsWith('https://resend.test/emails')) { sent = JSON.parse(init.body); return jres({ id: 'em_1' }); } return jres({}, 404); });
+  assert.equal((await acct(env, { action: 'email-start', email: 'asha@example.com' })).status, 200);
+  const code = /(\d{6})/.exec(sent.subject)[1];
+  const v = await acct(env, { action: 'email-verify', email: 'ASHA@example.com ', code });
+  assert.equal(v.status, 200); assert.equal(v.j.account.google, true);
+});
+test('accounts: email codes expire after 5 wrong tries, are rate limited, and a failed send is not counted', async () => {
+  const env = acctEnv(); let sent = [], down = false;
+  mockFetch((url, init) => { if (down) return jres({ message: 'nope' }, 500); sent.push(JSON.parse(init.body)); return jres({ id: 'x' }); });
+  assert.equal((await acct(env, { action: 'email-start', email: 'not an email' })).status, 400);
+  down = true; assert.equal((await acct(env, { action: 'email-start', email: 'ravi@example.in' })).status, 502); down = false;
+  assert.equal((await acct(env, { action: 'email-start', email: 'ravi@example.in' })).status, 200); // the failed send didn't start the 1-minute wait
+  assert.equal(sent.length, 1); assert.deepEqual(sent[0].to, ['ravi@example.in']); assert.match(sent[0].from, /mytripedit\.com/);
+  assert.equal((await acct(env, { action: 'email-start', email: 'ravi@example.in' })).status, 429); // a minute between codes
+  const right = /(\d{6})/.exec(sent[0].subject)[1], wrong = right === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) assert.equal((await acct(env, { action: 'email-verify', email: 'ravi@example.in', code: wrong })).status, 400);
+  assert.equal((await acct(env, { action: 'email-verify', email: 'ravi@example.in', code: right })).status, 429); // locked after 5 wrong tries
+  // a network can ask for at most 10 codes a day
+  for (let i = 0; i < 9; i++) assert.equal((await acct(env, { action: 'email-start', email: `p${i}@example.in` }, '9.9.9.9')).status, 200);
+  assert.equal((await acct(env, { action: 'email-start', email: 'p9@example.in' }, '9.9.9.9')).status, 200);
+  assert.equal((await acct(env, { action: 'email-start', email: 'p10@example.in' }, '9.9.9.9')).status, 429);
+});
+test('accounts: a purchase joins the account, AI use is in the credit history, a new phone gets it all back', async () => {
+  const env = acctEnv(); let code = null;
+  mockFetch((url, init) => {
+    if (url.startsWith('https://resend.test')) { code = /(\d{6})/.exec(JSON.parse(init.body).subject)[1]; return jres({ id: 'e' }); }
+    if (url.includes('checkout/sessions/')) return jres({ id: 'cs_ai', status: 'complete', payment_status: 'paid', customer: 'cus_ai', subscription: 'sub_ai', metadata: { plan: 'ai' } });
+    return new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }); // the AI provider
+  });
+  // phone 1: buys Premium AI, then signs in
+  const v = await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_ai' }), env })).json();
+  await acct(env, { action: 'email-start', email: 'meera@example.com' });
+  const s1 = await acct(env, { action: 'email-verify', email: 'meera@example.com', code, token: v.token });
+  assert.equal(s1.j.ai, true); assert.equal(s1.j.credits, 60); assert.equal(s1.j.total, 60); assert.ok(s1.j.resetAt > Date.now() + 29 * 864e5);
+  assert.equal(s1.j.history[0].op, 'grant'); assert.equal(s1.j.history[0].note, 'Premium AI started');
+  // uses AI enhance (8) and sky swap (1)
+  const aiForm = op => { const f = new FormData(); f.set('token', v.token); f.set('op', op); f.set('image', new File([new Uint8Array(10)], 'i.jpg')); if (op === 'sky') f.set('sky', 'sunset'); return new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }); };
+  assert.equal((await ai.onRequestPost({ request: aiForm('restore'), env })).status, 200);
+  assert.equal((await ai.onRequestPost({ request: aiForm('sky'), env })).status, 200);
+  await refundPlanCredits(env, 'cus_ai', 'video', 10); // a failed AI video's credits coming back are listed too
+  // phone 2: signs in with nothing on it and gets the plan, a token for AI calls and the history
+  const p2 = await acct(env, { action: 'me', session: s1.j.session });
+  assert.equal(p2.j.credits, 61); assert.equal(p2.j.purchases, 1);
+  assert.deepEqual(p2.j.history.map(h => [h.op, h.credits, h.left]), [['video', 10, 61], ['sky', -1, 51], ['restore', -8, 52], ['grant', 60, 60]]);
+  const t2 = await readToken('tok_secret', p2.j.ent); assert.equal(t2.cid, 'cus_ai');
+  // someone else can't take this purchase into their account
+  await acct(env, { action: 'email-start', email: 'other@example.com' }, '3.3.3.3');
+  const o = await acct(env, { action: 'email-verify', email: 'other@example.com', code, token: v.token }, '3.3.3.3');
+  assert.equal(o.j.ai, false); assert.match(o.j.note, /another TripEdit account/);
+  // sign out everywhere ends the session; delete removes the account but not the purchase
+  assert.equal((await acct(env, { action: 'signout-all', session: s1.j.session })).status, 200);
+  assert.equal((await acct(env, { action: 'me', session: s1.j.session })).status, 401);
+  assert.equal((await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: v.token }), env })).json()).ai, true);
+});
+test('accounts: invite credits used are listed under the account once the wallet is added', async () => {
+  const env = acctEnv(); _resetGoogleKeys(); const kit = await googleKit();
+  mockFetch(url => url.includes('googleapis') ? jres({ keys: [kit.jwk] }) : new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/png' } }));
+  const inviter = (await refPost(env, { action: 'join' })).j, friend = (await refPost(env, { action: 'claim', ref: inviter.code }, '4.4.4.4')).j;
+  assert.equal((await ai.onRequestPost({ request: refAiReq(friend, 'remove'), env })).status, 200);
+  const s = await acct(env, { action: 'google', credential: await kit.sign({ sub: 'g-9', email: 'f@example.com', email_verified: true }), ref: friend.code, refkey: friend.key });
+  assert.deepEqual(s.j.history.map(h => [h.op, h.credits, h.from]), [['remove', -1, 'invite'], ['invite', REF.friendWelcome, 'invite']]);
+  const bad = await acct(env, { action: 'google', credential: await kit.sign({ sub: 'g-10' }), ref: inviter.code, refkey: 'wrong' });
+  assert.deepEqual(bad.j.history, []); // a wallet is only added with its key
+});
 test('AI video: "Keep it real" guidance only for photo clips, and off when the user picks creative', async () => {
   const env = { ...baseEnv(), COMFY_API_KEY: 'comfyui-k', AI_TEST_CODE: 'letmein', USAGE: fakeUsageNS() };
   const sent = []; mockFetch((url, init) => { sent.push(JSON.parse(init.body).content.find(c => c.type === 'text')?.text); return jres({ request_id: 'r' + sent.length, status: 'IN_QUEUE' }, 201); });

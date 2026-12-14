@@ -525,6 +525,23 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 @keyframes aibg{0%,25%{background:#2a2e40}45%,90%{background:linear-gradient(180deg,#ff9a5a 0%,#ff5f7e 45%,#3a7fb8 46%,#e9c98e 78%)}100%{background:#2a2e40}}
 @keyframes aisun{0%,30%{opacity:0}45%,90%{opacity:1}100%{opacity:0}}
 @keyframes aiscan{0%{left:-30%}40%{left:100%}100%{left:100%}}
+/* account screen + sign-in (account.js) */
+.acct-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.acct-btn[hidden]{display:none}
+.acct-btn.in{padding:6px;min-width:36px;border-radius:999px;background:var(--grad);color:#fff;border-color:transparent}.acct-btn.in svg{display:none}
+@media(max-width:480px){.acct-btn{padding:6px 8px;font-size:13px}}
+.acct{max-width:720px;display:grid;gap:14px}.acct>.btn{justify-self:start}.credits .seg3{flex:none}.credits .seg3 button{white-space:nowrap;padding:6px 14px}.acct h2{margin:2px 0 4px}.acct .card h3{margin:0 0 6px}
+.acct .who{display:flex;gap:12px;align-items:center}.acct .who p{margin:2px 0 0}
+.acct .av{width:44px;height:44px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;flex:none}
+.credits .big{font-size:20px;margin:4px 0 8px}.credits .big b{font-size:40px;font-family:var(--font-display);letter-spacing:-.02em}
+.credits .bar>span{background:var(--grad)}.credits .sechead{margin-top:16px}.credits .seg3 button{border:0;background:none;padding:6px 12px;font-weight:600;cursor:pointer;color:var(--mute)}.credits .seg3 button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.brk,.hist{list-style:none;margin:0;padding:0}
+.brk li{display:grid;grid-template-columns:1fr auto 3.5em;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.brk b{text-align:right}.brk .tot{border-bottom:0;font-weight:700}
+.acct .day{margin:14px 0 4px;font-size:13px;font-weight:700;color:var(--mute)}
+.hist li{display:grid;grid-template-columns:4.6em 1fr auto 4.6em;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hist .t,.hist .l{color:var(--mute);font-size:13px}.hist .l{text-align:right}.hist .c{font-weight:700;text-align:right;white-space:nowrap}.hist .c.plus{color:var(--ok)}
+.acct-out{flex-wrap:wrap}.danger-t{color:var(--coral)}
+.signin{display:grid;gap:12px}.signin .gsi{min-height:44px}.emrow{display:flex;gap:8px;flex-wrap:wrap}.emrow input{flex:1 1 200px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px;color:var(--ink)}
+.signin .or{display:flex;align-items:center;gap:10px;margin:0}.signin .or::before,.signin .or::after{content:"";flex:1;border-top:1px solid var(--line)}
 /* AI tools screen (aihub.js) */
 .ai-btn{border-color:rgba(163,91,255,.55)}
 @media(max-width:480px){.ai-btn{padding:6px 8px;font-size:13px}}
@@ -702,6 +719,7 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
   <button class="btn sm studio-btn" data-act="studio">Reel Studio</button>
   <button class="btn sm ai-btn" data-act="aiHub">AI tools</button>
   <button class="btn sm prem" data-act="plans">Premium</button>
+  <button class="btn sm acct-btn" id="acctBtn" data-act="account" aria-label="Sign in" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg><span data-noi18n>Sign in</span></button>
   <button class="btn sm inst-btn" id="instBtn" data-act="install" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install app</button>
   <button class="btn sm lang-btn" id="langBtn" data-act="langMenu" aria-label="Language: English"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span data-noi18n>EN</span></button>
 </header>

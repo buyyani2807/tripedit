@@ -1,6 +1,8 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
 import { reserveAI, settleAI, CAP_MESSAGE } from '../../_lib/usage.js';
 import { refCall, keyHash, cleanCode } from '../../_lib/referrals.js';
+import { spendPlanCredits } from '../../_lib/credits.js';
+import { logCredits } from '../../_lib/accounts.js';
 // Premium AI: forwards ONE photo (already downscaled and stripped of metadata by the app) to Stability AI's image models,
 // returns the result, and keeps nothing. The app asks the user before every call.
 // Stability retired api.stability.ai for images on Dec 10, 2026 (HTTP 410); the same v2beta routes now run on Comfy's
@@ -114,11 +116,8 @@ export async function onRequestPost({ request, env, ctx, waitUntil }) {
     }
     if (filtered) return { error: 'The AI service declined this photo or prompt', status: 422 };
     let left = 'tester';
-    if (wallet) left = String(wallet.left);
-    else if (!tester) {
-      if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
-      rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - cost); await putRecord(env, t.cid, rec); left = String(rec.credits);
-    }
+    if (wallet) { left = String(wallet.left); await logCredits(env, 'ref:' + wallet.code, op, -cost, wallet.left); }
+    else if (!tester) left = String(await spendPlanCredits(env, t.cid, rec, op, cost));
     return { body: res.body, type: res.headers.get('content-type') || 'image/png', left, from: wallet ? 'invite' : tester ? 'tester' : 'plan' };
   };
   // stream=1 (the app since Dec 12): answer at once and send a newline every few seconds while the AI works, then one line

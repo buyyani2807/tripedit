@@ -53,3 +53,17 @@ new_sqlite_classes = ["Trips"]
 [[r2_buckets]]
 binding = "TRIPS"
 bucket_name = "tripedit-trips"
+
+# Accounts: sign in with Google or an emailed 6-digit code, so Premium and AI credits follow a person to a new phone, with a
+# credit history. Cloudflare creates this storage on deploy. It holds email addresses, which purchases belong to whom, and one
+# line per credit used or added (time, tool, credits). No photos, videos or prompts. Turned on by:
+#   GOOGLE_CLIENT_ID (variable): the OAuth "Web application" client id from Google Cloud, with https://mytripedit.com as an origin
+#   RESEND_API_KEY (secret, optional): emailed codes through Resend's free plan; EMAIL_FROM (variable) e.g. "TripEdit <login@mytripedit.com>"
+# TOKEN_SECRET (already needed for payments) signs the sessions.
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
+[[migrations]]
+tag = "v4-accounts"
+new_sqlite_classes = ["Accounts"]

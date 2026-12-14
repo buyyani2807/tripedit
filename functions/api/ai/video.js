@@ -1,5 +1,6 @@
 import { json, readToken, getRecord, putRecord, status, aiKey, AI_CREDITS, AI_COST } from '../../_lib/util.js';
 import { reserveAI, settleAI, jobPut, jobGet, jobFinish, VIDEO_CAP_MESSAGE } from '../../_lib/usage.js';
+import { spendPlanCredits, refundPlanCredits } from '../../_lib/credits.js';
 // Premium AI video (trial, Dec 14): a 5-second 720p clip from words, or from one trip photo brought to life.
 // Runs on ByteDance's Seedance 1.0 Pro Fast through the Comfy Router (api.comfy.org, the same Comfy account and key as the
 // photo edits: secret COMFY_API_KEY). Making a clip takes 1 to 3 minutes, so it is a job:
@@ -32,9 +33,8 @@ async function dataUri(file) {
   return `data:${file.type === 'image/png' ? 'image/png' : 'image/jpeg'};base64,${btoa(s)}`;
 }
 async function giveBack(env, job) {
-  if (!job?.payer?.startsWith('plan:') || !job.credits || !env.ENTITLEMENTS) return;
-  const cid = job.payer.slice(5), rec = await getRecord(env, cid); if (!rec) return;
-  rec.credits = (rec.credits ?? 0) + job.credits; await putRecord(env, cid, rec);
+  if (!job?.payer?.startsWith('plan:') || !job.credits) return;
+  await refundPlanCredits(env, job.payer.slice(5), 'video', job.credits);
 }
 async function fail(env, id) { const r = await jobFinish(env, id, false); if (r?.changed) await giveBack(env, r.job).catch(e => console.error('video refund failed', e)); }
 
@@ -81,8 +81,7 @@ export async function onRequestPost({ request, env }) {
   }
   let left = 'tester';
   if (!tester) { // taken now, so two clips started at once can't overspend; given back if the clip fails
-    if (rec.creditsReset && rec.creditsReset < Date.now()) { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; }
-    rec.credits = Math.max(0, (rec.credits ?? AI_CREDITS) - cost); await putRecord(env, t.cid, rec); left = String(rec.credits);
+    left = String(await spendPlanCredits(env, t.cid, rec, 'video', cost));
   }
   const e = gate.entry || {};
   await jobPut(env, { id, rid: sub.request_id, day: e.day, user: e.user || (tester ? 'tester' : t.cid), op: 'video', credits: tester ? 0 : cost, cost: e.cost || 0, payer: tester ? 'tester' : 'plan:' + t.cid });

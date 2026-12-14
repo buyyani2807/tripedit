@@ -1,4 +1,5 @@
 import { json, stripe, PLANS, AI_CREDITS, getRecord, putRecord, signToken, status } from '../_lib/util.js';
+import { logCredits } from '../_lib/accounts.js';
 // Called when Checkout sends the buyer back. Confirms payment with Stripe and hands the browser an entitlement token.
 export async function onRequestPost({ request, env }) {
   const { session_id } = await request.json().catch(() => ({}));
@@ -17,5 +18,7 @@ export async function applyCheckout(env, cid, s, now = Date.now()) {
   if (p.tier === 'ai') Object.assign(rec, { tier: 'ai', plan, credits: AI_CREDITS, creditsReset: now + 30 * 864e5, subId: s.subscription || old.subId });
   else if (old.tier !== 'ai') Object.assign(rec, { tier: 'premium', plan });
   if (p.days) rec.until = Math.max(old.until || 0, now) + p.days * 864e5; else if (p.mode === 'subscription') { rec.until = null; rec.subId = s.subscription || rec.subId; }
-  await putRecord(env, cid, rec); return rec;
+  await putRecord(env, cid, rec);
+  if (p.tier === 'ai') await logCredits(env, cid, 'grant', AI_CREDITS, AI_CREDITS, old.tier === 'ai' ? 'Premium AI renewed' : 'Premium AI started');
+  return rec;
 }

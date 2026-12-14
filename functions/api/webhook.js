@@ -1,5 +1,6 @@
 import { json, verifyStripeSignature, getRecord, putRecord, AI_CREDITS } from '../_lib/util.js';
 import { applyCheckout } from './verify.js';
+import { logCredits } from '../_lib/accounts.js';
 // Stripe -> TripEdit events keep purchase records current (renewals, cancellations, refunds).
 export async function onRequestPost({ request, env }) {
   const raw = await request.text();
@@ -12,7 +13,10 @@ export async function onRequestPost({ request, env }) {
       await putRecord(env, o.customer, rec);
     }
   } else if (ev.type === 'invoice.paid' && o.customer) {
-    const rec = await getRecord(env, o.customer); if (rec?.tier === 'ai') { rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; rec.status = 'active'; await putRecord(env, o.customer, rec); }
+    const rec = await getRecord(env, o.customer); if (rec?.tier === 'ai') {
+      rec.credits = AI_CREDITS; rec.creditsReset = Date.now() + 30 * 864e5; rec.status = 'active'; await putRecord(env, o.customer, rec);
+      if (o.billing_reason !== 'subscription_create') await logCredits(env, o.customer, 'grant', AI_CREDITS, AI_CREDITS, 'Premium AI renewed'); // the first month is logged at checkout
+    }
   } else if (ev.type === 'charge.refunded' && o.customer) {
     const rec = await getRecord(env, o.customer); if (rec && rec.plan === 'trip') { rec.status = 'canceled'; await putRecord(env, o.customer, rec); }
   }

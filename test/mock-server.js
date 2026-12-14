@@ -1,6 +1,6 @@
 // Local stand-in for Cloudflare Pages: serves public/ and runs functions/ with an in-memory KV and a fake Stripe.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'ai/video': await import('../functions/api/ai/video.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js') };
+const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'ai/video': await import('../functions/api/ai/video.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js'), 'account': await import('../functions/api/account.js') };
 // invite rewards: the Referrals Durable Object on node:sqlite
 import { DatabaseSync } from 'node:sqlite'; import { Referrals } from '../functions/_lib/referrals.js';
 const refDb = new DatabaseSync(':memory:'), refObj = new Referrals({ storage: { sql: { exec: (q, ...b) => { const st = refDb.prepare(q); return /^\s*SELECT/i.test(q) ? st.all(...b) : (st.run(...b), []); } } } });
@@ -8,8 +8,21 @@ const refDb = new DatabaseSync(':memory:'), refObj = new Referrals({ storage: { 
 import { UsageMeter } from '../functions/_lib/usage.js';
 const useDb = new DatabaseSync(':memory:'), useObj = new UsageMeter({ storage: { sql: { exec: (q, ...b) => { const st = useDb.prepare(q); return /^\s*SELECT/i.test(q) ? st.all(...b) : (st.run(...b), []); } } } });
 const USAGE = { idFromName: n => n, get: () => ({ fetch: (u, init) => useObj.fetch(new Request(u, init)) }) };
+// accounts: the Accounts Durable Object on node:sqlite; sign-in emails are caught (GET /__mail), Google ID tokens are minted
+// with a local key (GET /__gtoken?sub=&email=) and its public half is served as Google's keys
+import { Accounts } from '../functions/_lib/accounts.js';
+const accDb = new DatabaseSync(':memory:'), accObj = new Accounts({ storage: { sql: { exec: (q, ...b) => { const st = accDb.prepare(q); return /^\s*SELECT/i.test(q) ? st.all(...b) : (st.run(...b), []); } } } });
+const ACCOUNTS = { idFromName: n => n, get: () => ({ fetch: (u, init) => accObj.fetch(new Request(u, init)) }) };
+const gKey = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const gJwk = { ...(await crypto.subtle.exportKey('jwk', gKey.publicKey)), kid: 'mock', alg: 'RS256', use: 'sig' };
+const b64u = s => Buffer.from(s).toString('base64url');
+async function gToken(sub, email) {
+  const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'mock', typ: 'JWT' })), p = b64u(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'mock-client.apps.googleusercontent.com', sub, email, email_verified: true, exp: Math.floor(Date.now() / 1000) + 3600 }));
+  return `${h}.${p}.${Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', gKey.privateKey, new TextEncoder().encode(h + '.' + p))).toString('base64url')}`;
+}
+let lastMail = null;
 const REFERRALS = { idFromName: n => n, get: () => ({ fetch: (u, init) => refObj.fetch(new Request(u, init)) }) };
-const m = new Map(); const env = { STRIPE_SECRET_KEY: 'sk_test', TOKEN_SECRET: 'dev', STRIPE_WEBHOOK_SECRET: 'wh', ENTITLEMENTS: { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v) }, PRICE_PREMIUM_MONTH: 'p1', PRICE_PREMIUM_YEAR: 'p2', PRICE_PREMIUM_TRIP: 'p3', PRICE_PREMIUM_AI: 'p4', STABILITY_API_KEY: 'k', STABILITY_BASE: 'https://fake-ai.test', REFERRALS, USAGE, COMFY_ROUTER_BASE: 'https://fake-router.test', AI_TEST_CODE: process.env.AI_TEST_CODE || undefined };
+const m = new Map(); const env = { STRIPE_SECRET_KEY: 'sk_test', TOKEN_SECRET: 'dev', STRIPE_WEBHOOK_SECRET: 'wh', ENTITLEMENTS: { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v) }, PRICE_PREMIUM_MONTH: 'p1', PRICE_PREMIUM_YEAR: 'p2', PRICE_PREMIUM_TRIP: 'p3', PRICE_PREMIUM_AI: 'p4', STABILITY_API_KEY: 'k', STABILITY_BASE: 'https://fake-ai.test', REFERRALS, USAGE, ACCOUNTS, GOOGLE_CLIENT_ID: 'mock-client.apps.googleusercontent.com', RESEND_API_KEY: 're_mock', RESEND_BASE: 'https://fake-resend.test', COMFY_ROUTER_BASE: 'https://fake-router.test', AI_TEST_CODE: process.env.AI_TEST_CODE || undefined };
 const PORT = +process.env.PORT || 8090; const sessions = new Map(), vruns = new Map(); let n = 0;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
@@ -24,12 +37,16 @@ globalThis.fetch = async (url, init) => {
     if (url.endsWith('/status')) { r.step++; const fail = /fail/.test(r.prompt) && r.step >= 2; return Response.json({ request_id: id, status: r.step === 1 ? 'IN_QUEUE' : r.step === 2 && !fail ? 'IN_PROGRESS' : 'COMPLETED', ...(fail ? { error_type: 'content_refused' } : {}) }); }
     return Response.json({ status: 'succeeded', content: { video_url: 'https://fake-cdn.test/' + id + '.mp4' } });
   }
+  if (url.startsWith('https://fake-resend.test/')) { lastMail = JSON.parse(init.body); return Response.json({ id: 'em_' + (++n) }); }
+  if (url.startsWith('https://www.googleapis.com/oauth2/v3/certs')) return Response.json({ keys: [gJwk] }, { headers: { 'cache-control': 'max-age=3600' } });
   if (url.startsWith('https://fake-cdn.test/')) return new Response(fs.readFileSync(process.env.FAKE_AI_VIDEO || 'test/og/none.mp4'), { headers: { 'content-type': 'video/mp4' } });
   const g = url.match(/checkout\/sessions\/(cs_test_\d+)/); if (g) return Response.json(sessions.get(g[1]));
   return realFetch(url, init);
 };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, `http://localhost:${PORT}`);
+  if (u.pathname === '/__mail') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(lastMail)); }
+  if (u.pathname === '/__gtoken') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(await gToken(u.searchParams.get('sub'), u.searchParams.get('email'))); }
   if (u.pathname.startsWith('/api/')) {
     const mod = routes[u.pathname.slice(5)]; if (!mod) { res.writeHead(404); return res.end(); }
     const chunks = []; for await (const c of req) chunks.push(c);
