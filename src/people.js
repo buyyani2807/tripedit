@@ -132,7 +132,8 @@ function peopleOf(P) {
   return list;
 }
 const pplShown = P => (P._people || []).filter(o => o.shown);
-const pplFavs = P => new Set(pplShown(P).filter(o => o.fav).map(o => o.id));
+// an event with no starred people counts its stars (the couple, the birthday star: event.js) as favourites
+const pplFavs = P => { const f = pplShown(P).filter(o => o.fav).map(o => o.id); return new Set(f.length || !P.event ? f : [...(P._stars?.ids || [])]); };
 const pplLbl = o => o.name ? `<span data-noi18n>${esc(o.name)}</span>` : `<span>${o.label}</span>`;
 const pplById = (P, id) => (P._people || []).find(o => o.id === id);
 /* a nudge for one candidate while picks are made: favourites first, someone not yet picked, and less of whoever is
@@ -152,6 +153,7 @@ function pplScore(P, c, sel, w = 1) {
 }
 function pplWhy(P, it) {
   const favs = pplFavs(P), f = (it._who || []).find(p => favs.has(p)); if (!f) return '';
+  if (P.event && P._stars?.auto) return `Has ${starWord(P, allStars(P, it))}`;
   const o = pplById(P, f); return o?.name ? `Has ${o.name}, one of your favourite people` : 'Has one of your favourite people';
 }
 
