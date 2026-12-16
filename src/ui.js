@@ -298,7 +298,7 @@ function viewReview() {
     </div>
     <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
   </div></section>`;
-  bindPlayer(); runSoundCheck(P); paintFaces(main); runPeopleCheck(P);
+  bindPlayer(); runSoundCheck(P); tripTplLoad(); paintFaces(main); runPeopleCheck(P);
 }
 function tile(i, dim) {
   return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
@@ -310,22 +310,26 @@ function reelPanel(P) {
   const segs = P.reel?.segs || [], len = reelLength(P), st = P.settings;
   const opt = (k, v, l) => `<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${l}</button>`;
   const cuts = reelCuts(P), R = P.reel || {}, from = R.changes ? `Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${R.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
-  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
+  const mr = mapIntroOn(P) ? mapRoute(P) : null;
+  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s${mr ? ` + ${Math.round(mapDur(mr))}s map` : ''} · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
   ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
   ${fmtPreviewHTML(P)}
   <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
   ${R.summary ? `<p class="small muted cutsum">${esc(R.summary)}.${from ? ' ' + from : ''}</p>` : ''}
   ${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="cutDel">Remove this version</button> <button class="btn sm" data-act="cutKeep">Keep only this edit</button></p>` : ''}
+  ${P.outing ? '' : tripTplHTML(P)}
   ${P.group ? ftDirHTML(P) : `<details class="dirmore"><summary class="small"><b>Pick a story direction</b> <span class="muted">· ${directionsFor(P).map(([k]) => EDITS[k].name).join(", ")}</span></summary>${dirHTML(P)}</details>`}
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
   ${timelineHTML(P)}
   ${sndHTML(P)}
+  ${voHTML(P)}
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${(P.outing ? OUTING_LENS : [30, 45, 60]).map(n => opt('reelLen', n, n + 's')).join('')}</div>
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
     ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? 'My song: ' + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
+    ${mapIntroHTML(P)}
     <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> ${P.outing ? 'Show the outing’s name and place' : 'Show trip, day and place titles'}</label>
     ${P.reelStale ? '<button class="btn teal" data-act="regen">Update with new picks</button>' : ''}
   </div>`;
@@ -662,7 +666,7 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-const MEDIA_ACTS = new Set(['playPv', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
+const MEDIA_ACTS = new Set(['playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
