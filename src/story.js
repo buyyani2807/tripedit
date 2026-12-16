@@ -59,7 +59,7 @@ function tripProfile(P) {
   pr.days = P._days?.length || 1; pr.places = P._dests?.length || 0;
   let km = 0; const ds = P._dests || []; for (const a of ds) for (const b of ds) km = Math.max(km, haversine(a.lat, a.lon, b.lat, b.lon)); pr.km = km;
   const vids = items.filter(i => i.type === 'video'); pr.clips = vids.length; pr.moving = vids.filter(v => (v.motion || 0) > 0.03).length;
-  pr.photoOnly = !vids.length;
+  pr.photoOnly = !vids.length; pr.ev = P.event?.type || '';
   return pr;
 }
 
@@ -114,9 +114,9 @@ Object.assign(EDITS, {
 });
 const DIRECTIONS = [['dCine', 'Slow reveals, held views, letterbox'], ['dFunny', 'Candid laughs, quick cuts on the beat'], ['dFamily', 'Everyone together, gentle, day by day'], ['dJournal', 'Photo by photo, with day and place titles'], ['dSocial', '18 seconds, hook first, fast cuts']];
 // approaches named after a kind of place need enough of that place; the others suit any trip with what they need
-const editSuits = (k, pr, P) => EDITS[k]?.outing ? !!P?.outing && (OUTING_SUITS[k]?.(pr) ?? true) : EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
+const editSuits = (k, pr, P) => EDITS[k]?.event ? !!P?.event && (EVENT_SUITS[k]?.(pr) ?? true) : EDITS[k]?.outing ? !!P?.outing && (OUTING_SUITS[k]?.(pr) ?? true) : EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
 // a Friends trip ranks the group directions first; other trips never get them. Outings get only the outing edits (outing.js)
-const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (P?.outing ? e.outing : !e.outing && (!e.group || P?.group))).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
+const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (P?.event ? e.event : P?.outing ? e.outing : !e.outing && !e.event && (!e.group || P?.group))).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
 
 /* beats per shot: open, base, close; clip = min/max seconds for a clip */
 const PACES = {
@@ -221,7 +221,8 @@ function planReel(P, seed = 1, o = {}) {
   while (total < budget - 0.4 && spare.length) { const it = spare.shift(); chosen.add(it); total += est(it); }
   // quicker edits need more shots than the album picks: they also use good photos the album left out for variety
   // (never a duplicate or weaker take, a blurry or badly lit photo, or one the creator skipped)
-  if (total < budget - 0.4 && E.pace !== 'slow' && E.pace !== 'steady') {
+  // an event's highlight film runs for minutes, so it also draws on them
+  if (total < budget - 0.4 && E.pace !== 'slow' && (E.pace !== 'steady' || P.event)) {
     const takes = new Set((P._groups || []).flatMap(g => g.items.filter(i => i !== g.best && !g.keep.includes(i))));
     const extra = ready(P).filter(i => i.type === 'photo' && !i.excluded && !i._pick && !takes.has(i) && i.m && (i._q || 0) >= 0.3 && !/^(Blurry|Too dark|Overexposed)/.test(i._skip || '')).sort((a, b) => (b._q || 0) - (a._q || 0));
     for (const it of extra) { if (total >= budget - 0.4) break; if (!sc.has(it)) sc.set(it, (it._q || 0) - 0.1 + E.bias(sceneOf(it), it) + rnd() * 0.14); chosen.add(it); total += est(it); }
@@ -343,7 +344,7 @@ function planReel(P, seed = 1, o = {}) {
   // the group reel ends on who filmed it
   const credit = () => { const last = segs[segs.length - 1]; if (P.group && people.length > 1 && last && !last.cap) last.cap = { k: 'text', t: 'Filmed by', s: people.slice(0, 6).map(p => P.groupNames?.[p] || p).join(' · ') }; };
   // ---- fit the chosen length: drop the weakest middle shots when long, hold photos longer when short
-  const sum = () => segs.reduce((s, g) => s + g.dur, 0), cap = Math.min(62, L + 2);
+  const sum = () => segs.reduce((s, g) => s + g.dur, 0), cap = P.event ? L + 2 : Math.min(62, L + 2); // an event's highlight film runs 1–5 minutes
   for (let guard = 0; sum() > cap && guard < 200; guard++) {
     const only = x => P.group && people.length > 1 && seq.filter(y => who(y.it) === who(x.it)).length === 1;
     const cands = seq.filter(x => !x.open && !x.close && !x.tease && !x.it.locked && !x.chapter && !only(x));

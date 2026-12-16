@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 
 const SITE = 'https://mytripedit.com';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const UPDATED = '2026-12-12'; // change when page content changes (sitemap lastmod)
+const UPDATED = '2026-12-16'; // change when page content changes (sitemap lastmod)
 const IMAGE = SITE + '/og/tripedit-share-2.jpg';
 // The home page in each menu language (see worker/seo.js and the hreflang links in src/head.html)
 const LANGS = { hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', bn: 'বাংলা', mr: 'मराठी', kn: 'ಕನ್ನಡ' };
@@ -72,6 +72,38 @@ const PAGES = [
       ['Is it free?', 'Yes. Smart picks, the carousel, the photo dump reel and basic edits are free.'],
       ['Does it work with iPhone photos?', 'Yes. Use Safari on iPhone to open HEIC photos. JPEG, PNG and phone videos work in Chrome, Edge and Safari.'],
       ['Are my originals changed?', 'Never. Every edit is applied to a copy when you export.'],
+    ],
+  },
+  {
+    slug: 'wedding-album-maker',
+    title: 'Wedding Album and Highlight Film Maker from Your Photographer’s Photos | TripEdit',
+    desc: 'Turn the thousands of photos and videos from a wedding, engagement, birthday or corporate event into a chapter-by-chapter album and a 1 to 5 minute highlight film. On your phone, free.',
+    h1: 'Wedding album maker: the photographer shoots, you make the album and the film',
+    lead: 'After a wedding the photographer hands over thousands of photos and hours of video, and the album and film often take months and cost a lot more. Add everything to TripEdit: it splits the photos into ceremonies (Haldi, Mehendi, Sangeet, the wedding, Reception), keeps the best candid moments and the couple in every chapter, and makes a highlight film, a teaser and a print-ready album. Everything happens on your phone.',
+    cta: [['Make my wedding album', '/'], ['See a sample trip', '/']],
+    sections: [
+      ['How it works', 'ol', [
+        '<b>Copy the photographer’s files</b> from the pen drive or Drive link to your phone or laptop, along with the family’s phone photos.',
+        '<b>Open TripEdit, tap “Wedding album and film”</b> and add everything. Thousands of photos are fine.',
+        '<b>Check the chapters.</b> Each ceremony becomes a chapter, split where the photos pause for a few hours. Names are guessed from the colours and the time of day, and any chapter can be renamed in one tap.',
+        '<b>Tap “Create my highlights”.</b> Duplicates and burst shots are dropped and the best take of each moment is kept.',
+        '<b>Export the film</b> and download the album as a print-ready PDF.',
+      ]],
+      ['What you get', 'ul', [
+        'An album of the best 15% (up to 300 photos): candid moments first, a few posed group photos per ceremony instead of every stage photo, and detail shots of the decor, the mehendi and the jewellery.',
+        'The couple (or the birthday star) in every chapter, found as the people in the most photos, or the people you star.',
+        'A highlight film of 1, 2, 3 or 5 minutes with chapter titles, plus a 60 second teaser, a dance edit and a 30 second reel for Instagram.',
+        'Original music made on your phone: romantic, Sufi, festive dhol, bhangra and more, or your own song.',
+        'A wedding album style for printing: ivory pages, gold chapter pages, up to 100 pages at 30 × 30 cm, 300 DPI with bleed for any photo lab.',
+        'Works for engagements, birthdays, corporate events, pujas, housewarmings and anniversaries too.',
+      ]],
+      ['Private by design', 'p', 'The photos and videos are analysed and edited on your device. Nothing is uploaded, faces are matched on the phone, and location data is removed from everything you export.'],
+    ],
+    faq: [
+      ['Do I still need a photographer?', 'Yes, for taking the photos and videos. TripEdit makes the album and the film from what they shoot, so you don’t wait months or pay extra for the editing.'],
+      ['How many photos can I add?', 'As many as your phone or laptop can store. A laptop is best for very large weddings with several thousand photos and long videos.'],
+      ['Can I change what it picked?', 'Yes. Swap, lock or restore any photo, rename chapters, star the right people and reorder or trim shots in the film.'],
+      ['Is it free?', 'Yes. Making the album, the film and the print PDF is free.'],
     ],
   },
   {

@@ -8,9 +8,11 @@ const PR_DPI = 300, PR_BLEED = 3, PR_MIN_DPI = 150;
 const PR_SIZES = {
   sq: { n: 'Square', d: '20 × 20 cm', w: 200, h: 200 },
   pt: { n: 'Portrait', d: '21 × 28 cm', w: 210, h: 280 },
+  al: { n: 'Big album', d: '30 × 30 cm', w: 300, h: 300 }, // events: the size studio wedding albums come in (PDF for a lab; not a Gelato book)
   cal: { n: 'Wall calendar', d: 'A4, 21 × 29.7 cm', w: 210, h: 297 },
 };
 const PR_PAGES = [24, 32, 40, 48, 60];
+const prPages = P => P?.event ? [...PR_PAGES, 80, 100] : PR_PAGES; // an event album holds up to 300 photos
 const PR_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // fixed-date national holidays, marked on the calendar (festivals move each year, so they're left off)
 const PR_HOLIDAYS = { '01-26': 'Republic Day', '08-15': 'Independence Day', '10-02': 'Gandhi Jayanti', '12-25': 'Christmas' };
@@ -20,13 +22,13 @@ function printState(P) {
   const now = new Date(), nextYear = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
   P.print ||= {};
   const p = P.print;
-  p.kind ||= 'book'; p.size ||= 'sq'; p.pages ||= 0; p.seed ??= 0; p.year ||= nextYear; p.month ??= 0; p.week ??= 0;
+  p.kind ||= 'book'; p.size ||= P.event ? 'al' : 'sq'; p.style ||= P.event ? 'wed' : 'classic'; p.pages ||= 0; p.seed ??= 0; p.year ||= nextYear; p.month ??= 0; p.week ??= 0;
   p.title ??= P.title || 'Our trip'; p.sub ??= printDates(P);
   return p;
 }
 function printDates(P) {
   const days = P._days || []; if (!days.length) return '';
-  const d = k => { const [y, m, dd] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)); };
+  const d = k => { const [y, m, dd] = k.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)); };
   const a = d(days[0].key), b = d(days[days.length - 1].key), o = { month: 'short', day: 'numeric', timeZone: 'UTC' };
   return days.length === 1 ? a.toLocaleDateString(undefined, { ...o, year: 'numeric' }) : `${a.toLocaleDateString(undefined, o)} – ${b.toLocaleDateString(undefined, { ...o, year: 'numeric' })}`;
 }
@@ -44,14 +46,18 @@ function printPhotos(P) {
 
 /* ---------- book plan: cover, photo pages grouped by day, closing page ---------- */
 // smallest page count that holds the album at no more than ~3 photos a page (most books look best at 2–3)
-function printAutoPages(n, days) { return PR_PAGES.find(p => n <= 3 * (p - 1) && n + days >= p - 1) || PR_PAGES.find(p => n <= 4 * (p - 1)) || PR_PAGES[PR_PAGES.length - 1]; }
+function printAutoPages(n, days, list = PR_PAGES) { return list.find(p => n <= 3 * (p - 1) && n + days >= p - 1) || list.find(p => n <= 4 * (p - 1)) || list[list.length - 1]; }
 function printPageOk(n, days, pages) { return n <= 4 * (pages - 1) && n + days >= pages - 1; }
+// the wedding style gives every chapter its own opening page, so those pages count like photos when sizing the book
+const prChapPages = (P, secs) => printState(P).style === 'wed' && secs.length > 1 ? secs.length : 0;
 function planBook(P) {
   const pr = printState(P), secs = printPhotos(P), N = secs.reduce((s, x) => s + x.items.length, 0);
   if (!N) return { pages: [], n: 0, need: 0 };
-  const pages = pr.pages && printPageOk(N, secs.length, pr.pages) ? pr.pages : printAutoPages(N, secs.length);
+  const cp = prChapPages(P, secs), pages = pr.pages && prPages(P).includes(pr.pages) && printPageOk(N + cp, secs.length, pr.pages) ? pr.pages : printAutoPages(N + cp, secs.length, prPages(P));
   let free = pages - 1; // the last page closes the book
-  const openers = Math.max(0, Math.min(secs.length, free - N)); free -= openers; // too few photos: some days get a title page
+  const minPh = secs.reduce((a, s) => a + Math.ceil(s.items.length / 4), 0);
+  // too few photos: some days get a title page. The wedding style opens every chapter with one, when the photos still fit
+  const openers = cp && free - cp >= minPh ? cp : Math.max(0, Math.min(secs.length, free - N)); free -= openers;
   // pages per day: in proportion to its photos, each between ceil(n/4) and n
   const want = secs.map(s => s.items.length / N * free), lo = secs.map(s => Math.ceil(s.items.length / 4)), hi = secs.map(s => s.items.length);
   const per = want.map((w, i) => clamp(Math.round(w), lo[i], hi[i]));
@@ -114,7 +120,9 @@ function printBoxes(P, pg, size) {
 // draws one page. px = pixels per mm. img(id) gives a drawable (thumbnail for the preview, the edited full photo for the PDF)
 function drawPrintPage(c, P, pg, size, px, img) {
   const x = c.getContext('2d'), B = PR_BLEED, W = size.w, H = size.h, pr = printState(P), mm = v => v * px, o = v => (v + B) * px;
-  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
+  // wedding album style: ivory paper, warm brown type and gold accents (classic: white, ink and coral)
+  const wed = pr.style === 'wed' && pr.kind !== 'cal', INK = wed ? '#3b2a1a' : '#1b1e2b', MUT = wed ? '#8a6d3b' : '#6b7080', ACC = wed ? '#b8893b' : '#ff6b5a';
+  x.fillStyle = wed ? '#fbf6ec' : '#fff'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
   const boxes = printBoxes(P, pg, size), low = [];
   pg.ids.forEach((id, i) => {
     const b = boxes[i], it = itemById(id), s = img(id); if (!b || !it) return;
@@ -137,13 +145,25 @@ function drawPrintPage(c, P, pg, size, px, img) {
       font(700, 4.6); const w1 = x.measureText(t.a).width; font(500, 3.2); const w2 = x.measureText(t.b).width;
       x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(o(m - 3), o(H - m - 13), Math.max(w1, w2) + mm(6), mm(16));
       x.fillStyle = '#fff'; font(700, 4.6); x.fillText(t.a, o(m), o(H - m - 6.5)); font(500, 3.2); x.fillText(t.b, o(m), o(H - m - 1.5));
-    } else { x.fillStyle = '#1b1e2b'; font(700, 4.6); x.fillText(t.a, o(m), o(m + 4.6)); const aw = x.measureText(t.a).width; x.fillStyle = '#6b7080'; font(500, 3.2); x.fillText(t.b, o(m) + aw + mm(3), o(m + 4.6)); }
+    } else { x.fillStyle = INK; font(700, 4.6); x.fillText(t.a, o(m), o(m + 4.6)); const aw = x.measureText(t.a).width; x.fillStyle = MUT; font(500, 3.2); x.fillText(t.b, o(m) + aw + mm(3), o(m + 4.6)); }
   }
-  if (pg.t === 'day') {
+  if (pg.t === 'day' && wed) { // a chapter page: "Chapter 2", the ceremony's name, its date, between two gold rules
+    const t = dayTitle(pg.day), n = (P._days || []).findIndex(d => d.key === pg.day) + 1, cx = o(W / 2); x.textAlign = 'center';
+    x.fillStyle = ACC; font(600, H * 0.022, FONT_UI); x.fillText(`CHAPTER ${n}`, cx, o(H * 0.4));
+    x.fillRect(o(W / 2 - 30), o(H * 0.43), mm(22), mm(0.5)); x.fillRect(o(W / 2 + 8), o(H * 0.43), mm(22), mm(0.5));
+    x.save(); x.translate(cx, o(H * 0.43) + mm(0.25)); x.rotate(Math.PI / 4); x.fillRect(-mm(1.4), -mm(1.4), mm(2.8), mm(2.8)); x.restore();
+    x.fillStyle = INK; fit(t.a, W * 0.76, 700, H * 0.08); x.fillText(t.a, cx, o(H * 0.43 + H * 0.1));
+    x.fillStyle = MUT; fit(t.b, W * 0.76, 500, H * 0.028); x.fillText(t.b, cx, o(H * 0.43 + H * 0.155)); x.textAlign = 'left';
+  } else if (pg.t === 'day') {
     const t = dayTitle(pg.day), m = W * 0.12; x.fillStyle = '#ff6b5a'; x.fillRect(o(m), o(H * 0.42), mm(16), mm(1.6));
     x.fillStyle = '#1b1e2b'; fit(t.a, W - 2 * m, 800, H * 0.07); x.fillText(t.a, o(m), o(H * 0.42 + H * 0.09)); x.fillStyle = '#6b7080'; fit(t.b, W - 2 * m, 500, H * 0.03); x.fillText(t.b, o(m), o(H * 0.42 + H * 0.15));
   }
-  if (pg.t === 'end') {
+  if (pg.t === 'end' && wed) {
+    x.textAlign = 'center'; x.fillStyle = ACC; font(600, H * 0.022, FONT_UI); x.fillText('WITH LOVE', o(W / 2), o(H * 0.42));
+    x.fillStyle = INK; fit(pr.title, W * 0.7, 700, H * 0.045); x.fillText(pr.title, o(W / 2), o(H * 0.42 + H * 0.07));
+    x.fillStyle = MUT; fit(pr.sub || ' ', W * 0.7, 500, H * 0.025); x.fillText(pr.sub || '', o(W / 2), o(H * 0.42 + H * 0.12));
+    font(500, 2.6); x.fillText('Made with TripEdit · mytripedit.com', o(W / 2), o(H - 12)); x.textAlign = 'left';
+  } else if (pg.t === 'end') {
     x.fillStyle = '#1b1e2b'; x.textAlign = 'center'; fit(pr.title, W * 0.7, 700, H * 0.04); x.fillText(pr.title, o(W / 2), o(H * 0.47));
     x.fillStyle = '#6b7080'; fit(pr.sub || ' ', W * 0.7, 500, H * 0.025); x.fillText(pr.sub || '', o(W / 2), o(H * 0.47 + H * 0.05));
     font(500, 2.6); x.fillText('Made with TripEdit · mytripedit.com', o(W / 2), o(H - 12)); x.textAlign = 'left';
@@ -153,7 +173,7 @@ function drawPrintPage(c, P, pg, size, px, img) {
 }
 function drawMonth(x, P, pg, size, mm, o) {
   const pr = printState(P), W = size.w, H = size.h, m = 14, top = H * 0.56 + 8, ws = pr.week; // ws 0 = weeks start Sunday
-  const trip = new Set((P._days || []).map(d => d.key.slice(5))); // trip days come back every year
+  const trip = new Set((P._days || []).map(d => d.key.slice(5, 10))); // trip days come back every year
   x.fillStyle = '#1b1e2b'; x.font = `800 ${Math.round(mm(11))}px ${FONT_DISPLAY}`; x.fillText(PR_MONTHS[pg.m], o(m), o(top + 9));
   const mw = x.measureText(PR_MONTHS[pg.m]).width; x.fillStyle = '#ff6b5a'; x.font = `600 ${Math.round(mm(6))}px ${FONT_DISPLAY}`; x.fillText(String(pg.y), o(m) + mw + mm(4), o(top + 9));
   const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], cw = (W - 2 * m) / 7, gy = top + 18, first = (new Date(Date.UTC(pg.y, pg.m, 1)).getUTCDay() - ws + 7) % 7, n = new Date(Date.UTC(pg.y, pg.m + 1, 0)).getUTCDate();
@@ -214,8 +234,9 @@ function viewPrint() {
     <div class="card prset">
       <div class="seg3" role="group" aria-label="What to make"><button data-act="prKind" data-v="book" aria-pressed="${book}">${ico('book', 18)} Photo book</button><button data-act="prKind" data-v="cal" aria-pressed="${!book}">${ico('trip', 18)} Wall calendar</button></div>
       ${(() => { const extra = (P._days || []).reduce((n, d) => n + d.items.filter(printMore).length, 0); return extra ? `<p class="small muted prlab">Photos</p><div class="seg3" role="group" aria-label="Which photos"><button data-act="prMore" data-v="0" aria-pressed="${!pr.more}">Album only</button><button data-act="prMore" data-v="1" aria-pressed="${!!pr.more}">Album + ${extra} more good ones</button></div>` : ''; })()}
-      ${book ? `<p class="small muted prlab">Size</p><div class="seg3" role="group" aria-label="Book size">${['sq', 'pt'].map(k => `<button data-act="prSize" data-v="${k}" aria-pressed="${pr.size === k}">${PR_SIZES[k].n} · ${PR_SIZES[k].d}</button>`).join('')}</div>
-        <p class="small muted prlab">Pages (cover not counted)</p><div class="chips" role="group" aria-label="Pages">${PR_PAGES.map(p => `<button class="chip" data-act="prPages" data-v="${p}" aria-pressed="${plan.size === p}" ${N && printPageOk(N, secs.length, p) ? '' : 'disabled'}>${p}</button>`).join('')}</div>
+      ${book ? `<p class="small muted prlab">Style</p><div class="seg3" role="group" aria-label="Book style"><button data-act="prStyle" data-v="classic" aria-pressed="${pr.style !== 'wed'}">Classic</button><button data-act="prStyle" data-v="wed" aria-pressed="${pr.style === 'wed'}">${ico('rings', 16)} Wedding album</button></div>
+        <p class="small muted prlab">Size</p><div class="seg3" role="group" aria-label="Book size">${(P.event ? ['sq', 'pt', 'al'] : ['sq', 'pt']).map(k => `<button data-act="prSize" data-v="${k}" aria-pressed="${pr.size === k}">${PR_SIZES[k].n} · ${PR_SIZES[k].d}</button>`).join('')}</div>
+        <p class="small muted prlab">Pages (cover not counted)</p><div class="chips" role="group" aria-label="Pages">${prPages(P).map(p => `<button class="chip" data-act="prPages" data-v="${p}" aria-pressed="${plan.size === p}" ${N && printPageOk(N + prChapPages(P, secs), secs.length, p) ? '' : 'disabled'}>${p}</button>`).join('')}</div>
         <label class="small muted prlab">Title <input type="text" data-chg="prTitle" value="${esc(pr.title)}" maxlength="40"></label>
         <label class="small muted prlab">Line under the title <input type="text" data-chg="prSub" value="${esc(pr.sub)}" maxlength="50"></label>`
       : `<div class="row prrow"><label class="small muted">Starts <select data-chg="prMonth">${PR_MONTHS.map((m, i) => `<option value="${i}" ${pr.month === i ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
@@ -263,6 +284,7 @@ A.printOpen = () => { if (!S.project) return; printState(S.project); go('print')
 A.prKind = d => prSet('kind', d.v);
 A.prMore = d => { printState(S.project).pages = 0; prSet('more', d.v === '1'); };
 A.prSize = d => prSet('size', d.v);
+A.prStyle = d => { printState(S.project).pages = 0; prSet('style', d.v); };
 A.prPages = d => prSet('pages', +d.v);
 A.prShuffle = () => prSet('seed', (printState(S.project).seed || 0) + 1);
 A.prMonth = (d, el) => prSet('month', +el.value);
