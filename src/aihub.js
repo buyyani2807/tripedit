@@ -49,9 +49,9 @@ function aiHubBadge(t) {
   return '<em class="ahb f">Free</em>';
 }
 function aiHubStatus() {
-  if (aiReady()) return `<div class="ahst on"><span class="aii">${ico('ai')}</span><div><b>Premium AI is on</b><p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.${acctOn() && !aiCode() ? ' <button class="btn ghost sm" data-act="account">Credits and history</button>' : ''}</p></div></div>`;
+  if (aiReady()) return `<div class="ahst on"><span class="aii">${ico('ai')}</span><div><b>Premium AI is on</b><p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.${acctOn() && !aiCode() ? ' <button class="btn ghost sm" data-act="account">Credits and history</button>' : ''}${aiCodeOff()}</p></div></div>`;
   const buy = payMode() && planOn('ai');
-  return `<div class="ahst"><span class="aii">${ico('ai')}</span><div><b>${buy ? `Premium AI · ${price('ai')}/month` : S.cfg?.ai ? 'Premium AI' : 'Premium AI is coming soon'}</b>
+  return `<div class="ahst"><span class="aii">${ico('ai')}</span><div><b>${buy ? `Premium AI · ${price('ai')}/month` : S.cfg?.ai ? 'Premium AI' : `Premium AI · ${price('ai')}/month · coming soon`}</b>
     <p class="small muted">The cloud tools below need Premium AI${buy ? ', with monthly credits' : ''}. The phone tools work now${isPremium() ? '' : ', some with Premium'}.</p>
     ${buy ? '<button class="btn primary sm" data-act="plans">Get Premium AI</button>' : ''}
     ${S.cfg?.aiTest ? '<div class="row" style="margin-top:8px"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn sm" data-act="aiCode">Use code</button></div>' : ''}${inviteNudge()}</div></div>`;

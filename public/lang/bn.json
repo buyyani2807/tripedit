@@ -111,7 +111,6 @@
   "Any recent Chrome, Edge or Safari on phone or computer. Chrome, Edge and Safari export MP4 reels. Use Safari for iPhone HEIC photos.": "ফোন বা কম্পিউটারে যেকোনো নতুন Chrome, Edge বা Safari। Chrome, Edge আর Safari MP4 রিল এক্সপোর্ট করে। iPhone-এর HEIC ছবির জন্য Safari ব্যবহার করো।",
   "Can I delete everything?": "সব কিছু মুছে ফেলা যায়?",
   "Yes. Delete a trip and all of its files, edits and exports are removed from this device.": "হ্যাঁ। ট্রিপ মুছলে তার সব ফাইল, এডিট আর এক্সপোর্ট এই ডিভাইস থেকে মুছে যায়।",
-  "· prototype": "· প্রোটোটাইপ",
   "Made for families who take too many photos.": "যারা অনেক ছবি তোলে, সেই পরিবারগুলোর জন্য।",
   "Your projects": "তোমার প্রজেক্ট",
   "No trips yet. Your trips stay on this device until you delete them.": "এখনও কোনো ট্রিপ নেই। মুছে না ফেলা পর্যন্ত তোমার ট্রিপ এই ডিভাইসেই থাকে।",
@@ -786,7 +785,10 @@
   "in one place.": "এক জায়গায়।",
   "AI on your phone": "আপনার ফোনে AI",
   "AI for reels and trips": "রিল আর ট্রিপের জন্য AI",
-  "Included": "অন্তর্ভুক্ত"
+  "Included": "অন্তর্ভুক্ত",
+  "New · Premium AI": "নতুন · প্রিমিয়াম AI",
+  "AI video clips": "AI ভিডিও ক্লিপ",
+  "Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.": "একটি মুহূর্ত লিখুন বা ট্রিপের ছবিকে জীবন্ত করুন: আপনার রিলের জন্য ৫ সেকেন্ডের চলমান ক্লিপ।"
  },
  "prefixes": [
   [

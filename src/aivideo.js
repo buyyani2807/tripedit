@@ -25,13 +25,13 @@ const AIV_PHOTO_IDEAS = [
   ['Wave hello', 'The people turn to the camera and wave happily, natural movement'],
 ];
 const aivCost = () => S.cfg?.aiCost?.video ?? 10;
-const aivReady = () => !!S.cfg?.aiVideo && (!!S.ent?.ai || !!aiCode());
+const aivReady = () => !!S.cfg?.aiVideo && (!!S.ent?.ai || S.ent?.extra > 0 || !!aiCode());
 const aivPending = j => j.state === 'waiting' || j.state === 'working';
 function aivStatus() {
-  if (aivReady()) return `<div class="ahst on"><span class="aii">${ico('studio')}</span><div><b>Premium AI is on</b><p class="small muted">Each clip uses ${plural(aivCost(), 'AI credit')}. ${aiLeftLine()}</p></div></div>`;
+  if (aivReady()) return `<div class="ahst on"><span class="aii">${ico('studio')}</span><div><b>Premium AI is on</b><p class="small muted">Each clip uses ${plural(aivCost(), 'AI credit')}. ${aiLeftLine()}${aiCodeOff()}</p></div></div>`;
   const buy = payMode() && planOn('ai');
   return `<div class="ahst"><span class="aii">${ico('studio')}</span><div><b>${S.cfg?.aiVideo ? 'AI video needs Premium AI' : 'AI video is coming soon'}</b>
-    <p class="small muted">${S.cfg?.aiVideo ? `Each 5-second clip uses ${plural(aivCost(), 'AI credit')} from the Premium AI monthly credits.` : 'It isn’t switched on for this site yet.'}</p>
+    <p class="small muted">${S.cfg?.aiVideo ? `Each 5-second clip uses ${plural(aivCost(), 'AI credit')} from Premium AI’s monthly credits or a credit top-up.` : 'It isn’t switched on for this site yet.'}</p>
     ${buy ? '<button class="btn primary sm" data-act="plans">Get Premium AI</button>' : ''}
     ${S.cfg?.aiVideo && S.cfg?.aiTest ? '<div class="row" style="margin-top:8px"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn sm" data-act="aiCode">Use code</button></div>' : ''}</div></div>`;
 }
@@ -120,7 +120,7 @@ A.aivMake = async () => {
     const fd = new FormData(); if (aiCode()) fd.set('code', aiCode()); else if (tokenGet()) fd.set('token', tokenGet());
     fd.set('prompt', prompt); fd.set('ratio', AIV.ratio); if (AIV.img) { fd.set('image', AIV.img, 'photo.jpg'); fd.set('real', AIV.real ? '1' : '0'); }
     const r = await api('ai/video', fd);
-    if (S.ent && r.left && r.left !== 'tester') S.ent.credits = +r.left;
+    aiLeftSet(r.left, r.extra);
     AIV.list.unshift({ job: r.job, prompt, ratio: AIV.ratio, real: AIV.img ? AIV.real : undefined, thumb: AIV.imgThumb || '', created: Date.now(), state: 'waiting' }); aivSave();
     AIV.prompt = ''; AIV.img = null; AIV.imgThumb = ''; if (AIV.ratio === 'adaptive') AIV.ratio = '9:16';
     toast('Started. Your clip will be ready in about 1 to 3 minutes.', 4000);

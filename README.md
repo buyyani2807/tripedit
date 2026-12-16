@@ -80,8 +80,10 @@ node test/mock-server.js   # serves public/ on :8090 with a fake Stripe, to clic
 | Premium yearly | ₹799/year | $19.99/year | `PRICE_PREMIUM_YEAR` (recurring) |
 | Premium, one trip | ₹49 once = 30 days | $4.99 | `PRICE_PREMIUM_TRIP` (one-time) |
 | Premium AI | ₹399/month | $5.99/month | `PRICE_PREMIUM_AI` (recurring) |
+| AI credit top-up, 25 credits | ₹199 once | $2.49 | `PRICE_PACK_25` (optional, one-time) |
+| AI credit top-up, 60 credits | ₹449 once | $5.49 | `PRICE_PACK_60` (optional, one-time) |
 
-Premium AI includes 60 AI credits a month (restore uses 8, other edits 1). Rupee prices live in `INR` in `functions/_lib/razorpay.js` (in paise); the matching Razorpay subscription plans are created automatically on first checkout, so changing a price is a one-line edit. With Razorpay set up the app shows rupees and UPI first; if Stripe is also set up, buyers outside India get a "Pay in US dollars" link.
+Premium AI includes 60 AI credits a month (restore uses 8, other edits 1). The home "Simple pricing" cards and the Plans page share one wording (`PLAN_COPY` in `src/edit-ui.js`) and always show the real prices; until a plan can be bought, it carries a "Coming soon" tag instead of hiding the price. Rupee prices live in `INR` in `functions/_lib/razorpay.js` (in paise); the matching Razorpay subscription plans are created automatically on first checkout, so changing a price is a one-line edit. With Razorpay set up the app shows rupees and UPI first; if Stripe is also set up, buyers outside India get a "Pay in US dollars" link.
 
 ## Prototype site on GitHub Pages (no payments)
 
@@ -126,7 +128,12 @@ On-device features (background, tap-to-select, expand) use MediaPipe models in `
 Every AI call is checked against a daily spending cap before it reaches Stability AI. When today's estimated spend (India time) would pass the cap, the app gets a friendly "try again tomorrow" message (HTTP 429) and no credits are spent. Failed calls are refunded in the count.
 
 - Storage: the `UsageMeter` Durable Object (SQLite, binding `USAGE`) in `functions/_lib/usage.js`. Cloudflare creates it on deploy from `wrangler.toml`. It stores counts only (day, edit type, credits, estimated dollars, Stripe customer id or "tester"). If it's missing or errors, AI keeps working and nothing is counted.
-- Cap: set on the dashboard, else the `AI_DAILY_CAP_USD` Worker variable, else $5. $0 pauses all AI. Estimated prices per call are in `AI_PRICE_USD`.
+- Paying customers are never capped: an AI use paid with credits (Premium AI's monthly credits or a top-up pack) only meets an emergency brake (`AI_BRAKE_USD` or /admin; automatic = credits sold in the last 30 days × $0.05, at least $25).
+- Unpaid use (tester code, free invite credits) has daily caps: photo edits $5 (`AI_DAILY_CAP_USD`), videos $3 (`AI_VIDEO_DAILY_CAP_USD`), and one account at most $3 a day (`AI_USER_DAILY_CAP_USD`, 0 = off). $0 pauses that kind of unpaid AI.
+- Top-up packs (`pack25`, `pack60` in `PLANS`; rupee prices in `_lib/razorpay.js`): one-time, stored as `extra` on the purchase record, never expire, used after the month's Premium AI credits. Stripe needs no price id for them (Checkout gets `price_data`).
+- Subscriber count: kept by `putRecord`; "Recount subscribers" on /admin (`POST /api/admin/subs`) rebuilds it from KV.
+- Comfy balance: Comfy has no balance API, so /admin takes the balance after each top-up and subtracts estimated spend. Turn on Comfy auto top-up so it never runs out.
+- Alerts on /admin, and by email once a day with `ADMIN_EMAIL` (variable) + `RESEND_API_KEY`: Comfy balance low or out (a 402 from Comfy), emergency brake at 80% or hit, unpaid caps, one-account limit.
 - Dashboard: `/admin`, not linked from the app and marked noindex. It needs the `ADMIN_TOKEN` Worker secret (at least 12 characters); without it the admin API answers 404.
 
 ## API

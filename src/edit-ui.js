@@ -102,9 +102,9 @@ function toolPanel(it, e) {
   if (t === 'ai') {
     if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: AI art styles (anime, 3D cartoon, comic), sky swap, new backgrounds, removing or replacing large objects, expanding into new scenery, restoring faces and AI upscaling. Every use asks you first, and only that one photo is sent, resized and with location removed.</p>
       ${S.cfg?.aiTest ? '<div class="row"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn" data-act="aiCode">Use code</button></div>' : ''}
-      ${payMode() && planOn('ai') ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : '<p class="note small">Premium AI is coming soon.</p>'}${inviteNudge()}`;
+      ${payMode() && planOn('ai') ? '<button class="btn primary" data-act="plans">Get Premium AI</button>' : S.cfg?.ai ? '' : `<p class="note small">Premium AI (${price('ai')}/month, 60 AI credits) is coming soon.</p>`}${inviteNudge()}`;
     return `<p class="small">AI magic sends this one photo to a cloud AI model that redraws fine detail. It makes the biggest difference on old, blurry, small, noisy or low-light photos. On a sharp new phone photo the change is mostly in faces and fine texture, so we show you a zoomed before and after.</p>
-      <p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.</p>
+      <p class="small muted">${aiLeftLine()} Each edit asks before sending the photo.${aiCodeOff()}</p>
       <div class="aibox"><b>AI enhance: restore and fix</b><p class="small muted">Redraws faces, eyes and fine detail, cleans noise and blur, then fixes light and colour on your phone (the same as the Auto tab). Stays true to life.</p><button class="btn teal" data-act="aiRestore">Enhance with AI · ${aiCostLabel('restore')}</button></div>
       <div class="aibox"><b>AI upscale 4×</b><p class="small muted">Makes small photos (under 4 megapixels, like old phone pictures, screenshots or saved images) 4× bigger with new detail. You see it when you zoom in or print.</p>${it.w * it.h > AI_UPSCALE_MAX_PX ? `<p class="small">This photo is already ${it.w} × ${it.h}, so it doesn’t need it.</p>` : `<button class="btn teal" data-act="aiUpscale">Upscale · ${aiCostLabel('upscale')}</button>`}</div>
       <div class="aibox"><b>AI art styles</b><p class="small muted">Redraws the whole photo as anime, a 3D cartoon, a comic and more, keeping the people and the scene in place. (The Art tab’s looks are made on your phone; these are drawn by the AI.)</p>
@@ -352,8 +352,27 @@ A.editAnother = () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
-const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900 }; // paise; the live list comes from /api/config (functions/_lib/razorpay.js)
+const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
+const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900 };
+const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, never expire, work with or without a plan
+/* one wording for the plans everywhere (home "Simple pricing" and the Plans page), so they never drift apart */
+const PLAN_COPY = {
+  free: 'Album, carousel and highlight reel, one-tap enhance, basic adjustments, 4 styles, crops, MP4 and JPEG export.',
+  prem: 'Adds pro colour, all 10 styles, art looks, portrait retouch, restoration, object and spot removal, background removal and swap, frame expansion, text, stickers and drawing, upscale and sharpen. All on your device.',
+  ai: 'Everything in Premium, plus cloud AI: AI art styles, sky swap, new backgrounds from a description, removing or replacing large objects, expanding into new scenery, face restoration, AI upscaling and short AI video clips. Each use asks before a photo leaves your device.',
+};
+const aiOpen = () => payMode() && planOn('ai'); // Premium AI can be bought right now
+const packsOpen = () => payMode() && PACKS.some(([k]) => planOn(k));
+const soonTag = () => '<span class="soon">Coming soon</span>';
+const aiPriceHTML = () => `<p class="price">${price('ai')}<small>/month</small></p><p class="small">60 AI credits every month</p>`;
+const packsLine = () => PACKS.map(([k, n]) => `${n} for ${price(k)}`).join(' · ');
+function packsHTML() {
+  const on = PACKS.filter(([k]) => planOn(k)), open = payMode() && on.length;
+  return `<div class="card packs"><h2>AI credit top-ups${open ? '' : ' ' + soonTag()}</h2>
+    <p class="small muted">One-time packs for the cloud AI tools, with or without Premium AI. Bought credits never expire and are used after a month’s Premium AI credits${S.ent?.extra > 0 ? ` · you have ${S.ent.extra}` : ''}.</p>
+    ${open ? `<div class="row">${on.map(([k, n]) => `<button class="btn${S.ent?.ai || S.ent?.extra > 0 ? ' primary' : ''}" data-act="buy" data-plan="${k}">${n} credits · ${price(k)}</button>`).join('')}</div>`
+      : `<div class="packl">${PACKS.map(([k, n]) => `<div><b>${n} credits</b><span class="price">${price(k)}</span></div>`).join('')}</div>`}</div>`;
+} // paise; the live list comes from /api/config (functions/_lib/razorpay.js)
 const inUsd = () => !!S.pay?.stripe && (!S.pay?.upi || S.payUsd); // rupees unless only Stripe is set up, or the buyer picked dollars
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
@@ -373,17 +392,19 @@ function viewPlans() {
    <p class="muted">Everything in Free and Premium runs on your device, so your photos stay private. ${prem ? '<strong>Premium is active on this device.</strong>' : ''}</p>
    ${acctOn() ? `<p><button class="btn sm" data-act="account">${ico('user', 16)} ${acctIn() ? 'Your account, credits and history' : 'Sign in to keep your plan on any phone'}</button></p>` : ''}
    <div class="plans">
-    <div class="card"><h2>Free</h2><p class="price">${price0()}</p><p class="small muted">Album, carousel and highlight reel, one-tap enhance, basic adjustments, 4 styles, crops and MP4/JPEG export.</p></div>
-    <div class="card hl"><h2>Premium</h2><p class="price">${price('month')}<small>/month</small></p><p class="small">or ${price('year')}/year · or ${price('trip')} for a single trip</p><p class="small muted">Adds pro colour, all styles, portrait retouch, restoration, object and spot removal, text and stickers, upscale and sharpen.</p>
+    <div class="card"><h2>Free</h2><p class="price">${price0()}</p><p class="small muted">${PLAN_COPY.free}</p></div>
+    <div class="card hl"><h2>Premium</h2><p class="price">${price('month')}<small>/month</small></p><p class="small">or ${price('year')}/year · ${price('trip')} for one trip (30 days)</p><p class="small muted">${PLAN_COPY.prem}</p>
      ${payMode() ? (prem ? '<button class="btn" data-act="portal">Manage or cancel your plan</button>' : `<div class="row">${planOn('month') ? `<button class="btn primary" data-act="buy" data-plan="month">${price('month')}/month</button>` : ''}${planOn('year') ? `<button class="btn primary" data-act="buy" data-plan="year">${price('year')}/year</button>` : ''}${planOn('trip') ? `<button class="btn" data-act="buy" data-plan="trip">${price('trip')} one trip</button>` : ''}</div><p class="small muted">${payNote()}</p>`)
       : prem ? '<button class="btn" data-act="unsub">Turn off Premium on this device</button>' : '<button class="btn primary big" data-act="unlock">Start Premium</button><p class="small muted">Test mode: payments aren’t connected here, so this unlocks Premium on this device for free.</p>'}</div>
-    <div class="card"><h2>Premium AI</h2><p class="price">${payMode() && planOn('ai') ? `${price('ai')}<small>/month</small>` : 'Coming soon'}</p>${payMode() && planOn('ai') ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month${acctOn() ? ' <button class="btn ghost sm" data-act="account">See how they were used</button>' : ''}</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">Cloud generative editing with monthly credits: replace or remove large objects, swap backgrounds, expand the frame, restore damaged faces, generative upscale. Each use asks before a photo leaves your device.</p></div>
+    <div class="card"><h2>Premium AI${aiOpen() ? '' : ' ' + soonTag()}</h2>${aiPriceHTML()}${aiOpen() ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month${acctOn() ? ' <button class="btn ghost sm" data-act="account">See how they were used</button>' : ''}</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">${PLAN_COPY.ai}</p></div>
    </div>
+   ${packsHTML()}
    <div class="scroll"><table class="cmpT"><thead><tr><th>Feature</th><th>Free</th><th>Premium</th><th>Premium AI</th></tr></thead><tbody>
     ${row('Curated album, carousel, highlight reel', y, y, y)}${row('One-click AI enhancer', y, y, y)}${row('Exposure, contrast, saturation', y, y, y)}${row('Highlights, shadows, white balance, vibrance', n, y, y)}
     ${row('Styles and looks', '4', '10', '10+')}${row('Portrait and face retouch', n, y, y)}${row('Photo restoration (dust, scratches, fading)', n, y, 'AI face restore')}
     ${row('Object and spot removal', n, 'Small objects', 'Any size')}${row('Text and stickers', n, y, y)}${row('Upscale and sharpen', n, '2× and 4×', 'Generative')}
-    ${row('Background removal and replacement', n, n, y)}${row('Object replacement, expansion and additions', n, n, y)}
+    ${row('Background removal and replacement', n, 'On device', 'Also from a description')}${row('Frame expansion', n, 'On device', 'Also new scenery')}
+    ${row('Object replacement and additions', n, n, y)}${row('AI art styles, sky swap, AI video clips', n, n, y)}${row('Cloud AI credits', n, n, '60 a month')}
    </tbody></table></div>
   </div></section>`;
   const hd = $$('.cmpT th').map(t => t.textContent); $$('.cmpT tr').forEach(tr => [...tr.cells].forEach((c, i) => c.dataset.l = hd[i] || ''));

@@ -111,7 +111,6 @@
   "Any recent Chrome, Edge or Safari on phone or computer. Chrome, Edge and Safari export MP4 reels. Use Safari for iPhone HEIC photos.": "போன் அல்லது கணினியில் எந்த புதிய Chrome, Edge, Safari-யும். Chrome, Edge, Safari MP4 ரீல்களை ஏற்றுமதி செய்யும். iPhone HEIC புகைப்படங்களுக்கு Safari பயன்படுத்தவும்.",
   "Can I delete everything?": "எல்லாவற்றையும் நீக்கலாமா?",
   "Yes. Delete a trip and all of its files, edits and exports are removed from this device.": "ஆம். ஒரு பயணத்தை நீக்கினால் அதன் எல்லா கோப்புகள், எடிட்கள், ஏற்றுமதிகள் இந்தச் சாதனத்திலிருந்து நீங்கும்.",
-  "· prototype": "· முன்மாதிரி",
   "Made for families who take too many photos.": "அதிகமாகப் புகைப்படம் எடுக்கும் குடும்பங்களுக்காக.",
   "Your projects": "உங்கள் புராஜெக்ட்கள்",
   "No trips yet. Your trips stay on this device until you delete them.": "இன்னும் பயணங்கள் இல்லை. நீக்கும் வரை உங்கள் பயணங்கள் இந்தச் சாதனத்திலேயே இருக்கும்.",
@@ -786,7 +785,10 @@
   "in one place.": "ஒரே இடத்தில்.",
   "AI on your phone": "உங்கள் போனில் AI",
   "AI for reels and trips": "ரீல்கள் மற்றும் பயணங்களுக்கு AI",
-  "Included": "சேர்க்கப்பட்டது"
+  "Included": "சேர்க்கப்பட்டது",
+  "New · Premium AI": "புதியது · ப்ரீமியம் AI",
+  "AI video clips": "AI வீடியோ கிளிப்புகள்",
+  "Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.": "ஒரு தருணத்தை எழுதுங்கள் அல்லது பயணப் புகைப்படத்திற்கு உயிர் கொடுங்கள்: உங்கள் ரீலுக்கு 5 விநாடி நகரும் கிளிப்."
  },
  "prefixes": [
   [

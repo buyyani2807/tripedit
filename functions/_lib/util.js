@@ -1,4 +1,5 @@
 // Shared helpers for the TripEdit Cloudflare Pages Functions.
+import { syncSub } from './usage.js';
 // No photo is ever written to storage here: KV holds only purchase records keyed by Stripe customer id or Razorpay subscription/payment id.
 
 export const json = (data, status = 200, headers = {}) =>
@@ -60,7 +61,13 @@ export const PLANS = {
   year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' },
   trip: { env: 'PRICE_PREMIUM_TRIP', mode: 'payment', tier: 'premium', days: 30 }, // one trip = 30 days of Premium (assumption)
   ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 60 },
+  // AI credit top-up packs (one-time). Bought credits never expire and work with or without a plan. usd: Stripe price in cents,
+  // used when no PRICE_PACK_* id is set (Checkout then makes the price itself). Rupee prices are in _lib/razorpay.js.
+  // Worst case every credit goes on the costliest edits ($0.05 a credit): 25 = $1.25, 60 = $3.00.
+  pack25: { env: 'PRICE_PACK_25', mode: 'payment', tier: 'credits', credits: 25, usd: 249, name: '25 TripEdit AI credits' },
+  pack60: { env: 'PRICE_PACK_60', mode: 'payment', tier: 'credits', credits: 60, usd: 549, name: '60 TripEdit AI credits' },
 };
+export const isPack = plan => PLANS[plan]?.tier === 'credits';
 // Provider: Stability AI's image models. Since Dec 10, 2026 Stability serves them only through Comfy (stability.comfy.org,
 // same paths, same prices, billed to a Comfy account). 1 credit ~ one $0.04-0.05 call, so 60 credits cost at most ~$3 of the $5.99.
 // The key is a Comfy API key ("comfyui-..."): secret COMFY_API_KEY, or the old STABILITY_API_KEY name if the new key was pasted there.
@@ -69,14 +76,17 @@ export const AI_CREDITS = 60;
 export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8, aistyle: 1, sky: 1, video: 10 }; // video: one 5 s AI clip (~$0.11)
 
 export async function getRecord(env, cid) { const r = await env.ENTITLEMENTS.get(`cust:${cid}`); return r ? JSON.parse(r) : null; }
-export async function putRecord(env, cid, rec) { await env.ENTITLEMENTS.put(`cust:${cid}`, JSON.stringify(rec)); }
+// Every record write also updates the count of active Premium AI subscribers, which the daily AI caps grow with.
+export async function putRecord(env, cid, rec) { await env.ENTITLEMENTS.put(`cust:${cid}`, JSON.stringify(rec)); await syncSub(env, cid, rec); }
 
 /* What a record allows right now. */
 export function status(rec, now = Date.now()) {
-  if (!rec) return { premium: false, ai: false, credits: 0 };
-  const active = rec.status === 'active' && (!rec.until || rec.until > now);
+  if (!rec) return { premium: false, ai: false, credits: 0, extra: 0 };
+  // tier 'credits': a record that holds only top-up credits (no plan)
+  const active = rec.status === 'active' && rec.tier !== 'credits' && (!rec.until || rec.until > now);
   const ai = active && rec.tier === 'ai';
   let credits = rec.credits || 0;
   if (ai && rec.creditsReset && rec.creditsReset < now) credits = AI_CREDITS;
-  return { premium: active, ai, credits: ai ? credits : 0, plan: rec.plan, until: rec.until || null, provider: rec.provider || 'stripe', cancelAt: rec.cancelAt || null };
+  // credits: this month's Premium AI credits; extra: bought top-up credits (kept until used)
+  return { premium: active, ai, credits: ai ? credits : 0, extra: rec.extra || 0, plan: rec.tier === 'credits' ? null : rec.plan, until: rec.until || null, provider: rec.provider || 'stripe', cancelAt: rec.cancelAt || null };
 }

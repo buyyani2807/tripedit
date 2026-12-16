@@ -111,7 +111,6 @@
   "Any recent Chrome, Edge or Safari on phone or computer. Chrome, Edge and Safari export MP4 reels. Use Safari for iPhone HEIC photos.": "ఫోన్ లేదా కంప్యూటర్‌లో ఏ కొత్త Chrome, Edge, Safari అయినా. Chrome, Edge, Safari MP4 రీల్స్ ఎక్స్‌పోర్ట్ చేస్తాయి. iPhone HEIC ఫోటోలకు Safari వాడండి.",
   "Can I delete everything?": "అన్నీ డిలీట్ చేయవచ్చా?",
   "Yes. Delete a trip and all of its files, edits and exports are removed from this device.": "అవును. ట్రిప్ డిలీట్ చేస్తే దాని ఫైళ్లు, ఎడిట్లు, ఎక్స్‌పోర్ట్‌లు అన్నీ ఈ పరికరం నుంచి పోతాయి.",
-  "· prototype": "· ప్రోటోటైప్",
   "Made for families who take too many photos.": "ఎక్కువ ఫోటోలు తీసే కుటుంబాల కోసం.",
   "Your projects": "మీ ప్రాజెక్టులు",
   "No trips yet. Your trips stay on this device until you delete them.": "ఇంకా ట్రిప్‌లు లేవు. మీరు డిలీట్ చేసే వరకు మీ ట్రిప్‌లు ఈ పరికరంలోనే ఉంటాయి.",
@@ -786,7 +785,10 @@
   "in one place.": "ఒకే చోట.",
   "AI on your phone": "మీ ఫోన్‌లో AI",
   "AI for reels and trips": "రీల్స్ మరియు ట్రిప్‌ల కోసం AI",
-  "Included": "చేర్చబడింది"
+  "Included": "చేర్చబడింది",
+  "New · Premium AI": "కొత్తది · ప్రీమియం AI",
+  "AI video clips": "AI వీడియో క్లిప్‌లు",
+  "Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.": "ఒక క్షణాన్ని టైప్ చేయండి లేదా ట్రిప్ ఫోటోకు ప్రాణం పోయండి: మీ రీల్ కోసం 5 సెకన్ల కదిలే క్లిప్."
  },
  "prefixes": [
   [
