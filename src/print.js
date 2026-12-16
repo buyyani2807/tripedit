@@ -253,6 +253,12 @@ async function paintPrint(P, plan, size) {
   if (lows.size) { const s = $('#prSum'); if (s) s.insertAdjacentHTML('beforeend', ` <span class="prwarn">${plural(lows.size, 'photo')} may print soft (marked). Pick a smaller size or a sharper photo.</span>`); }
 }
 const prSet = (k, v, soft) => { const P = S.project; printState(P)[k] = v; saveProject(); if (soft) paintPrint(P, printPlan(P), printSize(P)); else refresh(); }; // soft: text edits repaint the pages only (a full redraw on blur would drop the tap that caused it)
+// from Home: the latest trip that has an album opens on its book; with none yet, start a trip first
+A.printHome = async () => {
+  const list = (await DB.all('projects').catch(() => [])).filter(p => p.highlights && p.kind !== 'photos' && p.items?.some(i => i.type === 'photo')).sort((a, b) => (b.updated || b.created) - (a.updated || a.created));
+  if (!list.length) { toast('Add a trip’s photos first. Its album becomes the book or calendar.', 4000); return A.newTrip(); }
+  await openProject(list[0].id, 'print'); if (list.length > 1) toast(`Showing “${list[0].title}”. Open another trip and tap Share for its book.`, 4000);
+};
 A.printOpen = () => { if (!S.project) return; printState(S.project); go('print'); };
 A.prKind = d => prSet('kind', d.v);
 A.prMore = d => { printState(S.project).pages = 0; prSet('more', d.v === '1'); };

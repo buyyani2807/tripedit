@@ -121,6 +121,7 @@ async function viewHome() {
       <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
       <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
       <button class="ctile t8" data-act="aiVideo"><span class="ic">${ico('ai')}</span><span class="go">New · Premium AI</span><h3>AI video clips</h3><p>Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.</p></button>
+      <button class="ctile t2" data-act="printHome"><span class="ic">${ico('book')}</span><span class="go">New · print</span><h3>Photo book or calendar</h3><p>Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.</p></button>
       <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
     </div>

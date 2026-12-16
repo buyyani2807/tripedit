@@ -11,7 +11,9 @@ const fs = require('fs'), path = require('path'), DIR = process.env.TRIP || '/tm
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/^INFO:|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await page.goto(URL); await page.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
   const files = fs.readdirSync(DIR).filter(f => /\.jpe?g$/i.test(f)).sort().slice(0, +(process.env.N || 120)).map(f => path.join(DIR, f));
-  await page.click('[data-act=newTrip]'); await page.waitForSelector('#picker', { state: 'attached' });
+  // Home's "Photo book or calendar" tile: with no trip yet it starts one
+  await page.click('[data-act=printHome]'); await page.waitForSelector('#picker', { state: 'attached' });
+  if (await page.evaluate(() => TripEdit.S.view) !== 'upload') fail('print tile without a trip should open a new trip');
   await page.setInputFiles('#picker', files);
   await page.waitForFunction(n => TripEdit.S.project.items.filter(i => i.status === 'done' || i.status === 'error').length === n && !TripEdit.S.running, files.length, { timeout: 300000, polling: 1000 });
   await page.click('#createBtn'); await page.waitForFunction(() => ['best', 'review'].includes(TripEdit.S.view), null, { timeout: 20000 });
@@ -56,6 +58,10 @@ const fs = require('fs'), path = require('path'), DIR = process.env.TRIP || '/tm
   const cal = await page.evaluate(() => { const pl = TripEdit.planCalendar(TripEdit.S.project); return { n: pl.pages.length, months: pl.pages.slice(1).map(p => p.m + '/' + p.y).join(' '), canv: document.querySelectorAll('#prGrid canvas').length }; });
   console.log('calendar', JSON.stringify(cal)); if (cal.n !== 13 || cal.canv !== 13) fail('calendar should be a cover + 12 months');
   await pdfCheck('calendar', { pages: 13, w: 210, h: 297 });
+  // with a trip, the Home tile opens its book
+  await page.evaluate(() => TripEdit.A.home()); await page.waitForSelector('[data-act=printHome]'); await page.click('[data-act=printHome]');
+  await page.waitForFunction(() => TripEdit.S.view === 'print', null, { timeout: 10000 }).catch(() => fail('print tile with a trip should open the book screen'));
+  await page.goto(URL); await page.waitForSelector('[data-act=printHome]'); await page.locator('[data-act=printHome]').screenshot({ path: `${OUT}/home-tile.png` });
   console.log('ERRS', errs.slice(0, 10)); if (errs.length) fail('page errors');
   await b.close();
 })();
