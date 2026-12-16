@@ -6,6 +6,11 @@ compatibility_date = "2026-12-01"
 # Keep variables set in the Cloudflare dashboard (AI_DAILY_CAP_USD, TRENDS_JSON...) when a new version deploys.
 keep_vars = true
 
+# Public settings that every deploy sets from here (secrets stay in the dashboard as Secrets, never in this file).
+[vars]
+# Google sign-in: the OAuth "Web application" client id (public by design; it is sent to every browser).
+GOOGLE_CLIENT_ID = "869576289370-0tp1pu68ee890h7cdpoo3ge1rji99mgv.apps.googleusercontent.com"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
