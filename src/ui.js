@@ -319,7 +319,7 @@ function viewReview() {
     </div>
     <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
   </div></section>`;
-  bindPlayer(); runSoundCheck(P); tripTplLoad(); paintFaces(main); runPeopleCheck(P);
+  bindPlayer(); runSoundCheck(P); runStab(P); tripTplLoad(); paintFaces(main); runPeopleCheck(P);
 }
 function tile(i, dim) {
   return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
@@ -331,8 +331,8 @@ function reelPanel(P) {
   const segs = P.reel?.segs || [], len = reelLength(P), st = P.settings;
   const opt = (k, v, l) => `<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${l}</button>`;
   const cuts = reelCuts(P), R = P.reel || {}, from = R.changes ? `Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${R.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
-  const mr = mapIntroOn(P) ? mapRoute(P) : null;
-  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s${mr ? ` + ${Math.round(mapDur(mr))}s map` : ''} · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
+  const mt = mapTime(P);
+  return `<h2>Highlight reel <span class="muted small">${Math.round(len)}s${mt ? ` + ${Math.round(mt)}s map` : ''} · ${segs.length} shots${R.photoOnly ? ' · slideshow' : ''}</span></h2>
   ${P.reelStale ? '<p class="note">Your picks changed. Tap Update to rebuild your edits with them; locked picks are kept.</p>' : ''}
   ${fmtPreviewHTML(P)}
   <div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${c.approved ? '✓ ' : ''}${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name || 'Classic')}</button>`).join('')}<button class="btn sm teal" data-act="tryEdit" id="tryEdit">↻ Try another edit</button></div>
@@ -344,6 +344,8 @@ function reelPanel(P) {
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
   ${timelineHTML(P)}
+  ${smartHTML(P)}
+  ${stopsHTML(P)}
   ${sndHTML(P)}
   ${voHTML(P)}
   <div class="opts">
@@ -513,7 +515,7 @@ function openSheet(id, seg) {
        <label class="small muted">Start<input type="range" id="trIn" min="0" max="${Math.max(0, it.dur - 1).toFixed(2)}" step="0.1" value="${it.trim?.in ?? it.seg.in}" data-inp="trim" data-id="${id}"></label>
        <label class="small muted">Length<input type="range" id="trLen" min="1.2" max="${Math.min(8, it.dur).toFixed(2)}" step="0.1" value="${it.trim?.len ?? it.seg.len}" data-inp="trim" data-id="${id}"></label>
        <label class="sw"><input type="checkbox" data-chg="cc" data-id="${id}" ${it.ccOff ? '' : 'checked'}> Light colour correction</label>
-       <p class="small muted">Stabilisation isn’t available in this version; shaky clips are scored lower instead.</p>`}
+       <label class="sw"><input type="checkbox" data-chg="stabOne" data-id="${id}" ${it.stabOff ? '' : 'checked'}> Steady this clip if it shakes${it.stab?.v === STAB_V && !it.stab.err ? ` <span class="small muted">· ${it.stab.shake >= STAB_MIN ? 'shake found, steadied in the reel' : 'already steady'}</span>` : ''}</label>`}
     <label class="small muted">Day<select data-chg="moveDay" data-id="${id}">${dayOpts}<option value="">Use capture time</option></select></label>
     <p class="small muted" style="margin-top:8px">${esc(it.name)} · ${it.w}×${it.h}${it.lat != null ? ' · has location' : ''}</p>
   </div>`;

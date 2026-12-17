@@ -265,13 +265,14 @@ async function detectFaces(c) {
 
 /* ---------- one-tap enhancement: exposure, white balance, colour (skin-aware) ---------- */
 // night = the outing night fix (outing.js): lifts a dark photo further, to a slightly darker target that keeps the mood
-function enhParams(m, night) {
+function enhParams(m, night, amt = 1) { // amt: how strong (Subtle 0.6, Natural 1, Strong 1.4)
   const lo = Math.min(m.p1, 18), hi = Math.max(m.p99, 238), tgt = night ? 0.42 : 0.47;
   const mean = clamp((m.mean - lo) / (hi - lo), 0.05, 0.95);
   const gamma = Math.abs(mean - tgt) < 0.04 ? 1 : clamp(Math.log(tgt) / Math.log(mean), night ? 0.5 : 0.72, 1.35);
   const [r, g, b] = m.wb; const avg = (r + g + b) / 3;
   const k = 0.55 * (1 - Math.min(0.7, m.skin * 6)); // less correction when lots of skin, to keep skin tones natural
   const gain = [r, g, b].map(c => clamp(1 + (avg / Math.max(c, 1) - 1) * k, 0.92, 1.08));
+  if (amt !== 1) return { lo: lo * amt, hi: 255 - (255 - hi) * amt, gamma: Math.round(clamp(1 + (gamma - 1) * amt, 0.45, 1.5) * 1000) / 1000, gain: gain.map(g => 1 + (g - 1) * amt), vib: (night ? 0.1 : 0.16) * amt };
   return { lo, hi, gamma: Math.round(gamma * 1000) / 1000, gain, vib: night ? 0.1 : 0.16 };
 }
 function applyEnh(c, p) {
@@ -287,7 +288,7 @@ function applyEnh(c, p) {
   }
   ctx.putImageData(im, 0, 0); return c;
 }
-function videoFilter(m, night) { const b = clamp(Math.sqrt(118 / Math.max(m.mean, 20)), 0.88, night && m.mean < 80 ? 1.5 : 1.22); return `brightness(${b.toFixed(3)}) contrast(${night ? 1.03 : 1.06}) saturate(${night ? 1.05 : 1.1})`; }
+function videoFilter(m, night, amt = 1) { const b = 1 + (clamp(Math.sqrt(118 / Math.max(m.mean, 20)), 0.88, night && m.mean < 80 ? 1.5 : 1.22) - 1) * amt; return `brightness(${b.toFixed(3)}) contrast(${(1 + (night ? 0.03 : 0.06) * amt).toFixed(3)}) saturate(${(1 + (night ? 0.05 : 0.1) * amt).toFixed(3)})`; }
 
 /* ---------- crop maths ---------- */
 function cropRect(W, Hh, aspect, crop) {

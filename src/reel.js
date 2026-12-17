@@ -9,6 +9,15 @@ const FORMATS = {
   land: { name: 'Landscape', w: 1920, h: 1080, ty: 0.86, max: 600, safe: null, note: 'TV, YouTube and laptops · 16:9' },
 };
 const fmtOf = k => FORMATS[k] || FORMATS.reels;
+/* the people in a photo as one box (pixels of a w x h copy), with room for hair and shoulders; null with no clear face
+   or when the photo was turned or cropped in the editor (the face positions were found on the original) */
+function faceBox(it, w, h) {
+  const g = it.edit?.geo; if (g && (g.r || g.a || g.c || g.fh || g.fv)) return null;
+  const f = mainFaces(it.fa); if (!f.length) return null; const M = Math.max(w, h);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of f) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); }
+  const fw = (x1 - x0) * M, fh = (y1 - y0) * M, s = Math.max(...f.map(q => q.w)) * M;
+  return { x0: clamp(x0 * M - s * 0.3, 0, w), x1: clamp(x1 * M + s * 0.3, 0, w), y0: clamp(y0 * M - s * 0.45, 0, h), y1: clamp(y1 * M + s * 0.6, 0, h), w: fw, h: fh };
+}
 class ReelPlayer {
   constructor(canvas, P, opt = {}) {
     this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height; this.asp = this.W / this.H; this.P = P; this.R = P.reel; this.opt = opt;
@@ -16,10 +25,16 @@ class ReelPlayer {
     // with music, every cut lands on the beat of the chosen track (built-in or the creator's own song)
     const st = P.settings, withMusic = st.sound === 'music' || st.sound === 'mix', beat = !withMusic ? 0 : st.style === 'own' ? (st.songBpm ? 60 / st.songBpm : 0) : 60 / (STYLES[st.style] || STYLES.sunny).bpm;
     const unit = P.reel?.tpl ? beat / 2 : beat, snapDur = d => unit ? Math.max(unit, Math.round(d / unit) * unit) : d; this.beat = beat;
-    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; o.snd = itemById(s.id)?.type === 'video' ? sndLevelAt(P, s.id, s.in || 0, (s.in || 0) + o.dur) : 0; return o; }); this.off = 0;
+    let t = 0; this.tl = P.reel.segs.map((s, k) => { const o = { ...s, k, dur: snapDur(s.dur), start: t }; t += o.dur; o.snd = itemById(s.id)?.type === 'video' ? sndLevelAt(P, s.id, s.in || 0, (s.in || 0) + o.dur) : 0; return o; }); this.off = 0;
     // the trip map intro plays before the first shot (tripmap.js)
     const route = !opt.noMap && mapIntroOn(P) ? mapRoute(P) : null;
-    if (route) { const d = snapDur(mapDur(route)); this.tl.forEach(o => o.start += d); this.tl.unshift({ id: '_map', map: route, dur: d, start: 0, snd: 0 }); this.off = 1; t += d; }
+    if (route) {
+      // and between stops, a short hop on the map to the next place (tripmap.js)
+      const hops = mapHops(P, route), hd = snapDur(MAP_HOP);
+      for (const h of hops.reverse()) this.tl.splice(h.at, 0, { id: '_hop', map: route, hop: [h.a, h.b], dur: hd, k: -1, snd: 0 });
+      this.tl.unshift({ id: '_map', map: route, dur: snapDur(mapDur(route)), k: -1, snd: 0 }); this.off = 1;
+      t = 0; for (const o of this.tl) { o.start = t; t += o.dur; }
+    }
     this.look = lookOf(P.reel?.look);
     this.total = opt.maxLen ? Math.min(t, opt.maxLen) : t; // a format's limit (Stories: 60 s)
     this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
@@ -29,9 +44,9 @@ class ReelPlayer {
     if (!this.prep.has(i)) { const p = this._prep(this.tl[i]).then(r => { this.done.set(i, r); return r; }, e => { const r = { err: e }; this.done.set(i, r); return r; }); this.prep.set(i, p); }
     return this.prep.get(i);
   }
-  drop(i) { const r = this.done.get(i); if (r?.v) { giveVideo(r.v); URL.revokeObjectURL(r.url); } if (r) { freeCanvas(r.fg); freeCanvas(r.bg); } this.done.delete(i); this.prep.delete(i); }
+  drop(i) { const r = this.done.get(i); if (r?.v) { giveVideo(r.v); URL.revokeObjectURL(r.url); } if (r && !r.keep) { freeCanvas(r.fg); freeCanvas(r.bg); } this.done.delete(i); this.prep.delete(i); }
   async _prep(seg) {
-    if (seg.map) return { kind: 'map', ...mapPrep(this.W, this.H, seg.map) };
+    if (seg.map) { this._map = this._map || mapPrep(this.W, this.H, seg.map); return { kind: 'map', keep: true, ...this._map }; } // drawn once, shared by the intro and the hops
     const it = itemById(seg.id), blob = it.type === 'photo' ? await getSource(it) : await getBlob(it), W = this.W, H = this.H;
     if (!blob) throw new Error('missing');
     if (it.type === 'photo') {
@@ -40,12 +55,20 @@ class ReelPlayer {
       const iw = srcW(bmp), ih = srcH(bmp), ar = iw / ih;
       // the edit decides: pan across a wide photo, crop tight into the people, or show it whole on a soft backdrop
       // a photo far from the frame's shape is shown whole on a soft backdrop (wide in tall, tall in wide)
-      const A = this.asp, pan = /^pan/.test(seg.mv || '') && ar > A * 1.42, fit = !pan && !seg.fill && Math.max(ar / A, A / ar) > 2.04 && !(it.reelFill);
-      const fx = it.crop?.fx ?? it.m.fx, fy = it.crop?.fy ?? it.m.fy;
+      // faces stay in the frame: the crop centres on them, a pan stops where they'd slide out, a zoom stops before cutting
+      // into them, and a group too wide for the frame is shown whole (the person's own crop always wins)
+      const fb = it.crop ? null : faceBox(it, iw, ih), A = this.asp, fbw = fb ? fb.x1 - fb.x0 : 0, fbh = fb ? fb.y1 - fb.y0 : 0;
+      const pan = /^pan/.test(seg.mv || '') && ar > A * 1.42 && !(fb && fbw > ih * A * 0.95);
+      const rr0 = fb && cropRect(iw, ih, A, { z: seg.z || 1 }), facesOut = !!fb && !pan && (fbw > rr0.w * 0.98 || fbh > rr0.h * 0.98);
+      const fit = !pan && !seg.fill && (Math.max(ar / A, A / ar) > 2.04 || facesOut) && !(it.reelFill);
+      const fx = it.crop?.fx ?? (fb ? (fb.x0 + fb.x1) / 2 / iw : it.m.fx), fy = it.crop?.fy ?? (fb ? (fb.y0 + fb.y1) / 2 / ih : it.m.fy);
+      const toFg = (r, cw, ch) => fb && { x0: (fb.x0 - r.x) * cw / r.w, x1: (fb.x1 - r.x) * cw / r.w, y0: (fb.y0 - r.y) * ch / r.h, y1: (fb.y1 - r.y) * ch / r.h };
+      let ffb = null;
       let fg, bg = null;
       if (pan) {
         const asp = Math.min(ar, A * 1.8), r = cropRect(iw, ih, asp, { fx, fy }), h = H * 1.04;
         fg = canvasOf(h * asp, h); fg.getContext('2d').drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, fg.width, fg.height);
+        ffb = toFg(r, fg.width, fg.height);
       } else if (fit) {
         const fw = ar >= A ? W : H * 0.96 * ar, fh = ar >= A ? W / ar : H * 0.96; // fit inside, a little margin top and bottom in a wide frame
         fg = canvasOf(fw * 1.08, fh * 1.08); fg.getContext('2d').drawImage(bmp, 0, 0, fg.width, fg.height);
@@ -53,8 +76,9 @@ class ReelPlayer {
       } else {
         const r = cropRect(iw, ih, A, { fx, fy, z: seg.z || 1 }); const k = seg.mv === 'reveal' ? 1.5 : 1.12;
         fg = canvasOf(W * k, H * k); fg.getContext('2d').drawImage(bmp, r.x, r.y, r.w, r.h, 0, 0, fg.width, fg.height);
+        ffb = toFg(r, fg.width, fg.height);
       }
-      return { kind: 'photo', fg, bg, fit, pan, fx, fy };
+      return { kind: 'photo', fg, bg, fit, pan, fx, fy, fb: ffb };
       } finally { freeCanvas(bmp); }
     }
     const v = takeVideo(); let url = URL.createObjectURL(blob); v.src = url; v.muted = !this.opt.clipAudio;
@@ -67,7 +91,7 @@ class ReelPlayer {
     const var_ = v.videoWidth / v.videoHeight, fit = !seg.fill && Math.max(var_ / this.asp, this.asp / var_) > 2.04;
     let bg = null; if (fit) { bg = canvasOf(W, H); softDraw(bg.getContext('2d'), v, cropRect(v.videoWidth, v.videoHeight, this.asp, {}), 0, 0, W, H, 0.4); }
     let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; voiceChain(this.ac, src, this.P.settings.voiceClean).connect(gain); gain.connect(this.bus || this.out); } catch (e) { } }
-    return { kind: 'video', v, url, bg, fit, gain, fx: it.m?.fx ?? 0.5, fy: it.m?.fy ?? 0.5, filter: it.ccOff ? 'none' : videoFilter(it.m, this.P.outing) };
+    return { kind: 'video', v, url, bg, fit, gain, fx: it.m?.fx ?? 0.5, fy: it.m?.fy ?? 0.5, filter: it.ccOff || this.P.settings.enhance === false ? 'none' : videoFilter(it.m, this.P.outing, this.P.settings.enhAmt ?? 1), stab: stabUse(this.P, it) ? it.stab : null };
   }
   drawSeg(r, seg, lt, idx) {
     const lk = seg.map ? null : lookOf(seg.look) || this.look, f0 = lk && lk[1] !== 'none' && 'filter' in this.ctx && r.kind === 'photo';
@@ -79,22 +103,31 @@ class ReelPlayer {
   _drawSeg(r, seg, lt, idx) {
     const { ctx, W, H } = this, p = clamp(lt / seg.dur, 0, 1), e = p * p * (3 - 2 * p);
     const mv = seg.mv || (idx % 2 === 0 ? 'in' : 'out'), a = seg.zm ?? 0.1; // camera move chosen by the edit; old reels alternate in and out
-    if (r.kind === 'map') return mapFrame(ctx, W, H, r, lt, seg.dur);
+    if (r.kind === 'map') return seg.hop ? mapHopFrame(ctx, W, H, r, lt, seg.dur, seg.hop[0], seg.hop[1]) : mapFrame(ctx, W, H, r, lt, seg.dur);
     const z = mv === 'in' ? 1 + a * e : mv === 'out' ? 1 + a - a * e : mv === 'reveal' ? 1 + 0.45 * (1 - p) ** 2.2 : mv === 'punch' ? (lt < 0.22 ? 1.16 - 0.1 * lt / 0.22 : 1.06 + 0.03 * p) : mv === 'drift' ? 1.06 : 1;
     if (r.kind === 'photo') {
-      if (r.pan) { const fw = r.fg.width, fh = r.fg.height, ww = Math.min(fw, fh * W / H), q = 0.1 + 0.8 * p, x = (fw - ww) * (mv === 'panL' ? 1 - q : q); ctx.drawImage(r.fg, x, 0, ww, fh, 0, 0, W, H); }
+      if (r.pan) {
+        const fw = r.fg.width, fh = r.fg.height, ww = Math.min(fw, fh * W / H), q = 0.1 + 0.8 * p; let lo = 0, hi = fw - ww;
+        if (r.fb) { const a = Math.max(lo, r.fb.x1 - ww), b = Math.min(hi, r.fb.x0); if (a <= b) { lo = a; hi = b; } } // the pan runs only where the faces stay in view
+        const x = lo + (hi - lo) * (mv === 'panL' ? 1 - q : q); ctx.drawImage(r.fg, x, 0, ww, fh, 0, 0, W, H);
+      }
       else if (r.fit) { ctx.drawImage(r.bg, 0, 0); const zz = mv === 'punch' ? z : 1 + 0.05 * e, w = r.fg.width / 1.08 * zz, h = r.fg.height / 1.08 * zz; ctx.drawImage(r.fg, (W - w) / 2, H * (this.asp < 1 ? 0.46 : 0.5) - h / 2, w, h); }
       else {
-        const fw = r.fg.width, fh = r.fg.height, ww = fw / z, wh = fh / z, dx = mv === 'drift' ? (p - 0.5) * fw * 0.05 : 0;
-        const cx = clamp(fw / 2 + (r.fx - 0.5) * fw * 0.1 + dx, ww / 2, fw - ww / 2), cy = clamp(fh / 2 + (r.fy - 0.5) * fh * 0.1, wh / 2, fh - wh / 2);
+        const fw = r.fg.width, fh = r.fg.height, b = r.fb, zz = b ? clamp(Math.min(fw / ((b.x1 - b.x0) * 1.06), fh / ((b.y1 - b.y0) * 1.06)), 1, z) : z, ww = fw / zz, wh = fh / zz, dx = mv === 'drift' ? (p - 0.5) * fw * 0.05 : 0;
+        let cx = fw / 2 + (r.fx - 0.5) * fw * 0.1 + dx, cy = fh / 2 + (r.fy - 0.5) * fh * 0.1;
+        if (b) { if (b.x1 - b.x0 <= ww) cx = clamp(cx, b.x1 - ww / 2, b.x0 + ww / 2); if (b.y1 - b.y0 <= wh) cy = clamp(cy, b.y1 - wh / 2, b.y0 + wh / 2); } // no zoom or drift cuts into a face
+        cx = clamp(cx, ww / 2, fw - ww / 2); cy = clamp(cy, wh / 2, fh - wh / 2);
         ctx.drawImage(r.fg, cx - ww / 2, cy - wh / 2, ww, wh, 0, 0, W, H);
       }
     } else {
       const v = r.v, vw = v.videoWidth, vh = v.videoHeight;
       if (r.noPlay && !v.seeking) { const want = (seg.in || 0) + lt; if (Math.abs(v.currentTime - want) > 0.07) v.currentTime = want; } // the phone refused to play it: step through it instead
       if ('filter' in ctx) ctx.filter = (lookOf(seg.look) || this.look)?.[1] || r.filter;
-      if (r.fit) { ctx.filter = 'none'; ctx.drawImage(r.bg, 0, 0); if ('filter' in ctx) ctx.filter = r.filter; const wide = vw / vh >= this.asp, w = wide ? W : H * 0.96 * vw / vh, h = wide ? W * vh / vw : H * 0.96; ctx.drawImage(v, (W - w) / 2, H * (this.asp < 1 ? 0.46 : 0.5) - h / 2, w, h); }
-      else { const q = cropRect(vw, vh, W / H, { fx: r.fx, fy: r.fy, z: mv === 'punch' ? z : 1 }); ctx.drawImage(v, q.x, q.y, q.w, q.h, 0, 0, W, H); }
+      // a steadied clip: the frame window follows the shake back (stabilize.js)
+      const sb = r.stab, so = sb ? stabAt(sb, v.currentTime) : null, steady = q => { if (so) { q.x = clamp(q.x + so[0] * vw, 0, vw - q.w); q.y = clamp(q.y + so[1] * vh, 0, vh - q.h); } return q; };
+      if (r.fit) { ctx.filter = 'none'; ctx.drawImage(r.bg, 0, 0); if ('filter' in ctx) ctx.filter = r.filter; const wide = vw / vh >= this.asp, w = wide ? W : H * 0.96 * vw / vh, h = wide ? W * vh / vw : H * 0.96;
+        const k = sb ? sb.z : 1, q = steady({ x: vw * (1 - 1 / k) / 2, y: vh * (1 - 1 / k) / 2, w: vw / k, h: vh / k }); ctx.drawImage(v, q.x, q.y, q.w, q.h, (W - w) / 2, H * (this.asp < 1 ? 0.46 : 0.5) - h / 2, w, h); }
+      else { const q = steady(cropRect(vw, vh, W / H, { fx: r.fx, fy: r.fy, z: (mv === 'punch' ? z : 1) * (sb ? sb.z : 1) })); ctx.drawImage(v, q.x, q.y, q.w, q.h, 0, 0, W, H); }
       if ('filter' in ctx) ctx.filter = 'none';
     }
   }
@@ -122,7 +155,7 @@ class ReelPlayer {
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     // transition into this shot, as the edit chose it (reels made before edits had a 0.4 s cross-fade everywhere)
-    const intro = this.off && i === this.off, tr = intro ? 'fade' : i > 0 ? seg.tr || 'fade' : 'cut', td = intro ? 0.6 : seg.trd || (tr === 'fade' ? FADE : 0.3), q = lt < td ? lt / td : 1, eq = q * q * (3 - 2 * q);
+    const intro = i > 0 && !seg.map && this.tl[i - 1].map, tr = intro ? 'fade' : i > 0 ? seg.tr || 'fade' : 'cut', td = intro ? 0.6 : seg.trd || (tr === 'fade' ? FADE : 0.3), q = lt < td ? lt / td : 1, eq = q * q * (3 - 2 * q);
     const draw = () => { if (!r.err) this.drawSeg(r, seg, lt, i); };
     if (q < 1 && tr === 'whip') { // fast slide with a streak of motion
       for (const [o, al] of [[0, 1], [0.05, 0.35], [-0.05, 0.35]]) { ctx.globalAlpha = al; ctx.drawImage(this.snap, -W * (eq + o), 0); ctx.save(); ctx.translate(W * (1 - eq + o), 0); draw(); ctx.restore(); }
@@ -144,9 +177,10 @@ class ReelPlayer {
     }
     if (this.R?.bars && !seg.map) { ctx.fillStyle = '#000'; const bh = Math.round(H * 0.075); ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
     if (this.P.settings.titles) {
-      const P = this.P, ta = (this.R?.titleAt ?? 0) + this.off, hook = this.R?.hook;
-      if (seg.map) this.drawTitle(hook || P.title, hook ? P.title : tripRange(P), lt - 0.3, true, seg.dur - 0.2);
-      else if (i === ta && !this.off) this.drawTitle(hook || P.title, hook ? '' : P.event?.story?.sub || tripRange(P), lt - (this.R?.titleDelay || 0), true, Math.min(hook ? 2.8 : 2.4, Math.max(hook ? 1.6 : 0, seg.dur - (this.R?.titleDelay || 0) - 0.1)));
+      const P = this.P, hook = this.R?.hook;
+      if (seg.hop) { /* the map card names the stop */ }
+      else if (seg.map) this.drawTitle(hook || P.title, hook ? P.title : tripRange(P), lt - 0.3, true, seg.dur - 0.2);
+      else if (seg.k === (this.R?.titleAt ?? 0) && !this.off) this.drawTitle(hook || P.title, hook ? '' : P.event?.story?.sub || tripRange(P), lt - (this.R?.titleDelay || 0), true, Math.min(hook ? 2.8 : 2.4, Math.max(hook ? 1.6 : 0, seg.dur - (this.R?.titleDelay || 0) - 0.1)));
       else if (seg.cap) { const c = capText(P, seg.cap); if (c.t) this.drawTitle(c.t, c.s, lt, false, Math.min(2.4, Math.max(1.2, seg.dur - 0.1))); }
       else if (seg.title === true) { const it = itemById(seg.id); const d = P._dayOf.get(it._day); this.drawTitle(dayLabel(P, it._day), d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '', lt, false); }
     }
@@ -189,7 +223,7 @@ class ReelPlayer {
         if (this.ac && (this.ac.state === 'suspended' || this.ac.state === 'interrupted') && !document.hidden && now - (this.kick || 0) > 500) { this.kick = now; this.ac.resume().catch(() => { }); } // a call or another app paused our sound
         const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
         if (okk || this.opt.noWait) t += dt; // waits (without skipping) if the next shot isn't decoded yet; not while a voice-over is recorded
-        if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur - this.off); }
+        if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.tl[this.cur]?.k ?? -1); }
         onTick && onTick(t / this.total);
         if (t >= this.total) { this.playing = false; return resolve(); }
         this.raf = requestAnimationFrame(step);
@@ -201,7 +235,7 @@ class ReelPlayer {
     this.cleanup(); return blob;
   }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { try { this.music?.stop(); } catch (e) { } try { this.vo?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { if (this._map) { freeCanvas(this._map.fg); this._map = null; } try { this.music?.stop(); } catch (e) { } try { this.vo?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 /* caption words, worked out when drawn so renamed days and places show */
 function capText(P, c) {
