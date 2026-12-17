@@ -352,8 +352,8 @@ A.editAnother = () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
-const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900 };
+const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$11.99' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
+const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900, wedding: 99900 };
 const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, never expire, work with or without a plan
 /* one wording for the plans everywhere (home "Simple pricing" and the Plans page), so they never drift apart */
 const PLAN_COPY = {
@@ -373,6 +373,16 @@ function packsHTML() {
     ${open ? `<div class="row">${on.map(([k, n]) => `<button class="btn${S.ent?.ai || S.ent?.extra > 0 ? ' primary' : ''}" data-act="buy" data-plan="${k}">${n} credits · ${price(k)}</button>`).join('')}</div>`
       : `<div class="packl">${PACKS.map(([k, n]) => `<div><b>${n} credits</b><span class="price">${price(k)}</span></div>`).join('')}</div>`}</div>`;
 } // paise; the live list comes from /api/config (functions/_lib/razorpay.js)
+/* the wedding pack (approved Dec 17): one payment for a whole wedding's album and film, 120 AI credits + 30 days of Premium */
+const WED_CREDITS = 120, wedOpen = () => payMode() && planOn('wedding');
+function weddingPackHTML(compact) {
+  const open = wedOpen();
+  const what = `${WED_CREDITS} AI credits (about twice what a whole wedding uses: every moment found in 300 photos, titles, an AI cover, painted portraits, moving photos and fixes) and 30 days of Premium. Credits never expire.`;
+  if (compact) return `<div class="note wedpk"><b>Wedding pack · ${price('wedding')}</b>${open ? '' : ' ' + soonTag()}<p class="small muted">${what}</p>${open ? `<button class="btn primary sm" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
+  return `<div class="card packs wedpk"><h2>${ico('rings', 20)} Wedding pack${open ? '' : ' ' + soonTag()}</h2><p class="price">${price('wedding')}<small> once</small></p>
+    <p class="small muted">For a wedding, engagement or big event: ${what}</p>
+    ${open ? `<button class="btn primary" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
+}
 const inUsd = () => !!S.pay?.stripe && (!S.pay?.upi || S.payUsd); // rupees unless only Stripe is set up, or the buyer picked dollars
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
@@ -399,6 +409,7 @@ function viewPlans() {
     <div class="card"><h2>Premium AI${aiOpen() ? '' : ' ' + soonTag()}</h2>${aiPriceHTML()}${aiOpen() ? (S.ent?.ai ? `<p class="small">${S.ent.credits} credits left this month${acctOn() ? ' <button class="btn ghost sm" data-act="account">See how they were used</button>' : ''}</p>` : `<button class="btn primary" data-act="buy" data-plan="ai">Get Premium AI</button>`) : ''}<p class="small muted">${PLAN_COPY.ai}</p></div>
    </div>
    ${packsHTML()}
+   ${weddingPackHTML()}
    <div class="scroll"><table class="cmpT"><thead><tr><th>Feature</th><th>Free</th><th>Premium</th><th>Premium AI</th></tr></thead><tbody>
     ${row('Curated album, carousel, highlight reel', y, y, y)}${row('One-click AI enhancer', y, y, y)}${row('Exposure, contrast, saturation', y, y, y)}${row('Highlights, shadows, white balance, vibrance', n, y, y)}
     ${row('Styles and looks', '4', '10', '10+')}${row('Portrait and face retouch', n, y, y)}${row('Photo restoration (dust, scratches, fading)', n, y, 'AI face restore')}
