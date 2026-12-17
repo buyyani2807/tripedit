@@ -6,6 +6,7 @@
 // Photos arrive already resized and re-encoded on the phone (no GPS, capture time kept); clips arrive re-encoded (no GPS).
 import { json } from './util.js';
 import { dayKey } from './usage.js';
+import { RECAP, buildRecap, publicRecap, recapItems } from './recap.js';
 
 export const TRIP = {
   days: 30,                    // a shared trip is deleted this many days after it was made
@@ -52,7 +53,7 @@ export class TripStore {
     sql.exec(`CREATE TABLE IF NOT EXISTS item (trip TEXT NOT NULL, id TEXT NOT NULL, member TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, w INTEGER, h INTEGER, dur REAL, time INTEGER, added INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (trip, id))`);
     // Dec 13 additions (older trips get the columns empty): trip dates, place and cover; a note on each item; a fingerprint
     // of the original file so the same photo isn't shared twice
-    for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT'], ['item', 'pick TEXT'], ['item', 'meta TEXT'], ['trip', 'sel_at INTEGER'], ['trip', 'reel_ok TEXT'], ['trip', 'album_hash TEXT'], ['member', 'gone INTEGER']]) {
+    for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT'], ['item', 'pick TEXT'], ['item', 'meta TEXT'], ['trip', 'sel_at INTEGER'], ['trip', 'reel_ok TEXT'], ['trip', 'album_hash TEXT'], ['member', 'gone INTEGER'], ['trip', 'recap TEXT'], ['trip', 'recap_key TEXT']]) {
       try { sql.exec(`ALTER TABLE ${tb} ADD COLUMN ${col}`); } catch (e) { } // already there
     }
     sql.exec(`CREATE TABLE IF NOT EXISTS vote (trip TEXT NOT NULL, item TEXT NOT NULL, member TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (trip, item, member))`);
@@ -85,7 +86,7 @@ export class TripStore {
     for (const i of items) { i.votes = votes.get(i.id) || []; i.hasMeta = !!i.hasMeta; }
     const drafts = this.rows(`SELECT id, n, name, summary, plan, at FROM draft WHERE trip = ? ORDER BY at DESC LIMIT ?`, t.id, TRIP.maxDrafts).map(d => ({ ...d, plan: JSON.parse(d.plan) }));
     const feedback = this.rows(`SELECT id, draft, member, kind, item, emoji, text, state, at FROM fb WHERE trip = ? ORDER BY at`, t.id);
-    return { ok: true, past, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null, album: !!t.album_hash }, members, items, drafts, feedback, me: me || null, limits: { maxItems: TRIP.maxItems, maxItemsPerMember: TRIP.maxItemsPerMember, maxMembers: TRIP.maxMembers } };
+    return { ok: true, past, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null, album: !!t.album_hash, recap: t.recap ? JSON.parse(t.recap) : null, recapKey: t.recap_key || null }, members, items, drafts, feedback, me: me || null, limits: { maxItems: TRIP.maxItems, maxItemsPerMember: TRIP.maxItemsPerMember, maxMembers: TRIP.maxMembers } };
   }
 
   /* make a trip; the person who makes it is its first member and its owner */
@@ -104,7 +105,7 @@ export class TripStore {
   /* what an invite link shows before joining */
   peek({ trip, keyHash, now }) {
     const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip link has expired or isn’t valid. Ask your friend for a new one.', status: 404 };
-    const v = this.view(t); return { ok: true, trip: v.trip, organiser: v.members.find(m => m.id === t.owner)?.nick || '', members: v.members.map(m => ({ nick: m.nick })), photos: v.items.filter(i => i.kind === 'photo').length, clips: v.items.filter(i => i.kind === 'video').length };
+    const v = this.view(t), { recap, recapKey, ...tv } = v.trip; return { ok: true, trip: { ...tv, recapAt: recap ? recap.at : null }, organiser: v.members.find(m => m.id === t.owner)?.nick || '', members: v.members.map(m => ({ nick: m.nick })), photos: v.items.filter(i => i.kind === 'photo').length, clips: v.items.filter(i => i.kind === 'video').length };
   }
   join({ day, ip, now, trip, keyHash, tokenHash, nick }) {
     const t = this.trip(trip, keyHash, now); if (!t) return this.peek({ trip, keyHash, now });
@@ -166,8 +167,37 @@ export class TripStore {
     const { title, start, end, place, cover, expires } = v.trip;
     return { ok: true, trip: { title, start, end, place, cover: items.some(i => i.id === cover) ? cover : null, expires }, items };
   }
-  /* may this person (link key, member token or album key) fetch this file? */
-  access({ trip, keyHash, now, member, tokenHash, albumHash, item }) {
+  /* ---------- the trip recap drop ---------- */
+  /* the organiser drops (or updates) the recap: worked out from the trip's records now and kept as it is, so everyone sees
+     the same story. The first drop also makes the view-only recap link's key. names: show first names on that link. */
+  dropRecap({ trip, keyHash, now, member, tokenHash, names, recapKey }) {
+    const t = this.trip(trip, keyHash, now, member, tokenHash); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
+    if (!this.member(trip, member, tokenHash) || t.owner !== member) return { ok: false, error: 'Only the organiser drops the recap', status: 403 };
+    const items = this.rows(`SELECT * FROM item WHERE trip = ? AND ok = 1`, trip);
+    if (items.length < RECAP.minItems) return { ok: false, error: `Add at least ${RECAP.minItems} photos or clips first. A recap needs a bit to work with.`, status: 400 };
+    const R = buildRecap({ trip: t, members: this.rows(`SELECT id, nick, gone FROM member WHERE trip = ?`, trip), items, votes: this.rows(`SELECT item, member FROM vote WHERE trip = ?`, trip), fb: this.rows(`SELECT member, kind FROM fb WHERE trip = ?`, trip), now, by: member, names: names !== false });
+    // the link key is kept as it is (not a hash) so everyone in the trip can share the same link; it only ever shows the recap
+    const rk = t.recap_key || (typeof recapKey === 'string' && /^[0-9a-f]{36}$/.test(recapKey) ? recapKey : null);
+    this.sql.exec(`UPDATE trip SET recap = ?, recap_key = ? WHERE id = ?`, JSON.stringify(R), rk, trip);
+    return { ok: true, ...this.view(this.trip(trip, keyHash, now, member, tokenHash), member) };
+  }
+  /* the organiser turns the recap link off (on: a new key, so the old link stays off) */
+  recapLink({ trip, keyHash, now, member, tokenHash, recapKey }) {
+    const t = this.trip(trip, keyHash, now, member, tokenHash); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
+    if (!this.member(trip, member, tokenHash) || t.owner !== member) return { ok: false, error: 'Only the organiser can change the recap link', status: 403 };
+    if (!t.recap) return { ok: false, error: 'Drop the recap first', status: 400 };
+    this.sql.exec(`UPDATE trip SET recap_key = ? WHERE id = ?`, typeof recapKey === 'string' && /^[0-9a-f]{36}$/.test(recapKey) ? recapKey : null, trip);
+    return { ok: true, ...this.view(this.trip(trip, keyHash, now, member, tokenHash), member) };
+  }
+  /* what a recap link shows: the story, without anyone's per-person numbers (and without names if the organiser said so) */
+  recapView({ trip, recapKey, now }) {
+    const t = this.rows(`SELECT expires, recap, recap_key FROM trip WHERE id = ?`, trip)[0];
+    if (!t || t.expires <= now || !t.recap || !t.recap_key || t.recap_key !== recapKey) return { ok: false, error: 'This recap link has expired or was turned off.', status: 404 };
+    return { ok: true, recap: publicRecap(JSON.parse(t.recap)), expires: t.expires };
+  }
+  /* may this person (link key, member token, album key or recap key) fetch this file? */
+  access({ trip, keyHash, now, member, tokenHash, albumHash, recapKey, item }) {
+    if (recapKey) { const t = this.rows(`SELECT recap, recap_key, expires FROM trip WHERE id = ?`, trip)[0]; return { ok: !!(t && t.expires > now && t.recap && t.recap_key === recapKey && recapItems(JSON.parse(t.recap)).has(item) && this.rows(`SELECT 1 FROM item WHERE trip = ? AND id = ? AND ok = 1`, trip, item).length) }; }
     if (albumHash) { const t = this.rows(`SELECT album_hash, expires FROM trip WHERE id = ?`, trip)[0]; return { ok: !!(t && t.expires > now && t.album_hash === albumHash && this.rows(`SELECT 1 FROM item WHERE trip = ? AND id = ? AND ok = 1 AND (pick IS NULL OR pick != 'out')`, trip, item).length) }; }
     return { ok: !!this.trip(trip, keyHash, now, member, tokenHash) };
   }
@@ -347,7 +377,7 @@ export async function dropFiles(bucket, trip) {
   do { const l = await bucket.list({ prefix: `t/${trip}/`, cursor, limit: 1000 }); if (l.objects.length) await bucket.delete(l.objects.map(o => o.key)); cursor = l.truncated ? l.cursor : null; } while (cursor);
 }
 
-const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'vote', 'pick', 'approve', 'approveReel', 'shareDraft', 'feedback', 'settle', 'meta', 'metas', 'drop', 'stats', 'relink', 'kick', 'album', 'albumView', 'access'];
+const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'vote', 'pick', 'approve', 'approveReel', 'shareDraft', 'feedback', 'settle', 'meta', 'metas', 'drop', 'stats', 'relink', 'kick', 'album', 'albumView', 'access', 'dropRecap', 'recapLink', 'recapView'];
 export class Trips {
   constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; this.store = new TripStore(ctx.storage.sql); }
   async fetch(request) {

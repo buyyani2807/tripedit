@@ -26,7 +26,7 @@ S.ft = null; S.ftq = []; S.ftFilter = '';
 function ftHomeHTML() {
   const list = Object.values(ftAll()).sort((a, b) => (b.seen || 0) - (a.seen || 0));
   if (!list.length) return '';
-  return `<section class="band" style="padding-top:0"><div class="wrap"><h2>Friends trips</h2><div class="cards">${list.map(r => `<div class="card"><h3 data-noi18n>${esc(r.title)}</h3><p class="muted small">Shared album${r.owner ? ' · you made it' : ''}${r.expires ? ' · until ' + fmtDate(r.expires) : ''}</p><div class="row"><button class="btn teal sm" data-act="ftOpen" data-id="${r.id}">Open</button></div></div>`).join('')}</div></div></section>`;
+  return `<section class="band" style="padding-top:0"><div class="wrap"><h2>Friends trips</h2><div class="cards">${list.map(r => `<div class="card"><h3 data-noi18n>${esc(r.title)}</h3><p class="muted small">${rcNew(r) ? '<b class="rcbadge">🎁 Recap dropped</b> ' : ''}Shared album${r.owner ? ' · you made it' : ''}${r.expires ? ' · until ' + fmtDate(r.expires) : ''}</p><div class="row"><button class="btn teal sm" data-act="ftOpen" data-id="${r.id}">Open</button></div></div>`).join('')}</div></div></section>`;
 }
 const FT_HOW = `<div class="note fthow"><b>How a Friends trip works</b><ul>
   <li><b>You organise it.</b> Only you change the trip’s details and cover, decide which photos go in, approve the reel, remove people, turn the invite link off and delete the trip.</li>
@@ -77,7 +77,7 @@ A.ftDetails = () => {
   };
   $('#ftGo').onclick = () => save({}); if ($('#ftCvX')) $('#ftCvX').onclick = () => save({ cover: null });
 };
-function ftGot(F, G) { if (G.linkOld === undefined) G.linkOld = !!F.G?.linkOld; F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now() }); ftPut(F.rec); if (S.ft === F) ftRepaint(); }
+function ftGot(F, G) { if (G.linkOld === undefined) G.linkOld = !!F.G?.linkOld; F.G = G; Object.assign(F.rec, { title: G.trip.title, expires: G.trip.expires, seen: Date.now(), recapAt: G.trip.recap?.at || null }); ftPut(F.rec); if (S.ft === F) { ftRepaint(); rcAuto(F); } }
 /* "18–20 Dec 2026" or "Dec 18 – 20, 2026", as the phone's language writes date ranges */
 function ftRange(t) {
   if (!t.start) return '';
@@ -121,6 +121,7 @@ function ftPaint() {
       ${isOwner ? `<button class="btn sm" data-act="ftDetails">${T.start || T.place || T.cover ? 'Edit details' : 'Add dates, place or cover'}</button>` : ''}</div></div>
     <p class="muted">${plural(G.members.length, 'person', 'people')} · ${plural(ph, 'photo')} · ${plural(cl, 'clip')} · shared until ${fmtDate(G.trip.expires)}</p>
     <div class="row ftmembers">${G.members.map(m => `<span class="chip ftm" style="--c:${ftColor(G, m.id)}"><i data-noi18n>${esc((m.nick[0] || '?').toUpperCase())}</i><b data-noi18n style="font-weight:600">${esc(m.nick)}</b>${m.id === T.owner ? ' <span>· organiser</span>' : ''}${m.id === G.me ? ' <span>(you)</span>' : ''}<span class="ftn">${count(m.id)}</span></span>`).join('')}</div>
+    ${G.trip.recap ? rcTripHTML(G, F, isOwner) : ''}
     <div class="ftgrid2">
       <div class="card ${alone ? 'ftpulse' : ''}"><h2>Invite the group</h2><p class="small muted">${alone ? 'It’s just you so far. Send the link to the group chat, so everyone can add their photos and clips.' : 'Anyone with the link can join with their name. No app or account needed.'}</p>
         ${G.linkOld && !isOwner ? `<p class="note">The organiser turned off the old invite link. Ask <b data-noi18n>${esc(ftNick(G, T.owner))}</b> for the new one to invite more people.</p>` : `<div class="row"><button class="btn teal" data-act="ftInvite" data-p="whatsapp" style="--c:#25d366">Invite on WhatsApp</button>${navigator.share ? '<button class="btn" data-act="ftInvite" data-p="share">Share link…</button>' : ''}<button class="btn ghost" data-act="ftInvite" data-p="copy">Copy link</button></div>`}</div>
@@ -133,6 +134,7 @@ function ftPaint() {
       <button class="btn" data-act="ftPicks">${STAR} ${isOwner ? 'Review picks' : 'Pick favourites'}</button></div>` : ''}
     <div class="card ftreel"><div><h2>Make our reel</h2>${G.trip.approved ? `<p class="ftok">✓ Approved reel: <b data-noi18n>${esc(G.trip.approved.name)}</b> (version ${G.trip.approved.n}) · ${G.trip.approved.len} s · approved ${fmtDate(G.trip.approved.at)} by <span data-noi18n>${esc(ftNick(G, G.trip.approved.by))}</span></p>` : ''}<p class="small muted">${G.items.length ? `Everyone’s ${plural(ph, 'photo')} and ${plural(cl, 'clip')} go into one highlight reel and album, made on your phone. It downloads about ${Math.max(1, Math.round(mb))} MB.` : 'Once people add photos and clips, anyone can make one reel from all of it.'}</p></div>
       <button class="btn primary big" data-act="ftReel" ${G.items.length ? '' : 'disabled'}>${ico('studio', 20)} Make our reel</button></div>
+    ${G.trip.recap ? '' : rcTripHTML(G, F, isOwner)}
     ${ftDraftsHTML(G, F)}
     ${G.members.length > 1 && G.items.length ? `<div class="row" style="margin:16px 0 8px" role="group" aria-label="Show"><button class="chip" data-act="ftFilter" data-v="" aria-pressed="${!S.ftFilter}">Everyone</button>${G.members.filter(m => G.items.some(i => i.member === m.id)).map(m => `<button class="chip" data-act="ftFilter" data-v="${m.id}" aria-pressed="${S.ftFilter === m.id}" data-noi18n>${esc(m.nick)}</button>`).join('')}</div>` : ''}
     ${items.length ? `<div class="grid ftg">${items.map(i => `<button class="fti" data-act="ftView" data-id="${i.id}" aria-label="Open"><img src="${ftUrl(rec, i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}<span class="by" data-noi18n style="--c:${ftColor(G, i.member)}">${esc(ftNick(G, i.member))}</span>${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}${i.votes?.length ? `<span class="stars">★ ${i.votes.length}</span>` : ''}</button>`).join('')}</div>` : `<p class="empty">No photos or clips yet. Add yours, and invite the group.</p>`}
@@ -395,6 +397,11 @@ function ftSyncPicks(P, G, eff) {
 
 /* ---------- joining from an invite link ---------- */
 function ftBoot() {
+  if (location.pathname === '/recap') {
+    const m = /^#([a-z2-9]{10})\.([0-9a-f]{36})$/.exec(location.hash); history.replaceState(null, '', '/');
+    if (!m) { toast('This recap link looks incomplete. Ask for it again.', 6000); return false; }
+    S.recapLink = { id: m[1], key: m[2] }; go('recap'); return true;
+  }
   if (location.pathname === '/album') {
     const m = /^#([a-z2-9]{10})\.([0-9a-f]{36})$/.exec(location.hash); history.replaceState(null, '', '/');
     if (!m) { toast('This album link looks incomplete. Ask for it again.', 6000); return false; }
@@ -414,6 +421,7 @@ function viewJoin() {
     const el = $('#ftJoin'); if (!el || S.join !== J) return; const names = p.members.map(m => m.nick);
     el.innerHTML = `<h1>Join “${esc(p.trip.title)}”</h1>${[ftRange(p.trip), p.trip.place].filter(Boolean).length ? `<p class="muted" data-noi18n>${esc([ftRange(p.trip), p.trip.place].filter(Boolean).join(' · '))}</p>` : ''}
       <p class="muted"><b data-noi18n>${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? ` +${names.length - 4}` : ''}</b> · <span>${p.photos + p.clips ? `${plural(p.photos, 'photo')} · ${plural(p.clips, 'clip')} so far` : 'Nothing added yet'}</span></p>
+      ${p.trip.recapAt ? '<p class="note">🎁 <b>The trip recap has dropped.</b> Join to watch it and see the awards.</p>' : ''}
       <label class="small muted">Your name (so friends know who added what)<input type="text" id="ftJN" maxlength="24" value="${esc(ftMyNick())}" placeholder="Your name"></label>
       <div class="row" style="margin-top:12px"><button class="btn primary big" id="ftJGo">Join the trip</button></div>
       <div class="note fthow"><b>What you can do</b><ul><li>See everything the group adds, and add your own photos and clips with a short note.</li><li>Star your favourites and react to reel drafts.</li><li><b data-noi18n>${esc(p.organiser || 'The organiser')}</b> organises the trip: they set the details, decide which photos go in, approve the reel, and can remove things or people.</li></ul></div>

@@ -69,6 +69,7 @@ export function previewPage(html, origin) {
 const SHARED = {
   '/join': ['Join our trip on TripEdit', 'Add your photos and clips to our shared trip album. TripEdit makes one reel from everyone’s videos.'],
   '/album': ['Our trip album on TripEdit', 'The photos and clips our group picked from the trip, in one album.'],
+  '/recap': ['Our trip recap just dropped 🎁', 'The numbers, the awards and the best moments of our trip. Made with TripEdit.'],
 };
 export function joinPreview(html, origin, path = '/join') {
   const [T, D] = SHARED[path];
@@ -93,7 +94,7 @@ export default {
     }
     // Owner-only usage dashboard: not linked anywhere, never indexed, and it shows nothing without the ADMIN_TOKEN password.
     if (path === '/admin') return new Response(request.method === 'HEAD' ? null : ADMIN_HTML, { headers: ADMIN_HEADERS });
-    // Friends trip invite links (/join#<trip>.<key>) and view-only album links (/album#<trip>.<key>): the app itself, with a
+    // Friends trip invite links (/join#<trip>.<key>), view-only album links (/album#<trip>.<key>) and recap links (/recap#..): the app itself, with a
     // link preview that says what it is. The key is after the #, so it never reaches the server or the preview bots.
     const join = SHARED[path] ? path : null;
     let res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);

@@ -8,6 +8,7 @@ import { TRIP, tripCall, tripKeyHash, albumKeyHash, memberHash, tripIp, newSecre
 //   shareDraft { draft } (organiser) / feedback { draft, kind: react|cut|add|note, item, emoji, text } / settle { id, state }
 //   relink (organiser: new invite link, old one stops) / kick { who, drop } (organiser removes someone; link changes too)
 //   album { on } (organiser: view-only album link of the kept photos) / albumView { trip, akey } (anyone with that link)
+//   dropRecap { names } (organiser: the trip recap, everyone in the trip gets it) / recapLink { on } / recapView { trip, rkey } (anyone with that link)
 //   vote { item, on } (anyone) / pick { items, pick: 'in'|'out'|null } and approve (owner) / meta { metas } and metas (shared photo analysis)
 export const tripsOn = env => !!(env.TRIPS && env.TRIPS_DB);
 export async function onRequestPost({ request, env }) {
@@ -19,6 +20,7 @@ export async function onRequestPost({ request, env }) {
     return out(r, { key, token });
   }
   if (a === 'albumView') { const trip = cleanId(b.trip), akey = cleanKey(b.akey); if (!trip || !akey) return json({ error: 'This album link isn’t valid' }, 400); return out(await tripCall(env, 'albumView', { trip, albumHash: await albumKeyHash(akey) })); }
+  if (a === 'recapView') { const trip = cleanId(b.trip), rkey = cleanKey(b.rkey); if (!trip || !rkey) return json({ error: 'This recap link isn’t valid' }, 400); return out(await tripCall(env, 'recapView', { trip, recapKey: rkey })); }
   const trip = cleanId(b.trip), key = cleanKey(b.key); if (!trip || !key) return json({ error: 'This trip link isn’t valid' }, 400);
   const base = { trip, keyHash: await tripKeyHash(key) };
   const who = async () => ({ ...base, member: typeof b.member === 'string' ? b.member.slice(0, 12) : '', tokenHash: typeof b.token === 'string' ? await memberHash(b.token) : '' });
@@ -49,6 +51,8 @@ export async function onRequestPost({ request, env }) {
     return out(r, { key: nk });
   }
   if (a === 'album') { const ak = b.on ? newSecret() : null; return out(await tripCall(env, 'album', { ...await who(), albumHash: ak ? await albumKeyHash(ak) : null }), { akey: ak }); }
+  if (a === 'dropRecap') return out(await tripCall(env, 'dropRecap', { ...await who(), names: b.names !== false, recapKey: newSecret() }));
+  if (a === 'recapLink') return out(await tripCall(env, 'recapLink', { ...await who(), recapKey: b.on ? newSecret() : null }));
   if (a === 'drop') { const r = await tripCall(env, 'drop', await who()); if (r.ok) await dropFiles(env.TRIPS, trip); return out(r); }
   return json({ error: 'Unknown action' }, 400);
 }
