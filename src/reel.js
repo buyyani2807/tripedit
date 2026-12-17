@@ -35,6 +35,9 @@ class ReelPlayer {
       this.tl.unshift({ id: '_map', map: route, dur: snapDur(mapDur(route)), k: -1, snd: 0 }); this.off = 1;
       t = 0; for (const o of this.tl) { o.start = t; t += o.dur; }
     }
+    // split screen: the shots go in one half, a live map that follows them in the other (mapsplit.js)
+    const sm = !opt.noMap && splitOf(P);
+    if (sm) { splitSetup(this, sm, mapRoute(P)); splitMarks(this); }
     this.look = lookOf(P.reel?.look);
     this.total = opt.maxLen ? Math.min(t, opt.maxLen) : t; // a format's limit (Stories: 60 s)
     this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
@@ -146,7 +149,7 @@ class ReelPlayer {
     const seg = tl[i], r = this.done.get(i), lt = t - seg.start;
     if (!r) return false;
     if (i !== this.cur) {
-      if (this.cur != null) { this.snap.getContext('2d').drawImage(this.c, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
+      if (this.cur != null) { this.snap.getContext('2d').drawImage(this.ctx.canvas, 0, 0); const old = this.done.get(this.cur); if (old?.v) { old.v.pause(); if (old.gain) old.gain.gain.value = 0; } if (this.cur >= 0) this.drop(this.cur - 1); }
       this.cur = i; for (let k = 1; k <= (IOS ? 2 : 3); k++) this.seg(i + k);
       // clip sound: everywhere in clip/mix mode, only over kept sound moments otherwise; music dips under moments (ducking)
       const st = this.P.settings, mv = st.momVol ?? 1;
@@ -184,6 +187,7 @@ class ReelPlayer {
       else if (seg.cap) { const c = capText(P, seg.cap); if (c.t) this.drawTitle(c.t, c.s, lt, false, Math.min(2.4, Math.max(1.2, seg.dur - 0.1))); }
       else if (seg.title === true) { const it = itemById(seg.id); const d = P._dayOf.get(it._day); this.drawTitle(dayLabel(P, it._day), d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '', lt, false); }
     }
+    if (this.split) { splitCompose(this, t); return true; }
     const fin = Math.min(t / 0.5, (this.total - t) / 0.7); if (fin < 1) { ctx.globalAlpha = 1 - clamp(fin, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
     return true;
   }
@@ -221,7 +225,7 @@ class ReelPlayer {
         if (!this.playing) return resolve();
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
         if (this.ac && (this.ac.state === 'suspended' || this.ac.state === 'interrupted') && !document.hidden && now - (this.kick || 0) > 500) { this.kick = now; this.ac.resume().catch(() => { }); } // a call or another app paused our sound
-        const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
+        const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) { const sp = this.split; drawMark(sp ? sp.octx : this.ctx, sp ? sp.OW : this.W, sp ? sp.OH : this.H, 'tl'); }
         if (okk || this.opt.noWait) t += dt; // waits (without skipping) if the next shot isn't decoded yet; not while a voice-over is recorded
         if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.tl[this.cur]?.k ?? -1); }
         onTick && onTick(t / this.total);
@@ -235,7 +239,7 @@ class ReelPlayer {
     this.cleanup(); return blob;
   }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { if (this._map) { freeCanvas(this._map.fg); this._map = null; } try { this.music?.stop(); } catch (e) { } try { this.vo?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { if (this._map) { freeCanvas(this._map.fg); this._map = null; } if (this.split?.r) { freeCanvas(this.split.r.fg); this.split.r = null; } try { this.music?.stop(); } catch (e) { } try { this.vo?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 /* caption words, worked out when drawn so renamed days and places show */
 function capText(P, c) {
