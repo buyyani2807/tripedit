@@ -21,7 +21,7 @@ const fs = require('fs'), path = require('path'), DIR = process.env.STORY || '/t
   // a road trip through three places, one per day
   await page.evaluate(() => {
     const P = TripEdit.S.project, at = [[32.24, 77.19], [31.1, 77.17], [30.09, 78.27]];
-    P.items.forEach(i => { const d = Math.max(0, P._days.findIndex(x => x.key === i._day)), q = at[Math.min(2, d)]; i.lat = q[0] + (i.lat || 0) * 0; i.lon = q[1]; });
+    P.items.forEach((i, n) => { const d = Math.max(0, P._days.findIndex(x => x.key === i._day)), q = at[Math.min(2, d)]; i.lat = q[0] + (n % 3) * 0.09; i.lon = q[1] + (n % 2) * 0.08; }); // spots up to ~15 km apart in each place
     TripEdit.regroup(P); TripEdit.curate(P); TripEdit.A.regen();
   });
   const route = await page.evaluate(() => (TripEdit.mapRoute(TripEdit.S.project) || []).map(r => r.name));
@@ -36,19 +36,20 @@ const fs = require('fs'), path = require('path'), DIR = process.env.STORY || '/t
   console.log(JSON.stringify(st));
   if (st.on !== 'side') fail('split not on'); else ok('split screen on (map left)');
   if (st.intro || st.maps || st.mt) fail('map intro / hops should make way for the split map'); else ok('no separate map intro or hops while split');
-  if (st.marks < 2) fail('the map should move at least once'); else ok(`map moves to ${st.marks - 1} new place(s)`);
+  if (st.marks !== st.segs) fail("one map spot per shot"); else ok(`map has a spot for each of ${st.marks} shots`);
   if (st.tl !== st.segs) fail('timeline should hold only the shots');
   await page.evaluate(() => document.querySelector('.splitset').scrollIntoView({ block: 'center' })); await page.screenshot({ path: `${OUT}/setting.png` });
 
   // stills: frames of the player at chosen times, with the stop the map is on
   const stills = (w, h, tag) => page.evaluate(async ({ w, h }) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const p = new TripEdit.ReelPlayer(c, TripEdit.S.project, { ty: h > w ? 0.78 : 0.86 });
-    const m = p.split.marks, times = [0.25, 1.9, m[1].t - 0.2, m[1].t + 0.9, m[m.length - 1].t + 1, p.total - 0.5], out = [];
+    TripEdit.splitPrep(p.split); const hops = p.split.moves.filter(v => v.hop), h1 = hops[0], h2 = hops[hops.length - 1];
+    const times = [0.25, 1.9, (h1.t0 + h1.t1) / 2, h1.t1 + 0.6, h2.t1 + 1, p.total - 0.5], out = [];
     for (const t of times) {
       let i = p.tl.findIndex(s => t < s.start + s.dur); if (i < 0) i = p.tl.length - 1;
       await p.seg(i); if (i) await p.seg(i - 1); p.cur = i; p.frameAt(t);
       const st = TripEdit.splitState(p.split, t, p.total), sh = TripEdit.S.project.items.find(x => x.id === p.tl[i].id);
-      out.push({ url: c.toDataURL('image/jpeg', 0.85), t: +t.toFixed(2), stop: p.split.route[st.e > 0.55 || !st.j ? st.b : st.a].name, shotAt: (p.split.route.find(r => r.ids.includes(sh?._dest)) || {}).name, e: +st.e.toFixed(2) });
+      out.push({ url: c.toDataURL('image/jpeg', 0.85), t: +t.toFixed(2), stop: p.split.route[st.s].name, shotAt: (p.split.route.find(r => r.ids.includes(sh?._dest)) || {}).name, e: st.mv ? +st.e.toFixed(2) : 1 });
     }
     p.cleanup(); return out;
   }, { w, h });
@@ -61,6 +62,19 @@ const fs = require('fs'), path = require('path'), DIR = process.env.STORY || '/t
     const off = r.filter(f => f.e >= 1 && f.shotAt && f.stop !== f.shotAt);
     if (off.length) fail(`${tag}: map at ${off[0].stop} but the photo is from ${off[0].shotAt}`); else ok(`${tag}: map follows the photos`);
   }
+  // at every cut, the map is on the spot of the shot on screen: the shot's own GPS to ~2 km, arriving exactly as it starts
+  const sync = await page.evaluate(() => {
+    const P = TripEdit.S.project, c = document.createElement('canvas'); c.width = 540; c.height = 960; P.settings.split = 'side';
+    const p = new TripEdit.ReelPlayer(c, P, {}), sp = p.split; TripEdit.splitPrep(sp); const bad = [], moves = sp.moves.length;
+    p.tl.forEach((g, k) => {
+      const it = P.items.find(x => x.id === g.id), m = sp.marks[k], st = TripEdit.splitState(sp, g.start + 0.02, p.total);
+      if (st.i !== k || st.mv) bad.push(`shot ${k}: map on shot ${st.i}${st.mv ? ' still moving' : ''}`);
+      if (it.lat != null && m.ll && (Math.abs(m.ll[0] - it.lat) > 0.011 || Math.abs(m.ll[1] - it.lon) > 0.011)) bad.push(`shot ${k}: spot ${m.ll} vs photo ${it.lat.toFixed(3)},${it.lon.toFixed(3)}`);
+      if (k) { const pre = TripEdit.splitState(sp, g.start - 0.02, p.total); if (pre.i !== k - 1) bad.push(`shot ${k}: before the cut the card already shows the next place`); }
+    });
+    p.cleanup(); return { bad, moves, spots: new Set(sp.marks.map(m => String(m.ll))).size };
+  });
+  if (sync.bad.length) fail('map out of step: ' + sync.bad.slice(0, 4).join(' | ')); else ok(`map on each shot's own spot at every cut (${sync.spots} spots, ${sync.moves} moves)`);
   // the preview plays without errors for a moment
   await page.evaluate(() => TripEdit.A.mapSplit({ v: 'side' }));
   await page.click('#ppBtn'); await page.waitForTimeout(2500); await page.evaluate(() => document.querySelector('#pv').scrollIntoView({ block: 'center' }));
