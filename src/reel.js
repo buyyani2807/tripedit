@@ -204,19 +204,15 @@ class ReelPlayer {
     this.opt.clipAudio = mode === 'clip' || mode === 'mix' || mode === 'mom' || (mode === 'music' && mom); this.opt.duck = mode === 'mix' || (mode === 'music' && mom);
     if (mode !== 'none' || voOn) {
       this.ac = takeAC(); this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
-      if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
+      if (!record) this.out.connect(this.ac.destination); // when recording, startRec takes the sound from this.out
       // music and clip sound go through one bus, which dips while the voice-over speaks
       this.bus = this.ac.createGain(); this.bus.connect(this.out);
       if (voOn) this.voBuf = await voBuffer(P, vo, this.ac).catch(() => null);
       if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = this.ml; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.bus); } else this.musicGain.connect(this.bus); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
-    let rec = null, chunks = [], mime = '';
-    if (record) {
-      const stream = this.c.captureStream(30); if (this.dest) stream.addTrack(this.dest.stream.getAudioTracks()[0]);
-      mime = pickMime(!!this.dest); rec = makeRecorder(stream, mime, { videoBitsPerSecond: this.opt.vbr || 9e6, audioBitsPerSecond: this.opt.vbr && this.opt.vbr < 3e6 ? 128e3 : 160e3 });
-      rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
-    }
+    let rec = null;
+    if (record) { rec = await startRec(this.c, this.ac, this.ac ? this.out : null, { vbr: this.opt.vbr || 9e6, abr: this.opt.vbr && this.opt.vbr < 3e6 ? 128e3 : 160e3 }); }
     if (this.voBuf) voWire(this, this.voBuf, vo, this.ac.currentTime + 0.02);
     if (this.music) { const t0 = this.ac.currentTime + 0.02; this.music.start(t0, this.songAt || 0); if (this.fade) { this.fade.gain.setValueAtTime(1, t0 + Math.max(0, this.total - 1.5)); this.fade.gain.linearRampToValueAtTime(0.0001, t0 + this.total); } }
     this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
@@ -226,6 +222,7 @@ class ReelPlayer {
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
         if (this.ac && (this.ac.state === 'suspended' || this.ac.state === 'interrupted') && !document.hidden && now - (this.kick || 0) > 500) { this.kick = now; this.ac.resume().catch(() => { }); } // a call or another app paused our sound
         const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) { const sp = this.split; drawMark(sp ? sp.octx : this.ctx, sp ? sp.OW : this.W, sp ? sp.OH : this.H, 'tl'); }
+        rec?.frame();
         if (okk || this.opt.noWait) t += dt; // waits (without skipping) if the next shot isn't decoded yet; not while a voice-over is recorded
         if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.tl[this.cur]?.k ?? -1); }
         onTick && onTick(t / this.total);
@@ -235,7 +232,7 @@ class ReelPlayer {
       this.raf = requestAnimationFrame(step);
     });
     let blob = null;
-    if (rec) { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: recType(rec, mime) }); }
+    if (rec) { try { blob = await rec.stop(); } catch (e) { this.cleanup(); throw e; } }
     this.cleanup(); return blob;
   }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
