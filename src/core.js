@@ -209,6 +209,81 @@ function keepRec(rec, stream) { const k = { rec, stream, tracks: stream.getTrack
 const recType = (rec, mime) => (rec.mimeType || mime || (IOS ? 'video/mp4' : 'video/webm')).split(';')[0];
 // Safari has had bugs joining timed chunks, so on iPhones the recorder hands over the whole video at the end
 const recStart = rec => IOS ? rec.start() : rec.start(1000);
+
+/* ---------- recording a reel from a canvas ----------
+   iPhone Safari's MediaRecorder kept only the first 10 seconds of picture from canvas.captureStream (sound ran on), in
+   both Reel Studio and Trip highlights, Dec 2026. So on iPhones the picture and sound are encoded with WebCodecs
+   (VideoEncoder H.264 + AudioEncoder AAC, Safari/iOS 26+) and put into an MP4 here (mp4-muxer, MIT, public/vendor/mp4muxer).
+   Elsewhere, or if that can't start, MediaRecorder as before. startRec(canvas, ac, node, opt) -> { frame(), stop() -> Blob }:
+   call frame() after each drawn picture; node is the audio node whose sound goes into the video (or null). */
+let MUXER = null;
+const loadMuxer = () => MUXER = MUXER || new Promise((res, rej) => { if (window.Mp4Muxer) return res(window.Mp4Muxer); const s = document.createElement('script'); s.src = '/vendor/mp4muxer/mp4-muxer.js'; s.onload = () => window.Mp4Muxer ? res(window.Mp4Muxer) : rej(new Error('muxer')); s.onerror = () => { MUXER = null; rej(new Error('muxer')); }; document.head.appendChild(s); });
+const useWC = () => (IOS || window.TripEditWC === true) && window.TripEditWC !== false && !!(window.VideoEncoder && window.VideoFrame);
+async function wcRec(canvas, ac, node, opt = {}) {
+  const M = await loadMuxer(), W = canvas.width, H = canvas.height, fps = 30;
+  let vcfg = null;
+  for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42e033', 'avc1.640028', 'avc1.42e028']) {
+    const c = { codec, width: W, height: H, bitrate: opt.vbr || 8e6, framerate: fps, avc: { format: 'avc' } };
+    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; break; } } catch (e) { }
+  }
+  if (!vcfg) throw new Error('no H.264 encoder');
+  let acfg = null;
+  if (node && window.AudioEncoder && window.AudioData) {
+    for (const [codec, mc] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+      const c = { codec, sampleRate: ac.sampleRate, numberOfChannels: 2, bitrate: opt.abr || 160e3 };
+      try { if ((await AudioEncoder.isConfigSupported(c)).supported) { acfg = c; acfg.mc = mc; break; } } catch (e) { }
+    }
+    if (!acfg) throw new Error('no audio encoder');
+  }
+  const target = new M.ArrayBufferTarget();
+  const mux = new M.Muxer({ target, fastStart: 'in-memory', firstTimestampBehavior: 'offset', video: { codec: 'avc', width: W, height: H, frameRate: fps }, ...(acfg ? { audio: { codec: acfg.mc, sampleRate: acfg.sampleRate, numberOfChannels: 2 } } : {}) });
+  let err = null, frames = 0;
+  const venc = new VideoEncoder({ output: (ch, meta) => { try { mux.addVideoChunk(ch, meta); frames++; } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
+  venc.configure((({ mc, ...c }) => c)(vcfg));
+  let aenc = null, proc = null, sink = null, samples = 0;
+  if (acfg) {
+    aenc = new AudioEncoder({ output: (ch, meta) => { try { mux.addAudioChunk(ch, meta); } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
+    aenc.configure((({ mc, ...c }) => c)(acfg));
+    // the sound is copied out of the audio graph as it plays (a ScriptProcessor still works in every Safari)
+    proc = ac.createScriptProcessor(4096, 2, 2); sink = ac.createGain(); sink.gain.value = 0;
+    node.connect(proc); proc.connect(sink); sink.connect(ac.destination);
+    proc.onaudioprocess = e => {
+      if (err || aenc.state !== 'configured') return; const b = e.inputBuffer, n = b.length, data = new Float32Array(n * 2);
+      data.set(b.getChannelData(0), 0); data.set(b.numberOfChannels > 1 ? b.getChannelData(1) : b.getChannelData(0), n);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: b.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(samples / b.sampleRate * 1e6), data });
+      samples += n; try { aenc.encode(ad); } finally { ad.close(); }
+    };
+  }
+  const t0 = performance.now(); let lastTs = -1e9, lastKey = -1e9;
+  return {
+    wc: true,
+    frame() {
+      if (err || venc.state !== 'configured') return; const ts = Math.round((performance.now() - t0) * 1000);
+      if (ts - lastTs < 1e6 / fps - 4000) return; // at most 30 pictures a second
+      if (venc.encodeQueueSize > 6) return; // the encoder is behind: skip this picture rather than pile them up
+      const vf = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) }), key = ts - lastKey >= 2e6; if (key) lastKey = ts; lastTs = ts;
+      try { venc.encode(vf, { keyFrame: key }); } finally { vf.close(); }
+    },
+    async stop() {
+      if (proc) { proc.onaudioprocess = null; try { node.disconnect(proc); } catch (e) { } try { proc.disconnect(); sink.disconnect(); } catch (e) { } }
+      try { await venc.flush(); } catch (e) { err = err || e; } if (aenc) try { await aenc.flush(); } catch (e) { err = err || e; }
+      try { venc.close(); } catch (e) { } try { aenc?.close(); } catch (e) { }
+      if (err || !frames) throw new Error('The video encoder stopped: ' + (err?.message || err || 'no pictures'));
+      mux.finalize(); return new Blob([target.buffer], { type: 'video/mp4' });
+    },
+  };
+}
+async function mrRec(canvas, ac, node, opt = {}) {
+  const stream = canvas.captureStream(30), vtrack = stream.getVideoTracks()[0];
+  if (node) { const d = ac.createMediaStreamDestination(); node.connect(d); stream.addTrack(d.stream.getAudioTracks()[0]); }
+  const mime = pickMime(!!node), rec = makeRecorder(stream, mime, { videoBitsPerSecond: opt.vbr || 8e6, audioBitsPerSecond: opt.abr || 160e3 }), chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
+  return { vtrack, frame() { }, async stop() { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); return new Blob(chunks, { type: recType(rec, mime) }); } };
+}
+async function startRec(canvas, ac, node, opt) {
+  if (useWC()) try { return await wcRec(canvas, ac, node, opt); } catch (e) { console.warn('WebCodecs recording unavailable, using MediaRecorder', e); }
+  return mrRec(canvas, ac, node, opt);
+}
 function scaled(src, maxSide) { const w = srcW(src), h = srcH(src), k = Math.min(1, maxSide / Math.max(w, h)); const c = canvasOf(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
 const toBlob = (c, type = 'image/jpeg', q = 0.85) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, q));
 

@@ -237,15 +237,11 @@ class VlogPlayer {
     // the audio context comes from the tap on Play/Export (iPhones only allow sound that starts from a tap)
     const ac = this.ac = takeAC({ sampleRate: this.mix.sampleRate }); ac.resume().catch(() => { });
     let out = null, dest = null;
-    if (record) { dest = out = ac.createMediaStreamDestination(); } else if (!mute) out = ac.destination; else { out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); }
+    if (record) { dest = out = ac.createGain(); } else if (!mute) out = ac.destination; else { out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); }
     this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
     if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
-    let rec = null, chunks = [], mime = '';
-    if (record) {
-      const stream = this.c.captureStream(30); this.vtrack = stream.getVideoTracks()[0]; stream.addTrack(dest.stream.getAudioTracks()[0]);
-      mime = pickMime(true); rec = makeRecorder(stream, mime, { videoBitsPerSecond: this.W * this.H > 1.5e6 ? 10e6 : 6e6, audioBitsPerSecond: 192e3 });
-      rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
-    }
+    let rec = null;
+    if (record) { rec = await startRec(this.c, ac, dest, { vbr: this.W * this.H > 1.5e6 ? 10e6 : 6e6, abr: 192e3 }); this.vtrack = rec.vtrack; }
     const total = this.plan.total, mx = mirror?.getContext('2d');
     // The soundtrack is the clock. To wait for a slow clip we stop the sound and start it again from the same spot,
     // rather than suspending the audio context: Safari may refuse to resume a suspended context without a new tap.
@@ -269,7 +265,7 @@ class VlogPlayer {
         // a clip that isn't ready yet: keep the sound going and hold the last picture; stop the sound only for a real stall
         if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450) hold(); }
         else { this.miss = 0; if (this.hold && !document.hidden) go(); }
-        if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
+        rec?.frame(); if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
         onTick && onTick(t / total);
         if (t >= total - 0.001) { this.playing = false; return resolve(); }
         this.raf = requestAnimationFrame(step);
@@ -278,7 +274,7 @@ class VlogPlayer {
     });
     document.removeEventListener('visibilitychange', vis);
     let blob = null;
-    if (rec) { await sleep(200); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: recType(rec, mime) }); }
+    if (rec) { try { blob = await rec.stop(); } catch (e) { this.cleanup(); throw e; } }
     this.cleanup(); if (this.lost) { const e = new Error('canvas lost'); e.lost = true; throw e; } return blob;
   }
   stopPips() { this.pips?.forEach(giveVideo); this.pips?.clear(); }
