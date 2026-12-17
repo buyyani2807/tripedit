@@ -34,7 +34,7 @@ const ICON = {
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function tabbar() {
   const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
-  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.event ? 'Event' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage', 'print'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['ai', 'AI', 'ai', v === 'ai' || v === 'aivideo'], ['plans', 'Premium', 'star', v === 'plans']];
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.event ? 'Event' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage', 'print'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['ai', 'AI', 'ai', v === 'ai' || v === 'aivideo' || v === 'avatar'], ['plans', 'Premium', 'star', v === 'plans']];
   el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
 }
 A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (d.v === 'ai') return A.aiHub(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.kind === 'photos' ? 'photos' : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
@@ -52,7 +52,7 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -76,6 +76,7 @@ addEventListener('popstate', async e => {
     else if (st.v === 'account') go('account');
     else if (st.v === 'ai') { S.project = null; go('ai'); }
     else if (st.v === 'aivideo') { S.project = null; go('aivideo'); }
+    else if (st.v === 'avatar') { S.project = null; go('avatar'); }
     else if (st.v === 'friends' && st.g) { if (S.ft?.rec.id === st.g) { S.project = null; go('friends'); } else await openFriends(st.g); }
     else if (st.v === 'ftpick' && st.g) { if (S.ft?.rec.id === st.g && S.ft.G) { S.project = null; go('ftpick'); } else await openFriends(st.g); }
     else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
@@ -128,6 +129,7 @@ async function viewHome() {
       <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
       <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
       <button class="ctile t8" data-act="aiVideo"><span class="ic">${ico('ai')}</span><span class="go">New · Premium AI</span><h3>AI video clips</h3><p>Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.</p></button>
+      <button class="ctile t8" data-act="avatar"><span class="ic">${ico('face')}</span><span class="go">New · Premium AI</span><h3>AI family avatars</h3><p>Your family as 3D cartoon characters, a vintage travel poster of your trip, anime and more.</p></button>
       <button class="ctile t2" data-act="printHome"><span class="ic">${ico('book')}</span><span class="go">New · print</span><h3>Photo book or calendar</h3><p>Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
       <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
@@ -698,6 +700,6 @@ window.TripEdit = { S, A, curate, planReel, editPipeline, outingTitle, looksLike
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#account') go('account'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#account') go('account'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) sessionStorage.setItem('tripedit:last', S.project.id); else sessionStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);

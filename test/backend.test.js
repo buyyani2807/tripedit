@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hmacHex, signToken, readToken, verifyStripeSignature } from '../functions/_lib/util.js';
+import { hmacHex, signToken, readToken, verifyStripeSignature, AI_COST } from '../functions/_lib/util.js';
 import * as checkout from '../functions/api/checkout.js';
 import * as verify from '../functions/api/verify.js';
 import * as entitlement from '../functions/api/entitlement.js';
@@ -995,6 +995,44 @@ test('admin: sign-up counts (total, today, last 7 days, Google vs email, paying)
   assert.equal(j.google, 2); assert.equal(j.email, 1); assert.equal(j.paying, 1); assert.equal(j.signIn.on, true);
   assert.deepEqual(j.recent.map(x => [x.email, x.method, x.paying]), [['new@example.in', 'email', true], ['mid@example.com', 'google', false], ['old@example.com', 'google', false]]);
   assert.equal((await adminAccounts.onRequestGet({ request: admin('accounts', 'owner-secret-123'), env: { ...env, ACCOUNTS: undefined } })).status, 503);
+});
+
+/* ---------- AI avatars (Seedream on the Comfy Router) ---------- */
+test('AI avatars: Premium AI credits only, up to 4 photos to Seedream, faces-kept prompt, refused pictures refunded', async () => {
+  const env = { ...baseEnv(), COMFY_API_KEY: 'comfyui-abc', COMFY_ROUTER_BASE: 'https://router.test', REFERRALS: fakeNS(Referrals), USAGE: fakeUsageNS() };
+  mockFetch(() => jres({ id: 'cs_av', status: 'complete', payment_status: 'paid', customer: 'cus_av', subscription: 'sub_av', metadata: { plan: 'ai' } }));
+  const aiTok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_av' }), env })).json()).token;
+  const img = () => new File([new Uint8Array([255, 216, 255, 1, 2, 3])], 'i.jpg', { type: 'image/jpeg' });
+  const req = (extra, n = 1, who = { token: aiTok }) => { const f = new FormData(); for (const [k, v] of Object.entries(who)) f.set(k, v); f.set('op', 'avatar'); f.set('image', img()); for (let i = 2; i <= n; i++) f.set('image' + i, img()); for (const [k, v] of Object.entries(extra)) f.set(k, v); return new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f }); };
+  let seen = [], refuse = false;
+  mockFetch((url, init) => {
+    seen.push({ url, init });
+    if (url.startsWith('https://router.test/')) return refuse ? jres({ error: { code: 'OutputImageSensitiveContentDetected', message: 'no' } }, 400) : jres({ data: [{ url: 'https://cdn.test/a.jpeg' }], usage: { generated_images: 1 } });
+    if (url === 'https://cdn.test/a.jpeg') return new Response(new Uint8Array([255, 216, 255]), { headers: { 'content-type': 'image/jpeg' } });
+    return jres({}, 404);
+  });
+  const r = await ai.onRequestPost({ request: req({ style: 'poster', place: 'Goa "beach"', shape: 'square' }, 3), env });
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(r.headers.get('x-credits-left'), String(60 - AI_COST.avatar));
+  const call = seen.find(s => s.url.startsWith('https://router.test/')), body = JSON.parse(call.init.body);
+  assert.equal(call.url, 'https://router.test/v2/models/' + ai.AVATAR_MODEL); assert.equal(call.init.headers['x-api-key'], 'comfyui-abc');
+  assert.equal(body.image.length, 3); assert.match(body.image[0], /^data:image\/jpeg;base64,/); assert.equal(body.size, '2048x2048'); assert.equal(body.watermark, false);
+  assert.match(body.prompt, /travel poster/); assert.match(body.prompt, /"GOA BEACH"/); assert.match(body.prompt, /recognisable/); assert.match(body.prompt, /all 3 photos/);
+  // one photo: a single image string; a 5th photo is ignored; unknown style refused before any call
+  seen = []; await ai.onRequestPost({ request: req({ style: 'cartoon' }), env }); assert.equal(typeof JSON.parse(seen[0].init.body).image, 'string');
+  seen = []; await ai.onRequestPost({ request: req({ style: 'anime' }, 5), env }); assert.equal(JSON.parse(seen[0].init.body).image.length, 4);
+  seen = []; assert.equal((await ai.onRequestPost({ request: req({ style: 'nope' }), env })).status, 400); assert.equal(seen.length, 0);
+  // AI_AVATAR_MODEL swaps the model
+  env.AI_AVATAR_MODEL = 'byteplus/seedream-4-0-250828'; seen = []; await ai.onRequestPost({ request: req({ style: 'comic' }), env }); assert.match(seen[0].url, /seedream-4-0-250828$/); delete env.AI_AVATAR_MODEL;
+  // a refused picture costs nothing
+  const before = (await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: aiTok }), env })).json()).credits;
+  refuse = true; const rf = await ai.onRequestPost({ request: req({ style: 'cartoon' }), env }); assert.equal(rf.status, 422);
+  assert.equal((await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: aiTok }), env })).json()).credits, before);
+  // invite credits don't pay for avatars; no plan at all is refused
+  refuse = false; const a = (await refPost(env, { action: 'join' })).j, b = { ...(await refPost(env, { action: 'claim', ref: a.code }, '2.2.2.2')).j };
+  assert.equal((await ai.onRequestPost({ request: req({ style: 'cartoon' }, 1, { ref: b.code, refkey: b.key }), env })).status, 401);
+  assert.equal((await refPost(env, { action: 'status', code: b.code, key: b.key })).j.credits, REF.friendWelcome, 'invite credits untouched');
+  // config tells the app the price
+  assert.equal((await (await config.onRequestGet({ env })).json()).aiCost.avatar, AI_COST.avatar);
 });
 
 // --- Print (Gelato) price check, owner only ---

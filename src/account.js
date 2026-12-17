@@ -9,7 +9,7 @@ const sessSet = t => { try { t ? localStorage.setItem('tripedit:session', t) : l
 const acctOn = () => !!S.cfg?.accounts;
 const acctIn = () => !!sessGet();
 const acctExtra = () => ({ token: tokenGet() || undefined, ...(S.ref?.key ? { ref: S.ref.code, refkey: S.ref.key } : {}) }); // this phone's purchase and invite credits join the account
-const OP_LABEL = { restore: 'AI enhance', aistyle: 'AI art style', sky: 'Sky swap', video: 'AI video', background: 'New background', remove: 'Erase object', replace: 'Replace object', expand: 'Expand photo', upscale: 'AI upscale', grant: 'Monthly AI credits', invite: 'Invite credits', topup: 'Credit top-up' };
+const OP_LABEL = { restore: 'AI enhance', aistyle: 'AI art style', avatar: 'AI avatar', sky: 'Sky swap', video: 'AI video', background: 'New background', remove: 'Erase object', replace: 'Replace object', expand: 'Expand photo', upscale: 'AI upscale', grant: 'Monthly AI credits', invite: 'Invite credits', topup: 'Credit top-up' };
 const opLabel = op => OP_LABEL[op] || op;
 function acctApply(r) {
   if (r.session) sessSet(r.session);

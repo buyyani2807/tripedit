@@ -76,7 +76,7 @@ export const isPack = plan => PLANS[plan]?.tier === 'credits';
 // The key is a Comfy API key ("comfyui-..."): secret COMFY_API_KEY, or the old STABILITY_API_KEY name if the new key was pasted there.
 export const aiKey = env => env.COMFY_API_KEY || env.STABILITY_API_KEY || '';
 export const AI_CREDITS = 60;
-export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8, aistyle: 1, sky: 1, video: 10, moments: 1, story: 1 }; // moments: AI looks at up to 20 event photos; story: AI writes an event's titles // video: one 5 s AI clip (~$0.11)
+export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8, aistyle: 1, sky: 1, avatar: 1, video: 10, moments: 1, story: 1 }; // avatar: one AI avatar picture (~$0.018); moments: AI looks at up to 20 event photos; story: AI writes an event's titles // video: one 5 s AI clip (~$0.11)
 
 export async function getRecord(env, cid) { const r = await env.ENTITLEMENTS.get(`cust:${cid}`); return r ? JSON.parse(r) : null; }
 // Every record write also updates the count of active Premium AI subscribers, which the daily AI caps grow with.
