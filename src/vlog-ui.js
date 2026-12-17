@@ -499,7 +499,7 @@ A.vRec = async () => {
   if (V.recording) { V.recording.stop(); return; }
   if (!navigator.mediaDevices?.getUserMedia) return toast('This browser can’t record audio');
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return toast('Microphone permission is needed for voiceover'); }
-  const from = Math.min(V.tlT || 0, V.plan.total - 0.5), mix = await vMixAudio(V.plan), chunks = [], mr = new MediaRecorder(stream); let started = 0;
+  const from = Math.min(V.tlT || 0, V.plan.total - 0.5), mix = await vMixAudio(V.plan), chunks = [], mr = keepRec(new MediaRecorder(stream), stream); let started = 0;
   mr.ondataavailable = e => e.data.size && chunks.push(e.data);
   const p = new VlogPlayer($('#vpv'), V.plan, V.cap, mix, { guides: V.guides }); V.player = p;
   V.recording = { stop: () => { p.playing = false; } }; vPaintTL();
@@ -730,7 +730,7 @@ A.vSample = async () => {
     const mk = async (name, dur, draw, voice) => {
       const W = 640, H = 360, c = canvasOf(W, H), x = c.getContext('2d'), stream = c.captureStream(30);
       let ac = null; if (voice) { ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); voice(ac, dst); stream.addTrack(dst.stream.getAudioTracks()[0]); }
-      const mime = pickMime(!!voice), rec = new MediaRecorder(stream, { mimeType: mime }), ch = []; rec.ondataavailable = e => e.data.size && ch.push(e.data);
+      const mime = pickMime(!!voice), rec = keepRec(new MediaRecorder(stream, { mimeType: mime }), stream), ch = []; rec.ondataavailable = e => e.data.size && ch.push(e.data);
       rec.start(250); const t0 = performance.now();
       await new Promise(r => { const f = () => { const t = (performance.now() - t0) / 1000; draw(x, W, H, t); if (t < dur) requestAnimationFrame(f); else r(); }; f(); });
       await new Promise(r => { rec.onstop = r; rec.stop(); }); ac?.close();

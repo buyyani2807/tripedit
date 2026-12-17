@@ -323,7 +323,7 @@ async function ftClip(f, onP) {
     // iPhone: the sound context unlocked by the tap on "Add photos and clips" (mediaUnlock). A context that won't start
     // (no tap, or Safari says no) would wait forever, so after 1.5 s the clip is prepared without sound instead.
     try { if (!S.ftAC || S.ftAC.state === 'closed') S.ftAC = takeAC(); ac = S.ftAC; if (ac.state !== 'running') await Promise.race([ac.resume(), sleep(1500)]); if (ac.state !== 'running') throw new Error('no sound'); v._wired = true; v.muted = false; src = ac.createMediaElementSource(v); const dest = ac.createMediaStreamDestination(); src.connect(dest); stream.addTrack(dest.stream.getAudioTracks()[0]); } catch (e) { ac = null; }
-    const mime = pickMime(!!ac); rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2.5e6, audioBitsPerSecond: 96e3 } : { videoBitsPerSecond: 2.5e6 });
+    const mime = pickMime(!!ac); rec = makeRecorder(stream, mime, { videoBitsPerSecond: 2.5e6, ...(mime ? { audioBitsPerSecond: 96e3 } : {}) });
     const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     const stopped = new Promise(r => { rec.onstop = r; });
     const draw = () => { x.drawImage(v, 0, 0, W, Hh); onP(clamp((v.currentTime - t0) / len, 0, 1)); if (v.currentTime >= t0 + len || v.ended) { rec.state !== 'inactive' && rec.stop(); v.pause(); return; } raf = requestAnimationFrame(draw); };

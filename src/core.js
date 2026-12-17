@@ -198,10 +198,14 @@ function canvasLost(ctx, read) {
   catch (e) { return e?.name !== 'SecurityError'; }
 }
 function makeRecorder(stream, mime, opt) {
-  try { return new MediaRecorder(stream, mime ? { mimeType: mime, ...opt } : opt); } catch (e) { }
-  try { return new MediaRecorder(stream, opt); } catch (e) { }
-  return new MediaRecorder(stream);
+  let rec; try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, ...opt } : opt); } catch (e) { }
+  if (!rec) try { rec = new MediaRecorder(stream, opt); } catch (e) { }
+  return keepRec(rec || new MediaRecorder(stream), stream);
 }
+// Hold on to a recording's stream and tracks until it stops. If they are only kept in a local variable, iPhone Safari can
+// garbage-collect the canvas capture a few seconds in: the picture then freezes on one frame while the sound records on.
+const REC_KEEP = new Set();
+function keepRec(rec, stream) { const k = { rec, stream, tracks: stream.getTracks() }; REC_KEEP.add(k); rec.addEventListener('stop', () => setTimeout(() => REC_KEEP.delete(k), 1000)); return rec; }
 const recType = (rec, mime) => (rec.mimeType || mime || (IOS ? 'video/mp4' : 'video/webm')).split(';')[0];
 // Safari has had bugs joining timed chunks, so on iPhones the recorder hands over the whole video at the end
 const recStart = rec => IOS ? rec.start() : rec.start(1000);
