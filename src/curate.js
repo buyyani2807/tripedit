@@ -294,7 +294,7 @@ function curate(P) {
         if (c._people && !chosen.some(x => x._people)) sc += 0.15;
         const gap = chosen.length ? Math.min(...chosen.map(x => Math.abs(x.time - c.time))) : 3 * H; sc += 0.12 * Math.min(1, gap / (90 * MIN));
         sc += pplScore(P, c, picks.concat(chosen)); // favourite people, everyone included, no one person everywhere
-        if (E) sc += evPickScore(P, c, chosen, quota); // candids first, a few posed group photos and details, the couple in every chapter
+        if (E) sc += evPickScore(P, c, chosen, quota) + evAiScore(c); // candids first, a few posed group photos and details, the couple in every chapter
         if (O) { const nf = chosen.filter(isFood).length; if (isFood(c)) sc += nf ? (nf >= 2 ? -0.35 : -0.05) : 0.1; if (isGroup(c)) sc += chosen.some(isGroup) ? 0.06 : 0.16; }
         if (sc > bs) { bs = sc; bi = i; }
       });
@@ -303,9 +303,9 @@ function curate(P) {
     }
     picks.push(...chosen);
     const dl = dayLabel(P, day);
-    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < (O ? 22 : 45) ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : (E && evSkipWhy(P, c, chosen, dl)) || O && isFood(c) && chosen.filter(isFood).length >= 2 ? 'Two stronger food shots are already in' : `${dl} already has stronger ${CAT[c._cat]} shots`;
+    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < (O ? 22 : 45) ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : (E && (evAiSkip(c) || evSkipWhy(P, c, chosen, dl))) || (O && isFood(c) && chosen.filter(isFood).length >= 2 ? 'Two stronger food shots are already in' : `${dl} already has stronger ${CAT[c._cat]} shots`);
   }
-  if (E) evEnsureStars(P, picks, cands);
+  if (E) { evEnsureStars(P, picks, cands); evEnsureMoments(P, picks, cands); } // the couple in every chapter; every ritual the AI found
   // every place gets at least one photo
   for (const d of P._dests) if (!picks.some(p => p._dest === d.id)) { const c = cands.filter(c => c._dest === d.id && !picks.includes(c)).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyDest = true; } }
   // every person seen in more than one photo appears at least once (passers-by and hidden people don't count)
@@ -315,6 +315,7 @@ function curate(P) {
     p._pick = true; p._skip = '';
     const dl = dayLabel(P, p._day), dayPicks = picks.filter(x => x._day === p._day), dayAll = P._dayOf.get(p._day).items;
     if (p.locked) p._why = 'You marked this must-include';
+    else if (E && evAiWhy(P, p)) p._why = evAiWhy(P, p);
     else if (E && evWhy(P, p, dayPicks, dl)) p._why = evWhy(P, p, dayPicks, dl);
     else if (pplWhy(P, p)) p._why = pplWhy(P, p);
     else if (p._onlyWho) p._why = `Makes sure everyone in the ${P.event ? 'event' : 'trip'} is in the album`;

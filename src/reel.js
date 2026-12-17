@@ -146,7 +146,7 @@ class ReelPlayer {
     if (this.P.settings.titles) {
       const P = this.P, ta = (this.R?.titleAt ?? 0) + this.off, hook = this.R?.hook;
       if (seg.map) this.drawTitle(hook || P.title, hook ? P.title : tripRange(P), lt - 0.3, true, seg.dur - 0.2);
-      else if (i === ta && !this.off) this.drawTitle(hook || P.title, hook ? '' : tripRange(P), lt - (this.R?.titleDelay || 0), true, Math.min(hook ? 2.8 : 2.4, Math.max(hook ? 1.6 : 0, seg.dur - (this.R?.titleDelay || 0) - 0.1)));
+      else if (i === ta && !this.off) this.drawTitle(hook || P.title, hook ? '' : P.event?.story?.sub || tripRange(P), lt - (this.R?.titleDelay || 0), true, Math.min(hook ? 2.8 : 2.4, Math.max(hook ? 1.6 : 0, seg.dur - (this.R?.titleDelay || 0) - 0.1)));
       else if (seg.cap) { const c = capText(P, seg.cap); if (c.t) this.drawTitle(c.t, c.s, lt, false, Math.min(2.4, Math.max(1.2, seg.dur - 0.1))); }
       else if (seg.title === true) { const it = itemById(seg.id); const d = P._dayOf.get(it._day); this.drawTitle(dayLabel(P, it._day), d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '', lt, false); }
     }
@@ -206,7 +206,7 @@ class ReelPlayer {
 /* caption words, worked out when drawn so renamed days and places show */
 function capText(P, c) {
   const d = c.day && P._dayOf?.get(c.day), place = c.dest ? P._destName?.get(c.dest) : '';
-  if (c.k === 'day') return { t: dayLabel(P, c.day), s: d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '' };
+  if (c.k === 'day') return { t: dayLabel(P, c.day), s: P.event?.story?.ch?.[c.day] || (d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '') };
   if (c.k === 'stop') return { t: place || dayLabel(P, c.day), s: [`Stop ${c.n}`, place ? dayLabel(P, c.day) : d ? fmtDay(d.key) : ''].filter(Boolean).join(' · ') };
   if (c.k === 'place') return { t: place || '', s: d ? fmtDay(d.key) : '' };
   return { t: c.t || '', s: c.s || '' };

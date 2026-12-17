@@ -16,7 +16,7 @@ async function initPayments() {
   const sid = new URLSearchParams(location.search).get('session_id');
   if (sid) {
     history.replaceState(null, '', location.pathname + location.hash);
-    try { const r = await api('verify', { session_id: sid, token: tokenGet() || undefined }); tokenSet(r.token); S.ent = r; toast(r.bought ? `Thanks! ${r.bought} AI credits were added` : 'Thanks! Premium is active'); } catch (e) { toast('We couldn’t confirm the payment yet: ' + e.message); }
+    try { const r = await api('verify', { session_id: sid, token: tokenGet() || undefined }); tokenSet(r.token); S.ent = r; toast(r.bought ? `Thanks! ${r.bought} AI credits were added${r.premium ? ' and Premium is on' : ''}` : 'Thanks! Premium is active'); } catch (e) { toast('We couldn’t confirm the payment yet: ' + e.message); }
   } else if (tokenGet()) { try { S.ent = await api('entitlement', { token: tokenGet() }); } catch (e) { S.ent = null; } }
   await acctSync(); // signed in: the account's plan and credits (from any phone), and this phone's purchase joins the account
   refresh();
@@ -42,7 +42,7 @@ async function buyUpi(plan) {
       theme: { color: '#e8416f' }, config: { display: { preferences: { show_default_blocks: true } } },
       handler: async r => {
         toast('Confirming your payment…', 4000);
-        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.bought ? `Thanks! ${v.bought} AI credits were added` : v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); await acctSync(); }
+        try { const v = await api('rzp/verify', { ...r, token: tokenGet() }); tokenSet(v.token); S.ent = v; toast(v.bought ? `Thanks! ${v.bought} AI credits were added${v.premium ? ' and Premium is on' : ''}` : v.ai ? 'Thanks! Premium AI is active' : 'Thanks! Premium is active'); await acctSync(); }
         catch (e) { toast(`We couldn’t confirm the payment yet: ${e.message}. Keep this payment id for support: ${r.razorpay_payment_id}`, 12000); }
         refresh();
       },
@@ -179,7 +179,7 @@ A.aiBg = () => { const p = ($('#aiPrompt')?.value || '').trim(); if (!p) return 
 A.aiExpand = () => aiEdit('expand', 'Expanding the frame', { prompt: ($('#aiExpPrompt')?.value || '').trim() });
 A.aiRestore = () => aiEdit('restore', 'Restoring faces and damage');
 A.aiUpscale = () => aiEdit('upscale', 'Upscaling 4×');
-const AI_STYLE_NAMES = { anime: 'Anime', cartoon3d: '3D cartoon', comic: 'Comic book', watercolor: 'Watercolour', fantasy: 'Fantasy', pixel: 'Pixel art' };
+const AI_STYLE_NAMES = { anime: 'Anime', cartoon3d: '3D cartoon', comic: 'Comic book', watercolor: 'Watercolour', fantasy: 'Fantasy', pixel: 'Pixel art', oilportrait: 'Oil portrait', miniature: 'Indian miniature' };
 const AI_SKY_NAMES = { sunset: 'Golden sunset', blue: 'Clear blue', dramatic: 'Dramatic clouds', dusk: 'Pink dusk', stars: 'Starry night', rainbow: 'Rainbow' };
 A.eAiStyle = d => { S.edit.aiStyle = d.k; refreshPanel(); };
 A.eAiSky = d => { S.edit.aiSky = d.k; refreshPanel(); };
