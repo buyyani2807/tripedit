@@ -18,7 +18,7 @@ function landRings() {
 }
 /* the stops in the order they were first visited, named as the reel names them */
 function mapRoute(P) {
-  if (!P || P.outing || !P._dests?.length) return null;
+  if (!P || P.outing || P.event || !P._dests?.length) return null;
   const used = new Set((P.reel?.segs || []).map(s => itemById(s.id)?._dest).filter(Boolean)); // places that are in this version of the reel
   const list = [...P._dests].filter(d => used.size ? used.has(d.id) || d.n >= 3 : true).sort((a, b) => (a.t0 || 0) - (b.t0 || 0)), out = [];
   for (const d of list) {
