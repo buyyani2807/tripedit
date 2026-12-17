@@ -240,19 +240,14 @@ async function wcRec(canvas, ac, node, opt = {}) {
   let err = null, frames = 0;
   const venc = new VideoEncoder({ output: (ch, meta) => { try { mux.addVideoChunk(ch, meta); frames++; } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
   venc.configure((({ mc, ...c }) => c)(vcfg));
-  let aenc = null, proc = null, sink = null, samples = 0;
+  // The sound: a ScriptProcessor tap gave iPhone exports no music (Dec 17), so the sound is recorded on its own with
+  // MediaRecorder (sound-only recording works on iPhones; Voice-over uses it), then decoded and encoded to AAC at the end.
+  let arec = null, achunks = [], amime = '';
   if (acfg) {
-    aenc = new AudioEncoder({ output: (ch, meta) => { try { mux.addAudioChunk(ch, meta); } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
-    aenc.configure((({ mc, ...c }) => c)(acfg));
-    // the sound is copied out of the audio graph as it plays (a ScriptProcessor still works in every Safari)
-    proc = ac.createScriptProcessor(4096, 2, 2); sink = ac.createGain(); sink.gain.value = 0;
-    node.connect(proc); proc.connect(sink); sink.connect(ac.destination);
-    proc.onaudioprocess = e => {
-      if (err || aenc.state !== 'configured') return; const b = e.inputBuffer, n = b.length, data = new Float32Array(n * 2);
-      data.set(b.getChannelData(0), 0); data.set(b.numberOfChannels > 1 ? b.getChannelData(1) : b.getChannelData(0), n);
-      const ad = new AudioData({ format: 'f32-planar', sampleRate: b.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(samples / b.sampleRate * 1e6), data });
-      samples += n; try { aenc.encode(ad); } finally { ad.close(); }
-    };
+    const d = ac.createMediaStreamDestination(); node.connect(d); const astream = d.stream;
+    amime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+    arec = keepRec(new MediaRecorder(astream, amime ? { mimeType: amime, audioBitsPerSecond: 256e3 } : {}), astream);
+    arec.ondataavailable = e => e.data.size && achunks.push(e.data); arec.start(1000); arec._node = d; // timed chunks, as Voice-over records
   }
   const t0 = performance.now(); let lastTs = -1e9, lastKey = -1e9;
   return {
@@ -265,10 +260,24 @@ async function wcRec(canvas, ac, node, opt = {}) {
       try { venc.encode(vf, { keyFrame: key }); } finally { vf.close(); }
     },
     async stop() {
-      if (proc) { proc.onaudioprocess = null; try { node.disconnect(proc); } catch (e) { } try { proc.disconnect(); sink.disconnect(); } catch (e) { } }
-      try { await venc.flush(); } catch (e) { err = err || e; } if (aenc) try { await aenc.flush(); } catch (e) { err = err || e; }
-      try { venc.close(); } catch (e) { } try { aenc?.close(); } catch (e) { }
+      try { await venc.flush(); } catch (e) { err = err || e; } try { venc.close(); } catch (e) { }
       if (err || !frames) throw new Error('The video encoder stopped: ' + (err?.message || err || 'no pictures'));
+      if (arec) {
+        await sleep(150); await Promise.race([new Promise(r => { arec.onstop = r; arec.stop(); }), sleep(4000)]); try { node.disconnect(arec._node); } catch (e) { }
+        const ab = await new OfflineAudioContext(2, 1, acfg.sampleRate).decodeAudioData(await new Blob(achunks, { type: arec.mimeType || amime }).arrayBuffer()).catch(() => null);
+        if (!ab) throw new Error('The sound couldn’t be recorded');
+        const aenc = new AudioEncoder({ output: (ch, meta) => { try { mux.addAudioChunk(ch, meta); } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
+        aenc.configure((({ mc, ...c }) => c)(acfg));
+        const n = ab.length, sr = ab.sampleRate, L = ab.getChannelData(0), R = ab.numberOfChannels > 1 ? ab.getChannelData(1) : L, step = 4096;
+        for (let o = 0; o < n && !err; o += step) {
+          const k = Math.min(step, n - o), data = new Float32Array(k * 2); data.set(L.subarray(o, o + k), 0); data.set(R.subarray(o, o + k), k);
+          const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: k, numberOfChannels: 2, timestamp: Math.round(o / sr * 1e6), data });
+          try { aenc.encode(ad); } finally { ad.close(); }
+          if (aenc.encodeQueueSize > 50) await new Promise(r => setTimeout(r, 0));
+        }
+        try { await aenc.flush(); } catch (e) { err = err || e; } try { aenc.close(); } catch (e) { }
+        if (err) throw new Error('The sound couldn’t be encoded: ' + (err.message || err));
+      }
       mux.finalize(); return new Blob([target.buffer], { type: 'video/mp4' });
     },
   };

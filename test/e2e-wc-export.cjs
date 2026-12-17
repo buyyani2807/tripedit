@@ -13,6 +13,8 @@ const probe = f => {
   const wh = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f]).toString().trim();
   return { wh, v: last('video'), a: last('audio'), vn: pk.filter(p => p[0] === 'video').length };
 };
+// mean loudness of the middle of the file (dB); silence is about -91
+const loudOf = f => { const r = require('child_process').spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', '4', '-t', '6', '-i', f, '-vn', '-af', 'volumedetect', '-f', 'null', '-']); const m = /mean_volume: (-?[\d.]+)/.exec(r.stderr.toString()); return m ? +m[1] : -99; };
 const save = (name, b64) => { const f = path.join(OUT, name); fs.writeFileSync(f, Buffer.from(b64, 'base64')); return f; };
 const toB64 = `async b => { const u8 = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); }`;
 (async () => {
@@ -38,7 +40,7 @@ const toB64 = `async b => { const u8 = new Uint8Array(await b.arrayBuffer()); le
   const ft = save('trip-landscape.mp4', trip.b64), pt = probe(ft); console.log('trip', trip.total.toFixed(2), trip.type, JSON.stringify(pt));
   if (pt.wh !== '1280,720') fail('trip size ' + pt.wh);
   if (pt.v < trip.total - 0.5) fail(`trip picture stops at ${pt.v}s of ${trip.total}`); else console.log('ok: trip picture to the end');
-  if (!(pt.a > trip.total - 1)) fail('trip sound missing or short'); else console.log('ok: trip sound');
+  if (!(pt.a > trip.total - 1) || loudOf(ft) < -50) fail('trip sound missing, short or silent'); else console.log('ok: trip sound', loudOf(ft), 'dB');
   if (pt.vn < trip.total * 20) fail('trip too few frames ' + pt.vn); else console.log('ok: trip frame count', pt.vn);
   // 2. Reel Studio montage export (vertical 1080x1920)
   await page.goto('about:blank'); await page.goto(URL + '#studio'); await page.waitForSelector('#vpick', { state: 'attached' });
@@ -50,7 +52,7 @@ const toB64 = `async b => { const u8 = new Uint8Array(await b.arrayBuffer()); le
     const fs2 = save('studio.mp4', st.b64), ps = probe(fs2); console.log('studio', st.total.toFixed(2), st.type, JSON.stringify(ps));
     if (ps.wh !== '1080,1920') fail('studio size ' + ps.wh);
     if (ps.v < st.total - 0.5) fail(`studio picture stops at ${ps.v}s of ${st.total}`); else console.log('ok: studio picture to the end');
-    if (!(ps.a > st.total - 1)) fail('studio sound missing or short'); else console.log('ok: studio sound');
+    if (!(ps.a > st.total - 1) || loudOf(fs2) < -50) fail('studio sound missing, short or silent'); else console.log('ok: studio sound', loudOf(fs2), 'dB');
   }
   if (errs.length) fail('page errors: ' + errs.join(' | '));
   await b.close();
