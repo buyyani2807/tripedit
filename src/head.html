@@ -244,6 +244,17 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .eacts{flex-wrap:wrap;gap:8px;margin:10px 0 4px}.eacts .btn{flex:1 1 auto}
 .updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#1b1f2c;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:calc(100vw - 24px)}@media(min-width:900px){.updbar{bottom:24px}}
 .colzoom{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:rgba(10,12,20,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14)}.colzoom[hidden]{display:none}.colzoom button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1;cursor:pointer}.colzoom span{min-width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.wacard{border-color:rgba(37,211,102,.45);background:linear-gradient(160deg,rgba(37,211,102,.10),var(--card) 55%)}.wacard.tb{border-color:rgba(255,176,58,.5);background:linear-gradient(160deg,rgba(255,176,58,.13),rgba(255,79,123,.07) 45%,var(--card) 75%)}
+.wah{display:flex;align-items:center;gap:10px}.waic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25d366;color:#fff;flex:none}
+.btn.wa{background:#25d366;border-color:#25d366;color:#05210f;font-weight:700}.btn.wa2{background:#0b3d2a;border-color:#25d366;color:#d9ffe9}.btn.wa svg,.btn.wa2 svg{vertical-align:-4px}
+.wabtns{flex-wrap:wrap;gap:8px;margin-top:6px}.waln{color:#bff5d4;display:flex;gap:6px;align-items:center}
+.wacard video.wav{max-height:46vh;width:auto;max-width:100%;display:block;margin:0 auto;border-radius:14px;background:#000}
+.player.wap{max-height:46vh;width:min(100%,calc(46vh * 9 / 16))}.player.wap canvas{width:100%;height:100%;display:block}
+.memo-band{padding-bottom:0}.memo{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;padding:14px;border-radius:20px;border:1px solid rgba(255,176,58,.45);background:linear-gradient(120deg,rgba(255,176,58,.16),rgba(255,79,123,.12) 50%,rgba(163,91,255,.12));box-shadow:var(--shadow)}
+.memo-img{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--card2)}.memo-img img{width:100%;height:100%;object-fit:cover;display:block;filter:sepia(.18) saturate(1.05)}
+.memo-yr{position:absolute;left:6px;bottom:6px;background:rgba(10,10,16,.72);color:#ffd79a;font-weight:700;font-size:11px;padding:3px 7px;border-radius:99px}
+.memo h2{margin:2px 0 6px;font-size:clamp(18px,4.6vw,24px);line-height:1.2}.memo .kicker{margin:0;display:flex;align-items:center;gap:6px;color:#ffd79a}.memo .row{flex-wrap:wrap;gap:8px;margin-top:10px}
+@media (max-width:420px){.memo{grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px}}
 .nextc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0;display:grid;gap:10px;background:linear-gradient(135deg,rgba(255,138,61,.10),rgba(139,92,246,.10))}.nextc>b{display:flex;align-items:center;gap:8px}.nextc>b svg{color:#7bd389}.nextc .row{flex-wrap:wrap;gap:8px}
 .aibox{border:1px solid var(--line);border-left:4px solid var(--teal,#2a9d8f);border-radius:12px;padding:10px 12px;margin:12px 0;display:grid;gap:8px}
 .aibox p{margin:0}.aibox input{width:100%}
@@ -491,6 +502,8 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .tlin{display:flex;gap:2px;width:max-content;height:58px;align-items:stretch}
 .tll{position:relative;height:28px}
 .tly{position:absolute;top:0;height:26px;border:0;border-radius:7px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;cursor:pointer;background:rgba(163,91,255,.35);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.tly .kfd{position:absolute;top:9px;width:8px;height:8px;background:#fff;transform:rotate(45deg);border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+.kfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.adjp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));column-gap:14px}.adjp .row{grid-column:1/-1}
 .tly.sticker{background:rgba(255,176,58,.3)}.tly.pip{background:rgba(122,184,255,.35)}.tly.aud{background:rgba(47,224,194,.28)}.tly.aud.voice{background:rgba(47,224,194,.45)}.tly.on{box-shadow:inset 0 0 0 2px #fff;background:var(--grad)}
 .stk2 button{font-size:24px;padding:2px 8px;min-width:46px}
 .lpanel input[type=text]{font-weight:700}
@@ -595,6 +608,21 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 @keyframes aivspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.aivspin{animation-duration:3s}}
 .aivtrips{display:grid;gap:8px;margin:12px 0}
+.avtph{display:flex;flex-wrap:wrap;gap:10px}
+.avtslot{position:relative;width:84px;height:84px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg2)}
+.avtslot img{width:100%;height:100%;object-fit:cover;display:block}
+.avtadd{display:grid;place-items:center;align-content:center;gap:2px;color:var(--ink);cursor:pointer;border-style:dashed;font:inherit}
+.avtx{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:12px;cursor:pointer}
+.avtst{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.avts{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer;font:inherit;min-height:44px}
+.avts .small{color:var(--mute)}
+.avts[aria-pressed=true]{border-color:var(--coral);background:linear-gradient(160deg,rgba(163,91,255,.18),rgba(255,79,123,.08)),var(--bg2)}
+#avtPlace{width:100%}
+.avtlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.avtc{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:grid}
+.avtc img{width:100%;display:block;background:var(--bg2);min-height:120px}
+.avtc.gone{display:none}
+.avtwait{display:flex;align-items:center;gap:10px;margin:0}.avtwait .aivspin{position:static;flex:none}.avtwait[hidden]{display:none}
 .aivtrips .btn{justify-content:flex-start;text-align:left}
 /* mobile bottom tab bar */
 .tabbar{display:none}
@@ -625,6 +653,24 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .ios-steps{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.45}
 .ios-share{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:6px;font-size:12px;vertical-align:-4px}
 @media(max-width:480px){.inst-btn,.lang-btn{padding:6px 9px;font-size:13px}.inst-btn{max-width:42vw;overflow:hidden}}
+/* phone header (Dec 17): brand + account/install/language on the first row; the trip steps get their own full-width row
+   below, so nothing overlaps at 320-430px. Install becomes an icon on small phones (it keeps its label for screen readers). */
+@media(max-width:760px){
+  html{scroll-padding-top:116px}
+  .top{flex-wrap:wrap;column-gap:6px;row-gap:2px;padding-top:6px;padding-bottom:6px}
+  .top .brand{flex:none;margin-right:auto}
+  .steps{order:9;flex:1 0 100%;margin:0;gap:4px}
+  .steps:empty{display:none}
+  .steps button{flex:1 1 0;min-width:0;justify-content:center;min-height:40px;padding:6px 4px;font-size:14px;gap:5px;white-space:nowrap}
+  .steps .wide{display:inline}
+  .steps i{display:inline-grid;width:18px;height:18px;font-size:10px;border-width:1.5px}
+}
+@media(max-width:480px){
+  .inst-btn{max-width:none;padding:6px 10px}.inst-btn span{display:none}
+  .lang-btn svg{display:none}.lang-btn span{min-width:0}
+}
+@media(max-width:400px){.steps i{display:none}.steps .wide{display:none}}
+@media(max-width:350px){.acct-btn:not(.in) span{display:none}.brand{font-size:17px}}
 
 /* trend templates */
 .ttabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:2px}.ttabs::-webkit-scrollbar{display:none}
@@ -724,6 +770,12 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .prgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:12px}.prgrid.land{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .prgrid figure{margin:0;display:grid;gap:4px}.prgrid canvas{width:100%;height:auto;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.35);background:#fff}
 .prgrid figure.low canvas{outline:3px solid var(--warn)}.prgrid figure.low figcaption::after{content:" · may print soft";color:var(--warn)}.prwarn{color:var(--warn)}
+.dlg .panel.slpanel{width:min(560px,100%)}
+.slmoods{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 4px;min-width:0}.slmoods .chip{flex:none}.slmoods .chip.on{border-color:var(--coral);color:var(--coral)}
+.sllist{display:grid;gap:6px;max-height:min(52vh,460px);overflow-y:auto;overscroll-behavior:contain}
+.slrow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 8px;background:var(--card)}
+.sltitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slplay{min-width:40px}
+.linkish{background:none;border:0;padding:0;color:var(--teal);font:inherit;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -734,7 +786,7 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
   <button class="btn sm ai-btn" data-act="aiHub">AI tools</button>
   <button class="btn sm prem" data-act="plans">Premium</button>
   <button class="btn sm acct-btn" id="acctBtn" data-act="account" aria-label="Sign in" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg><span data-noi18n>Sign in</span></button>
-  <button class="btn sm inst-btn" id="instBtn" data-act="install" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install app</button>
+  <button class="btn sm inst-btn" id="instBtn" data-act="install" aria-label="Install app" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Install app</span></button>
   <button class="btn sm lang-btn" id="langBtn" data-act="langMenu" aria-label="Language: English"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span data-noi18n>EN</span></button>
 </header>
 <main id="main"><p class="band">Loading TripEdit…</p><noscript><section class="band"><div class="wrap"><h1>TripEdit: trip reel maker, photo dump and album app</h1><p>Turn your trip's photos and videos into a ready-to-post reel, a photo dump carousel and a curated album in one tap, with captions in Indian languages. TripEdit runs in your browser and needs JavaScript turned on.</p><p><a href="/trip-reel-maker">Trip reel maker</a> · <a href="/photo-dump-maker">Photo dump maker</a> · <a href="/indian-language-captions">Captions in Indian languages</a></p></div></section></noscript></main>

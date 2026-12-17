@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hmacHex, signToken, readToken, verifyStripeSignature } from '../functions/_lib/util.js';
+import { hmacHex, signToken, readToken, verifyStripeSignature, AI_COST } from '../functions/_lib/util.js';
 import * as checkout from '../functions/api/checkout.js';
 import * as verify from '../functions/api/verify.js';
 import * as entitlement from '../functions/api/entitlement.js';
@@ -997,6 +997,44 @@ test('admin: sign-up counts (total, today, last 7 days, Google vs email, paying)
   assert.equal((await adminAccounts.onRequestGet({ request: admin('accounts', 'owner-secret-123'), env: { ...env, ACCOUNTS: undefined } })).status, 503);
 });
 
+/* ---------- AI avatars (Seedream on the Comfy Router) ---------- */
+test('AI avatars: Premium AI credits only, up to 4 photos to Seedream, faces-kept prompt, refused pictures refunded', async () => {
+  const env = { ...baseEnv(), COMFY_API_KEY: 'comfyui-abc', COMFY_ROUTER_BASE: 'https://router.test', REFERRALS: fakeNS(Referrals), USAGE: fakeUsageNS() };
+  mockFetch(() => jres({ id: 'cs_av', status: 'complete', payment_status: 'paid', customer: 'cus_av', subscription: 'sub_av', metadata: { plan: 'ai' } }));
+  const aiTok = (await (await verify.onRequestPost({ request: post('/api/verify', { session_id: 'cs_av' }), env })).json()).token;
+  const img = () => new File([new Uint8Array([255, 216, 255, 1, 2, 3])], 'i.jpg', { type: 'image/jpeg' });
+  const req = (extra, n = 1, who = { token: aiTok }) => { const f = new FormData(); for (const [k, v] of Object.entries(who)) f.set(k, v); f.set('op', 'avatar'); f.set('image', img()); for (let i = 2; i <= n; i++) f.set('image' + i, img()); for (const [k, v] of Object.entries(extra)) f.set(k, v); return new Request('https://tripedit.example/api/ai/edit', { method: 'POST', body: f }); };
+  let seen = [], refuse = false;
+  mockFetch((url, init) => {
+    seen.push({ url, init });
+    if (url.startsWith('https://router.test/')) return refuse ? jres({ error: { code: 'OutputImageSensitiveContentDetected', message: 'no' } }, 400) : jres({ data: [{ url: 'https://cdn.test/a.jpeg' }], usage: { generated_images: 1 } });
+    if (url === 'https://cdn.test/a.jpeg') return new Response(new Uint8Array([255, 216, 255]), { headers: { 'content-type': 'image/jpeg' } });
+    return jres({}, 404);
+  });
+  const r = await ai.onRequestPost({ request: req({ style: 'poster', place: 'Goa "beach"', shape: 'square' }, 3), env });
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(r.headers.get('x-credits-left'), String(60 - AI_COST.avatar));
+  const call = seen.find(s => s.url.startsWith('https://router.test/')), body = JSON.parse(call.init.body);
+  assert.equal(call.url, 'https://router.test/v2/models/' + ai.AVATAR_MODEL); assert.equal(call.init.headers['x-api-key'], 'comfyui-abc');
+  assert.equal(body.image.length, 3); assert.match(body.image[0], /^data:image\/jpeg;base64,/); assert.equal(body.size, '2048x2048'); assert.equal(body.watermark, false);
+  assert.match(body.prompt, /travel poster/); assert.match(body.prompt, /"GOA BEACH"/); assert.match(body.prompt, /recognisable/); assert.match(body.prompt, /all 3 photos/);
+  // one photo: a single image string; a 5th photo is ignored; unknown style refused before any call
+  seen = []; await ai.onRequestPost({ request: req({ style: 'cartoon' }), env }); assert.equal(typeof JSON.parse(seen[0].init.body).image, 'string');
+  seen = []; await ai.onRequestPost({ request: req({ style: 'anime' }, 5), env }); assert.equal(JSON.parse(seen[0].init.body).image.length, 4);
+  seen = []; assert.equal((await ai.onRequestPost({ request: req({ style: 'nope' }), env })).status, 400); assert.equal(seen.length, 0);
+  // AI_AVATAR_MODEL swaps the model
+  env.AI_AVATAR_MODEL = 'byteplus/seedream-4-0-250828'; seen = []; await ai.onRequestPost({ request: req({ style: 'comic' }), env }); assert.match(seen[0].url, /seedream-4-0-250828$/); delete env.AI_AVATAR_MODEL;
+  // a refused picture costs nothing
+  const before = (await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: aiTok }), env })).json()).credits;
+  refuse = true; const rf = await ai.onRequestPost({ request: req({ style: 'cartoon' }), env }); assert.equal(rf.status, 422);
+  assert.equal((await (await entitlement.onRequestPost({ request: post('/api/entitlement', { token: aiTok }), env })).json()).credits, before);
+  // invite credits don't pay for avatars; no plan at all is refused
+  refuse = false; const a = (await refPost(env, { action: 'join' })).j, b = { ...(await refPost(env, { action: 'claim', ref: a.code }, '2.2.2.2')).j };
+  assert.equal((await ai.onRequestPost({ request: req({ style: 'cartoon' }, 1, { ref: b.code, refkey: b.key }), env })).status, 401);
+  assert.equal((await refPost(env, { action: 'status', code: b.code, key: b.key })).j.credits, REF.friendWelcome, 'invite credits untouched');
+  // config tells the app the price
+  assert.equal((await (await config.onRequestGet({ env })).json()).aiCost.avatar, AI_COST.avatar);
+});
+
 // --- Print (Gelato) price check, owner only ---
 import * as adminPrint from '../functions/api/admin/print.js';
 import { gelatoQuote, gelatoPageCount } from '../functions/_lib/print.js';
@@ -1060,4 +1098,62 @@ test('wedding pack: 120 credits plus 30 days of Premium; a running subscription 
   rec = await applyCheckout(env, 'c2', { id: 's2', metadata: { plan: 'wedding' } }, now); st = status(rec, now);
   assert.equal(st.ai, true); assert.equal(st.plan, 'ai'); assert.equal(st.extra, 120);
   const c = await (await config.onRequestGet({ env: { ...env, STRIPE_SECRET_KEY: 'sk' } })).json(); assert.equal(c.plans.wedding, true);
+});
+
+/* ---------- free song library ---------- */
+import { mp3Links, titleOf, scan, copyBatch, publicCatalog, loadCatalog, saveCatalog, SOURCES, BATCH } from '../functions/_lib/music.js';
+import * as songsApi from '../functions/api/songs.js';
+import * as songApi from '../functions/api/song.js';
+import * as adminMusic from '../functions/api/admin/music.js';
+const r2 = () => { const m = new Map(); return { m,
+  get: async k => { const v = m.get(k); if (!v) return null; const bytes = typeof v.body === 'string' ? new TextEncoder().encode(v.body) : new Uint8Array(v.body); return { size: bytes.length, body: new Response(bytes).body, json: async () => JSON.parse(new TextDecoder().decode(bytes)) }; },
+  put: async (k, body, o) => { m.set(k, { body: typeof body === 'string' ? body : body.slice(0), o }); } }; };
+const MP3 = () => new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, 1, 2, 3, 4]).buffer;
+const BASE = SOURCES.freepd.base;
+const fakeSource = url => {
+  if (url === BASE + 'upbeat/') return new Response('<a href="../">up</a><a href="Happy%20Whistling.mp3">x</a><a href="/pub/stuff/music/freepd/upbeat/Big_Sunny_Day.mp3">y</a><a href="https://evil.example/x.mp3">z</a><a href="Bad.mp3">b</a>', { headers: { 'content-type': 'text/html' } });
+  if (url === BASE + 'chill/') return new Response('<a href="Lazy%20Afternoon.mp3">x</a><a href="Happy%20Whistling.mp3">dupe</a>');
+  if (url.endsWith('/Bad.mp3')) return new Response('<html>not found</html>');
+  if (url.endsWith('.mp3')) return new Response(MP3(), { headers: { 'content-type': 'audio/mpeg' } });
+  return new Response('nope', { status: 404 });
+};
+test('song library: directory links, titles', () => {
+  const l = mp3Links('<a href="A%20B.mp3">a</a><a href=\'sub/c.mp3\'>c</a><a href="https://x.y/d.mp3">d</a><a href="A%20B.mp3">again</a>', BASE + 'chill/');
+  assert.deepEqual(l, ['A%20B.mp3']);
+  assert.equal(titleOf('Big_Sunny_Day.mp3'), 'Big Sunny Day');
+});
+test('song library: scan, copy into R2, skip non-MP3s, public list', async () => {
+  const env = { TRIPS: r2() }, cat = await loadCatalog(env);
+  const s = await scan(env, cat, fakeSource);
+  assert.deepEqual(s.pending.map(p => p.id).sort(), ['fp-bad', 'fp-big-sunny-day', 'fp-happy-whistling', 'fp-lazy-afternoon']);
+  assert.ok(s.errors.length > 0); // the other folders 404 in this fake
+  cat.pending = s.pending;
+  const r = await copyBatch(env, cat, fakeSource);
+  assert.equal(r.done.length, 3); assert.equal(r.failed[0].id, 'fp-bad'); assert.equal(cat.pending.length, 0);
+  assert.ok(env.TRIPS.m.has('music/fp-happy-whistling.mp3'));
+  cat.hidden = ['fp-lazy-afternoon'];
+  const pub = publicCatalog(cat);
+  assert.deepEqual(pub.tracks.map(t => t.id), ['fp-big-sunny-day', 'fp-happy-whistling']);
+  assert.deepEqual(pub.moods, ['Happy']); assert.equal(pub.sources.freepd.credit, false);
+  assert.ok(BATCH >= 1);
+});
+test('song library: API serves the list and MP3s, admin fills it step by step', async () => {
+  const env = { TRIPS: r2(), ADMIN_TOKEN: 'admin-token-123456' }, auth = { authorization: 'Bearer admin-token-123456' };
+  assert.equal((await (await songsApi.onRequestGet({ env: {} })).json()).setup, false);
+  assert.equal((await adminMusic.onRequestPost({ request: post('/api/admin/music', { step: true }), env })).status, 401);
+  const realFetch = globalThis.fetch; globalThis.fetch = async url => fakeSource(String(url));
+  try {
+    let j = await (await adminMusic.onRequestPost({ request: post('/api/admin/music', { step: true }, auth), env })).json();
+    assert.equal(j.found, 4); assert.equal(j.left, 4); assert.equal(j.count, 0);
+    j = await (await adminMusic.onRequestPost({ request: post('/api/admin/music', { step: true }, auth), env })).json();
+    assert.equal(j.left, 0); assert.equal(j.count, 3); assert.equal(j.failed.length, 1);
+    j = await (await adminMusic.onRequestPost({ request: post('/api/admin/music', { hide: ['fp-bad-id-$$', 'fp-lazy-afternoon'] }, auth), env })).json();
+    assert.deepEqual(j.hidden, ['fp-lazy-afternoon']);
+  } finally { globalThis.fetch = realFetch; }
+  const list = await (await songsApi.onRequestGet({ env })).json();
+  assert.equal(list.tracks.length, 2);
+  const one = await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=fp-happy-whistling'), env });
+  assert.equal(one.status, 200); assert.equal(one.headers.get('content-type'), 'audio/mpeg'); assert.equal((await one.arrayBuffer()).byteLength, 10);
+  assert.equal((await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=../../t/x'), env })).status, 400);
+  assert.equal((await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=fp-nope'), env })).status, 404);
 });

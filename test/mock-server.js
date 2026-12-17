@@ -30,6 +30,12 @@ globalThis.fetch = async (url, init) => {
   if (url.startsWith('https://api.stripe.com/v1/checkout/sessions') && init?.method === 'POST') { const p = new URLSearchParams(init.body); const id = 'cs_test_' + (++n); sessions.set(id, { id, status: 'complete', payment_status: 'paid', customer: 'cus_' + n, subscription: 'sub_' + n, metadata: { plan: p.get('metadata[plan]'), ...(p.get('metadata[target]') ? { target: p.get('metadata[target]') } : {}) } }); return Response.json({ url: `http://localhost:${PORT}/?session_id=${id}` }); }
   if (url.startsWith('https://fake-ai.test/')) { if (process.env.FAKE_AI_DELAY) await new Promise(r => setTimeout(r, +process.env.FAKE_AI_DELAY)); const png = process.env.FAKE_AI_IMAGE ? fs.readFileSync(process.env.FAKE_AI_IMAGE) : fs.readFileSync('public/icons/' + fs.readdirSync('public/icons').find(f => f.endsWith('.png'))); return new Response(png, { headers: { 'content-type': 'image/png' } }); }
   // Comfy Router queue for AI video: each status read moves a clip one step (queue, working, done); FAKE_AI_VIDEO is the clip
+  // Comfy Router sync call for AI avatars (Seedream): answers with a link to the picture (FAKE_AI_IMAGE, or an app icon)
+  if (url.startsWith('https://fake-router.test/') && /seedream/.test(url) && !/\/requests/.test(url)) {
+    if (process.env.FAKE_AI_DELAY) await new Promise(r => setTimeout(r, +process.env.FAKE_AI_DELAY));
+    globalThis.lastAvatar = JSON.parse(init.body); return Response.json({ data: [{ url: 'https://fake-cdn.test/avatar.jpg' }], usage: { generated_images: 1 } });
+  }
+  if (url === 'https://fake-cdn.test/avatar.jpg') return new Response(process.env.FAKE_AI_IMAGE ? fs.readFileSync(process.env.FAKE_AI_IMAGE) : fs.readFileSync('public/icons/icon-512.png'), { headers: { 'content-type': process.env.FAKE_AI_IMAGE ? 'image/jpeg' : 'image/png' } });
   // Comfy Router sync call to the vision model (event moments and titles): a made-up but well-formed answer
   if (url.startsWith('https://fake-router.test/v2/models/anthropic/')) {
     const b = JSON.parse(init.body), parts = Array.isArray(b.messages[0].content) ? b.messages[0].content : [], ids = parts.filter(c => c.type === 'text' && c.text.startsWith('Photo id ')).map(c => c.text.slice(9));
@@ -53,6 +59,7 @@ globalThis.fetch = async (url, init) => {
 };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, `http://localhost:${PORT}`);
+  if (u.pathname === '/__avatar') { const a = globalThis.lastAvatar; res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(a ? { ...a, image: [].concat(a.image).length } : null)); }
   if (u.pathname === '/__mail') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(lastMail)); }
   if (u.pathname === '/__gtoken') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(await gToken(u.searchParams.get('sub'), u.searchParams.get('email'))); }
   if (u.pathname.startsWith('/api/')) {

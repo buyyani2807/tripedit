@@ -23,6 +23,9 @@ const ICON = {
   wand: '<path d="M4 20L16 8M14 4v2M18 8h2M17 5l1.5-1.5M19 11l1 1M11 3l1 1"/>',
   erase: '<path d="M7 21h12M5 15l8-8 6 6-6 6H9z"/>',
   bg: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="11" r="3"/><path d="M6 20c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5"/>',
+  send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
+  status: '<circle cx="12" cy="12" r="9" stroke-dasharray="4 2.2"/><circle cx="12" cy="12" r="4"/>',
+  memory: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M3 5l2 2M21 5l-2 2"/>',
   cheers: '<path d="M5 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM14 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM7.5 11v8M16.5 11v8M5 21h5M14 21h5"/>',
   rings: '<circle cx="9" cy="14" r="5.5"/><circle cx="15" cy="14" r="5.5"/><path d="M7.5 5.5 9 3h6l1.5 2.5L12 8z"/>',
   cake: '<path d="M4 21h16v-8H4zM4 16c2 1.4 4 1.4 6 0s4-1.4 6 0 3 1.4 4 0M12 13V9M12 6.5c-.8-.9-.8-2 0-3 .8 1 .8 2.1 0 3z"/>',
@@ -31,7 +34,7 @@ const ICON = {
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function tabbar() {
   const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
-  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.event ? 'Event' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage', 'print'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['ai', 'AI', 'ai', v === 'ai' || v === 'aivideo'], ['plans', 'Premium', 'star', v === 'plans']];
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.event ? 'Event' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage', 'print'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['ai', 'AI', 'ai', v === 'ai' || v === 'aivideo' || v === 'avatar'], ['plans', 'Premium', 'star', v === 'plans']];
   el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
 }
 A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (d.v === 'ai') return A.aiHub(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.kind === 'photos' ? 'photos' : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
@@ -49,7 +52,7 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum })[S.view]();
 }
 function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -73,6 +76,7 @@ addEventListener('popstate', async e => {
     else if (st.v === 'account') go('account');
     else if (st.v === 'ai') { S.project = null; go('ai'); }
     else if (st.v === 'aivideo') { S.project = null; go('aivideo'); }
+    else if (st.v === 'avatar') { S.project = null; go('avatar'); }
     else if (st.v === 'friends' && st.g) { if (S.ft?.rec.id === st.g) { S.project = null; go('friends'); } else await openFriends(st.g); }
     else if (st.v === 'ftpick' && st.g) { if (S.ft?.rec.id === st.g && S.ft.G) { S.project = null; go('ftpick'); } else await openFriends(st.g); }
     else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
@@ -105,7 +109,8 @@ async function viewHome() {
   list.forEach(fixPhotoTitle);
   const keep = await keepNoteHTML(list); if (S.view !== 'home') return;
   const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
-  main.innerHTML = `
+  const memo = memoHTML(list);
+  main.innerHTML = `${memo}
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
     <p class="kicker"><i></i>On-device AI editor · made in India</p>
     <h1>Shoot it. <span class="grad-t">We’ll edit it.</span></h1>
@@ -124,6 +129,7 @@ async function viewHome() {
       <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
       <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
       <button class="ctile t8" data-act="aiVideo"><span class="ic">${ico('ai')}</span><span class="go">New · Premium AI</span><h3>AI video clips</h3><p>Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.</p></button>
+      <button class="ctile t8" data-act="avatar"><span class="ic">${ico('face')}</span><span class="go">New · Premium AI</span><h3>AI family avatars</h3><p>Your family as 3D cartoon characters, a vintage travel poster of your trip, anime and more.</p></button>
       <button class="ctile t2" data-act="printHome"><span class="ic">${ico('book')}</span><span class="go">New · print</span><h3>Photo book or calendar</h3><p>Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.</p></button>
       <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
       <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
@@ -150,6 +156,7 @@ async function viewHome() {
   ${list.length ? landingHTML() : ''}`;
   homeFx();
   tplHome();
+  memoPaint();
 }
 /* the AI section on home: only what the app really does */
 function aiHTML() {
@@ -342,7 +349,7 @@ function reelPanel(P) {
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${(P.event ? EVENT_LENS : P.outing ? OUTING_LENS : [30, 45, 60]).map(n => opt('reelLen', n, n >= 60 ? n / 60 + ' min' : n + 's')).join('')}</div>${P.event && st.reelLen > 180 ? '<p class="small muted">Over 3 minutes: export it in Landscape for TV, YouTube or WhatsApp. Reels and Shorts stop at 3 minutes.</p>' : ''}
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
-    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? 'My song: ' + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
+    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, free songs, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? (st.songLib ? 'Free song: ' : 'My song: ') + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? (st.songLib ? `<p class="small muted">${esc(songCredit(st.songLib))}. Free to post anywhere; this line goes in your caption. Cuts are timed to its beat.</p>` : '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>') : songLibOn() ? '<p class="small muted"><button class="linkish" data-act="songLib">Browse free songs</button> you can post anywhere.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
     ${mapIntroHTML(P)}
     <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> ${P.event ? 'Show the event’s name and chapter titles' : P.outing ? 'Show the outing’s name and place' : 'Show trip, day and place titles'}</label>
     ${P.reelStale ? '<button class="btn teal" data-act="regen">Update with new picks</button>' : ''}
@@ -367,19 +374,22 @@ A.set = d => { const P = S.project; P.settings[d.k] = isNaN(+d.v) ? d.v : +d.v; 
 A.sound = (d, el) => { S.project.settings.sound = el.value; saveProject(); refresh(); };
 A.style = (d, el) => {
   const P = S.project, v = el.value;
-  if (v === 'newsong' || (v === 'own' && !P.settings.songName)) { el.value = P.settings.style; const f = $('#songPick'); f.onchange = () => pickSong(f); f.click(); return; }
+  if (v === 'lib') { el.value = P.settings.style; return A.songLib(); }
+  if (v === 'newsong' || (v === 'own' && !P.settings.songName)) { el.value = P.settings.style; const f = $('#songPick'); f.onchange = () => { const x = f.files[0]; f.value = ''; useSong(x, null); }; f.click(); return; }
   P.settings.style = v; P.settings.styleUser = true; saveProject(); refresh();
 };
 /* the creator's own song for the trip reel: kept on this device with the trip, beat found so cuts land on it */
-async function pickSong(input) {
-  const f = input.files[0]; input.value = ''; if (!f) return; const P = S.project; toast('Reading your song…');
+async function useSong(f, lib) {
+  if (!f) return; const P = S.project; toast('Reading the song…');
   try {
     const ab = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer()), bt = vDetectBeat(ab);
     await DB.put('blobs', P.id + ':song', f); S.song = { id: P.id, buf: ab };
-    Object.assign(P.settings, { style: 'own', songName: f.name, songBpm: bt.bpm, songPhase: bt.phase }); saveProject(); refresh();
+    Object.assign(P.settings, { style: 'own', songName: lib ? lib.t : f.name, songLib: lib || null, songBpm: bt.bpm, songPhase: bt.phase }); saveProject(); refresh();
     toast(`Song ready · about ${Math.round(bt.bpm)} BPM`);
   } catch (e) { toast('That audio file couldn’t be read here.'); }
 }
+/* a free song from the library (src/songs.js) */
+A.songLib = async () => { const P = S.project, r = await songLibOpen(); if (r && S.project === P) await useSong(r.file, r.lib); };
 async function songBuffer(P) {
   if (S.song?.id === P.id) return S.song.buf;
   const b = await DB.get('blobs', P.id + ':song'); if (!b) return null;
@@ -573,11 +583,12 @@ function viewShare() {
   main.innerHTML = `<section class="band"><div class="wrap">
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
+   ${P.reel?.segs?.length ? `<div class="card wacard${waBack(P) ? ' tb' : ''}" id="waCard">${waCardHTML(P)}</div>` : ''}
    <div class="card"><h2>Highlight reel</h2>${(P.cuts?.length || 0) > 1 ? `<div class="cuts" role="tablist" aria-label="Edit to export">${reelCuts(P).map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${i + 1} · ${esc(c.name || 'Classic')}</button>`).join('')}</div>` : ''}
      ${expChoiceHTML(P)}
      <p class="small muted">${expDims().w}×${expDims().h}, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
-      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px">Create video</button>${songTip(false)}`}
+      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photo book or calendar</h2><p class="small muted">Lay out this trip’s album as a hardcover photo book or a 12-month wall calendar, then download a print-ready PDF.</p><button class="btn teal" data-act="printOpen">${ico('book', 18)} Make a book or calendar</button></div>
    <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
@@ -613,6 +624,7 @@ A.enhAll = (d, el) => { S.project.settings.enhance = el.checked; S.out.photos = 
 A.gps = (d, el) => { S.project.settings.gps = el.checked; S.out.photos = null; saveProject(); refresh(); };
 const slug = s => (s || 'trip').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
 A.makeReel = async () => {
+  if (S.waBusy) return toast('Wait for the WhatsApp video to finish');
   const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty'); S.out.reelInt = false;
   if (P.group) { // a group reel: say so before saving a version that isn't the one the group approved
     const cuts = reelCuts(P), ap = cuts.find(c => c.approved);
@@ -691,6 +703,6 @@ window.TripEdit = { S, A, curate, planReel, editPipeline, outingTitle, looksLike
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#account') go('account'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#account') go('account'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) sessionStorage.setItem('tripedit:last', S.project.id); else sessionStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);

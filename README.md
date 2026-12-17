@@ -45,6 +45,21 @@ Open from the home page or `/#studio`. Raw vlog clips in, a post-ready reel out,
 
 Test: `test/make_clips.sh` makes clips, then serve `public/` on :8091 and run `node test/e2e-studio.cjs` (uses a stand-in for Whisper).
 
+### Pro editing tools (the ones people know from CapCut)
+
+`src/vcut.js`, on the Reel Studio timeline; all on the device and free:
+
+- **Speed curves** (Speed → Speed curve: Montage, Hero, Bullet, Jump cut, Flash in, Flash out; `VCURVE` in `src/vlog.js`). The clip keeps its length and its stretch of footage and only speeds up and slows down inside it; `vSrcAt` maps reel time to footage time, the preview sets the video's `playbackRate` along the curve, the mix automates the audio's playback rate the same way, and captions follow through `vCurveInv`. Not with Reverse; Split and Freeze drop the curve.
+- **Freeze frame**: holds the picture at the white line for 2 s (`seg.frz`) and splits the clip around it. Silent, no captions; trim it like a photo.
+- **Volume**: per-clip sound 0–200 %, fade in/out, mute; B-roll is silent unless turned up (`seg.vol`, `fi`, `fo`). **Voice effects** for clips and audio tracks (`seg.vfx`, `audio.fx`): Chipmunk, Deep voice, Giant, Alien (pitch shift that keeps the length), Robot, Echo, Big hall, Telephone, Megaphone. Audio tracks also get fade in/out.
+- **Adjust** (`seg.adj`): brightness, contrast, saturation, hue (canvas filter) and warmth, tint, fade, vignette (painted on top, so these also work on iPhone, which ignores the canvas filter).
+- **Animation**: In (fade, zoom, slide, drop, spin, shake) and Out (fade, zoom away, slide, rise, spin, shrink) over the clip's first/last half second (`seg.ain`, `seg.aout`).
+- **Keyframes** on text, stickers and overlays (`layer.kf`: time, x, y, size, tilt, opacity, eased). Add one at the white line; once a layer has keyframes, dragging or changing size, tilt or opacity at another time adds one there.
+- **Overlays (PiP)**: opacity, blend modes, green/blue screen removal with strength (`vChroma`, works on a 480 px copy each frame), heart and star shapes, and full-frame overlays.
+- **Save frame**: the frame at the white line as a full-size JPEG.
+
+Not done (would need cloud AI or heavy models): text-to-speech voices (browsers can't record their built-in voices), video background removal, stabilisation, AI body effects. Test: make `green.webm` and `tone.wav` as described at the top of `test/e2e-capcut.cjs`, then `node test/e2e-capcut.cjs`.
+
 ## AI tools (one place for every AI tool)
 
 The **AI** tab (phone tab bar), **AI tools** (desktop header), **All AI tools** on Home, and `/#ai` open one screen listing every AI tool (`src/aihub.js`, list `AI_HUB`): Premium AI cloud tools (AI enhance, AI art styles, sky swap, new background from words, remove or replace big objects, expand with new scenery, AI upscale), on-device AI (one-tap enhance, cut-out and background blur, magic eraser, smile/eyes/skin, sketch and cartoon looks, old photo repair, expand on this device) and reel/trip AI (captions, cutting pauses, best shots, trend templates), each marked Free, Premium or Premium AI with its credit cost. Picking a photo tool and then a photo opens the editor on that tool (`S.aiPick`, used once by `A.edit`); the editor's own tabs and shortcuts are unchanged. Cloud tools without Premium AI go to the plan (or say it's coming soon); credits, tester code, consent and the daily spend cap work exactly as inside the editor. Test: `python3 test/ai_styles_fixtures.py /tmp/ais`, `PORT=8097 AI_TEST_CODE=letmein FAKE_AI_IMAGE=/tmp/ais/after.png node test/mock-server.js &`, `node test/e2e-ai-hub.cjs`.

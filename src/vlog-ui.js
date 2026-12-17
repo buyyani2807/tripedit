@@ -24,11 +24,12 @@ class VlogPlayer {
     if (c.kind === 'photo') return { kind: 'photo', img: c.still, c };
     const v = takeVideo(); v.src = c.url;
     try { await vidReady(v); v.currentTime = sh.in; await once(v, 'seeked', 8000).catch(() => { }); } catch (e) { giveVideo(v); throw e; }
+    if (sh.frz) { const img = await createImageBitmap(v).catch(() => null); giveVideo(v); if (!img) throw new Error('no frame'); return { kind: 'video', img, frz: 1, c }; }
     if (sh.rev) { const frames = await vRevFrames(v, sh, this.W, this.H); giveVideo(v); return { kind: 'video', frames, c }; }
     v.playbackRate = sh.sp || 1; v.defaultPlaybackRate = sh.sp || 1;
     return { kind: 'video', v, c };
   }
-  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.v) giveVideo(r.v); this.ready.delete(i); this.prep.delete(i); }
+  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.frz) r.img?.close?.(); if (r?.v) giveVideo(r.v); this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
     if (this.dead) return false;
@@ -44,7 +45,8 @@ class VlogPlayer {
     const lt = t - sh.start;
     if (r.frames) this.drawBase(r, sh, lt);
     else if (r.v) {
-      const exp = sh.in + lt * (sh.sp || 1);
+      const exp = vSrcAt(sh, lt);
+      if (sh.cv) { const want = clamp(vCurveRate(sh.cv, (sh.soff + lt) / sh.sdur) * (sh.sp || 1), 0.1, 8); if (Math.abs(r.v.playbackRate - want) > 0.04) r.v.playbackRate = want; }
       if (live) {
         if (r.v.paused && !r.v.seeking && !r.noPlay && !this.hold) r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); // refused: step through the clip by seeking instead
         if (Math.abs(r.v.currentTime - exp) > (r.noPlay ? 0.07 : 0.25) && !r.v.seeking) r.v.currentTime = exp;
@@ -65,10 +67,10 @@ class VlogPlayer {
       const tx = tc.getContext('2d'); tx.setTransform(new DOMMatrix().scale(w / gm.OW, h / gm.OH).multiply(gm.M)); tx.drawImage(src, 0, 0); tx.setTransform(1, 0, 0, 1, 0, 0); src = tc;
     }
     const sw = srcW(src), shh = srcH(src), sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
-    let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
+    let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && !r.frz && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
     const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
-    const f = (look === 'none' ? '' : look) + ex || 'none';
+    const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none';
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
     if (bg !== 'fill' && diff) {
@@ -81,6 +83,7 @@ class VlogPlayer {
     }
     if ('filter' in ctx) ctx.filter = 'none';
     if (tint) { ctx.save(); ctx.globalCompositeOperation = tint[1]; ctx.globalAlpha = tint[2]; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (adj) vAdjOver(ctx, adj, W, H);
   }
   /* transition into a clip (first 0.4 s), then the clip's effect, on top of the drawn frame */
   compose(sh, t) {
@@ -89,7 +92,9 @@ class VlogPlayer {
     ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (seg.fx === 'shake') ctx.translate(Math.sin(t * 47) * W * 0.008, Math.cos(t * 39) * H * 0.006);
     if (seg.fx === 'pulse' && this.plan.beat) { const b = this.plan.beat, ph = ((t - (this.plan.off || 0)) % b + b) % b / b, k = 1 + 0.05 * Math.max(0, 1 - ph * 5); ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); }
-    if (!tr) ctx.drawImage(base, 0, 0);
+    const xf = !tr && vAnimXf(seg, lt, W, H);
+    if (xf) vDrawXf(ctx, base, xf, W, H);
+    else if (!tr) ctx.drawImage(base, 0, 0);
     else if (tr === 'fade') { ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1 - e; ctx.drawImage(this.snap, 0, 0); }
     else if (tr === 'flash') { ctx.drawImage(p < 0.3 ? this.snap : base, 0, 0); ctx.globalAlpha = 1 - Math.abs(p - 0.3) / 0.7; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
     else if (tr === 'slide') { ctx.drawImage(this.snap, -e * W, 0); ctx.drawImage(base, (1 - e) * W, 0); }
@@ -101,9 +106,10 @@ class VlogPlayer {
     if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt, seg);
   }
   layer(L, t) {
+    L = vKfAt(L, t);
     if (L.kind === 'pip') return this.pip(L, t);
     const { ctx, W, H } = this, u = Math.min(W, H), lt = t - L.t0, inp = clamp(lt / 0.35, 0, 1), outp = clamp((L.t1 - t) / 0.25, 0, 1), ez = 1 - (1 - inp) ** 3;
-    let a = Math.min(1, outp), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
+    let a = Math.min(1, outp) * clamp(L.op ?? 1, 0, 1), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
     switch (L.anim) {
       case 'pop': sc *= inp < 1 ? 0.3 + 0.7 * ez + Math.sin(inp * Math.PI) * 0.18 : 1; a *= Math.min(1, inp * 3); break;
       case 'fade': a *= inp; break;
@@ -151,11 +157,16 @@ class VlogPlayer {
       if (el.readyState < 2) return;
     }
     const sw = srcW(el), sh = srcH(el); if (!sw) return;
-    const w = W * 0.38 * (L.size || 1) * (L.anim === 'pop' || L.anim === 'zoom' ? 0.6 + 0.4 * ez : 1), shape = L.shape || 'round', h = shape === 'circle' ? w : w * Math.min(1.78, sh / sw), cx = L.x * W, cy = L.y * H;
-    ctx.save(); ctx.globalAlpha = L.anim === 'fade' || L.anim === 'slide' ? inp : Math.min(1, inp * 2); ctx.translate(cx, cy + (L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0)); ctx.rotate((L.rot || 0) * Math.PI / 180);
-    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = w * 0.08; ctx.beginPath(); if (shape === 'circle') ctx.arc(0, 0, w / 2, 0, 7); else rrect(ctx, -w / 2, -h / 2, w, h, shape === 'rect' ? 0 : w * 0.08); ctx.fillStyle = '#000'; ctx.fill(); ctx.shadowBlur = 0; ctx.clip();
-    const q = cropRect(sw, sh, w / h, {}); ctx.drawImage(el, q.x, q.y, q.w, q.h, -w / 2, -h / 2, w, h); ctx.restore();
-    if (L.border !== false) { ctx.save(); ctx.translate(cx, cy + (L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0)); ctx.rotate((L.rot || 0) * Math.PI / 180); ctx.globalAlpha = inp; ctx.lineWidth = Math.max(2, w * 0.02); ctx.strokeStyle = '#fff'; ctx.beginPath(); if (shape === 'circle') ctx.arc(0, 0, w / 2, 0, 7); else rrect(ctx, -w / 2, -h / 2, w, h, shape === 'rect' ? 0 : w * 0.08); ctx.stroke(); ctx.restore(); }
+    const shape = L.shape || 'round', full = shape === 'none', sq = shape === 'circle' || shape === 'heart' || shape === 'star';
+    const w = (full ? W : W * 0.38 * (L.size || 1)) * (L.anim === 'pop' || L.anim === 'zoom' ? 0.6 + 0.4 * ez : 1), h = full ? H * w / W : sq ? w : w * Math.min(1.78, sh / sw), cx = full ? W / 2 + (L.x - 0.5) * W : L.x * W, cy = full ? H / 2 + (L.y - 0.5) * H : L.y * H;
+    const op = clamp(L.op ?? 1, 0, 1), blend = L.blend && L.blend !== 'normal' ? L.blend : '', plain = !blend && !L.ck && op >= 1 && !full, dy = L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0;
+    const q = cropRect(sw, sh, w / h, {}), img = L.ck ? vChroma(el, q, w, h, L.ck, L.cks ?? 0.5) : el;
+    ctx.save(); ctx.globalAlpha = (L.anim === 'fade' || L.anim === 'slide' ? inp : Math.min(1, inp * 2)) * op; ctx.translate(cx, cy + dy); ctx.rotate((L.rot || 0) * Math.PI / 180);
+    vShapePath(ctx, shape, w, h);
+    if (plain) { ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = w * 0.08; ctx.fillStyle = '#000'; ctx.fill(); ctx.shadowBlur = 0; }
+    ctx.clip(); if (blend) ctx.globalCompositeOperation = blend;
+    if (L.ck) ctx.drawImage(img, -w / 2, -h / 2, w, h); else ctx.drawImage(el, q.x, q.y, q.w, q.h, -w / 2, -h / 2, w, h); ctx.restore();
+    if (L.border !== false && !L.ck && !full) { ctx.save(); ctx.translate(cx, cy + dy); ctx.rotate((L.rot || 0) * Math.PI / 180); ctx.globalAlpha = inp * op; ctx.lineWidth = Math.max(2, w * 0.02); ctx.strokeStyle = '#fff'; vShapePath(ctx, shape, w, h); ctx.stroke(); ctx.restore(); }
     this.lboxes.push({ id: L.id, x: (cx - w / 2) / W, y: (cy - h / 2) / H, w: w / W, h: h / H });
     if (!this.playing && V.lsel === L.id) { ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeRect(cx - w / 2 - 6, cy - h / 2 - 6, w + 12, h + 12); ctx.restore(); }
   }
@@ -313,13 +324,13 @@ function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
   const sel = (k, opts, label, hint = '') => `<label><span>${label}</span><select data-chg="vOpt" data-k="${k}">${Object.entries(opts).map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint}</label>`;
   const chk = (k, label) => `<label class="ck"><input type="checkbox" data-chg="vOpt" data-k="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
-  const own = V.music ? `My song: ${esc(V.music.name)}` : 'My own song…';
+  const own = V.music ? `${V.music.lib ? 'Free song' : 'My song'}: ${esc(V.music.name)}` : 'My own song…';
   el.innerHTML = `<div class="vopts">
     ${sel('lang', Object.fromEntries(Object.entries(VLANG).map(([k, v]) => [k, v[0]])), 'Spoken language')}
     ${sel('cap', VCAP, 'Captions')}
     ${sel('pace', Object.fromEntries(Object.entries(VPACE).map(([k, v]) => [k, v.name])), 'Cut pace')}
     ${sel('look', Object.fromEntries(Object.entries(VLOOK).map(([k, v]) => [k, v[0]])), 'Look')}
-    <label><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option><option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select>${o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : ''}</label>
+    <label><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option>${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}<option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select>${o.music === 'own' && V.music?.lib ? `<span class="small muted">${esc(songCredit(V.music.lib))}. Free to post anywhere; this line goes in your caption.</span>` : o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : ''}</label>
     ${o.music !== 'none' ? `<label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
     ${o.music === 'own' && V.music ? `<label><span>Song starts at (seconds)</span><input type="text" inputmode="decimal" value="${o.songAt}" data-chg="vOpt" data-k="songAt"></label>` : ''}
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
@@ -353,10 +364,10 @@ function vPaintRight() {
 const PPS = 56; // pixels per second on the timeline
 function vPaintTL() {
   const el = $('#vtl'); if (!el || !V.plan) return; const P = V.plan, sel = V.sel ?? -1, s = P.segs[sel];
-  const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${g.fx && g.fx !== 'none' ? '<b>✦</b>' : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
+  const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${g.cv ? '<b>〰</b>' : ''}${g.frz ? '<b>❄</b>' : ''}${g.vol === 0 || (g.vol || 0) > 0 && g.kind !== 'talk' ? `<b>${g.vol ? '🔊' : '🔇'}</b>` : ''}${g.fx && g.fx !== 'none' ? '<b>✦</b>' : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
-  el.innerHTML = `<div class="tlwrap"><div class="tlhead"><span id="tlT">0:00.0</span><span class="muted">${fmtDur(P.total)}</span>${V.manual ? `<button class="btn sm ghost" data-act="vAuto">Auto-edit again</button>` : ''}<button class="btn sm ghost" data-act="vUndo" ${V.hist?.length ? '' : 'disabled'} aria-label="Undo">↶ Undo</button></div>
-    <div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = V.abuf.get(a.id)?.duration || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
+  el.innerHTML = `<div class="tlwrap"><div class="tlhead"><span id="tlT">0:00.0</span><span class="muted">${fmtDur(P.total)}</span>${V.manual ? `<button class="btn sm ghost" data-act="vAuto">Auto-edit again</button>` : ''}<button class="btn sm ghost" data-act="vSnap" title="Save the frame at the white line as a photo">📷 Save frame</button><button class="btn sm ghost" data-act="vUndo" ${V.hist?.length ? '' : 'disabled'} aria-label="Undo">↶ Undo</button></div>
+    <div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = V.abuf.get(a.id)?.duration || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
     <div class="tlbar" role="toolbar" aria-label="Clip tools">
       <button data-act="vAddText">${TLI.text}Text</button>
       <button data-act="vTool" data-t="stk" aria-pressed="${V.tool === 'stk'}">${TLI.stk}Sticker</button>
@@ -367,9 +378,13 @@ function vPaintTL() {
       <button data-act="vSplit" ${s ? '' : 'disabled'}>${ico('cut')}Split</button>
       <button data-act="vTool" data-t="trim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'trim'}">${TLI.trim}Trim</button>
       <button data-act="vTool" data-t="speed" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'speed'}">${TLI.speed}Speed</button>
+      <button data-act="vTool" data-t="vol" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'vol'}">${TLI.vol}Volume</button>
       <button data-act="vRev" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${!!s?.rev}">${TLI.rev}Reverse</button>
+      <button data-act="vFreeze" ${s && !isPhoto ? '' : 'disabled'}>${TLI.frz}Freeze</button>
+      <button data-act="vTool" data-t="anim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'anim'}">${TLI.anim}Animation</button>
       <button data-act="vTool" data-t="tr" ${s && sel > 0 ? '' : 'disabled'} aria-pressed="${V.tool === 'tr'}">${TLI.tr}Transition</button>
       <button data-act="vTool" data-t="look" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'look'}">${TLI.look}Filter</button>
+      <button data-act="vTool" data-t="adj" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'adj'}">${TLI.adj}Adjust</button>
       <button data-act="vTool" data-t="fx" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'fx'}">${TLI.fx}Effects</button>
       <button data-act="vTool" data-t="crop" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'crop'}">${TLI.crop}Crop</button>
       <button data-act="vTool" data-t="kf" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'kf'}">${TLI.kf}Zoom</button>
@@ -386,12 +401,13 @@ function vPaintTL() {
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${[['reels', '9:16'], ['feed', '4:5'], ['square', '1:1'], ['youtube', '16:9']].map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
       : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt"><div class="chips">${Object.entries(L).map(([k, v]) => `<button data-act="vSet" data-k="${V.tool}" data-v="${k}" aria-pressed="${cur === k}">${Array.isArray(v) ? v[0] : v}</button>`).join('')}</div><div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button>${V.tool === 'tr' ? '<span class="small muted">Plays as this clip starts.</span>' : ''}</div></div>`; })()
+      : ['vol', 'anim', 'adj'].includes(V.tool) ? vClipPanel(V.tool, s, c)
       : V.tool === 'crop' ? (() => { const cr = s.crop || {}; return `<div class="tlopt"><p class="small muted" style="margin:0">Drag the preview to move the framing. The reel's shape (9:16, 4:5…) is under Canvas.</p>
         <label class="sld"><span>Zoom<b id="vcZ">${(cr.z || 1).toFixed(2)}×</b></span><input type="range" data-inp="vCropN" data-k="z" min="1" max="3" step="0.05" value="${cr.z || 1}"></label>
         <label class="sld"><span>Straighten<b id="vcA">${(cr.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="vCropN" data-k="a" min="-15" max="15" step="0.5" value="${cr.a || 0}"></label>
         <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="vCropTurn" data-d="-90">⟲ Rotate left</button><button class="btn sm" data-act="vCropTurn" data-d="90">⟳ Rotate right</button><button class="btn sm" data-act="vCropFlip" data-k="fh">⇋ Flip</button><button class="btn sm" data-act="vCropFlip" data-k="fv">⇵ Flip vertical</button></div>
         <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="crop">Apply to all clips</button>${s.crop ? '<button class="btn sm ghost" data-act="vCropReset">Reset</button>' : ''}</div></div>`; })()
-      : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}</div>`
+      : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}${vSpeedExtra(s, c)}</div>`
       : V.tool === 'trim' ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
         : `<div class="tlopt"><label class="sld"><span>Start <b id="trA">${s.in.toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in}" data-chg="vTrim" data-k="a" id="trIa"></label><label class="sld"><span>End <b id="trB">${(s.in + s.dur * sp).toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in + s.dur * sp}" data-chg="vTrim" data-k="b" id="trIb"></label><p class="small muted">Clip is ${c.dur.toFixed(1)}s long. Trimmed part: ${(s.dur).toFixed(1)}s on the reel.</p></div>`)
       : `<p class="small muted">Clip ${sel + 1} of ${P.segs.length} · ${s.kind === 'talk' ? 'talking' : isPhoto ? 'photo' : 'B-roll'} · ${s.dur.toFixed(1)}s. Split cuts at the white line.</p>`}`;
@@ -407,6 +423,8 @@ const TLI = Object.fromEntries(Object.entries({
   tr: '<path d="M4 5h7v14H4zM13 5h7v14h-7z"/><path d="M9 12h6"/>', look: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>', fx: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', kf: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', sfx: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', pip: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/>',
+  vol: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/>', frz: '<path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>',
+  anim: '<rect x="3" y="7" width="10" height="10" rx="2"/><path d="M16 9h2M16 15h2M20 11v2"/>', adj: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>', dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
 function vPushHist() { (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio })); if (V.hist.length > 40) V.hist.shift(); }
@@ -423,7 +441,8 @@ A.vSplit = () => {
   vEdit(P => {
     const sp = s.sp || 1, a = { ...s, dur: lt, cuts: (s.cuts || []).filter(c => c.at < lt - 0.2).map(c => ({ ...c, dur: Math.min(c.dur, lt - c.at) })) };
     const b = { ...s, dur: s.dur - lt, cuts: (s.cuts || []).filter(c => c.at >= lt).map(c => ({ ...c, at: c.at - lt })) };
-    if (s.rev) { a.in = s.in + (s.dur - lt) * sp; b.in = s.in; } else b.in = s.in + lt * sp;
+    if (s.frz) b.in = s.in; else if (s.rev) { a.in = s.in + (s.dur - lt) * sp; b.in = s.in; } else b.in = s.cv && VCURVE[s.cv]?.[1] ? s.in + vCurvePos(s.cv, lt / s.dur) * s.dur * sp : s.in + lt * sp;
+    delete a.cv; delete b.cv; a.aout = 'none'; b.ain = 'none'; a.fo = 0; b.fi = 0; // a speed curve, animation or fade belongs to the whole clip
     P.segs.splice(i, 1, a, b); V.sel = i + 1;
   });
   toast('Split');
@@ -431,13 +450,14 @@ A.vSplit = () => {
 A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.sp || 1; s.dur = s.dur * old / v; s.sp = v; for (const c of s.cuts || []) c.at = c.at * old / v; }); };
 const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
-  const P = V.plan, len = L.t1 - L.t0, chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
+  const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
   return `<div class="tlopt lpanel">${L.kind === 'text' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">` : ''}
-    ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', { round: 'Rounded', rect: 'Square corners', circle: 'Circle' }, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
+    ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
     <span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
-    <label class="sld"><span>Size <b>${Math.round((L.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${L.size || 1}" data-chg="vLNum" data-k="size"></label>
-    <label class="sld"><span>Tilt <b>${L.rot || 0}°</b></span><input type="range" min="-30" max="30" step="1" value="${L.rot || 0}" data-chg="vLNum" data-k="rot"></label>
+    <label class="sld"><span>Size <b>${Math.round((C.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${C.size || 1}" data-chg="vLNum" data-k="size"></label>
+    <label class="sld"><span>Tilt <b>${Math.round(C.rot || 0)}°</b></span><input type="range" min="-180" max="180" step="1" value="${Math.round(C.rot || 0)}" data-chg="vLNum" data-k="rot"></label>
+    ${vLayerExtra(L)}
     <label class="sld"><span>Shows for <b>${len.toFixed(1)}s</b> from ${fmtT(L.t0)}</span><input type="range" min="0.5" max="${Math.max(1, P.total - L.t0).toFixed(1)}" step="0.1" value="${Math.min(len, P.total - L.t0).toFixed(1)}" data-chg="vLNum" data-k="len"></label>
     <div class="row"><button class="btn sm" data-act="vLStart">Start at white line</button><button class="btn sm" data-act="vLEnd">Until the end</button><button class="btn sm" data-act="vLDup">Copy</button><button class="btn sm danger" data-act="vLDel">Delete</button><button class="btn sm ghost" data-act="vLSel" data-id="">Done</button></div>
     <p class="small muted">Drag it on the preview to move it.</p></div>`;
@@ -456,6 +476,8 @@ const vAud = id => V.audio.find(a => a.id === id);
 function vAudPanel(a) {
   const d = V.abuf.get(a.id)?.duration || 0;
   return `<div class="tlopt"><p class="small"><b>${esc(a.name)}</b> · ${d.toFixed(1)}s at ${fmtT(a.t0)}</p><label class="sld"><span>Volume <b>${Math.round((a.vol ?? 1) * 100)}%</b></span><input type="range" min="0" max="2" step="0.05" value="${a.vol ?? 1}" data-chg="vAVol"></label>
+    <label class="sld"><span>Fade in <b id="vaFi">${(a.fi || 0).toFixed(1)}s</b></span><input type="range" min="0" max="4" step="0.1" value="${a.fi || 0}" data-inp="vAFade" data-k="fi"></label><label class="sld"><span>Fade out <b id="vaFo">${(a.fo || 0).toFixed(1)}s</b></span><input type="range" min="0" max="4" step="0.1" value="${a.fo || 0}" data-inp="vAFade" data-k="fo"></label>
+    <span class="small muted">Voice effect</span><div class="chips">${Object.entries(VVFX).map(([k, l]) => `<button data-act="vAFx" data-v="${k}" aria-pressed="${(a.fx || 'none') === k}">${l}</button>`).join('')}</div>
     <div class="row"><button class="btn sm" data-act="vAHear">▶ Hear it</button><button class="btn sm" data-act="vAStart">Start at white line</button><button class="btn sm danger" data-act="vADel">Delete</button><button class="btn sm ghost" data-act="vASel" data-id="">Done</button></div></div>`;
 }
 function aEdit(fn) { vPushHist(); fn(vAud(V.asel)); V.out = null; V.mix = null; V.mixKey = ''; vPaintTL(); }
@@ -467,7 +489,9 @@ A.vASel = d => { V.asel = d.id || null; if (V.asel) { V.lsel = null; V.sel = -1;
 A.vAVol = (d, el) => aEdit(a => { a.vol = +el.value; });
 A.vAStart = () => aEdit(a => { a.t0 = Math.min(V.tlT || 0, V.plan.total - 0.2); });
 A.vADel = () => { vPushHist(); V.audio = V.audio.filter(a => a.id !== V.asel); V.asel = null; V.out = null; V.mix = null; V.mixKey = ''; vPaintTL(); };
-A.vAHear = async () => { const a = vAud(V.asel), b = a && V.abuf.get(a.id); if (!b) return; const ac = new AudioContext(), s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = a.vol ?? 1; s.buffer = b; s.connect(g); g.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
+A.vAFx = d => aEdit(a => { if (d.v === 'none') delete a.fx; else a.fx = d.v; });
+A.vAFade = (d, el) => { const a = vAud(V.asel); if (!a) return; vLive(el, () => { V.mix = null; V.mixKey = ''; }); a[d.k] = +el.value; const l = $(d.k === 'fi' ? '#vaFi' : '#vaFo'); if (l) l.textContent = (+el.value).toFixed(1) + 's'; };
+A.vAHear = async () => { const a = vAud(V.asel); let b = a && V.abuf.get(a.id); if (!b) return; if (a.fx) b = await vVoiceFx(b, a.fx, VVFX_TAIL[a.fx] || 0); const ac = new AudioContext(), s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = a.vol ?? 1; s.buffer = b; s.connect(g); g.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
 A.vAddSfx = async d => { const b = await vSfx(d.v); vNewAudio('sfx', VSFX[d.v], b); const ac = new AudioContext(), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
 function vFilePick(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
 A.vAudFile = async () => { const f = await vFilePick('audio/*,video/*'); if (!f) return; try { const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer()); vNewAudio('file', f.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); } };
@@ -495,12 +519,12 @@ A.vAddPip = async () => {
   } catch (e) { return toast('Couldn’t open that file'); }
   V.pipSrc.set(id, m); vNewLayer({ kind: 'pip', src: id, text: '▣ ' + f.name.slice(0, 18), x: 0.72, y: 0.3, size: 1, shape: 'round', anim: 'pop', t1: Math.min(V.plan.total, (V.tlT || 0) + Math.min(m.dur, 8)) });
 };
-A.vLSet = d => lEdit(L => { L[d.k] = d.v; });
+A.vLSet = d => lEdit(L => { L[d.k] = d.v; if (d.k === 'shape' && d.v === 'none') { L.x = 0.5; L.y = 0.5; delete L.kf; } if (d.k === 'ck' && d.v) L.border = false; });
 A.vLText = (d, el) => lEdit(L => { L.text = el.value.trim() || L.text; });
-A.vLNum = (d, el) => lEdit(L => { const v = +el.value; if (d.k === 'len') L.t1 = Math.min(V.plan.total, L.t0 + v); else L[d.k] = v; });
+A.vLNum = (d, el) => lEdit(L => { const v = +el.value; if (d.k === 'len') L.t1 = Math.min(V.plan.total, L.t0 + v); else vLayVal(L, d.k, v); });
 A.vLStart = () => lEdit(L => { const len = L.t1 - L.t0; L.t0 = Math.min(V.tlT || 0, V.plan.total - 0.5); L.t1 = Math.min(V.plan.total, L.t0 + len); });
 A.vLEnd = () => lEdit(L => { L.t1 = V.plan.total + 0.01; });
-A.vLDup = () => { const L = vLayer(V.lsel); if (L) vNewLayer({ ...L, id: undefined, x: Math.min(0.9, L.x + 0.05), y: Math.min(0.9, L.y + 0.05), t0: L.t0, t1: L.t1 }); };
+A.vLDup = () => { const L = vLayer(V.lsel); if (L) vNewLayer({ ...L, kf: L.kf ? L.kf.map(k => ({ ...k })) : undefined, id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), x: Math.min(0.9, L.x + 0.05), y: Math.min(0.9, L.y + 0.05), t0: L.t0, t1: L.t1 }); };
 A.vLDel = () => { vPushHist(); V.layers = V.layers.filter(L => L.id !== V.lsel); V.lsel = null; V.out = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
 A.vCanvas = d => { V.opt.preset = d.v; vSaveOpt(); V.out = null; vPaintOpts(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
 A.vBg = d => { V.opt.bg = d.v; vSaveOpt(); V.out = null; vPaintTL(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster(); };
@@ -515,7 +539,7 @@ A.vCropN = (d, el) => {
   V.poster?.frame(V.tlT || 0, false);
 };
 A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k]; vEdit(P => P.segs.forEach((g, i) => { if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
-A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; });
+A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; delete s.cv; });
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
 A.vDelSeg = () => vEdit(P => { P.segs.splice(V.sel, 1); V.sel = -1; V.tool = null; });
@@ -533,7 +557,7 @@ async function vPoster() {
   const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height);
   if (!V.plan) { x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
   if (V.poster) V.poster.cleanup();
-  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); if (V.tlT > 0.05) { const i = p.shotAt(V.tlT); await p.load(i); const r = p.ready.get(i); if (r?.v) { r.v.currentTime = p.shots[i].in + (V.tlT - p.shots[i].start) * (p.shots[i].sp || 1); await once(r.v, 'seeked', 3000).catch(() => { }); } p.frame(V.tlT, false); } } catch (e) { }
+  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); if (V.tlT > 0.05) { const i = p.shotAt(V.tlT); await p.load(i); const r = p.ready.get(i); if (r?.v) { r.v.currentTime = vSrcAt(p.shots[i], V.tlT - p.shots[i].start); await once(r.v, 'seeked', 3000).catch(() => { }); } p.frame(V.tlT, false); } } catch (e) { }
   vBindHookDrag(c);
 }
 /* drag the hook anywhere on the preview (when it isn't playing) */
@@ -545,15 +569,15 @@ function vBindHookDrag(c) {
     if (V.player || !V.poster) return; const p = pos(e);
     if (V.tool === 'crop' && V.sel >= 0 && V.plan.segs[V.sel]) { const s = V.plan.segs[V.sel]; vPushHist(); s.crop = { ...(s.crop || {}) }; drag = { crop: s, p, fx: s.crop.fx ?? 0.5, fy: s.crop.fy ?? 0.5 }; c.setPointerCapture(e.pointerId); return; }
     const lb = [...(V.poster.lboxes || [])].reverse().find(b => p.x >= b.x - 0.02 && p.x <= b.x + b.w + 0.02 && p.y >= b.y - 0.02 && p.y <= b.y + b.h + 0.02);
-    if (lb) { const L = vLayer(lb.id); if (L) { if (V.lsel !== L.id) { V.lsel = L.id; V.sel = -1; V.tool = null; vPaintTL(); } vPushHist(); drag = { L, dx: L.x - p.x, dy: L.y - p.y }; c.setPointerCapture(e.pointerId); return; } }
+    if (lb) { const L = vLayer(lb.id); if (L) { if (V.lsel !== L.id) { V.lsel = L.id; V.sel = -1; V.tool = null; vPaintTL(); } vPushHist(); const C = vKfAt(L, V.tlT || 0); drag = { L, dx: C.x - p.x, dy: C.y - p.y }; c.setPointerCapture(e.pointerId); return; } }
     if (!(V.opt.hook || '').trim() || (V.tlT || 0) > (+V.opt.hookDur || 2.6) && +V.opt.hookDur < 999) return; const b = V.poster.hookBox || { x: 0, y: 0, w: 1, h: 1 };
     const hit = p.x >= b.x - 0.04 && p.x <= b.x + b.w + 0.04 && p.y >= b.y - 0.04 && p.y <= b.y + b.h + 0.04;
     drag = { dx: (V.opt.hookX ?? 0.5) - p.x, dy: (V.opt.hookY ?? 0.22) - p.y, jump: !hit }; if (drag.jump) { drag.dx = 0; drag.dy = 0; }
     c.setPointerCapture(e.pointerId); move(e);
   });
-  const move = e => { if (!drag) return; const p = pos(e); if (drag.crop) { const z = drag.crop.crop.z || 1; drag.crop.crop.fx = clamp(drag.fx - (p.x - drag.p.x) / z, 0, 1); drag.crop.crop.fy = clamp(drag.fy - (p.y - drag.p.y) / z, 0, 1); V.poster.frame(V.tlT || 0, false); return; } if (drag.L) { drag.L.x = clamp(p.x + drag.dx, 0, 1); drag.L.y = clamp(p.y + drag.dy, 0, 1); V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
+  const move = e => { if (!drag) return; const p = pos(e); if (drag.crop) { const z = drag.crop.crop.z || 1; drag.crop.crop.fx = clamp(drag.fx - (p.x - drag.p.x) / z, 0, 1); drag.crop.crop.fy = clamp(drag.fy - (p.y - drag.p.y) / z, 0, 1); V.poster.frame(V.tlT || 0, false); return; } if (drag.L) { const L = drag.L, x = clamp(p.x + drag.dx, 0, 1), y = clamp(p.y + drag.dy, 0, 1); if (L.kf?.length) { vKfSet(L, V.tlT || 0, { x, y }); drag.kf = 1; } else { L.x = x; L.y = y; } V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
   c.addEventListener('pointermove', move);
-  const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
+  const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.kf) vPaintTL(); if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
 A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
@@ -562,10 +586,18 @@ A.vClear = () => { V.layers = []; V.lsel = null; V.audio = []; V.asel = null; V.
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
 A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
+/* a free song from the library (src/songs.js), used like the creator's own song */
+A.vSongLib = async () => {
+  const r = await songLibOpen(); if (!r) return; vNote('Reading the song…');
+  try { await vLoadSong(r.file); V.music.lib = r.lib; V.music.name = r.lib.t; V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); }
+  catch (x) { toast('That song couldn’t be read here.'); }
+  vPaintOpts(); vRebuild();
+};
 A.vOpt = (d, el) => {
   const k = d.k; let v = el.type === 'checkbox' ? el.checked : el.value;
   if (['mvol', 'len', 'songAt', 'hookDur'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
   if (k === 'music' && v === 'own' && !V.music) { V.opt.music = 'own'; $('#vsong').click(); return; }
+  if (k === 'music' && v === 'lib') { el.value = V.opt.music; return A.vSongLib(); }
   V.opt[k] = v; vSaveOpt();
   if (['music', 'cap'].includes(k)) vPaintOpts();
   if (k === 'hook' || k === 'look' || k === 'fit' || k === 'hookDur') { if (V.plan) vPoster(); return; }

@@ -329,8 +329,9 @@ function vFlatten(plan) {
   for (const s of plan.segs) { s.sp = s.sp || 1; for (const c of s.cuts || []) if (c.at == null) c.at = c.start - s.start; s.start = t; for (const c of s.cuts || []) c.start = t + c.at; t += s.dur; }
   const total = plan.max ? Math.min(t, plan.max) : t, shots = [];
   plan.segs.forEach((s, si) => {
-    const src = lt => s.rev ? s.in + (s.dur - lt) * s.sp : s.in + lt * s.sp; // source time of a point inside the segment
-    const piece = (a, b) => shots.push({ clip: s.clip, in: s.rev ? src(b - s.start) : src(a - s.start), start: a, dur: b - a, zoom: s.zoom || 1, still: s.still, roll: s.kind === 'roll' ? 1 : 0, sp: s.sp, rev: s.rev, si });
+    const cv = !s.rev && !s.frz && s.cv && VCURVE[s.cv]?.[1] ? s.cv : '';
+    const src = lt => s.frz ? s.in : s.rev ? s.in + (s.dur - lt) * s.sp : cv ? s.in + vCurvePos(cv, lt / s.dur) * s.dur * s.sp : s.in + lt * s.sp; // source time of a point inside the segment
+    const piece = (a, b) => shots.push({ clip: s.clip, in: s.rev ? src(b - s.start) : src(a - s.start), start: a, dur: b - a, zoom: s.zoom || 1, still: s.still, roll: s.kind === 'roll' ? 1 : 0, sp: s.sp, rev: s.rev, si, cv, sdur: s.dur, sin: s.in, soff: a - s.start, frz: s.frz ? 1 : 0 });
     if (s.kind === 'roll') { if (s.clip) piece(s.start, Math.min(s.start + s.dur, total)); return; }
     let cur = s.start;
     for (const c of (s.cuts || []).filter(c => c.at >= 0 && c.at < s.dur - 0.2).sort((a, b) => a.at - b.at)) {
@@ -341,6 +342,22 @@ function vFlatten(plan) {
   });
   return Object.assign(plan, { shots: shots.filter(x => x.dur > 0.04), total });
 }
+/* speed curves (Montage, Hero, Bullet…): the speed changes inside one clip. The clip keeps its length on the reel and the
+   same stretch of footage; only how fast it moves through it changes. Points are relative speeds, evenly spaced. */
+const VCURVE = { none: ['None'], montage: ['Montage', [1.8, 1.8, 0.35, 0.35, 1.8, 1.8]], hero: ['Hero', [2, 2, 2, 0.2, 2, 2, 2]], bullet: ['Bullet', [2.6, 2.6, 0.2, 0.2, 0.2, 2.6]], jump: ['Jump cut', [0.5, 0.5, 3, 0.5, 0.5]], flashin: ['Flash in', [3.5, 2.5, 1, 0.8, 0.8]], flashout: ['Flash out', [0.8, 0.8, 1, 2.5, 3.5]] };
+const vCurveTabs = new Map(), VCN = 128;
+function vCurveTab(id) { // cumulative position (0..1) through the footage at VCN+1 points, and the speed there (mean 1)
+  if (vCurveTabs.has(id)) return vCurveTabs.get(id);
+  const pts = VCURVE[id]?.[1]; if (!pts) return null; const r = [], cum = [0];
+  for (let i = 0; i <= VCN; i++) { const x = i / VCN * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(x)); r.push(pts[k] + (pts[k + 1] - pts[k]) * (x - k)); }
+  for (let i = 1; i <= VCN; i++) cum.push(cum[i - 1] + (r[i - 1] + r[i]) / 2);
+  const tot = cum[VCN], t = { pos: cum.map(v => v / tot), rate: r.map(v => v * VCN / tot) }; vCurveTabs.set(id, t); return t;
+}
+function vCurvePos(id, q) { const t = vCurveTab(id); if (!t) return q; q = clamp(q, 0, 1) * VCN; const k = Math.min(VCN - 1, Math.floor(q)); return t.pos[k] + (t.pos[k + 1] - t.pos[k]) * (q - k); }
+function vCurveInv(id, p) { const t = vCurveTab(id); if (!t) return p; p = clamp(p, 0, 1); let lo = 0, hi = VCN; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t.pos[m] <= p) lo = m; else hi = m; } const a = t.pos[lo], b = t.pos[hi]; return (lo + (b > a ? (p - a) / (b - a) : 0)) / VCN; }
+function vCurveRate(id, q) { const t = vCurveTab(id); return t ? t.rate[Math.round(clamp(q, 0, 1) * VCN)] : 1; }
+/* where in the clip's own footage a shot is, lt seconds into it (speed, speed curve, freeze frame) */
+function vSrcAt(sh, lt) { if (sh.frz) return sh.in; if (sh.cv) return sh.sin + vCurvePos(sh.cv, (sh.soff + lt) / sh.sdur) * sh.sdur * sh.sp; return sh.in + lt * (sh.sp || 1); }
 function itemTime(id) { return V.clips.find(c => c.id === id)?.time; }
 function vClip(id) { return V.clips.find(c => c.id === id); }
 const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -364,9 +381,10 @@ function vCaptionTrack(plan) {
   for (const s of plan.segs) {
     if (s.kind !== 'talk') continue;
     const k = s.clip + ':' + lang + ':' + V.opt.model, words = V.words.get(k) || [], tr = V.subs.get(k) || [];
-    if (s.rev) continue; const sp = s.sp || 1, span = s.dur * sp; // reversed speech gets no captions
-    for (const w of words) { const m = (w.t0 + w.t1) / 2; if (m < s.in || m >= s.in + span || FILLER.test(cleanWord(w.text)) && V.opt.fillers) continue; out.push({ t0: s.start + Math.max(0, w.t0 - s.in) / sp, t1: s.start + Math.min(span, w.t1 - s.in) / sp, text: vScriptText(w.text), key: k + ':' + w.t0 }); }
-    for (const w of tr) { const a = Math.max(w.t0, s.in), b = Math.min(w.t1, s.in + span); if (b - a < 0.25) continue; const prev = subs[subs.length - 1]; if (prev && prev.text === w.text && Math.abs(prev.t1 - (s.start + (a - s.in) / sp)) < 0.3) { prev.t1 = s.start + (b - s.in) / sp; continue; } subs.push({ t0: s.start + (a - s.in) / sp, t1: s.start + (b - s.in) / sp, text: w.text }); }
+    if (s.rev || s.frz) continue; const sp = s.sp || 1, span = s.dur * sp; // reversed speech and freeze frames get no captions
+    const cv = s.cv && VCURVE[s.cv]?.[1] ? s.cv : '', at = x => s.start + (cv ? vCurveInv(cv, clamp(x - s.in, 0, span) / span) * s.dur : clamp(x - s.in, 0, span) / sp); // footage time -> reel time
+    for (const w of words) { const m = (w.t0 + w.t1) / 2; if (m < s.in || m >= s.in + span || FILLER.test(cleanWord(w.text)) && V.opt.fillers) continue; out.push({ t0: at(w.t0), t1: at(w.t1), text: vScriptText(w.text), key: k + ':' + w.t0 }); }
+    for (const w of tr) { const a = Math.max(w.t0, s.in), b = Math.min(w.t1, s.in + span); if (b - a < 0.25) continue; const prev = subs[subs.length - 1]; if (prev && prev.text === w.text && Math.abs(prev.t1 - at(a)) < 0.3) { prev.t1 = at(b); continue; } subs.push({ t0: at(a), t1: at(b), text: w.text }); }
   }
   out.sort((a, b) => a.t0 - b.t0);
   // group into lines: pop = short punchy lines, clean = sentences, bold = one word
@@ -415,35 +433,41 @@ function vReverseBuf(ab, from, len) {
 }
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
 async function vMixAudio(plan, onProg, level = 1) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev]), V.audio.map(a => [a.id, a.t0, a.vol]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
   const pres = oc.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.gain.value = 2.5; pres.Q.value = 0.8;
   const comp = oc.createDynamicsCompressor(); comp.threshold.value = -26; comp.ratio.value = 4; comp.knee.value = 8; comp.attack.value = 0.004; comp.release.value = 0.18;
   const vg = oc.createGain(); vg.gain.value = 1.6; hp.connect(pres); pres.connect(comp); comp.connect(vg); vg.connect(oc.destination);
-  const talkSegs = plan.segs.filter(s => s.kind === 'talk'), clips = [...new Set(talkSegs.map(s => s.clip))];
+  // talking clips go through the voice clean-up; B-roll and photos are silent unless their volume was turned up (Volume tool)
+  const talkSegs = plan.segs.filter(s => s.kind === 'talk' && !s.frz), rollSegs = plan.segs.filter(s => s.kind !== 'talk' && !s.frz && (s.vol || 0) > 0 && vClip(s.clip)?.kind === 'video');
+  const clips = [...new Set([...talkSegs, ...rollSegs].map(s => s.clip))];
   let k = 0;
   for (const id of clips) {
     const c = vClip(id); onProg && onProg(`Cleaning up the voice (${++k} of ${clips.length})…`);
     let ab; try { ab = await new OfflineAudioContext(1, sr, sr).decodeAudioData(await c.file.arrayBuffer()); } catch (e) { continue; }
-    for (const s of talkSegs.filter(x => x.clip === id)) {
+    for (const s of [...talkSegs, ...rollSegs].filter(x => x.clip === id)) {
       if (s.start >= plan.total) continue;
-      const sp = s.sp || 1, src = oc.createBufferSource(), g = oc.createGain(); src.connect(g); g.connect(hp);
-      const f = 0.008, a = s.start, b = Math.min(plan.total, s.start + s.dur); let off = s.in;
-      if (s.rev) { src.buffer = vReverseBuf(ab, s.in, s.dur * sp); off = 0; } else src.buffer = ab;
-      src.playbackRate.value = sp;
-      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + f); g.gain.setValueAtTime(1, Math.max(a + f, b - f)); g.gain.linearRampToValueAtTime(0, b);
-      src.start(a, off, (b - a) * sp);
+      const sp = s.sp || 1, span = s.dur * sp, src = oc.createBufferSource(), g = oc.createGain(); src.connect(g); g.connect(s.kind === 'talk' ? hp : oc.destination);
+      const a = s.start, b = Math.min(plan.total, s.start + s.dur), cv = !s.rev && s.cv && VCURVE[s.cv]?.[1] ? s.cv : '', fx = s.vfx && s.vfx !== 'none' ? s.vfx : ''; let off = s.in;
+      if (s.rev) { src.buffer = vReverseBuf(ab, s.in, span); off = 0; } else if (fx) { src.buffer = vSliceBuf(ab, s.in, span); off = 0; } else src.buffer = ab;
+      if (fx) src.buffer = await vVoiceFx(src.buffer, fx);
+      if (cv) { const n = 64, r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = clamp(vCurveRate(cv, i / (n - 1)) * sp, 0.05, 16); src.playbackRate.setValueCurveAtTime(r, a, s.dur); }
+      else src.playbackRate.value = sp;
+      vFades(g.gain, a, b, s.vol ?? (s.kind === 'talk' ? 1 : 0), s.fi, s.fo);
+      src.start(a, off, cv ? vCurvePos(cv, (b - a) / s.dur) * span : (b - a) * sp);
     }
   }
   // voiceover through the same voice clean-up; sound effects as they are
   for (const a of V.audio) {
-    const buf = V.abuf.get(a.id); if (!buf || a.t0 >= plan.total) continue;
-    const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = buf; g.gain.value = a.vol ?? 1; src.connect(g); g.connect(a.kind === 'voice' ? hp : oc.destination);
-    src.start(a.t0, 0, Math.max(0.01, Math.min(buf.duration, plan.total - a.t0)));
+    let buf = V.abuf.get(a.id); if (!buf || a.t0 >= plan.total) continue;
+    if (a.fx && a.fx !== 'none') buf = await vVoiceFx(buf, a.fx, VVFX_TAIL[a.fx] || 0);
+    const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = buf; src.connect(g); g.connect(a.kind === 'voice' ? hp : oc.destination);
+    const d = Math.max(0.01, Math.min(buf.duration, plan.total - a.t0)); vFades(g.gain, a.t0, a.t0 + d, a.vol ?? 1, a.fi, a.fo);
+    src.start(a.t0, 0, d);
   }
-  const ducks = [...talkSegs.map(s => ({ start: s.start, dur: s.dur })), ...V.audio.filter(a => a.kind === 'voice' && V.abuf.get(a.id)).map(a => ({ start: a.t0, dur: V.abuf.get(a.id).duration }))].sort((a, b) => a.start - b.start);
+  const ducks = [...talkSegs.filter(s => (s.vol ?? 1) > 0).map(s => ({ start: s.start, dur: s.dur })), ...V.audio.filter(a => a.kind === 'voice' && V.abuf.get(a.id)).map(a => ({ start: a.t0, dur: V.abuf.get(a.id).duration }))].sort((a, b) => a.start - b.start);
   if (V.opt.music !== 'none' && level > 0) {
     onProg && onProg('Laying the music on the beat…');
     let mb = null, at = 0;
@@ -509,7 +533,8 @@ function vPostCopy(plan, cap, platform = VPLAT[V.opt.preset] || 'instagram') {
   const text = (cap?.lines || []).map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
   let first = text.split(/(?<=[.!?।])\s/)[0] || ''; if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
   const { tags } = vTags(platform, cap);
-  return [hook, first && first !== hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+  const credit = V.opt.music === 'own' ? songCredit(V.music?.lib) : '';
+  return [hook, first && first !== hook ? first : '', credit, tags.join(' ')].filter(Boolean).join('\n\n');
 }
 /* keep whatever the creator typed, swap only the hashtag line for another app */
 function vSwapTags(text, platform, cap) {
