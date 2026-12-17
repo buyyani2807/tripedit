@@ -107,7 +107,7 @@ function mapPrep(W, H, route, box0, ts = 1) {
     const pins = stopsXY.map(([qx, qy]) => ({ x: qx - R0, y: qy - R0, w: 2 * R0, h: 2 * R0 }));
     tags.push(opts.find(o => !tags.some(t => hit(o, t)) && !pins.some(q => hit(o, q))) || opts.find(o => !tags.some(t => hit(o, t))) || opts[0]);
   });
-  return { fg: cv, stops: stopsXY, legs, names: route.map(r => r.name), tags, route };
+  return { fg: cv, stops: stopsXY, legs, names: route.map(r => r.name), tags, route, proj };
 }
 
 /* a leg: a dashed red route, or plain dots where the way between two stops isn't known */
