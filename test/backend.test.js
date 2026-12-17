@@ -1099,3 +1099,61 @@ test('wedding pack: 120 credits plus 30 days of Premium; a running subscription 
   assert.equal(st.ai, true); assert.equal(st.plan, 'ai'); assert.equal(st.extra, 120);
   const c = await (await config.onRequestGet({ env: { ...env, STRIPE_SECRET_KEY: 'sk' } })).json(); assert.equal(c.plans.wedding, true);
 });
+
+/* ---------- free song library ---------- */
+import { mp3Links, titleOf, scan, copyBatch, publicCatalog, loadCatalog, saveCatalog, SOURCES, BATCH } from '../functions/_lib/music.js';
+import * as songsApi from '../functions/api/songs.js';
+import * as songApi from '../functions/api/song.js';
+import * as adminMusic from '../functions/api/admin/music.js';
+const r2 = () => { const m = new Map(); return { m,
+  get: async k => { const v = m.get(k); if (!v) return null; const bytes = typeof v.body === 'string' ? new TextEncoder().encode(v.body) : new Uint8Array(v.body); return { size: bytes.length, body: new Response(bytes).body, json: async () => JSON.parse(new TextDecoder().decode(bytes)) }; },
+  put: async (k, body, o) => { m.set(k, { body: typeof body === 'string' ? body : body.slice(0), o }); } }; };
+const MP3 = () => new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, 1, 2, 3, 4]).buffer;
+const BASE = SOURCES.freepd.base;
+const fakeSource = url => {
+  if (url === BASE + 'upbeat/') return new Response('<a href="../">up</a><a href="Happy%20Whistling.mp3">x</a><a href="/pub/stuff/music/freepd/upbeat/Big_Sunny_Day.mp3">y</a><a href="https://evil.example/x.mp3">z</a><a href="Bad.mp3">b</a>', { headers: { 'content-type': 'text/html' } });
+  if (url === BASE + 'chill/') return new Response('<a href="Lazy%20Afternoon.mp3">x</a><a href="Happy%20Whistling.mp3">dupe</a>');
+  if (url.endsWith('/Bad.mp3')) return new Response('<html>not found</html>');
+  if (url.endsWith('.mp3')) return new Response(MP3(), { headers: { 'content-type': 'audio/mpeg' } });
+  return new Response('nope', { status: 404 });
+};
+test('song library: directory links, titles', () => {
+  const l = mp3Links('<a href="A%20B.mp3">a</a><a href=\'sub/c.mp3\'>c</a><a href="https://x.y/d.mp3">d</a><a href="A%20B.mp3">again</a>', BASE + 'chill/');
+  assert.deepEqual(l, ['A%20B.mp3']);
+  assert.equal(titleOf('Big_Sunny_Day.mp3'), 'Big Sunny Day');
+});
+test('song library: scan, copy into R2, skip non-MP3s, public list', async () => {
+  const env = { TRIPS: r2() }, cat = await loadCatalog(env);
+  const s = await scan(env, cat, fakeSource);
+  assert.deepEqual(s.pending.map(p => p.id).sort(), ['fp-bad', 'fp-big-sunny-day', 'fp-happy-whistling', 'fp-lazy-afternoon']);
+  assert.ok(s.errors.length > 0); // the other folders 404 in this fake
+  cat.pending = s.pending;
+  const r = await copyBatch(env, cat, fakeSource);
+  assert.equal(r.done.length, 3); assert.equal(r.failed[0].id, 'fp-bad'); assert.equal(cat.pending.length, 0);
+  assert.ok(env.TRIPS.m.has('music/fp-happy-whistling.mp3'));
+  cat.hidden = ['fp-lazy-afternoon'];
+  const pub = publicCatalog(cat);
+  assert.deepEqual(pub.tracks.map(t => t.id), ['fp-big-sunny-day', 'fp-happy-whistling']);
+  assert.deepEqual(pub.moods, ['Happy']); assert.equal(pub.sources.freepd.credit, false);
+  assert.ok(BATCH >= 1);
+});
+test('song library: API serves the list and MP3s, admin fills it step by step', async () => {
+  const env = { TRIPS: r2(), ADMIN_TOKEN: 'admin-token-123456' }, auth = { authorization: 'Bearer admin-token-123456' };
+  assert.equal((await (await songsApi.onRequestGet({ env: {} })).json()).setup, false);
+  assert.equal((await adminMusic.onRequestPost({ request: post('/api/admin/music', { step: true }), env })).status, 401);
+  const realFetch = globalThis.fetch; globalThis.fetch = async url => fakeSource(String(url));
+  try {
+    let j = await (await adminMusic.onRequestPost({ request: post('/api/admin/music', { step: true }, auth), env })).json();
+    assert.equal(j.found, 4); assert.equal(j.left, 4); assert.equal(j.count, 0);
+    j = await (await adminMusic.onRequestPost({ request: post('/api/admin/music', { step: true }, auth), env })).json();
+    assert.equal(j.left, 0); assert.equal(j.count, 3); assert.equal(j.failed.length, 1);
+    j = await (await adminMusic.onRequestPost({ request: post('/api/admin/music', { hide: ['fp-bad-id-$$', 'fp-lazy-afternoon'] }, auth), env })).json();
+    assert.deepEqual(j.hidden, ['fp-lazy-afternoon']);
+  } finally { globalThis.fetch = realFetch; }
+  const list = await (await songsApi.onRequestGet({ env })).json();
+  assert.equal(list.tracks.length, 2);
+  const one = await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=fp-happy-whistling'), env });
+  assert.equal(one.status, 200); assert.equal(one.headers.get('content-type'), 'audio/mpeg'); assert.equal((await one.arrayBuffer()).byteLength, 10);
+  assert.equal((await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=../../t/x'), env })).status, 400);
+  assert.equal((await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=fp-nope'), env })).status, 404);
+});

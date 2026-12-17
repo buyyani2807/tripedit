@@ -151,6 +151,14 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <div id="tmsg" class="small muted" role="status" style="margin-top:8px"></div>
   </div>
 
+  <div class="card" style="margin-top:14px"><h2>Song library</h2>
+    <div class="muted small">Free songs people can put under their reels. Only public-domain (CC0) music: free to host and post on Instagram and YouTube, with no credit needed. The first time, tap Fill the library: it copies the songs into your R2 bucket a few at a time (about 200 songs, under 1 GB). Keep this page open until it says it’s done.</div>
+    <div id="muSum" class="small" style="margin:10px 0"></div>
+    <div class="row"><button id="muFill" class="primary">Fill the library</button><button id="muScan">Look for new songs</button></div>
+    <div id="mmsg" class="small muted" role="status" style="margin-top:8px"></div>
+    <details style="margin-top:10px"><summary class="small">Songs (untick to hide one from the app)</summary><div class="scroll"><table><thead><tr><th>Song</th><th>Mood</th><th class="n">Show</th></tr></thead><tbody id="muRows"></tbody></table></div><button id="muSave" style="margin-top:8px">Save shown and hidden</button></details>
+  </div>
+
   <div class="card" style="margin-top:14px"><h2>Print prices (Gelato)</h2>
     <div class="muted small">What Gelato charges for one copy, delivered to a postcode, and which country prints it. Customers can’t order yet; this is for setting prices.</div>
     <div class="row" style="margin-top:10px"><select id="prProd"><option value="sq">Photo book 20 × 20 cm</option><option value="pt">Photo book 21 × 28 cm</option><option value="cal">A4 wall calendar</option></select>
@@ -188,7 +196,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   function render(s) {
-    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); } loadAccounts();
+    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts();
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
     var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0 }, p = s.photo || { cap: s.cap, spentToday: 0 };
@@ -290,6 +298,35 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
       $('aRows').innerHTML = a.recent && a.recent.length ? a.recent.map(function (r) { return '<tr><td>' + esc(r.email || '(no email)') + (r.paying ? ' <span class="badge" style="padding:3px 6px">paid</span>' : '') + '</td><td>' + (r.method === 'google' ? 'Google' : 'Email code') + '</td><td>' + esc(when(r.created)) + '</td><td class="hm">' + esc(when(r.seen)) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="muted">Nobody has signed up yet</td></tr>';
     }, function (e) { $('aMsg').textContent = e.message; });
   }
+  function loadMusic() { return api('music').then(renderMusic, function (e) { $('mmsg').textContent = e.message; }); }
+  function renderMusic(m) {
+    var moods = {}; m.tracks.forEach(function (t) { moods[t.m] = (moods[t.m] || 0) + 1; });
+    var mb = m.tracks.reduce(function (a, t) { return a + (t.mb || 0); }, 0);
+    $('muSum').innerHTML = '<b>' + int(m.count) + ' songs</b> (' + int(Math.round(mb)) + ' MB)' + (m.hidden.length ? ', ' + int(m.hidden.length) + ' hidden' : '') + (m.left ? ' · <b>' + int(m.left) + ' still to copy</b>' : '') +
+      (m.count ? '<br>' + Object.keys(moods).map(function (k) { return esc(k) + ' ' + moods[k]; }).join(' · ') : '') +
+      '<br><span class="muted">Source: ' + m.sources.map(function (s) { return esc(s.name) + ', ' + esc(s.licence); }).join('; ') + '</span>' +
+      (m.failed.length ? '<br><span class="muted">Skipped: ' + m.failed.slice(-8).map(function (f) { return esc(f.t + ' (' + f.why + ')'); }).join(', ') + '</span>' : '');
+    $('muFill').textContent = m.left ? 'Carry on filling' : m.count ? 'Copy new songs' : 'Fill the library';
+    $('muRows').innerHTML = m.tracks.map(function (t) { return '<tr><td>' + esc(t.t) + '</td><td>' + esc(t.m) + '</td><td class="n"><input type="checkbox" aria-label="Show" data-mu="' + esc(t.id) + '"' + (m.hidden.indexOf(t.id) >= 0 ? '' : ' checked') + '></td></tr>'; }).join('') || '<tr><td colspan="3" class="muted">No songs yet</td></tr>';
+  }
+  var muBusy = false;
+  function fillMusic(first) {
+    if (muBusy && first) return; muBusy = true; $('muFill').disabled = $('muScan').disabled = true;
+    api('music', first === 'rescan' ? { rescan: true } : { step: true }).then(function (m) {
+      renderMusic(m);
+      if (m.errors && m.errors.length) $('mmsg').textContent = 'Some folders couldn’t be read: ' + m.errors.join('; ');
+      else if (m.found != null) $('mmsg').textContent = 'Found ' + int(m.found) + ' new songs. Copying…';
+      if (m.left) { if (!(m.errors && m.errors.length && m.found === 0)) $('mmsg').textContent = 'Copying… ' + int(m.left) + ' left. Keep this page open.'; return fillMusic(false); }
+      if (!(m.errors && m.errors.length) && (m.found === 0 || m.left === 0)) $('mmsg').textContent = m.found === 0 ? 'No new songs at the source.' : 'Done. The app shows the songs within about 10 minutes.';
+      muBusy = false; $('muFill').disabled = $('muScan').disabled = false;
+    }, function (e) { $('mmsg').textContent = e.message + ' Tap the button again to carry on.'; muBusy = false; $('muFill').disabled = $('muScan').disabled = false; });
+  }
+  $('muFill').addEventListener('click', function () { fillMusic(true); });
+  $('muScan').addEventListener('click', function () { fillMusic('rescan'); });
+  $('muSave').addEventListener('click', function () {
+    var hide = [], show = []; document.querySelectorAll('[data-mu]').forEach(function (x) { (x.checked ? show : hide).push(x.getAttribute('data-mu')); });
+    api('music', { hide: hide, show: show }).then(function (m) { renderMusic(m); $('mmsg').textContent = 'Saved. The app picks it up within about 10 minutes.'; }, function (e) { $('mmsg').textContent = e.message; });
+  });
   var TPACK = { trend: 'Trend', fest: 'Festival', college: 'College', dump: 'Photo dump' }, tplOnce = false;
   function loadTpl() { return api('templates').then(renderTpl, function (e) { $('tmsg').textContent = e.message; }); }
   function renderTpl(t) {
