@@ -80,7 +80,7 @@ document.addEventListener('te-lang', () => { if ($('#vstyles')) vPaintStyles(); 
 /* home screen: this week's templates in one swipeable row */
 function tplHomeHTML() { return `<section class="band" style="padding-top:0"><div class="wrap"><div class="tplhome-h"><h2>Trending templates this week</h2><button class="btn sm ghost" data-act="studio">See all</button></div><div id="tplHome" class="tplrow"></div></div></section>`; }
 function tplHomeFill() {
-  const el = $('#tplHome'); if (!el) return;
+  qBannerFill(); const el = $('#tplHome'); if (!el) return;
   el.innerHTML = tplArr().week.map(t => { const b = tplBadge(t); return `<button class="tcard" data-act="tplOpen" data-id="${esc(t.id)}"><i aria-hidden="true">${esc(t.emoji)}</i><b data-noi18n>${esc(tplName(t))}</b><span data-noi18n>${esc(tplDesc(t))}</span>${b ? `<em>${b}</em>` : ''}</button>`; }).join('');
 }
 async function tplHome() { tplHomeFill(); await vLoadTemplates(); tplHomeFill(); }
