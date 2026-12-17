@@ -191,11 +191,21 @@ async function vidReady(v, ms = 15000) {
   const k = setTimeout(() => { if (v.readyState < 2) { v._nudge = true; v.play().then(() => { if (v._nudge) v.pause(); }, () => { }); } }, 2000);
   try { await once(v, 'loadeddata', ms); } finally { clearTimeout(k); v._nudge = false; }
 }
-function makeRecorder(stream, mime, opt) {
-  try { return new MediaRecorder(stream, mime ? { mimeType: mime, ...opt } : opt); } catch (e) { }
-  try { return new MediaRecorder(stream, opt); } catch (e) { }
-  return new MediaRecorder(stream);
+// true when a 2D canvas has lost its memory (iPhones do this under memory pressure): drawing then does nothing and reads come back see-through.
+// Only ask about canvases that were just painted with something opaque. The pixel read is for iPhones only: Chrome may move a canvas that is read often off the GPU.
+function canvasLost(ctx, read) {
+  try { if (ctx.isContextLost?.()) return true; if (!read) return false; const c = ctx.canvas; return ctx.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 0; }
+  catch (e) { return e?.name !== 'SecurityError'; }
 }
+function makeRecorder(stream, mime, opt) {
+  let rec; try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, ...opt } : opt); } catch (e) { }
+  if (!rec) try { rec = new MediaRecorder(stream, opt); } catch (e) { }
+  return keepRec(rec || new MediaRecorder(stream), stream);
+}
+// Hold on to a recording's stream and tracks until it stops. If they are only kept in a local variable, iPhone Safari can
+// garbage-collect the canvas capture a few seconds in: the picture then freezes on one frame while the sound records on.
+const REC_KEEP = new Set();
+function keepRec(rec, stream) { const k = { rec, stream, tracks: stream.getTracks() }; REC_KEEP.add(k); rec.addEventListener('stop', () => setTimeout(() => REC_KEEP.delete(k), 1000)); return rec; }
 const recType = (rec, mime) => (rec.mimeType || mime || (IOS ? 'video/mp4' : 'video/webm')).split(';')[0];
 // Safari has had bugs joining timed chunks, so on iPhones the recorder hands over the whole video at the end
 const recStart = rec => IOS ? rec.start() : rec.start(1000);
