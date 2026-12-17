@@ -31,6 +31,7 @@ class VlogPlayer {
   drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.v) giveVideo(r.v); this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
+    if (this.dead) return false;
     if (!this.shots.length) { this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, this.W, this.H); return true; }
     const i = this.shotAt(t), sh = this.shots[i], r = this.ready.get(i);
     if (!r) { this.load(i); return false; }
@@ -230,7 +231,7 @@ class VlogPlayer {
     if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
     let rec = null, chunks = [], mime = '';
     if (record) {
-      const stream = this.c.captureStream(30); stream.addTrack(dest.stream.getAudioTracks()[0]);
+      const stream = this.c.captureStream(30); this.vtrack = stream.getVideoTracks()[0]; stream.addTrack(dest.stream.getAudioTracks()[0]);
       mime = pickMime(true); rec = makeRecorder(stream, mime, { videoBitsPerSecond: this.W * this.H > 1.5e6 ? 10e6 : 6e6, audioBitsPerSecond: 192e3 });
       rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
     }
@@ -251,6 +252,9 @@ class VlogPlayer {
         if (ac.state !== 'running' && now - (this.kick || 0) > 400) { this.kick = now; ac.resume().catch(() => { }); } // a call, Siri or another app took the sound away
         const t = this.hold ? held : clamp(ac.currentTime - t0, 0, total); this.t = t;
         const ok = this.frame(Math.min(t, total - 0.001), !this.hold); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
+        // iPhones can drop a big canvas's memory mid-export: drawing then silently does nothing and the video freezes while the sound runs on
+        if (ok) this.drew = true;
+        if (record && this.drew && now - (this.lossAt || 0) > 500) { this.lossAt = now; if (canvasLost(this.ctx, IOS) || this.vtrack?.readyState === 'ended') { this.lost = true; this.playing = false; return resolve(); } }
         // a clip that isn't ready yet: keep the sound going and hold the last picture; stop the sound only for a real stall
         if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450) hold(); }
         else { this.miss = 0; if (this.hold && !document.hidden) go(); }
@@ -264,11 +268,11 @@ class VlogPlayer {
     document.removeEventListener('visibilitychange', vis);
     let blob = null;
     if (rec) { await sleep(200); await new Promise(r => { rec.onstop = r; rec.stop(); }); blob = new Blob(chunks, { type: recType(rec, mime) }); }
-    this.cleanup(); return blob;
+    this.cleanup(); if (this.lost) { const e = new Error('canvas lost'); e.lost = true; throw e; } return blob;
   }
   stopPips() { this.pips?.forEach(giveVideo); this.pips?.clear(); }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { this.stopPips(); try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { this.dead = true; this.stopPips(); [this.base, this.snap, this.rotC].forEach(freeCanvas); this.snap = this.rotC = null; try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 const cap_i = (line, w) => line.words.indexOf(w);
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -641,9 +645,15 @@ A.vExport = async () => {
   try {
     const lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
     const mix = await vMixAudio(V.plan, m => vNote(m), lvl); vNote('Exporting… keep this tab open.');
-    const cv = canvasOf(pre.w, pre.h), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn() });
-    const blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
-    V.player = null; if (!blob || !blob.size) throw new Error('The recorder produced no video');
+    // a phone that runs short of memory loses the big canvas mid-export; try again smaller (720p for a 1080p reel) rather than hand back a frozen video
+    let blob = null;
+    const ks = [1, 2 / 3, 1 / 2];
+    for (const [n, k] of ks.entries()) {
+      const cv = canvasOf(Math.round(pre.w * k / 2) * 2, Math.round(pre.h * k / 2) * 2), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn() });
+      try { blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } }); break; }
+      catch (e) { if (!e.lost) throw e; if (n === ks.length - 1) throw new Error('your phone ran out of memory. Close other apps and tabs, then try again'); vNote(`Your phone ran short of memory. Exporting again at ${Math.round(Math.min(pre.w, pre.h) * ks[n + 1])}p…`); await sleep(400); }
+      finally { V.player = null; freeCanvas(cv); }
+    } if (!blob || !blob.size) throw new Error('The recorder produced no video');
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
     V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
     vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();

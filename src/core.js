@@ -191,6 +191,12 @@ async function vidReady(v, ms = 15000) {
   const k = setTimeout(() => { if (v.readyState < 2) { v._nudge = true; v.play().then(() => { if (v._nudge) v.pause(); }, () => { }); } }, 2000);
   try { await once(v, 'loadeddata', ms); } finally { clearTimeout(k); v._nudge = false; }
 }
+// true when a 2D canvas has lost its memory (iPhones do this under memory pressure): drawing then does nothing and reads come back see-through.
+// Only ask about canvases that were just painted with something opaque. The pixel read is for iPhones only: Chrome may move a canvas that is read often off the GPU.
+function canvasLost(ctx, read) {
+  try { if (ctx.isContextLost?.()) return true; if (!read) return false; const c = ctx.canvas; return ctx.getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 0; }
+  catch (e) { return e?.name !== 'SecurityError'; }
+}
 function makeRecorder(stream, mime, opt) {
   try { return new MediaRecorder(stream, mime ? { mimeType: mime, ...opt } : opt); } catch (e) { }
   try { return new MediaRecorder(stream, opt); } catch (e) { }
