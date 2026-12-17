@@ -15,8 +15,13 @@ class ReelPlayer {
     this.prep = new Map(); this.done = new Map(); this.raf = 0; this.playing = false;
     // with music, every cut lands on the beat of the chosen track (built-in or the creator's own song)
     const st = P.settings, withMusic = st.sound === 'music' || st.sound === 'mix', beat = !withMusic ? 0 : st.style === 'own' ? (st.songBpm ? 60 / st.songBpm : 0) : 60 / (STYLES[st.style] || STYLES.sunny).bpm;
-    const snapDur = d => beat ? Math.max(beat, Math.round(d / beat) * beat) : d;
-    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; o.snd = itemById(s.id)?.type === 'video' ? sndLevelAt(P, s.id, s.in || 0, (s.in || 0) + o.dur) : 0; return o; }); this.total = opt.maxLen ? Math.min(t, opt.maxLen) : t; // a format's limit (Stories: 60 s)
+    const unit = P.reel?.tpl ? beat / 2 : beat, snapDur = d => unit ? Math.max(unit, Math.round(d / unit) * unit) : d; this.beat = beat;
+    let t = 0; this.tl = P.reel.segs.map(s => { const o = { ...s, dur: snapDur(s.dur), start: t }; t += o.dur; o.snd = itemById(s.id)?.type === 'video' ? sndLevelAt(P, s.id, s.in || 0, (s.in || 0) + o.dur) : 0; return o; }); this.off = 0;
+    // the trip map intro plays before the first shot (tripmap.js)
+    const route = !opt.noMap && mapIntroOn(P) ? mapRoute(P) : null;
+    if (route) { const d = snapDur(mapDur(route)); this.tl.forEach(o => o.start += d); this.tl.unshift({ id: '_map', map: route, dur: d, start: 0, snd: 0 }); this.off = 1; t += d; }
+    this.look = lookOf(P.reel?.look);
+    this.total = opt.maxLen ? Math.min(t, opt.maxLen) : t; // a format's limit (Stories: 60 s)
     this.snap = canvasOf(this.W, this.H); this.cc = canvasOf(1, 1);
   }
   seg(i) {
@@ -26,6 +31,7 @@ class ReelPlayer {
   }
   drop(i) { const r = this.done.get(i); if (r?.v) { giveVideo(r.v); URL.revokeObjectURL(r.url); } if (r) { freeCanvas(r.fg); freeCanvas(r.bg); } this.done.delete(i); this.prep.delete(i); }
   async _prep(seg) {
+    if (seg.map) return { kind: 'map', ...mapPrep(this.W, this.H, seg.map) };
     const it = itemById(seg.id), blob = it.type === 'photo' ? await getSource(it) : await getBlob(it), W = this.W, H = this.H;
     if (!blob) throw new Error('missing');
     if (it.type === 'photo') {
@@ -60,12 +66,20 @@ class ReelPlayer {
     v.currentTime = seg.in || 0; await once(v, 'seeked', 8000).catch(() => { });
     const var_ = v.videoWidth / v.videoHeight, fit = !seg.fill && Math.max(var_ / this.asp, this.asp / var_) > 2.04;
     let bg = null; if (fit) { bg = canvasOf(W, H); softDraw(bg.getContext('2d'), v, cropRect(v.videoWidth, v.videoHeight, this.asp, {}), 0, 0, W, H, 0.4); }
-    let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; voiceChain(this.ac, src, this.P.settings.voiceClean).connect(gain); gain.connect(this.out); } catch (e) { } }
+    let gain = null; if (this.opt.clipAudio && this.ac) { try { v._wired = true; const src = this.ac.createMediaElementSource(v); gain = this.ac.createGain(); gain.gain.value = 0; voiceChain(this.ac, src, this.P.settings.voiceClean).connect(gain); gain.connect(this.bus || this.out); } catch (e) { } }
     return { kind: 'video', v, url, bg, fit, gain, fx: it.m?.fx ?? 0.5, fy: it.m?.fy ?? 0.5, filter: it.ccOff ? 'none' : videoFilter(it.m, this.P.outing) };
   }
   drawSeg(r, seg, lt, idx) {
+    const lk = seg.map ? null : lookOf(seg.look) || this.look, f0 = lk && lk[1] !== 'none' && 'filter' in this.ctx && r.kind === 'photo';
+    if (f0) this.ctx.filter = lk[1];
+    this._drawSeg(r, seg, lt, idx); if (f0) this.ctx.filter = 'none';
+    if (lk?.[2]) { const c = this.ctx; c.save(); c.globalCompositeOperation = lk[2][1]; c.globalAlpha = lk[2][2]; c.fillStyle = lk[2][0]; c.fillRect(0, 0, this.W, this.H); c.restore(); }
+    if (seg.fx) { this.ctx.save(); reelFx(this.ctx, this.W, this.H, seg.fx, lt, seg.dur, this.beat, itemById(seg.id)); this.ctx.restore(); }
+  }
+  _drawSeg(r, seg, lt, idx) {
     const { ctx, W, H } = this, p = clamp(lt / seg.dur, 0, 1), e = p * p * (3 - 2 * p);
     const mv = seg.mv || (idx % 2 === 0 ? 'in' : 'out'), a = seg.zm ?? 0.1; // camera move chosen by the edit; old reels alternate in and out
+    if (r.kind === 'map') return mapFrame(ctx, W, H, r, lt, seg.dur);
     const z = mv === 'in' ? 1 + a * e : mv === 'out' ? 1 + a - a * e : mv === 'reveal' ? 1 + 0.45 * (1 - p) ** 2.2 : mv === 'punch' ? (lt < 0.22 ? 1.16 - 0.1 * lt / 0.22 : 1.06 + 0.03 * p) : mv === 'drift' ? 1.06 : 1;
     if (r.kind === 'photo') {
       if (r.pan) { const fw = r.fg.width, fh = r.fg.height, ww = Math.min(fw, fh * W / H), q = 0.1 + 0.8 * p, x = (fw - ww) * (mv === 'panL' ? 1 - q : q); ctx.drawImage(r.fg, x, 0, ww, fh, 0, 0, W, H); }
@@ -78,7 +92,7 @@ class ReelPlayer {
     } else {
       const v = r.v, vw = v.videoWidth, vh = v.videoHeight;
       if (r.noPlay && !v.seeking) { const want = (seg.in || 0) + lt; if (Math.abs(v.currentTime - want) > 0.07) v.currentTime = want; } // the phone refused to play it: step through it instead
-      if ('filter' in ctx) ctx.filter = r.filter;
+      if ('filter' in ctx) ctx.filter = (lookOf(seg.look) || this.look)?.[1] || r.filter;
       if (r.fit) { ctx.filter = 'none'; ctx.drawImage(r.bg, 0, 0); if ('filter' in ctx) ctx.filter = r.filter; const wide = vw / vh >= this.asp, w = wide ? W : H * 0.96 * vw / vh, h = wide ? W * vh / vw : H * 0.96; ctx.drawImage(v, (W - w) / 2, H * (this.asp < 1 ? 0.46 : 0.5) - h / 2, w, h); }
       else { const q = cropRect(vw, vh, W / H, { fx: r.fx, fy: r.fy, z: mv === 'punch' ? z : 1 }); ctx.drawImage(v, q.x, q.y, q.w, q.h, 0, 0, W, H); }
       if ('filter' in ctx) ctx.filter = 'none';
@@ -89,7 +103,7 @@ class ReelPlayer {
     ctx.save(); ctx.globalAlpha = a; const g0 = H * Math.min(0.62, (this.opt.ty ?? 0.86) - 0.22), g = ctx.createLinearGradient(0, g0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, g0, W, H - g0);
     ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = u * 0.02; ctx.textBaseline = 'alphabetic';
     const fs = u * (big ? 0.085 : 0.065); ctx.font = `800 ${fs}px ${FONT_DISPLAY}`;
-    const ty = this.opt.ty ?? 0.86, x = W * (this.asp > 1 ? 0.06 : 0.07), y0 = H * (this.R?.bars ? Math.min(ty, 0.83) : ty); let y = y0; const lines = wrapText(ctx, text, W * (this.asp > 1 ? 0.6 : 0.86)).slice(0, 2);
+    const ty = this.opt.ty ?? 0.86, x = W * (this.asp > 1 ? 0.06 : 0.07), y0 = H * (this.R?.bars ? Math.min(ty, 0.83) : ty); let y = y0; const lines = wrapText(ctx, text, W * (this.asp > 1 ? 0.6 : 0.86)).slice(0, big ? 3 : 2);
     lines.reverse().forEach(l => { ctx.fillText(l, x, y - (sub ? fs * 0.8 : 0)); y -= fs * 1.1; });
     if (sub) { ctx.font = `600 ${u * 0.04}px ${FONT_UI}`; ctx.fillText(sub, x, y0 + u * 0.01); }
     ctx.restore();
@@ -108,7 +122,7 @@ class ReelPlayer {
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     // transition into this shot, as the edit chose it (reels made before edits had a 0.4 s cross-fade everywhere)
-    const tr = i > 0 ? seg.tr || 'fade' : 'cut', td = seg.trd || (tr === 'fade' ? FADE : 0.3), q = lt < td ? lt / td : 1, eq = q * q * (3 - 2 * q);
+    const intro = this.off && i === this.off, tr = intro ? 'fade' : i > 0 ? seg.tr || 'fade' : 'cut', td = intro ? 0.6 : seg.trd || (tr === 'fade' ? FADE : 0.3), q = lt < td ? lt / td : 1, eq = q * q * (3 - 2 * q);
     const draw = () => { if (!r.err) this.drawSeg(r, seg, lt, i); };
     if (q < 1 && tr === 'whip') { // fast slide with a streak of motion
       for (const [o, al] of [[0, 1], [0.05, 0.35], [-0.05, 0.35]]) { ctx.globalAlpha = al; ctx.drawImage(this.snap, -W * (eq + o), 0); ctx.save(); ctx.translate(W * (1 - eq + o), 0); draw(); ctx.restore(); }
@@ -116,7 +130,9 @@ class ReelPlayer {
     } else if (q < 1 && tr === 'zoom') { // punch in: the new shot lands from slightly larger
       const k = 1.22 - 0.22 * eq; ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); draw(); ctx.restore();
       if (q < 0.5) { ctx.globalAlpha = 1 - q * 2; const k2 = 1 + 0.3 * q; ctx.drawImage(this.snap, W * (1 - k2) / 2, H * (1 - k2) / 2, W * k2, H * k2); ctx.globalAlpha = 1; }
-    } else draw();
+    } else if (q < 1 && tr === 'spin') { ctx.drawImage(this.snap, 0, 0); ctx.save(); ctx.globalAlpha = eq; ctx.translate(W / 2, H / 2); ctx.rotate((1 - eq) * Math.PI * 0.5); const k = 0.4 + 0.6 * eq; ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); draw(); ctx.restore(); ctx.globalAlpha = 1; }
+    else if (q < 1 && tr === 'glitch') { draw(); const n = 12, hh = H / n; for (let k = 0; k < n; k++) { const rr = Math.sin(k * 91.7 + Math.floor(t * 30) * 13.1); if (rr * 0.5 + 0.5 >= q) ctx.drawImage(this.snap, 0, k * hh, W, hh, rr * W * 0.08 * (1 - q), k * hh, W, hh); } }
+    else draw();
     if (q < 1) {
       if (tr === 'fade') { ctx.globalAlpha = 1 - q; ctx.drawImage(this.snap, 0, 0); }
       else if (tr === 'flash') { ctx.globalAlpha = (1 - q) ** 2 * 0.9; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
@@ -126,10 +142,11 @@ class ReelPlayer {
       }
       ctx.globalAlpha = 1;
     }
-    if (this.R?.bars) { ctx.fillStyle = '#000'; const bh = Math.round(H * 0.075); ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
+    if (this.R?.bars && !seg.map) { ctx.fillStyle = '#000'; const bh = Math.round(H * 0.075); ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
     if (this.P.settings.titles) {
-      const P = this.P, ta = this.R?.titleAt ?? 0;
-      if (i === ta) this.drawTitle(P.title, tripRange(P), lt - (this.R?.titleDelay || 0), true, Math.min(2.4, seg.dur - (this.R?.titleDelay || 0) - 0.1));
+      const P = this.P, ta = (this.R?.titleAt ?? 0) + this.off, hook = this.R?.hook;
+      if (seg.map) this.drawTitle(hook || P.title, hook ? P.title : tripRange(P), lt - 0.3, true, seg.dur - 0.2);
+      else if (i === ta && !this.off) this.drawTitle(hook || P.title, hook ? '' : P.event?.story?.sub || tripRange(P), lt - (this.R?.titleDelay || 0), true, Math.min(hook ? 2.8 : 2.4, Math.max(hook ? 1.6 : 0, seg.dur - (this.R?.titleDelay || 0) - 0.1)));
       else if (seg.cap) { const c = capText(P, seg.cap); if (c.t) this.drawTitle(c.t, c.s, lt, false, Math.min(2.4, Math.max(1.2, seg.dur - 0.1))); }
       else if (seg.title === true) { const it = itemById(seg.id); const d = P._dayOf.get(it._day); this.drawTitle(dayLabel(P, it._day), d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '', lt, false); }
     }
@@ -140,16 +157,20 @@ class ReelPlayer {
     await fontsFor(this.P.title || '');
     // musicLevel: 1 = as chosen, 0.3 = quiet under the clip sound, 0 = no music (the creator adds a song in Instagram)
     // sound moments: with music only, kept moments still play their own sound (with no music, only they do)
-    const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = P.settings.sound; this.cur = null;
+    const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = this.opt.silent ? 'none' : P.settings.sound; this.cur = null;
+    const vo = !this.opt.silent && voOf(P), voOn = vo && vo.on !== false;
     this.ml = lvl * (P.settings.musVol ?? 1); // the music volume set on the timeline
     const mom = mode !== 'none' && P.settings.moments !== false && this.tl.some(s => s.snd);
     if (lvl === 0) mode = mode === 'mix' ? 'clip' : mode === 'music' ? (mom ? 'mom' : 'none') : mode;
     this.opt.momOnly = mode === 'music' || mode === 'mom';
     this.opt.clipAudio = mode === 'clip' || mode === 'mix' || mode === 'mom' || (mode === 'music' && mom); this.opt.duck = mode === 'mix' || (mode === 'music' && mom);
-    if (mode !== 'none') {
+    if (mode !== 'none' || voOn) {
       this.ac = takeAC(); this.ac.resume().catch(() => { }); this.out = this.ac.createGain();
       if (record) { this.dest = this.ac.createMediaStreamDestination(); this.out.connect(this.dest); } else this.out.connect(this.ac.destination);
-      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = this.ml; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.out); } else this.musicGain.connect(this.out); }
+      // music and clip sound go through one bus, which dips while the voice-over speaks
+      this.bus = this.ac.createGain(); this.bus.connect(this.out);
+      if (voOn) this.voBuf = await voBuffer(P, vo, this.ac).catch(() => null);
+      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = this.ml; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.bus); } else this.musicGain.connect(this.bus); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
     let rec = null, chunks = [], mime = '';
@@ -158,6 +179,7 @@ class ReelPlayer {
       mime = pickMime(!!this.dest); rec = makeRecorder(stream, mime, { videoBitsPerSecond: this.opt.vbr || 9e6, audioBitsPerSecond: this.opt.vbr && this.opt.vbr < 3e6 ? 128e3 : 160e3 });
       rec.ondataavailable = e => e.data.size && chunks.push(e.data); recStart(rec);
     }
+    if (this.voBuf) voWire(this, this.voBuf, vo, this.ac.currentTime + 0.02);
     if (this.music) { const t0 = this.ac.currentTime + 0.02; this.music.start(t0, this.songAt || 0); if (this.fade) { this.fade.gain.setValueAtTime(1, t0 + Math.max(0, this.total - 1.5)); this.fade.gain.linearRampToValueAtTime(0.0001, t0 + this.total); } }
     this.playing = true; let t = 0, last = performance.now(), lastSeg = -1;
     await new Promise(resolve => {
@@ -166,8 +188,8 @@ class ReelPlayer {
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
         if (this.ac && (this.ac.state === 'suspended' || this.ac.state === 'interrupted') && !document.hidden && now - (this.kick || 0) > 500) { this.kick = now; this.ac.resume().catch(() => { }); } // a call or another app paused our sound
         const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
-        if (okk) t += dt; // waits (without skipping) if the next shot isn't decoded yet
-        if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur); }
+        if (okk || this.opt.noWait) t += dt; // waits (without skipping) if the next shot isn't decoded yet; not while a voice-over is recorded
+        if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.cur - this.off); }
         onTick && onTick(t / this.total);
         if (t >= this.total) { this.playing = false; return resolve(); }
         this.raf = requestAnimationFrame(step);
@@ -179,12 +201,12 @@ class ReelPlayer {
     this.cleanup(); return blob;
   }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { try { this.music?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { try { this.music?.stop(); } catch (e) { } try { this.vo?.stop(); } catch (e) { } for (const i of [...this.done.keys()]) this.drop(i); this.prep.forEach((p, i) => p.then(() => this.drop(i))); this.prep.clear(); if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 /* caption words, worked out when drawn so renamed days and places show */
 function capText(P, c) {
   const d = c.day && P._dayOf?.get(c.day), place = c.dest ? P._destName?.get(c.dest) : '';
-  if (c.k === 'day') return { t: dayLabel(P, c.day), s: d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '' };
+  if (c.k === 'day') return { t: dayLabel(P, c.day), s: P.event?.story?.ch?.[c.day] || (d ? [fmtDay(d.key), destLine(P, d)].filter(Boolean).join(' · ') : '') };
   if (c.k === 'stop') return { t: place || dayLabel(P, c.day), s: [`Stop ${c.n}`, place ? dayLabel(P, c.day) : d ? fmtDay(d.key) : ''].filter(Boolean).join(' · ') };
   if (c.k === 'place') return { t: place || '', s: d ? fmtDay(d.key) : '' };
   return { t: c.t || '', s: c.s || '' };

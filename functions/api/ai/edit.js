@@ -20,6 +20,9 @@ export const AI_STYLES = {
   comic: { preset: 'comic-book', prompt: 'comic book illustration of this photo, bold ink outlines, halftone shading, punchy colours', strength: 0.75 },
   watercolor: { preset: null, prompt: 'watercolour painting of this photo, loose brush strokes, soft paper texture, gentle washes of colour', strength: 0.7 },
   fantasy: { preset: 'fantasy-art', prompt: 'dreamy fantasy painting of this photo, glowing light, rich colours, storybook atmosphere', strength: 0.7 },
+  // wedding portraits (offered from the event album, and to everyone in the AI tab)
+  oilportrait: { preset: null, prompt: 'classic oil painting portrait of this photo, rich warm colours, fine visible brush strokes, museum quality', strength: 0.7 },
+  miniature: { preset: null, prompt: 'Indian miniature painting of this photo in Rajasthani style, flat rich colours, fine detail, ornate gold border', strength: 0.7 },
   pixel: { preset: 'pixel-art', prompt: 'pixel art scene of this photo, retro 16-bit game style, crisp pixels', strength: 0.75 },
 };
 export const AI_SKIES = {
@@ -70,7 +73,7 @@ function providerRequest(op, form, BASE) {
 }
 export async function onRequestPost({ request, env, ctx, waitUntil }) {
   const form = await request.formData().catch(() => null); if (!form) return json({ error: 'Expected form data' }, 400);
-  const op = form.get('op'); if (!(op in AI_COST) || op === 'video') return json({ error: 'Unknown operation' }, 400);
+  const op = form.get('op'); if (!(op in AI_COST) || ['video', 'moments', 'story'].includes(op)) return json({ error: 'Unknown operation' }, 400);
   const img = form.get('image'); if (!(img instanceof File) || img.size > 8e6) return json({ error: 'Image missing or over 8 MB' }, 400);
   const cost = AI_COST[op];
   const tester = !!env.AI_TEST_CODE && form.get('code') === env.AI_TEST_CODE;

@@ -66,6 +66,9 @@ export const PLANS = {
   // Worst case every credit goes on the costliest edits ($0.05 a credit): 25 = $1.25, 60 = $3.00.
   pack25: { env: 'PRICE_PACK_25', mode: 'payment', tier: 'credits', credits: 25, usd: 249, name: '25 TripEdit AI credits' },
   pack60: { env: 'PRICE_PACK_60', mode: 'payment', tier: 'credits', credits: 60, usd: 549, name: '60 TripEdit AI credits' },
+  // Wedding pack (approved Dec 17: ₹999 / $11.99): 120 AI credits (a typical wedding uses ~60: moments in 300 photos 15, titles 1,
+  // AI cover 8, 3 portraits, 2 AI clips 20, ~15 fixes) plus 30 days of Premium for the event. Worst case 120 x $0.05 = $6.
+  wedding: { env: 'PRICE_WEDDING', mode: 'payment', tier: 'credits', credits: 120, days: 30, usd: 1199, name: 'TripEdit wedding pack: 120 AI credits + 30 days of Premium' },
 };
 export const isPack = plan => PLANS[plan]?.tier === 'credits';
 // Provider: Stability AI's image models. Since Dec 10, 2026 Stability serves them only through Comfy (stability.comfy.org,
@@ -73,7 +76,7 @@ export const isPack = plan => PLANS[plan]?.tier === 'credits';
 // The key is a Comfy API key ("comfyui-..."): secret COMFY_API_KEY, or the old STABILITY_API_KEY name if the new key was pasted there.
 export const aiKey = env => env.COMFY_API_KEY || env.STABILITY_API_KEY || '';
 export const AI_CREDITS = 60;
-export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8, aistyle: 1, sky: 1, video: 10 }; // video: one 5 s AI clip (~$0.11)
+export const AI_COST = { remove: 1, replace: 1, background: 1, expand: 1, upscale: 1, restore: 8, aistyle: 1, sky: 1, video: 10, moments: 1, story: 1 }; // moments: AI looks at up to 20 event photos; story: AI writes an event's titles // video: one 5 s AI clip (~$0.11)
 
 export async function getRecord(env, cid) { const r = await env.ENTITLEMENTS.get(`cust:${cid}`); return r ? JSON.parse(r) : null; }
 // Every record write also updates the count of active Premium AI subscribers, which the daily AI caps grow with.

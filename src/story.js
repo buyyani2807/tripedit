@@ -59,7 +59,7 @@ function tripProfile(P) {
   pr.days = P._days?.length || 1; pr.places = P._dests?.length || 0;
   let km = 0; const ds = P._dests || []; for (const a of ds) for (const b of ds) km = Math.max(km, haversine(a.lat, a.lon, b.lat, b.lon)); pr.km = km;
   const vids = items.filter(i => i.type === 'video'); pr.clips = vids.length; pr.moving = vids.filter(v => (v.motion || 0) > 0.03).length;
-  pr.photoOnly = !vids.length;
+  pr.photoOnly = !vids.length; pr.ev = P.event?.type || '';
   return pr;
 }
 
@@ -114,9 +114,9 @@ Object.assign(EDITS, {
 });
 const DIRECTIONS = [['dCine', 'Slow reveals, held views, letterbox'], ['dFunny', 'Candid laughs, quick cuts on the beat'], ['dFamily', 'Everyone together, gentle, day by day'], ['dJournal', 'Photo by photo, with day and place titles'], ['dSocial', '18 seconds, hook first, fast cuts']];
 // approaches named after a kind of place need enough of that place; the others suit any trip with what they need
-const editSuits = (k, pr, P) => EDITS[k]?.outing ? !!P?.outing && (OUTING_SUITS[k]?.(pr) ?? true) : EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
+const editSuits = (k, pr, P) => EDITS[k]?.event ? !!P?.event && (EVENT_SUITS[k]?.(pr) ?? true) : EDITS[k]?.outing ? !!P?.outing && (OUTING_SUITS[k]?.(pr) ?? true) : EDITS[k]?.group ? !!P?.group : ({ summit: pr.mountain + pr.nature * 0.5 >= 0.25, breeze: pr.beach >= 0.25, pulse: pr.city >= 0.25, laugh: pr.people >= 0.25, stops: pr.places >= 2 || pr.days >= 3 })[k] ?? true;
 // a Friends trip ranks the group directions first; other trips never get them. Outings get only the outing edits (outing.js)
-const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (P?.outing ? e.outing : !e.outing && (!e.group || P?.group))).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
+const rankEdits = (pr, P) => Object.entries(EDITS).filter(([, e]) => !e.dir && (P?.event ? e.event : P?.outing ? e.outing : !e.outing && !e.event && (!e.group || P?.group))).map(([k, e]) => ({ k, fit: e.fit(pr) + (e.group ? 1 : 0) })).sort((a, b) => b.fit - a.fit);
 
 /* beats per shot: open, base, close; clip = min/max seconds for a clip */
 const PACES = {
@@ -176,7 +176,7 @@ function planReel(P, seed = 1, o = {}) {
   // clips earn their place when motion or people (voices, laughter) add something a photo can't
   // a kept sound moment (laughter, a spoken line, a cheer, the sea) makes a clip worth more: a photo can't carry it
   const clipVal = v => { const s = sceneOf(v), e = sndKey(P, v); return 0.6 * clamp((v.motion || 0) * 14, 0, 1) + 0.35 * s.people + (P.settings.sound !== 'music' ? 0.15 : 0) + (e ? (e.k === 'nature' ? 0.15 : 0.3) : 0); };
-  const sc = new Map(all.map(i => [i, (i._q || 0) + (i.locked ? 5 : 0) + E.bias(sceneOf(i), i) + (i.type === 'video' ? 0.25 * clipVal(i) - (clipVal(i) < 0.2 ? 0.15 : 0) : 0) + rnd() * 0.14]));
+  const sc = new Map(all.map(i => [i, (i._q || 0) + (i.locked ? 5 : 0) + E.bias(sceneOf(i), i) + (P.event ? evAiScore(i) : 0) + (i.type === 'video' ? 0.25 * clipVal(i) - (clipVal(i) < 0.2 ? 0.15 : 0) : 0) + rnd() * 0.14]));
   // Friends trip: share the screen between everyone who added shots. Each person's shots are ranked, and every further
   // shot from the same person counts a little less, so one prolific phone (or one burst) can't fill the reel.
   const who = i => i.byId || i.by || '', people = [...new Set(all.map(who).filter(Boolean))];
@@ -221,10 +221,11 @@ function planReel(P, seed = 1, o = {}) {
   while (total < budget - 0.4 && spare.length) { const it = spare.shift(); chosen.add(it); total += est(it); }
   // quicker edits need more shots than the album picks: they also use good photos the album left out for variety
   // (never a duplicate or weaker take, a blurry or badly lit photo, or one the creator skipped)
-  if (total < budget - 0.4 && E.pace !== 'slow' && E.pace !== 'steady') {
+  // an event's highlight film runs for minutes, so it also draws on them
+  if (total < budget - 0.4 && E.pace !== 'slow' && (E.pace !== 'steady' || P.event)) {
     const takes = new Set((P._groups || []).flatMap(g => g.items.filter(i => i !== g.best && !g.keep.includes(i))));
     const extra = ready(P).filter(i => i.type === 'photo' && !i.excluded && !i._pick && !takes.has(i) && i.m && (i._q || 0) >= 0.3 && !/^(Blurry|Too dark|Overexposed)/.test(i._skip || '')).sort((a, b) => (b._q || 0) - (a._q || 0));
-    for (const it of extra) { if (total >= budget - 0.4) break; if (!sc.has(it)) sc.set(it, (it._q || 0) - 0.1 + E.bias(sceneOf(it), it) + rnd() * 0.14); chosen.add(it); total += est(it); }
+    for (const it of extra) { if (total >= budget - 0.4) break; if (!sc.has(it)) sc.set(it, (it._q || 0) - 0.1 + E.bias(sceneOf(it), it) + (P.event ? evAiScore(it) : 0) + rnd() * 0.14); chosen.add(it); total += est(it); }
   }
   while (total < budget - 0.4 && stills.length) { const it = stills.shift(); chosen.add(it); total += est(it); }
   if (P.group && people.length > 1) for (const p of people) {
@@ -319,8 +320,10 @@ function planReel(P, seed = 1, o = {}) {
     if (E.story === 'chapters' && x.chapter && !x.open) g.cap = { k: 'stop', n: stop, dest: it._dest || null, day: it._day };
     if (E.story === 'arc' && ch === 'place') g.cap = { k: 'place', dest: it._dest, day: it._day };
     if (E.story === 'daynight' && ch === 'mood' && phaseOf(it) === 2 && !daynightCap) { g.cap = { k: 'text', t: 'After dark' }; daynightCap = true; }
+    // an event's film names each big moment the AI found (varmala, pheras…), once, on its first shot
+    if (P.event && !g.cap && !x.open && E.event && E.story === 'days') { const mk = evMoKey(it); if (mk && !momentCaps.has(mk)) { momentCaps.add(mk); g.cap = { k: 'text', t: MOMENT_NAMES[mk], s: evAi(it).cap || '' }; } }
   };
-  let daynightCap = false;
+  let daynightCap = false; const momentCaps = new Set();
   // a short reason for each shot, shown when the person taps it (worded as a guess where the app may be wrong)
   const whyOf = (x, it) => {
     const s = sceneOf(it), mo = it.type === 'video' && (it.motion || 0) > 0.03;
@@ -343,7 +346,7 @@ function planReel(P, seed = 1, o = {}) {
   // the group reel ends on who filmed it
   const credit = () => { const last = segs[segs.length - 1]; if (P.group && people.length > 1 && last && !last.cap) last.cap = { k: 'text', t: 'Filmed by', s: people.slice(0, 6).map(p => P.groupNames?.[p] || p).join(' · ') }; };
   // ---- fit the chosen length: drop the weakest middle shots when long, hold photos longer when short
-  const sum = () => segs.reduce((s, g) => s + g.dur, 0), cap = Math.min(62, L + 2);
+  const sum = () => segs.reduce((s, g) => s + g.dur, 0), cap = P.event ? L + 2 : Math.min(62, L + 2); // an event's highlight film runs 1–5 minutes
   for (let guard = 0; sum() > cap && guard < 200; guard++) {
     const only = x => P.group && people.length > 1 && seq.filter(y => who(y.it) === who(x.it)).length === 1;
     const cands = seq.filter(x => !x.open && !x.close && !x.tease && !x.it.locked && !x.chapter && !only(x));
@@ -406,7 +409,8 @@ function tryAnotherEdit(P) {
 }
 const CHANGE_TEXT = { opening: 'opening', order: 'shot order', pacing: 'pacing', structure: 'story' };
 /* rebuild a cut with the same approach and variation (after picks or length change) */
-const replanCut = (P, c) => { const r = planReel(P, c?.seed || 1, c?.edit ? { edit: c.edit, avoidOpen: c.avoidOpen, avoidClose: c.avoidClose } : {}); if (c?.avoidOpen) { r.avoidOpen = c.avoidOpen; r.avoidClose = c.avoidClose; } if (c?.changes) r.changes = c.changes; return r; };
+const replanCut = (P, c) => { const r = (c?.tpl && tplTripCut(P, c.tpl, c.seed || 1, c.edit)) || planReel(P, c?.seed || 1, c?.edit ? { edit: c.edit, avoidOpen: c.avoidOpen, avoidClose: c.avoidClose } : {}); if (c?.vo) r.vo = c.vo; // a template keeps its pattern; a voice-over stays with its version
+  if (c?.avoidOpen) { r.avoidOpen = c.avoidOpen; r.avoidClose = c.avoidClose; } if (c?.changes) r.changes = c.changes; return r; };
 function applyCutMusic(P) { if (musicAuto(P) && STYLES[P.reel?.music]) { P.settings.style = P.reel.music; P.settings.styleAuto = true; } }
 function dropRendered() { if (S.out?.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; } }
 function setReel(P, r, at) {

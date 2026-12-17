@@ -16,7 +16,8 @@ const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
 const H = 3600e3, MIN = 60e3;
 /* Times are kept as "wall clock written as UTC" so a photo taken at 14:30 local time shows 14:30 anywhere. */
 const dayKeyOf = ms => new Date(ms - 3 * H).toISOString().slice(0, 10); // a photo at 1am still belongs to the evening before (guess)
-const fmtDay = key => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+const fmtDay = key => { const [y, m, d] = key.slice(0, 10).split('-').map(Number); // events: "2026-12-12~2" is that day's 2nd chapter
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
 const fmtTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 const fmtMonth = ms => new Date(ms).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const utcToWall = ms => ms - new Date(ms).getTimezoneOffset() * MIN; // guess: the device's time zone

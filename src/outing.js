@@ -92,7 +92,7 @@ Object.assign(OPEN_TEXT, { food: 'the food', cheers: 'the group' });
 STORIES.meal = 'people, then the food, then the rest of the evening';
 const OUTING_SUITS = { oNight: pr => pr.night >= 0.25, oTable: pr => pr.food >= 0.12, oLaughs: pr => pr.people >= 0.25 };
 // outings skip the travel-film and photo-journal directions
-const directionsFor = P => P?.outing ? DIRECTIONS.filter(([k]) => ['dFunny', 'dFamily', 'dSocial'].includes(k)) : DIRECTIONS;
+const directionsFor = P => P?.event ? DIRECTIONS.filter(([k]) => ['dCine', 'dFamily', 'dSocial'].includes(k)) : P?.outing ? DIRECTIONS.filter(([k]) => ['dFunny', 'dFamily', 'dSocial'].includes(k)) : DIRECTIONS;
 
 /* night fix for dark photos (on top of the one-tap enhance): lifts shadows more, keeps the mood of the lights,
    and smooths the grain that brightening brings out in the dark areas, leaving edges sharp */

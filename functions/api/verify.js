@@ -24,8 +24,10 @@ export async function applyCheckout(env, cid, s, now = Date.now()) {
   if (p.tier === 'credits') { // a top-up pack: adds credits, changes nothing about the plan
     const rec = { ...old, sessions: [...(old.sessions || []), s.id].slice(-20), extra: (old.extra || 0) + p.credits };
     if (!old.tier) Object.assign(rec, { tier: 'credits', status: 'none' });
+    // the wedding pack also brings Premium for the event, unless the record already has a plan that covers it
+    if (p.days && !(status(old, now).premium && (old.tier === 'ai' || !old.until))) Object.assign(rec, { tier: 'premium', plan, status: 'active', until: Math.max(status(old, now).premium ? old.until || 0 : 0, now) + p.days * 864e5 });
     await putRecord(env, cid, rec);
-    await logCredits(env, cid, 'topup', p.credits, spendable(rec, now), `Bought ${p.credits} credits`);
+    await logCredits(env, cid, 'topup', p.credits, spendable(rec, now), p.days ? `Wedding pack: ${p.credits} credits + ${p.days} days of Premium` : `Bought ${p.credits} credits`);
     await noteSold(env, p.credits);
     return rec;
   }
