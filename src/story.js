@@ -51,6 +51,17 @@ function sceneOf(it) {
   it._sc = o; it._scM = m; it._scF = it.fa; return o;
 }
 
+/* the feel of one shot, for pacing: a scenic view or golden light is held longer with soft transitions; a lively street,
+   a crowd or a clip with lots of movement gets quicker cuts. A guess from the same data as sceneOf. */
+function moodOf(it) {
+  const s = sceneOf(it), mo = it.type === 'video' ? clamp((it.motion || 0) * 14, 0, 1) : 0;
+  const scenic = !s.people && ((s.golden && !s.night) || (s.wide || it.type === 'video') && s.city < 0.45 && (s.sky + s.water + s.mountain + s.beach + s.nature * 0.6 + s.snow >= 0.9));
+  if (scenic && s.energy < 0.4 && mo < 0.45) return s.golden ? 'golden' : 'scenic';
+  if (s.energy >= 0.55 || mo >= 0.6 || (s.city >= 0.5 && s.people && (mo >= 0.3 || s.night))) return 'lively';
+  return '';
+}
+const SHOT_MOODS = { golden: ['Golden light', 'held longer, soft fades'], scenic: ['Scenic view', 'held longer, soft fades'], lively: ['Lively', 'quicker cuts'] };
+
 /* the trip as a whole: what kind of place, how many people, how far it went */
 function tripProfile(P) {
   const items = ready(P).filter(i => !i.excluded && i.m);
@@ -294,7 +305,7 @@ function planReel(P, seed = 1, o = {}) {
         let c = it.trim ? it.trim.in : clamp(mid - len / 2, 0, Math.max(0, (it.dur || len) - len)); if (e && e.d <= len) c = clamp(Math.min(c, e.t), Math.max(0, e.t + e.d - len), Math.max(0, (it.dur || len) - len));
         g.in = Math.round(c * 100) / 100; if (it.trim) g.dur = Math.min(g.dur, it.trim.len);
       }
-      look(g, x, k, ch, stop, it); g.why = whyOf(x, it); return g;
+      look(g, x, k, ch, stop, it); if (P.settings.moodPace !== false && !x.tease) moodPace(g, x, k, it); g.why = whyOf(x, it); return g;
     });
   };
   // ---- the look of each cut: transition in, camera move, crop
@@ -322,6 +333,20 @@ function planReel(P, seed = 1, o = {}) {
     if (E.story === 'daynight' && ch === 'mood' && phaseOf(it) === 2 && !daynightCap) { g.cap = { k: 'text', t: 'After dark' }; daynightCap = true; }
     // an event's film names each big moment the AI found (varmala, pheras…), once, on its first shot
     if (P.event && !g.cap && !x.open && E.event && E.story === 'days') { const mk = evMoKey(it); if (mk && !momentCaps.has(mk)) { momentCaps.add(mk); g.cap = { k: 'text', t: MOMENT_NAMES[mk], s: evAi(it).cap || '' }; } }
+  };
+  // ---- match the moment: a sunset or a view breathes, a busy street or a lively clip moves on quickly
+  const moodPace = (g, x, k, it) => {
+    const md = moodOf(it); if (!md) return; g.mood = md;
+    const room = it.type === 'video' ? Math.max(0, (it.dur || g.dur) - (g.in || 0)) : 9, calm = md !== 'lively', ends = x.open || x.close;
+    if (calm) {
+      if (!ends) g.dur = Math.round(Math.min(room, g.dur + Math.max(B, Math.round(g.dur * 0.4 / B) * B)) * 100) / 100;
+      if (k > 0 && !['fade', 'dip', 'dipw'].includes(g.tr)) g.tr = 'fade';
+      if (k > 0) g.trd = Math.max(g.trd || 0, 0.8);
+      if (g.mv === 'punch') g.mv = 'in'; g.zm = Math.min(g.zm ?? 0.1, 0.07);
+    } else {
+      if (!ends && g.dur > 1.5 * B) g.dur = Math.round(Math.max(B, Math.round(g.dur * 0.7 / B) * B, it.type === 'video' ? Math.min(1.2, room) : 0) * 100) / 100;
+      if (k > 0 && ['fade', 'dip', 'dipw'].includes(g.tr)) { g.tr = k % 2 ? 'zoom' : 'cut'; g.trd = Math.min(g.trd || 0.3, 0.3); }
+    }
   };
   let daynightCap = false; const momentCaps = new Set();
   // a short reason for each shot, shown when the person taps it (worded as a guess where the app may be wrong)
@@ -368,7 +393,9 @@ function planReel(P, seed = 1, o = {}) {
   const cs = closer && sceneOf(closer);
   const endTxt = !closer ? 'the opener' : cs.group ? 'everyone together' : cs.night ? (cs.city > 0.5 ? 'the lights after dark' : 'the evening') : cs.golden ? 'golden light' : cs.people ? 'a candid moment' : cs.sky || cs.wide ? 'a wide, calm view' : E.end === 'arrive' ? 'the last stop' : 'one last look';
   const nBy = P.group ? new Set(segs.map(g => who(itemById(g.id) || {})).filter(Boolean)).size : 0;
-  const summary = `Opens on ${openTxt} · ${pace.label} · ${STORIES[E.story]} · ends on ${endTxt}${nBy > 1 ? ` · shots from ${nBy} people` : ''}`;
+  const nCalm = segs.filter(g => g.mood && g.mood !== 'lively').length, nLive = segs.filter(g => g.mood === 'lively').length;
+  const moodTxt = nCalm || nLive ? ` · ${[nCalm ? `slows for ${plural(nCalm, 'scenic shot')}` : '', nLive ? `speeds up for ${plural(nLive, 'lively moment')}` : ''].filter(Boolean).join(', ')}` : '';
+  const summary = `Opens on ${openTxt} · ${pace.label} · ${STORIES[E.story]}${moodTxt} · ends on ${endTxt}${nBy > 1 ? ` · shots from ${nBy} people` : ''}`;
   return { ...base, segs, titleAt: Math.max(0, ti), titleDelay: key === 'summit' ? 1.6 : 0, open: opener.id, close: closer?.id || null, avg: Math.round(sAv * 100) / 100, summary, profile: { beach: +prof.beach.toFixed(2), mountain: +prof.mountain.toFixed(2), city: +prof.city.toFixed(2), people: +prof.people.toFixed(2), places: prof.places } };
 }
 

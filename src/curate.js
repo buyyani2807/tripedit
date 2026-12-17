@@ -218,11 +218,16 @@ function regroup(P) {
     if (!d) { let id = 'g' + Math.round(it.lat * 5) + '_' + Math.round(it.lon * 5); while (dests.some(x => x.id === id)) id += 'x'; d = { id, lat: it.lat, lon: it.lon, n: 0 }; dests.push(d); }
     d.n++; it._dest = d.id; if (d.t0 == null) d.t0 = it.time;
   }
+  const us = P.stopsU || []; // stops the person added for files with no location (stops.js)
   for (const it of items) if (it.lat == null) {
+    const sid = it.stop || P.stopDay?.[it._day], u = sid && us.find(x => x.id === sid);
+    if (u) { it._dest = u.id; let d = dests.find(x => x.id === u.id); if (!d) dests.push(d = { id: u.id, lat: u.lat, lon: u.lon, n: 0, user: true, approx: u.lat == null }); d.n++; if (d.t0 == null || it.time < d.t0) d.t0 = it.time; continue; }
     let best = null, bd = 12 * H; for (const g of geo) { const dd = Math.abs(g.time - it.time); if (dd < bd) { bd = dd; best = g; } }
     it._dest = best ? best._dest : null;
   }
-  P._dests = dests.map((d, i) => { const place = placeAt(d.lat, d.lon); return { ...d, place, name: P.names.dest[d.id] || place?.name || `Place ${i + 1}` }; });
+  for (const d of dests) { const f = P.stopFix?.[d.id]; if (f) { d.lat = f.lat; d.lon = f.lon; d.approx = f.lat == null; } } // a stop the person moved
+  placeApprox(dests);
+  P._dests = dests.map((d, i) => { const place = d.approx ? null : placeAt(d.lat, d.lon); return { ...d, place, name: P.names.dest[d.id] || place?.name || `Place ${i + 1}` }; });
   // two stops in the same named place get told apart
   for (const d of P._dests) if (!P.names.dest[d.id] && d.place) { const same = P._dests.filter(x => !P.names.dest[x.id] && x.place?.name === d.place.name); if (same.length > 1) d.name = `${d.place.name} ${same.indexOf(d) + 1}`; }
   P._destName = new Map(P._dests.map(d => [d.id, d.name]));
