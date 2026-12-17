@@ -533,7 +533,8 @@ function vPostCopy(plan, cap, platform = VPLAT[V.opt.preset] || 'instagram') {
   const text = (cap?.lines || []).map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
   let first = text.split(/(?<=[.!?।])\s/)[0] || ''; if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
   const { tags } = vTags(platform, cap);
-  return [hook, first && first !== hook ? first : '', tags.join(' ')].filter(Boolean).join('\n\n');
+  const credit = V.opt.music === 'own' ? songCredit(V.music?.lib) : '';
+  return [hook, first && first !== hook ? first : '', credit, tags.join(' ')].filter(Boolean).join('\n\n');
 }
 /* keep whatever the creator typed, swap only the hashtag line for another app */
 function vSwapTags(text, platform, cap) {

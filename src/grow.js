@@ -71,8 +71,9 @@ function showNext(kind) { const el = $('#doneNext'); if (!el) return; el.innerHT
 A.vNewReel = () => { if (S.view !== 'vlog') A.studio(); A.vClear(); scrollTo({ top: 0, behavior: 'smooth' }); };
 const inviteUrl = () => location.origin + '/' + (S.ref?.code ? '?ref=' + S.ref.code : '');
 function postCaption(p) {
-  const t = S.project?.title || 'Our trip';
-  return p === 'status' || p === 'whatsapp' ? `${t} ✨ Made with TripEdit: ${inviteUrl()}` : `${t} ✨ Made with TripEdit`;
+  const t = S.project?.title || 'Our trip', st = S.project?.settings || {};
+  const credit = st.style === 'own' && (st.sound === 'music' || st.sound === 'mix') ? songCredit(st.songLib) : '';
+  return (p === 'status' || p === 'whatsapp' ? `${t} ✨ Made with TripEdit: ${inviteUrl()}` : `${t} ✨ Made with TripEdit`) + (credit ? '\n' + credit : '');
 }
 A.postTo = async d => {
   const p = d.p, files = d.k === 'reel' ? (S.out.reel ? [{ blob: S.out.reel.blob, name: S.out.reel.name }] : []) : d.k === 'photos' ? S.out.photos?.files || [] : [];
