@@ -176,7 +176,7 @@ function planReel(P, seed = 1, o = {}) {
   // clips earn their place when motion or people (voices, laughter) add something a photo can't
   // a kept sound moment (laughter, a spoken line, a cheer, the sea) makes a clip worth more: a photo can't carry it
   const clipVal = v => { const s = sceneOf(v), e = sndKey(P, v); return 0.6 * clamp((v.motion || 0) * 14, 0, 1) + 0.35 * s.people + (P.settings.sound !== 'music' ? 0.15 : 0) + (e ? (e.k === 'nature' ? 0.15 : 0.3) : 0); };
-  const sc = new Map(all.map(i => [i, (i._q || 0) + (i.locked ? 5 : 0) + E.bias(sceneOf(i), i) + (i.type === 'video' ? 0.25 * clipVal(i) - (clipVal(i) < 0.2 ? 0.15 : 0) : 0) + rnd() * 0.14]));
+  const sc = new Map(all.map(i => [i, (i._q || 0) + (i.locked ? 5 : 0) + E.bias(sceneOf(i), i) + (P.event ? evAiScore(i) : 0) + (i.type === 'video' ? 0.25 * clipVal(i) - (clipVal(i) < 0.2 ? 0.15 : 0) : 0) + rnd() * 0.14]));
   // Friends trip: share the screen between everyone who added shots. Each person's shots are ranked, and every further
   // shot from the same person counts a little less, so one prolific phone (or one burst) can't fill the reel.
   const who = i => i.byId || i.by || '', people = [...new Set(all.map(who).filter(Boolean))];
@@ -225,7 +225,7 @@ function planReel(P, seed = 1, o = {}) {
   if (total < budget - 0.4 && E.pace !== 'slow' && (E.pace !== 'steady' || P.event)) {
     const takes = new Set((P._groups || []).flatMap(g => g.items.filter(i => i !== g.best && !g.keep.includes(i))));
     const extra = ready(P).filter(i => i.type === 'photo' && !i.excluded && !i._pick && !takes.has(i) && i.m && (i._q || 0) >= 0.3 && !/^(Blurry|Too dark|Overexposed)/.test(i._skip || '')).sort((a, b) => (b._q || 0) - (a._q || 0));
-    for (const it of extra) { if (total >= budget - 0.4) break; if (!sc.has(it)) sc.set(it, (it._q || 0) - 0.1 + E.bias(sceneOf(it), it) + rnd() * 0.14); chosen.add(it); total += est(it); }
+    for (const it of extra) { if (total >= budget - 0.4) break; if (!sc.has(it)) sc.set(it, (it._q || 0) - 0.1 + E.bias(sceneOf(it), it) + (P.event ? evAiScore(it) : 0) + rnd() * 0.14); chosen.add(it); total += est(it); }
   }
   while (total < budget - 0.4 && stills.length) { const it = stills.shift(); chosen.add(it); total += est(it); }
   if (P.group && people.length > 1) for (const p of people) {
@@ -320,8 +320,10 @@ function planReel(P, seed = 1, o = {}) {
     if (E.story === 'chapters' && x.chapter && !x.open) g.cap = { k: 'stop', n: stop, dest: it._dest || null, day: it._day };
     if (E.story === 'arc' && ch === 'place') g.cap = { k: 'place', dest: it._dest, day: it._day };
     if (E.story === 'daynight' && ch === 'mood' && phaseOf(it) === 2 && !daynightCap) { g.cap = { k: 'text', t: 'After dark' }; daynightCap = true; }
+    // an event's film names each big moment the AI found (varmala, pheras…), once, on its first shot
+    if (P.event && !g.cap && !x.open && E.event && E.story === 'days') { const mk = evMoKey(it); if (mk && !momentCaps.has(mk)) { momentCaps.add(mk); g.cap = { k: 'text', t: MOMENT_NAMES[mk], s: evAi(it).cap || '' }; } }
   };
-  let daynightCap = false;
+  let daynightCap = false; const momentCaps = new Set();
   // a short reason for each shot, shown when the person taps it (worded as a guess where the app may be wrong)
   const whyOf = (x, it) => {
     const s = sceneOf(it), mo = it.type === 'video' && (it.motion || 0) > 0.03;

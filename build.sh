@@ -12,7 +12,7 @@ cp src/lang/*.json public/lang/
 if command -v node >/dev/null 2>&1; then node seo/pages.mjs; else echo "build: node not found, SEO pages not rebuilt" >&2; fi
 LANGHASH=$(cat src/lang/*.json | sha1sum | cut -c1-10)
 BUILD=$(cat src/*.js src/head.html src/lang/*.json | sha1sum | cut -c1-7)
-( cd src; echo '{'; sed 's/^export const TRENDS =/const TRENDS_BUILTIN =/' ../functions/_lib/trends.js; sed -e 's/^export const TEMPLATES =/const TEMPLATES_BUILTIN =/' -e 's/^export //' ../functions/_lib/templates.js; cat core.js fx.js curate.js story.js places.js outing.js editor.js editx.js seg.js reel.js ui.js best.js people.js sound.js timeline.js vlog.js vstory.js vlog-ui.js tpl.js edit-ui.js pay.js grow.js account.js friends.js ftpick.js photos.js backup.js landing.js aihub.js aivideo.js print.js event.js i18n.js pwa.js; echo '}' ) | sed -e "s/__LANGHASH__/$LANGHASH/" -e "s/__BUILD__/$BUILD/" > "$TMP/app.js"
+( cd src; echo '{'; sed 's/^export const TRENDS =/const TRENDS_BUILTIN =/' ../functions/_lib/trends.js; sed -e 's/^export const TEMPLATES =/const TEMPLATES_BUILTIN =/' -e 's/^export //' ../functions/_lib/templates.js; cat core.js fx.js curate.js story.js places.js outing.js editor.js editx.js seg.js reel.js ui.js best.js people.js sound.js timeline.js vlog.js vstory.js vlog-ui.js tpl.js edit-ui.js pay.js grow.js account.js friends.js ftpick.js photos.js backup.js landing.js aihub.js aivideo.js print.js event.js evai.js i18n.js pwa.js; echo '}' ) | sed -e "s/__LANGHASH__/$LANGHASH/" -e "s/__BUILD__/$BUILD/" > "$TMP/app.js"
 # split head.html into what comes before <style>, the CSS, and the rest of the page
 awk '/<style>/{exit} {print}' src/head.html > "$TMP/pre.html"
 awk '/<style>/{f=1;next} /<\/style>/{f=0} f' src/head.html > "$TMP/app.css"

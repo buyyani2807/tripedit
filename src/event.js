@@ -78,9 +78,11 @@ function eventChapterNames(P) {
   if (P._edl) return P._edl;
   const days = P._days || [], n = days.length, out = new Map(), type = evType(P);
   const traits = days.map((d, i) => evChapterTraits(d, i, n));
+  { const took = new Set(); days.forEach(d => { const nm = evAiChapterName(d); if (nm && !took.has(nm)) { out.set(d.key, nm); took.add(nm); } }); } // ceremonies the AI recognised
   if (type === 'wedding' && n > 1) {
     const pairs = []; traits.forEach((t, i) => { for (const [nm, f] of Object.entries(WED_GUESS)) pairs.push({ i, nm, s: f(t) }); });
     pairs.sort((a, b) => b.s - a.s); const took = new Set();
+    for (const v of out.values()) took.add(v);
     for (const p of pairs) if (p.s >= 0.35 && !out.has(days[p.i].key) && !took.has(p.nm)) { out.set(days[p.i].key, p.nm); took.add(p.nm); }
   }
   const single = { wedding: 'The wedding', engagement: 'Engagement', birthday: 'The party', corporate: 'The event', other: 'The celebration' }[type];
@@ -220,7 +222,7 @@ function evReviewHTML(P) {
   const who = st?.ids.size ? `<p class="small">In every chapter: <b>${esc(starWord(P, true))}</b>. <span class="muted">${st.auto ? 'A guess: the people in the most photos. Star the right people under People to change it.' : 'The people you starred.'}</span></p>`
     : want ? `<p class="small muted">${S.pplRun?.P === P ? 'Finding who is who in the photos, to keep the couple in every chapter…' : 'Star the couple under People and every chapter will have them.'}</p>` : '';
   return `${evChapterList(P)}<div class="card evcard"><p class="small"><b>${plural(n('candid'), 'candid moment')}</b>, ${plural(n('posed'), 'posed group photo')} and ${plural(det, 'detail shot')} in the album. <span class="muted">Stage photos with every guest stay out of the album but are kept under Skipped photos, so nothing is lost.</span></p>${who}
-    <div class="row"><button class="btn sm teal" data-act="go" data-v="print">${ico('book', 16)} Design the printed album</button><button class="btn sm" data-act="go" data-v="share">${ico('down', 16)} Download film and photos</button></div></div>`;
+    <div class="row"><button class="btn sm teal" data-act="go" data-v="print">${ico('book', 16)} Design the printed album</button><button class="btn sm" data-act="go" data-v="share">${ico('down', 16)} Download film and photos</button></div></div>${evAiHTML(P)}`;
 }
 A.evType = d => { const P = S.project; if (!P?.event || P.event.type === d.v) return; stopPreview(); setEvent(P, d.v); P.cuts = []; P.reel = null; if (P.highlights) remakeReel(P); if (!P.titleEdited) P.title = ready(P).length ? eventTitle(P) : `New ${evName(P).toLowerCase()}`; saveProject(); refresh(); };
 A.evNames = (d, el) => { const P = S.project; if (!P?.event) return; P.event.names = el.value.trim().slice(0, 40); if (!P.titleEdited) { P.title = eventTitle(P); if (P.print && !P.print.titleEdited) P.print.title = P.title; } saveProject(); if (ready(P).length) paintDays(); };

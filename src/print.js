@@ -138,7 +138,7 @@ function drawPrintPage(c, P, pg, size, px, img) {
     if (pg.t === 'calcover') { fit(String(pr.year), W - 2 * m, 800, H * 0.13); x.fillText(String(pr.year), o(m), o(H - m - H * 0.06)); fit(pr.title, W - 2 * m, 700, H * 0.035); x.fillText(pr.title, o(m), o(H - m)); }
     else { fit(pr.title, W - 2 * m, 800, H * 0.075); x.fillText(pr.title, o(m), o(H - m - (pr.sub ? H * 0.05 : 0))); if (pr.sub) { fit(pr.sub, W - 2 * m, 600, H * 0.032); x.globalAlpha = 0.9; x.fillText(pr.sub, o(m), o(H - m)); x.globalAlpha = 1; } }
   }
-  const dayTitle = k => { const d = P._dayOf?.get(k), place = d ? destLine(P, d) : ''; return { a: dayLabel(P, k), b: [fmtDay(k), place].filter(Boolean).join(' · ') }; };
+  const dayTitle = k => { const d = P._dayOf?.get(k), place = d ? destLine(P, d) : ''; return { a: dayLabel(P, k), b: P.event?.story?.ch?.[k] || [fmtDay(k), place].filter(Boolean).join(' · ') }; };
   if (pg.t === 'photos' && pg.day) {
     const t = dayTitle(pg.day), m = Math.round(Math.min(W, H) * 0.06);
     if (pg.ids.length === 1 && pg.v) { // on a full-bleed photo: a soft label
@@ -161,7 +161,8 @@ function drawPrintPage(c, P, pg, size, px, img) {
   if (pg.t === 'end' && wed) {
     x.textAlign = 'center'; x.fillStyle = ACC; font(600, H * 0.022, FONT_UI); x.fillText('WITH LOVE', o(W / 2), o(H * 0.42));
     x.fillStyle = INK; fit(pr.title, W * 0.7, 700, H * 0.045); x.fillText(pr.title, o(W / 2), o(H * 0.42 + H * 0.07));
-    x.fillStyle = MUT; fit(pr.sub || ' ', W * 0.7, 500, H * 0.025); x.fillText(pr.sub || '', o(W / 2), o(H * 0.42 + H * 0.12));
+    const endLine = P.event?.story?.end || pr.sub || ''; // the AI's closing line, when written
+    x.fillStyle = MUT; fit(endLine || ' ', W * 0.7, 500, H * 0.025); x.fillText(endLine, o(W / 2), o(H * 0.42 + H * 0.12));
     font(500, 2.6); x.fillText('Made with TripEdit · mytripedit.com', o(W / 2), o(H - 12)); x.textAlign = 'left';
   } else if (pg.t === 'end') {
     x.fillStyle = '#1b1e2b'; x.textAlign = 'center'; fit(pr.title, W * 0.7, 700, H * 0.04); x.fillText(pr.title, o(W / 2), o(H * 0.47));

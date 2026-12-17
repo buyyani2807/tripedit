@@ -1015,3 +1015,49 @@ test('print: admin price check asks Gelato and sums product + cheapest delivery'
   assert.equal(sent.body.products[0].productUid, 'calendars_x'); assert.equal(sent.body.products[0].pageCount, undefined); assert.equal(q2.total, 1049.5);
   const cfg = await (await config.onRequestGet({ env: { GELATO_API_KEY: 'k' } })).json(); assert.equal(cfg.printOrders, false);
 });
+
+import * as moments from '../functions/api/ai/moments.js';
+test('event AI moments: tester path, answer cleaned, bad input refused, failed call spends nothing', async () => {
+  const env = { ...baseEnv(), COMFY_API_KEY: 'k', AI_TEST_CODE: 'letmein' };
+  let sent = null;
+  mockFetch((url, init) => { sent = { url, body: JSON.parse(init.body) }; return Response.json({ content: [{ type: 'text', text: 'Here: [{"id":"a1","mo":"pheras","em":5,"keep":2,"flaw":"eyes_closed","cap":"Seven <b>vows</b>"},{"id":"zz","mo":"x"},{"id":"b2","mo":"made_up","em":1,"keep":1,"flaw":"weird","cap":"x"}]' }] }); });
+  const mk = b => new Request('https://x.example/api/ai/moments', { method: 'POST', body: JSON.stringify(b) });
+  const img = id => ({ id, b64: 'AAAA' });
+  assert.equal((await moments.onRequestPost({ request: mk({ task: 'moments', type: 'wedding', images: [img('a1')] }), env })).status, 401); // no plan, no code
+  assert.equal((await moments.onRequestPost({ request: mk({ task: 'moments', code: 'letmein', images: Array.from({ length: 21 }, (_, i) => img('p' + i)) }), env })).status, 400);
+  assert.equal((await moments.onRequestPost({ request: mk({ task: 'moments', code: 'letmein', images: [{ id: '../x', b64: 'A' }] }), env })).status, 400);
+  assert.equal((await moments.onRequestPost({ request: mk({ task: 'nope', code: 'letmein' }), env })).status, 400);
+  const r = await moments.onRequestPost({ request: mk({ task: 'moments', type: 'wedding', code: 'letmein', images: [img('a1'), img('b2')] }), env });
+  assert.equal(r.status, 200); const j = await r.json();
+  assert.match(sent.url, /\/v2\/models\/anthropic\/claude-haiku/);
+  assert.equal(sent.body.messages[0].content.filter(c => c.type === 'image').length, 2);
+  assert.deepEqual(j.photos, [{ id: 'a1', mo: 'pheras', em: 3, keep: 2, flaw: 'eyes_closed', cap: 'Seven b vows /b' }, { id: 'b2', mo: 'other', em: 1, keep: 1, flaw: 'none', cap: 'x' }]);
+  assert.equal(j.from, 'tester');
+  // story: one line per chapter, padded when the model gives fewer
+  mockFetch(() => Response.json({ content: [{ type: 'text', text: '{"title":"Priya and Rahul","sub":"Two families, one day","chapters":["Turmeric and laughter"],"end":"With love"}' }] }));
+  const s = await (await moments.onRequestPost({ request: mk({ task: 'story', type: 'wedding', code: 'letmein', names: 'Priya & Rahul', chapters: [{ name: 'Haldi', moments: ['Haldi'] }, { name: 'Wedding', moments: [] }] }), env })).json();
+  assert.equal(s.title, 'Priya and Rahul'); assert.deepEqual(s.chapters, ['Turmeric and laughter', '']); assert.equal(s.end, 'With love');
+  // an unreadable answer is an error, not a charge
+  mockFetch(() => Response.json({ content: [{ type: 'text', text: 'Sorry, I cannot help.' }] }));
+  assert.equal((await moments.onRequestPost({ request: mk({ task: 'moments', code: 'letmein', images: [img('a1')] }), env })).status, 502);
+  // the photo-edit endpoint does not accept these ops
+  const f = new FormData(); f.set('code', 'letmein'); f.set('op', 'moments'); f.set('image', new File([new Uint8Array(10)], 'i.jpg'));
+  assert.equal((await ai.onRequestPost({ request: new Request('https://x.example/api/ai/edit', { method: 'POST', body: f }), env })).status, 400);
+});
+test('wedding portrait styles are offered by the AI styles endpoint', () => {
+  assert.ok(ai.AI_STYLES.oilportrait && ai.AI_STYLES.miniature);
+});
+test('wedding pack: 120 credits plus 30 days of Premium; a running subscription is left alone', async () => {
+  const { applyCheckout } = await import('../functions/api/verify.js');
+  const { PLANS, status, getRecord, putRecord } = await import('../functions/_lib/util.js');
+  const env = baseEnv(), now = Date.UTC(2026, 11, 17);
+  assert.equal(PLANS.wedding.credits, 120); assert.equal(PLANS.wedding.usd, 1199); assert.equal(INR.wedding, 99900);
+  let rec = await applyCheckout(env, 'c1', { id: 's1', metadata: { plan: 'wedding' } }, now), st = status(rec, now + 1);
+  assert.equal(st.extra, 120); assert.equal(st.premium, true); assert.equal(rec.until, now + 30 * 864e5); assert.equal(st.plan, 'wedding');
+  assert.equal(status(rec, now + 31 * 864e5).premium, false); assert.equal(status(rec, now + 31 * 864e5).extra, 120); // credits outlive the Premium days
+  rec = await applyCheckout(env, 'c1', { id: 's1', metadata: { plan: 'wedding' } }, now); assert.equal(rec.extra, 120); // same payment twice adds once
+  await putRecord(env, 'c2', { tier: 'ai', plan: 'ai', status: 'active', credits: 60, until: null });
+  rec = await applyCheckout(env, 'c2', { id: 's2', metadata: { plan: 'wedding' } }, now); st = status(rec, now);
+  assert.equal(st.ai, true); assert.equal(st.plan, 'ai'); assert.equal(st.extra, 120);
+  const c = await (await config.onRequestGet({ env: { ...env, STRIPE_SECRET_KEY: 'sk' } })).json(); assert.equal(c.plans.wedding, true);
+});
