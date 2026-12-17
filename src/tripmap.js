@@ -46,17 +46,17 @@ function mapHops(P, route = mapRoute(P)) {
   return out;
 }
 // on by default when the trip went somewhere (two or more places); the creator can switch it either way
-const mapIntroOn = (P, route = mapRoute(P)) => !!route && (P.settings.mapIntro ?? route.length >= 2);
+const mapIntroOn = (P, route = mapRoute(P)) => !!route && !splitOf(P, route) && (P.settings.mapIntro ?? route.length >= 2);
 const mapDur = route => clamp(3.2 + 0.75 * (route.length - 1), 3.2, 7);
 const mapTime = P => { const r = mapIntroOn(P) ? mapRoute(P) : null; return r ? mapDur(r) + mapHops(P, r).length * MAP_HOP : 0; };
 
 /* the still parts of the map (sea, land, grid lines, nearby places), drawn once per reel */
-function mapPrep(W, H, route) {
+function mapPrep(W, H, route, box0, ts = 1) {
   const u = Math.min(W, H), tall = H > W;
   const latc = route.reduce((s, r) => s + r.lat, 0) / route.length, kx = Math.cos(latc * Math.PI / 180);
   let x0 = Math.min(...route.map(r => r.lon)) * kx, x1 = Math.max(...route.map(r => r.lon)) * kx, y0 = Math.min(...route.map(r => r.lat)), y1 = Math.max(...route.map(r => r.lat));
   // the stops sit in the middle of the frame, clear of the title at the bottom; at least ~3° shown so one stop has context
-  const box = tall ? [0.14, 0.2, 0.86, 0.6] : [0.18, 0.16, 0.82, 0.66], bw = (box[2] - box[0]) * W, bh = (box[3] - box[1]) * H;
+  const box = box0 || (tall ? [0.14, 0.2, 0.86, 0.6] : [0.18, 0.16, 0.82, 0.66]), bw = (box[2] - box[0]) * W, bh = (box[3] - box[1]) * H;
   const minSpan = 2.6, sx = Math.max(x1 - x0, minSpan * bw / Math.max(bw, bh)), sy = Math.max(y1 - y0, minSpan * bh / Math.max(bw, bh));
   const s = Math.min(bw / sx, bh / sy), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ox = (box[0] + box[2]) / 2 * W, oy = (box[1] + box[3]) / 2 * H;
   const proj = (lon, lat) => [ox + (lon * kx - cx) * s, oy - (lat - cy) * s];
@@ -82,7 +82,7 @@ function mapPrep(W, H, route) {
   const near = plain ? [] : PLACES.filter(p => p[1] > latA && p[1] < latB && p[2] > lonA && p[2] < lonB && !route.some(r => r.name === p[0] || haversine(r.lat, r.lon, p[1], p[2]) < 25))
     .map(p => ({ p, xy: proj(p[2], p[1]) })).filter(o => o.xy[0] > W * 0.06 && o.xy[0] < W * 0.94 && o.xy[1] > H * 0.08 && o.xy[1] < H * 0.7);
   const stopsXY = route.map(r => proj(r.lon, r.lat)), shown = [];
-  x.font = `600 ${u * 0.024}px ${FONT_UI}`; x.textBaseline = 'middle';
+  x.font = `600 ${u * 0.024 * ts}px ${FONT_UI}`; x.textBaseline = 'middle';
   for (const o of near.sort((a, b) => b.p[3] - a.p[3])) {
     if (shown.length >= 7) break;
     if (o.xy[0] + u * 0.013 + x.measureText(o.p[0]).width > W * 0.97) continue;
@@ -195,7 +195,9 @@ function mapHopFrame(ctx, W, H, r, lt, dur, a, b) {
 /* the setting on the review screen */
 function mapIntroHTML(P) {
   const route = mapRoute(P); if (!route) return '';
+  if (splitOf(P, route)) return splitHTML(P, route); // the split-screen map replaces the intro and the hops
   const on = mapIntroOn(P, route), hops = on && route.length > 1 ? mapHops(P, route).length : 0;
   return `<label class="sw"><input type="checkbox" data-chg="mapIntro" ${on ? 'checked' : ''}> <span>Animated trip map <span class="muted small">· ${route.length > 1 ? `a route through ${route.length} places` : `a pin on ${esc(route[0].name)}`}, names only, no exact spots</span></span></label>
-  ${on && route.length > 1 && !P.reel?.tpl ? `<label class="sw sub"><input type="checkbox" data-chg="mapHops" ${P.settings.mapHops !== false ? 'checked' : ''}> <span>Show the map between stops <span class="muted small">· ${hops ? `${plural(hops, 'hop')} to the next place` : 'when the reel moves to a new place'}</span></span></label>` : ''}`;
+  ${on && route.length > 1 && !P.reel?.tpl ? `<label class="sw sub"><input type="checkbox" data-chg="mapHops" ${P.settings.mapHops !== false ? 'checked' : ''}> <span>Show the map between stops <span class="muted small">· ${hops ? `${plural(hops, 'hop')} to the next place` : 'when the reel moves to a new place'}</span></span></label>` : ''}
+  ${splitHTML(P, route)}`;
 }
