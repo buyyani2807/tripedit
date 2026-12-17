@@ -653,6 +653,24 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .ios-steps{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.45}
 .ios-share{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:6px;font-size:12px;vertical-align:-4px}
 @media(max-width:480px){.inst-btn,.lang-btn{padding:6px 9px;font-size:13px}.inst-btn{max-width:42vw;overflow:hidden}}
+/* phone header (Dec 17): brand + account/install/language on the first row; the trip steps get their own full-width row
+   below, so nothing overlaps at 320-430px. Install becomes an icon on small phones (it keeps its label for screen readers). */
+@media(max-width:760px){
+  html{scroll-padding-top:116px}
+  .top{flex-wrap:wrap;column-gap:6px;row-gap:2px;padding-top:6px;padding-bottom:6px}
+  .top .brand{flex:none;margin-right:auto}
+  .steps{order:9;flex:1 0 100%;margin:0;gap:4px}
+  .steps:empty{display:none}
+  .steps button{flex:1 1 0;min-width:0;justify-content:center;min-height:40px;padding:6px 4px;font-size:14px;gap:5px;white-space:nowrap}
+  .steps .wide{display:inline}
+  .steps i{display:inline-grid;width:18px;height:18px;font-size:10px;border-width:1.5px}
+}
+@media(max-width:480px){
+  .inst-btn{max-width:none;padding:6px 10px}.inst-btn span{display:none}
+  .lang-btn svg{display:none}.lang-btn span{min-width:0}
+}
+@media(max-width:400px){.steps i{display:none}.steps .wide{display:none}}
+@media(max-width:350px){.acct-btn:not(.in) span{display:none}.brand{font-size:17px}}
 
 /* trend templates */
 .ttabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:2px}.ttabs::-webkit-scrollbar{display:none}
@@ -768,7 +786,7 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
   <button class="btn sm ai-btn" data-act="aiHub">AI tools</button>
   <button class="btn sm prem" data-act="plans">Premium</button>
   <button class="btn sm acct-btn" id="acctBtn" data-act="account" aria-label="Sign in" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg><span data-noi18n>Sign in</span></button>
-  <button class="btn sm inst-btn" id="instBtn" data-act="install" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install app</button>
+  <button class="btn sm inst-btn" id="instBtn" data-act="install" aria-label="Install app" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Install app</span></button>
   <button class="btn sm lang-btn" id="langBtn" data-act="langMenu" aria-label="Language: English"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span data-noi18n>EN</span></button>
 </header>
 <main id="main"><p class="band">Loading TripEdit…</p><noscript><section class="band"><div class="wrap"><h1>TripEdit: trip reel maker, photo dump and album app</h1><p>Turn your trip's photos and videos into a ready-to-post reel, a photo dump carousel and a curated album in one tap, with captions in Indian languages. TripEdit runs in your browser and needs JavaScript turned on.</p><p><a href="/trip-reel-maker">Trip reel maker</a> · <a href="/photo-dump-maker">Photo dump maker</a> · <a href="/indian-language-captions">Captions in Indian languages</a></p></div></section></noscript></main>
