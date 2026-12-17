@@ -409,7 +409,8 @@ function tryAnotherEdit(P) {
 }
 const CHANGE_TEXT = { opening: 'opening', order: 'shot order', pacing: 'pacing', structure: 'story' };
 /* rebuild a cut with the same approach and variation (after picks or length change) */
-const replanCut = (P, c) => { const r = planReel(P, c?.seed || 1, c?.edit ? { edit: c.edit, avoidOpen: c.avoidOpen, avoidClose: c.avoidClose } : {}); if (c?.avoidOpen) { r.avoidOpen = c.avoidOpen; r.avoidClose = c.avoidClose; } if (c?.changes) r.changes = c.changes; return r; };
+const replanCut = (P, c) => { const r = (c?.tpl && tplTripCut(P, c.tpl, c.seed || 1, c.edit)) || planReel(P, c?.seed || 1, c?.edit ? { edit: c.edit, avoidOpen: c.avoidOpen, avoidClose: c.avoidClose } : {}); if (c?.vo) r.vo = c.vo; // a template keeps its pattern; a voice-over stays with its version
+  if (c?.avoidOpen) { r.avoidOpen = c.avoidOpen; r.avoidClose = c.avoidClose; } if (c?.changes) r.changes = c.changes; return r; };
 function applyCutMusic(P) { if (musicAuto(P) && STYLES[P.reel?.music]) { P.settings.style = P.reel.music; P.settings.styleAuto = true; } }
 function dropRendered() { if (S.out?.reel) { URL.revokeObjectURL(S.out.reel.url); S.out.reel = null; } }
 function setReel(P, r, at) {
