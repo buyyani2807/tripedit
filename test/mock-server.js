@@ -1,6 +1,6 @@
 // Local stand-in for Cloudflare Pages: serves public/ and runs functions/ with an in-memory KV and a fake Stripe.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'ai/video': await import('../functions/api/ai/video.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js'), 'account': await import('../functions/api/account.js') };
+const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'ai/video': await import('../functions/api/ai/video.js'), 'ai/moments': await import('../functions/api/ai/moments.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js'), 'account': await import('../functions/api/account.js') };
 // invite rewards: the Referrals Durable Object on node:sqlite
 import { DatabaseSync } from 'node:sqlite'; import { Referrals } from '../functions/_lib/referrals.js';
 const refDb = new DatabaseSync(':memory:'), refObj = new Referrals({ storage: { sql: { exec: (q, ...b) => { const st = refDb.prepare(q); return /^\s*SELECT/i.test(q) ? st.all(...b) : (st.run(...b), []); } } } });
@@ -36,6 +36,14 @@ globalThis.fetch = async (url, init) => {
     globalThis.lastAvatar = JSON.parse(init.body); return Response.json({ data: [{ url: 'https://fake-cdn.test/avatar.jpg' }], usage: { generated_images: 1 } });
   }
   if (url === 'https://fake-cdn.test/avatar.jpg') return new Response(process.env.FAKE_AI_IMAGE ? fs.readFileSync(process.env.FAKE_AI_IMAGE) : fs.readFileSync('public/icons/icon-512.png'), { headers: { 'content-type': process.env.FAKE_AI_IMAGE ? 'image/jpeg' : 'image/png' } });
+  // Comfy Router sync call to the vision model (event moments and titles): a made-up but well-formed answer
+  if (url.startsWith('https://fake-router.test/v2/models/anthropic/')) {
+    const b = JSON.parse(init.body), parts = Array.isArray(b.messages[0].content) ? b.messages[0].content : [], ids = parts.filter(c => c.type === 'text' && c.text.startsWith('Photo id ')).map(c => c.text.slice(9));
+    const MO = ['varmala', 'pheras', 'sindoor', 'couple_portrait', 'dance', 'stage_group', 'detail', 'emotional', 'haldi', 'mehendi'];
+    const text = ids.length ? JSON.stringify(ids.map((id, i) => ({ id, mo: MO[(id.length + i) % MO.length], em: i % 4, keep: 1 + i % 3, flaw: i % 11 === 5 ? 'eyes_closed' : 'none', cap: 'A moment to remember ' + (i + 1) })))
+      : JSON.stringify({ title: 'Priya and Rahul', sub: 'Two families, one celebration', chapters: Array.from({ length: 12 }, (_, i) => 'Chapter line ' + (i + 1)), end: 'With love, always' });
+    return Response.json({ id: 'msg_' + (++n), type: 'message', role: 'assistant', content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 50 } });
+  }
   if (url.startsWith('https://fake-router.test/')) {
     const id = (url.match(/\/requests\/([^/]+)/) || [])[1];
     if (init?.method === 'POST') { const rid = 'r' + (++n); vruns.set(rid, { step: 0, prompt: JSON.parse(init.body).content.find(c => c.type === 'text')?.text || '' }); return Response.json({ request_id: rid, status: 'IN_QUEUE', queue_position: 1 }, { status: 201 }); }

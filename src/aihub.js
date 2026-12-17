@@ -18,7 +18,7 @@ const AI_HUB = [
     { k: 'video', i: 'studio', n: 'AI video from words or a photo', d: 'Type a moment, or bring a trip photo to life: a 5-second moving clip to drop into your reel.', ai: 'video', go: 'aiVideo', isNew: true },
     { k: 'avatar', i: 'face', n: 'AI family avatars', d: 'Your family as 3D cartoon characters, a vintage travel poster of your trip, anime, storybook and more. Up to 4 photos in one picture.', ai: 'avatar', go: 'avatar', isNew: true },
     { k: 'enhance', i: 'wand', n: 'AI enhance', d: 'Redraws faces, eyes and fine detail. Best on old, blurry, noisy or low-light photos.', t: 'ai', f: '[data-act=aiRestore]', ai: 'restore' },
-    { k: 'styles', i: 'palette', n: 'AI art styles', d: 'Anime, 3D cartoon, comic book, watercolour, fantasy and pixel art, with the people kept in place.', t: 'ai', f: '[data-act=aiStyle]', ai: 'aistyle', chips: 'style' },
+    { k: 'styles', i: 'palette', n: 'AI art styles', d: 'Anime, 3D cartoon, comic book, watercolour, fantasy, pixel art, oil portrait and Indian miniature, with the people kept in place.', t: 'ai', f: '[data-act=aiStyle]', ai: 'aistyle', chips: 'style' },
     { k: 'sky', i: 'sky', n: 'Sky swap', d: 'Turns a grey sky into a golden sunset, clear blue, starry night or your own words.', t: 'ai', f: '[data-act=aiSky]', ai: 'sky', chips: 'sky' },
     { k: 'newbg', i: 'bg', n: 'New background from words', d: 'Type “a sunset beach in Goa” and AI paints it in behind you.', t: 'bg', f: '#aiPrompt', ai: 'background' },
     { k: 'replace', i: 'erase', n: 'Remove or replace big objects', d: 'Strangers, cars, bins: brush over them to remove, or say what to put there.', t: 'remove', f: '#aiRepl', ai: 'remove' },

@@ -33,6 +33,7 @@ function projectCopies(list) {
   return [...by.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => (b.updated || b.created) - (a.updated || a.created)));
 }
 function newProject(o = {}) {
+  if (o.event) { const P = newProject(); setEvent(P, o.event); return P; }
   if (o.outing) { const P = newProject(); P.outing = true; P.kindChosen = true; P.title = 'New outing'; P.settings.reelLen = 20; return P; }
   return { id: 'p' + uid(), title: 'New trip', created: Date.now(), items: [], names: { day: {}, dest: {} }, settings: { reelLen: 45, sound: 'music', style: 'sunny', titles: true, gps: false, enhance: true }, albumOrder: [], coverId: null, carouselIds: null, reel: null, highlights: false, titleEdited: false };
 }
@@ -207,8 +208,8 @@ function regroup(P) {
     if (best) { it.time = best.k.time0 + (s.n - best.ks.n) * 15e3; it.timeSrc = 'neighbor'; continue; }
     it.time = utcToWall(it.lastModified); it.timeSrc = 'file';
   }
-  const days = new Map();
-  for (const it of items) { const k = it.dayOverride || dayKeyOf(it.time); it._day = k; if (!days.has(k)) days.set(k, []); days.get(k).push(it); }
+  const days = new Map(), evKey = P.event ? eventSessions(items) : null; // an event: one chapter per ceremony (event.js)
+  for (const it of items) { const k = it.dayOverride || evKey?.get(it) || dayKeyOf(it.time); it._day = k; if (!days.has(k)) days.set(k, []); days.get(k).push(it); }
   P._days = [...days.keys()].sort().map((k, i) => ({ key: k, idx: i + 1, items: days.get(k).sort((a, b) => a.time - b.time) }));
   P._dayOf = new Map(P._days.map(d => [d.key, d]));
   const geo = items.filter(i => i.lat != null).sort((a, b) => a.time - b.time); const dests = [];
@@ -226,10 +227,10 @@ function regroup(P) {
   for (const d of P._dests) if (!P.names.dest[d.id] && d.place) { const same = P._dests.filter(x => !P.names.dest[x.id] && x.place?.name === d.place.name); if (same.length > 1) d.name = `${d.place.name} ${same.indexOf(d) + 1}`; }
   P._destName = new Map(P._dests.map(d => [d.id, d.name]));
   for (const d of P._days) { const c = new Map(); d.items.forEach(i => i._dest && c.set(i._dest, (c.get(i._dest) || 0) + 1)); d.dests = [...c.keys()]; d.main = [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; }
-  P._odl = null; P._oprof = null; // outing day names (outing.js) follow new photos
-  if (!P.titleEdited && items.length && P.kind !== 'photos') { P.title = P.outing ? outingTitle(P) : autoTitle(P); }
+  P._odl = null; P._oprof = null; P._edl = null; // outing day names (outing.js) and event chapter names (event.js) follow new photos
+  if (!P.titleEdited && items.length && P.kind !== 'photos') { P.title = P.event ? eventTitle(P) : P.outing ? outingTitle(P) : autoTitle(P); }
 }
-const dayLabel = (P, key) => P.names.day[key] || (P.outing ? outingDayLabel(P, key) : `Day ${P._dayOf?.get(key)?.idx ?? '?'}`);
+const dayLabel = (P, key) => P.names.day[key] || (P.event ? eventDayLabel(P, key) : P.outing ? outingDayLabel(P, key) : `Day ${P._dayOf?.get(key)?.idx ?? '?'}`);
 const destLine = (P, d) => d.dests.map(id => P._destName.get(id)).join(' → ');
 
 /* ---------- picking the best moments ---------- */
@@ -255,8 +256,9 @@ function scoreItems(list, night) {
 function curate(P) {
   regroup(P);
   const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
-  const O = !!P.outing; scoreItems(photos, O); scoreItems(vids, O); peopleOf(P); // who is in each photo (people.js), from faces matched on this device
-  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; i._onlyWho = null; });
+  const O = !!P.outing, E = !!P.event; scoreItems(photos, O); scoreItems(vids, O); peopleOf(P); // who is in each photo (people.js), from faces matched on this device
+  P._stars = E ? eventStars(P) : null; // an event's couple or birthday star (event.js)
+  items.forEach(i => { i._pick = false; i._why = ''; i._skip = ''; i._cl = null; i._clWhy = ''; i._onlyWho = null; i._evStar = false; });
   // 1. group duplicates, bursts and repeated takes of the same shot (best.js), and keep the best take of each
   const groups = groupSimilar(photos), cands = [];
   P._groups = [];
@@ -274,7 +276,8 @@ function curate(P) {
   }
   // 2. balance quality with variety across days, places, people and kinds of shot
   // an outing is a few hours: a smaller album, people first, and only the best couple of food shots
-  const target = O ? clamp(Math.round(photos.length * 0.3), Math.min(photos.length, 8), 30) : clamp(Math.round(photos.length * 0.2), Math.min(photos.length, 12), 80);
+  // an event (a photographer's thousands): a bigger album, like the ones studios make, but still only the best 15%
+  const target = E ? clamp(Math.round(photos.length * 0.15), Math.min(photos.length, 20), 300) : O ? clamp(Math.round(photos.length * 0.3), Math.min(photos.length, 8), 30) : clamp(Math.round(photos.length * 0.2), Math.min(photos.length, 12), 80);
   const isFood = c => c.type === 'photo' && sceneOf(c).food >= 0.5, isGroup = c => sceneOf(c).group > 0;
   const byDay = new Map(); for (const c of cands) { if (!byDay.has(c._day)) byDay.set(c._day, []); byDay.get(c._day).push(c); }
   const W = [...byDay.values()].reduce((a, l) => a + Math.sqrt(l.length), 0) || 1;
@@ -291,6 +294,7 @@ function curate(P) {
         if (c._people && !chosen.some(x => x._people)) sc += 0.15;
         const gap = chosen.length ? Math.min(...chosen.map(x => Math.abs(x.time - c.time))) : 3 * H; sc += 0.12 * Math.min(1, gap / (90 * MIN));
         sc += pplScore(P, c, picks.concat(chosen)); // favourite people, everyone included, no one person everywhere
+        if (E) sc += evPickScore(P, c, chosen, quota) + evAiScore(c); // candids first, a few posed group photos and details, the couple in every chapter
         if (O) { const nf = chosen.filter(isFood).length; if (isFood(c)) sc += nf ? (nf >= 2 ? -0.35 : -0.05) : 0.1; if (isGroup(c)) sc += chosen.some(isGroup) ? 0.06 : 0.16; }
         if (sc > bs) { bs = sc; bi = i; }
       });
@@ -299,8 +303,9 @@ function curate(P) {
     }
     picks.push(...chosen);
     const dl = dayLabel(P, day);
-    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < (O ? 22 : 45) ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : O && isFood(c) && chosen.filter(isFood).length >= 2 ? 'Two stronger food shots are already in' : `${dl} already has stronger ${CAT[c._cat]} shots`;
+    for (const c of pool) c._skip = c._r.sh < 0.1 ? 'Blurry' : c.m.mean < (O ? 22 : 45) ? 'Too dark' : c.m.hi > 0.2 ? 'Overexposed' : (E && (evAiSkip(c) || evSkipWhy(P, c, chosen, dl))) || (O && isFood(c) && chosen.filter(isFood).length >= 2 ? 'Two stronger food shots are already in' : `${dl} already has stronger ${CAT[c._cat]} shots`);
   }
+  if (E) { evEnsureStars(P, picks, cands); evEnsureMoments(P, picks, cands); } // the couple in every chapter; every ritual the AI found
   // every place gets at least one photo
   for (const d of P._dests) if (!picks.some(p => p._dest === d.id)) { const c = cands.filter(c => c._dest === d.id && !picks.includes(c)).sort((a, b) => b._q - a._q)[0]; if (c) { picks.push(c); c._onlyDest = true; } }
   // every person seen in more than one photo appears at least once (passers-by and hidden people don't count)
@@ -310,8 +315,10 @@ function curate(P) {
     p._pick = true; p._skip = '';
     const dl = dayLabel(P, p._day), dayPicks = picks.filter(x => x._day === p._day), dayAll = P._dayOf.get(p._day).items;
     if (p.locked) p._why = 'You marked this must-include';
+    else if (E && evAiWhy(P, p)) p._why = evAiWhy(P, p);
+    else if (E && evWhy(P, p, dayPicks, dl)) p._why = evWhy(P, p, dayPicks, dl);
     else if (pplWhy(P, p)) p._why = pplWhy(P, p);
-    else if (p._onlyWho) p._why = 'Makes sure everyone in the trip is in the album';
+    else if (p._onlyWho) p._why = `Makes sure everyone in the ${P.event ? 'event' : 'trip'} is in the album`;
     else if (O && isGroup(p) && !dayPicks.some(x => x !== p && isGroup(x) && x._q > p._q)) p._why = 'Best group shot · everyone together';
     else if (O && isFood(p)) p._why = picks.filter(isFood).length > 1 ? 'One of the best food shots' : 'Best food shot';
     else if (p._people && dayAll.filter(x => x._people && x.type === 'photo').length === 1) p._why = `Only group photo from ${dl}`;
@@ -328,7 +335,7 @@ function curate(P) {
   const albumIds = new Set(picks.map(p => p.id));
   P.albumOrder = P.albumOrder.filter(id => albumIds.has(id));
   P._picks = photos.filter(p => p._pick).sort((a, b) => a.time - b.time);
-  const coverScore = p => p._q + (p._people ? 0.15 : 0) + (p.w >= p.h ? 0.05 : 0);
+  const coverScore = p => p._q + (p._people ? 0.15 : 0) + (p.w >= p.h ? 0.05 : 0) + (E && allStars(P, p) ? 0.3 : 0);
   P._cover = (P.coverId && albumIds.has(P.coverId)) ? P.coverId : P._picks.slice().sort((a, b) => coverScore(b) - coverScore(a))[0]?.id || null;
   P._carousel = P.carouselIds ? P.carouselIds.filter(id => albumIds.has(id)) : suggestCarousel(P);
   return P;

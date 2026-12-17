@@ -101,7 +101,7 @@ function autoTitle(P) {
   const items = ready(P); if (!items.length) return P.title;
   const t0 = Math.min(...items.map(i => i.time)), t1 = Math.max(...items.map(i => i.time));
   const m0 = fmtMonthShort(t0), m1 = fmtMonthShort(t1), when = m0 === m1 ? m0 : new Date(t0).getUTCFullYear() === new Date(t1).getUTCFullYear() ? `${m0.split(' ')[0]} – ${m1}` : `${m0} – ${m1}`;
-  const days = P._days?.length || 1, wd = new Set((P._days || []).map(d => new Date(d.key + 'T12:00:00Z').getUTCDay())), weekend = days <= 3 && (wd.has(6) || wd.has(0));
+  const days = P._days?.length || 1, wd = new Set((P._days || []).map(d => new Date(d.key.slice(0, 10) + 'T12:00:00Z').getUTCDay())), weekend = days <= 3 && (wd.has(6) || wd.has(0));
   // named places in the order visited, the ones with few photos left out
   const seen = [];
   for (const d of [...(P._dests || [])].sort((a, b) => (a.t0 || 0) - (b.t0 || 0))) {
