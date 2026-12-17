@@ -388,11 +388,11 @@ input[type=range]{accent-color:var(--coral)}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.devices{height:380px;max-width:420px}.ph.b{left:46%}}
 /* create tiles */
 .create{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.ctile{position:relative;text-align:left;border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:22px;min-height:200px;cursor:pointer;color:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;transition:transform .2s var(--ease),box-shadow .2s;box-shadow:var(--shadow)}
+.ctile{position:relative;text-align:left;border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:78px 22px 22px;min-height:200px;cursor:pointer;color:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;transition:transform .2s var(--ease),box-shadow .2s;box-shadow:var(--shadow)}
 .ctile:hover{transform:translateY(-3px);box-shadow:0 26px 50px -20px rgba(0,0,0,.9)}
 .ctile h3{font-size:22px;margin:0}.ctile p{margin:0;opacity:.85;font-size:14px}
 .ctile .ic{position:absolute;top:18px;left:20px;width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);display:grid;place-items:center}
-.ctile .go{position:absolute;top:18px;right:18px;font-size:13px;font-weight:700;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:999px}
+.ctile .go{position:absolute;top:18px;right:18px;max-width:calc(100% - 96px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:700;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:999px}
 .ctile.t1{background:radial-gradient(120% 90% at 100% 0,rgba(255,176,58,.55),transparent 60%),linear-gradient(140deg,#ff4f7b,#7a2bd6)}
 .ctile.t2{background:radial-gradient(120% 90% at 100% 0,rgba(47,224,194,.5),transparent 60%),linear-gradient(140deg,#1e5fd6,#14183a)}
 .ctile.t4{background:radial-gradient(120% 90% at 100% 0,rgba(255,106,77,.5),transparent 60%),linear-gradient(140deg,#b0266b,#2a1450)}
