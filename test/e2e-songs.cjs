@@ -4,7 +4,7 @@
 // Needs: npm run build; python3 test/make_story.py /tmp/story; a short WAV at /tmp/songfx/song.wav (any beat).
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp/songs-out';
-const LIST = { setup: true, moods: ['Happy', 'Chill'], sources: { freepd: { name: 'FreePD', artist: 'FreePD (Kevin MacLeod and others)', licence: 'CC0 1.0 (public domain)', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', credit: false } },
+const LIST = { setup: true, moods: ['Happy', 'Chill', 'Romantic', 'Epic', 'Cinematic', 'World', 'Classical', 'Dreamy', 'Fun', 'Jazz', 'Electronic', 'More'], sources: { freepd: { name: 'FreePD', artist: 'FreePD (Kevin MacLeod and others)', licence: 'CC0 1.0 (public domain)', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', credit: false } },
   tracks: [{ id: 'fp-happy-whistling', t: 'Happy Whistling', m: 'Happy', src: 'freepd' }, { id: 'fp-sunny-day', t: 'Sunny Day', m: 'Happy', src: 'freepd' }, { id: 'fp-lazy-afternoon', t: 'Lazy Afternoon', m: 'Chill', src: 'freepd' }] };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -39,6 +39,8 @@ const srv = http.createServer((q, r) => {
     await page.waitForSelector('.slrow'); await page.waitForTimeout(200);
     if ((await page.locator('.slrow').count()) !== 3) fail('expected 3 songs');
     await page.screenshot({ path: OUT + '/library.png' });
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.slmoods .chip')].filter(c => c.scrollWidth > c.clientWidth + 1 || c.getBoundingClientRect().right > c.parentElement.getBoundingClientRect().right + 1).map(c => c.textContent));
+    if (cut.length) fail('mood chips cut off: ' + cut.join(', '));
     await page.click('.slmoods [data-m=Chill]'); if ((await page.locator('.slrow').count()) !== 1) fail('mood filter');
     await page.click('.slmoods [data-m=""]'); await page.fill('#slQ', 'sunny'); if ((await page.locator('.slrow').count()) !== 1) fail('search');
     await page.fill('#slQ', ''); await page.dispatchEvent('#slQ', 'input');
