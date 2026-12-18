@@ -123,20 +123,7 @@ async function viewHome() {
   </section>
   ${marqueeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
-    <h2 class="sec-h">What will you make today?</h2>
-    <div class="create">
-      <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
-      <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
-      <button class="ctile t7" data-act="newOuting"><span class="ic">${ico('cheers')}</span><span class="go">New · outings</span><h3>Dinners & nights out</h3><p>Pub night, family lunch, dinner with friends → the best group and food shots and a 20s reel.</p></button>
-      <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
-      <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
-      <button class="ctile t8" data-act="aiVideo"><span class="ic">${ico('ai')}</span><span class="go">New · Premium AI</span><h3>AI video clips</h3><p>Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.</p></button>
-      <button class="ctile t8" data-act="avatar"><span class="ic">${ico('face')}</span><span class="go">New · Premium AI</span><h3>AI family avatars</h3><p>Your family as 3D cartoon characters, a vintage travel poster of your trip, anime and more.</p></button>
-      <button class="ctile t2" data-act="printHome"><span class="ic">${ico('book')}</span><span class="go">New · print</span><h3>Photo book or calendar</h3><p>Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.</p></button>
-      <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
-      <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
-      <button class="ctile t9" data-act="newEvent"><span class="ic">${ico('rings')}</span><span class="go">New · events</span><h3>Wedding album and film</h3><p>The photographer’s photos and videos → an album by ceremony (Haldi to Reception) and a highlight film.</p></button>
-    </div>
+    ${createHTML()}
   </div></section>
   ${tplHomeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
@@ -156,7 +143,7 @@ async function viewHome() {
     ${PRIV}</div></section>
   ${!list.length && DB.ok ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="note dupn"><span>New phone, or TripEdit was cleared? Bring back a project you backed up.</span><button class="btn sm" data-act="bkRestore">Restore a backup</button></div></div></section>` : ''}
   ${list.length ? landingHTML() : ''}`;
-  homeFx();
+  homeFx(); createFx();
   tplHome();
   memoPaint();
 }
