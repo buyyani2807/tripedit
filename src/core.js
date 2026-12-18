@@ -360,9 +360,13 @@ async function detectFaces(c) {
 /* ---------- one-tap enhancement: exposure, white balance, colour (skin-aware) ---------- */
 // night = the outing night fix (outing.js): lifts a dark photo further, to a slightly darker target that keeps the mood
 function enhParams(m, night, amt = 1) { // amt: how strong (Subtle 0.6, Natural 1, Strong 1.4)
-  const lo = Math.min(m.p1, 18), hi = Math.max(m.p99, 238), tgt = night ? 0.42 : 0.47;
+  // black point: only a small stretch, so dark hair and darker skin keep their shadow detail
+  const lo = Math.min(m.p1, 10), hi = Math.max(m.p99, 238), tgt = night ? 0.42 : 0.47;
   const mean = clamp((m.mean - lo) / (hi - lo), 0.05, 0.95);
-  const gamma = Math.abs(mean - tgt) < 0.04 ? 1 : clamp(Math.log(tgt) / Math.log(mean), night ? 0.5 : 0.72, 1.35);
+  // a bright daylight photo is not "too bright": only lift dark photos. Darken a little only when highlights really
+  // blow out and there are no people in the shot (darkening a bright scene makes faces muddy and dark)
+  const blown = (m.hi || 0) > 0.03 && (m.skin || 0) < 0.01;
+  const gamma = Math.abs(mean - tgt) < 0.04 ? 1 : clamp(Math.log(tgt) / Math.log(mean), night ? 0.5 : 0.72, blown ? 1.12 : 1);
   const [r, g, b] = m.wb; const avg = (r + g + b) / 3;
   const k = 0.55 * (1 - Math.min(0.7, m.skin * 6)); // less correction when lots of skin, to keep skin tones natural
   const gain = [r, g, b].map(c => clamp(1 + (avg / Math.max(c, 1) - 1) * k, 0.92, 1.08));
@@ -382,7 +386,7 @@ function applyEnh(c, p) {
   }
   ctx.putImageData(im, 0, 0); return c;
 }
-function videoFilter(m, night, amt = 1) { const b = 1 + (clamp(Math.sqrt(118 / Math.max(m.mean, 20)), 0.88, night && m.mean < 80 ? 1.5 : 1.22) - 1) * amt; return `brightness(${b.toFixed(3)}) contrast(${(1 + (night ? 0.03 : 0.06) * amt).toFixed(3)}) saturate(${(1 + (night ? 0.05 : 0.1) * amt).toFixed(3)})`; }
+function videoFilter(m, night, amt = 1) { const b = 1 + (clamp(Math.sqrt(118 / Math.max(m.mean, 20)), 0.97, night && m.mean < 80 ? 1.5 : 1.22) - 1) * amt; return `brightness(${b.toFixed(3)}) contrast(${(1 + (night ? 0.03 : 0.06) * amt).toFixed(3)}) saturate(${(1 + (night ? 0.05 : 0.1) * amt).toFixed(3)})`; }
 
 /* ---------- crop maths ---------- */
 function cropRect(W, Hh, aspect, crop) {
