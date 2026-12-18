@@ -20,12 +20,13 @@ const qTop = () => qTemplates(99)[0] || null;
 /* home banner: this week's top trend, one button */
 function qBannerHTML() {
   return `<section class="band qkband"><div class="wrap"><div class="qkcard">
-    <div class="qk-tx"><p class="kicker"><i></i>New · 1 tap</p><h2>Pick photos. <span class="grad-t">Get this week’s trend reel.</span></h2>
+    <div class="qk-vis" aria-hidden="true"><span class="qk-ph p1"></span><span class="qk-ph p2"></span><span class="qk-ph p3"><i class="qk-play"></i><b class="qk-beat"><i></i><i></i><i></i><i></i></b></span></div>
+    <div class="qk-tx"><p class="kicker"><span class="qk-new">New</span>1 tap · no settings</p><h2>Pick photos. <span class="grad-t">Get this week’s trend reel.</span></h2>
     <p class="muted small" id="qkTrend">${qTrendLine()}</p></div>
     <button class="btn primary big qk-go" data-act="quick">${ico('studio', 20)} 1-tap trend reel</button>
   </div></div></section>`;
 }
-function qTrendLine() { const t = qTop(); return t ? `<span>Trending now:</span> <b data-noi18n>${esc(t.emoji)} ${esc(tplName(t))}</b>. <span>No settings, ready in seconds.</span>` : 'No settings, ready in seconds.'; }
+function qTrendLine() { const t = qTop(); return t ? `<span>Trending now:</span> <b data-noi18n>${esc(t.emoji)} ${esc(tplName(t))}</b>. <span>Ready in seconds.</span>` : 'Ready in seconds.'; }
 function qBannerFill() { const el = $('#qkTrend'); if (el) el.innerHTML = qTrendLine(); }
 
 /* the tap opens the photo picker straight away (browsers only allow that from a tap) */

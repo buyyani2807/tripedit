@@ -383,7 +383,13 @@ function weddingPackHTML(compact) {
     <p class="small muted">For a wedding, engagement or big event: ${what}</p>
     ${open ? `<button class="btn primary" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
 }
-const inUsd = () => !!S.pay?.stripe && (!S.pay?.upi || S.payUsd); // rupees unless only Stripe is set up, or the buyer picked dollars
+/* rupees in India, US dollars everywhere else (Cloudflare's country from /api/config; before that answers, the phone's time zone).
+   A buyer can switch with the "Pay in…" button. Once payments are live, the currency must be one that can be paid in:
+   rupees only if only Razorpay is set up, dollars only if only Stripe is. */
+const tzIndia = () => { try { return /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return true; } };
+const abroad = () => { const c = S.cfg?.country; return c && c !== 'XX' && c !== 'T1' ? c !== 'IN' : !tzIndia(); };
+const wantUsd = () => S.payUsd ?? abroad();
+const inUsd = () => S.pay?.payments ? !!S.pay.stripe && (!S.pay.upi || wantUsd()) : wantUsd();
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
 const price0 = () => inUsd() ? '$0' : '₹0';

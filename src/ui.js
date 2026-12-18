@@ -157,7 +157,7 @@ function aiHTML() {
     <div class="aigrid">
       <div class="aicol free">
         <div class="aitop"><div class="aitag"><span class="dot"></span>On your phone · free · private</div>
-          <div class="aichips"><span>${ico('check', 14)}No upload</span><span>${ico('check', 14)}Works offline</span><span>${ico('check', 14)}₹0</span></div></div>
+          <div class="aichips"><span>${ico('check', 14)}No upload</span><span>${ico('check', 14)}Works offline</span><span>${ico('check', 14)}${price0()}</span></div></div>
         <div class="aicap" aria-hidden="true"><div class="aicap-wave">${'<i></i>'.repeat(14)}</div>
           <div class="aicap-txt"><p class="aicap-l1"><b style="--i:0">चलो</b> <b style="--i:1">Goa</b> <b style="--i:2">चलते</b> <b style="--i:3">हैं!</b></p><p class="aicap-l2">Let’s go to Goa!</p></div>
           <span class="aicap-tag">Live captions · on device</span></div>
