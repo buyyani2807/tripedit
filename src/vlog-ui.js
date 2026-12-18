@@ -317,7 +317,7 @@ function vPaintClips() {
       ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
-    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button></div>`;
+    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button><p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
 }
 function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
@@ -669,25 +669,29 @@ A.vPlay = async () => {
   await p.play().catch(e => toast('Preview failed: ' + e.message));
   if (V.player === p) { V.player = null; b.textContent = 'Play'; }
 };
+/* records the current plan into a video file; used by Export here and by the one-tap trend reel (src/quick.js) */
+async function vRecordReel({ mirror, onTick, note = vNote } = {}) {
+  const pre = VPRESET[V.opt.preset], lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
+  const mix = await vMixAudio(V.plan, m => note(m), lvl); note('Exporting… keep this tab open.');
+  // a phone that runs short of memory loses the big canvas mid-export; try again smaller (720p for a 1080p reel) rather than hand back a frozen video
+  let blob = null;
+  const ks = [1, 2 / 3, 1 / 2];
+  for (const [n, k] of ks.entries()) {
+    const cv = canvasOf(Math.round(pre.w * k / 2) * 2, Math.round(pre.h * k / 2) * 2), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn() });
+    try { blob = await p.play({ record: true, mirror, onTick }); break; }
+    catch (e) { if (!e.lost) throw e; if (n === ks.length - 1) throw new Error('your phone ran out of memory. Close other apps and tabs, then try again'); note(`Your phone ran short of memory. Exporting again at ${Math.round(Math.min(pre.w, pre.h) * ks[n + 1])}p…`); await sleep(400); }
+    finally { if (V.player === p) V.player = null; freeCanvas(cv); }
+  } if (!blob || !blob.size) throw new Error('The recorder produced no video');
+  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || vTpl()?.name || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
+  return V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
+}
 A.vExport = async () => {
   if (V.busy || !V.plan?.shots.length) return; if (V.player) { V.player.stop(); V.player = null; }
-  const pre = VPRESET[V.opt.preset], btn = $('#vExpBtn'), bar = $('#vbar'); btn.disabled = true; V.busy = true; bar.hidden = false;
+  const btn = $('#vExpBtn'), bar = $('#vbar'); btn.disabled = true; V.busy = true; bar.hidden = false;
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { } // a phone that locks its screen mid-export stops the recording
   try {
-    const lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
-    const mix = await vMixAudio(V.plan, m => vNote(m), lvl); vNote('Exporting… keep this tab open.');
-    // a phone that runs short of memory loses the big canvas mid-export; try again smaller (720p for a 1080p reel) rather than hand back a frozen video
-    let blob = null;
-    const ks = [1, 2 / 3, 1 / 2];
-    for (const [n, k] of ks.entries()) {
-      const cv = canvasOf(Math.round(pre.w * k / 2) * 2, Math.round(pre.h * k / 2) * 2), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn() });
-      try { blob = await p.play({ record: true, mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } }); break; }
-      catch (e) { if (!e.lost) throw e; if (n === ks.length - 1) throw new Error('your phone ran out of memory. Close other apps and tabs, then try again'); vNote(`Your phone ran short of memory. Exporting again at ${Math.round(Math.min(pre.w, pre.h) * ks[n + 1])}p…`); await sleep(400); }
-      finally { V.player = null; freeCanvas(cv); }
-    } if (!blob || !blob.size) throw new Error('The recorder produced no video');
-    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
-    V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
-    vPaintOut(); vNote(`Exported ${(blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();
+    const o = await vRecordReel({ mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
+    vPaintOut(); vNote(`Exported ${(o.blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; try { lock?.release(); } catch (e) { } }
 };

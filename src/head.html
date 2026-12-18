@@ -713,6 +713,31 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .tnow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
 .tplhome-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 10px}.tplhome-h h2{font-size:18px;margin:0}
 .tplrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,190px);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}.tplrow .tcard{scroll-snap-align:start}
+/* one-tap trend reel (src/quick.js) */
+.qkband{padding-top:14px;padding-bottom:0}
+.qkcard{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-radius:22px;padding:18px 20px;background:linear-gradient(135deg,rgba(255,176,58,.16),rgba(255,79,123,.16) 55%,rgba(163,91,255,.18));border:1px solid rgba(255,255,255,.1)}
+.qkcard h2{font-size:clamp(19px,4.6vw,26px);margin:4px 0 6px;line-height:1.2}.qkcard .kicker{margin:0}.qk-tx{flex:1 1 260px;min-width:0}
+.qk-go{flex:0 0 auto}
+@media (max-width:560px){.qk-go{width:100%;justify-content:center}}
+html.qk-on,html.qk-on body{overflow:hidden}
+.qk[hidden]{display:none}
+.qk{position:fixed;inset:0;z-index:80;background:rgba(8,9,14,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;place-items:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.qk-in{width:min(100%,400px);display:grid;gap:10px;justify-items:center}
+.qk-top{width:100%;display:flex;align-items:center;justify-content:space-between}
+.qk-badge{font-size:12.5px;font-weight:800;padding:5px 11px;border-radius:999px;background:var(--grad);color:#fff}
+.qk-x{border:0;background:rgba(255,255,255,.08);color:var(--ink);width:38px;height:38px;border-radius:50%;font-size:17px;cursor:pointer}
+.qk-stage{position:relative;width:min(100%,calc((100dvh - 290px) * 9 / 16),340px);min-width:180px;aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#000;box-shadow:0 20px 50px -20px rgba(255,79,123,.45)}
+.qk-stage canvas,.qk-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.qk-stage video{background:#000}.qk-stage.done canvas{visibility:hidden}
+.qk-wait{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(255,79,123,.25),transparent 60%)}
+.qk-spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:#ff4f7b;animation:qkspin .8s linear infinite}
+@keyframes qkspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.qk-spin{animation-duration:3s}}
+.qk-name{display:flex;gap:10px;align-items:center;min-height:40px;width:100%}.qk-name i{font-style:normal;font-size:26px}.qk-name>span{display:grid}.qk-name b{font-size:16px}
+.qk-bar{width:100%;height:5px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}.qk-bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .25s}
+.qk-note{margin:0;width:100%;min-height:1.4em}
+.qk-act{width:100%;display:grid;gap:10px}.qk-act .row{justify-content:center}.qk-act p{margin:0;text-align:center}
+.qk-share{width:100%;justify-content:center}
 
 /* ---------- home showcase (Dec 14 refresh) ---------- */
 @property --x{syntax:"<percentage>";inherits:true;initial-value:50%}
