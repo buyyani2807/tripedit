@@ -64,7 +64,7 @@ function vTplLayers(plan) {
 }
 
 /* ---------- the template picker in Reel Studio ---------- */
-const TPL_TABS = { week: 'This week', fest: 'Festivals', trend: 'Trends', college: 'College', dump: 'Photo dump', styles: 'Creator styles' };
+const TPL_TABS = { week: 'This week', fest: 'Festivals', trend: 'Trends', genz: 'Memes & Hinglish', college: 'College', dump: 'Photo dump', styles: 'Creator styles' };
 function vPaintStyles() {
   const el = $('#vstyles'); if (!el) return;
   const a = tplArr(), tab = V.tplTab, list = tab === 'week' ? a.week : a.packs[tab] || [], cur = vTpl();

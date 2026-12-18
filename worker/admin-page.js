@@ -81,6 +81,19 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <div class="scroll"><table><thead><tr><th>Email</th><th>With</th><th>Signed up</th><th class="hm">Last seen</th></tr></thead><tbody id="aRows"></tbody></table></div>
   </div>
 
+  <div class="card" style="margin-top:14px" id="invCard"><h2>Invites (friend referrals)</h2>
+    <div class="grid tiles">
+      <div><div class="k">Friends joined by invite</div><div class="v" id="iAll">–</div><div class="s" id="iToday"></div></div>
+      <div><div class="k">Joined, last 7 days</div><div class="v" id="iWeek">–</div><div class="s" id="iMonth"></div></div>
+      <div><div class="k">Invite codes made</div><div class="v" id="iCodes">–</div><div class="s" id="iCodesS"></div></div>
+      <div><div class="k">Free credits</div><div class="v" id="iBal">–</div><div class="s" id="iBalS"></div></div>
+    </div>
+    <div id="iMsg" class="small muted" style="margin-top:10px" role="status"></div>
+    <h2 style="margin-top:16px">Top inviters</h2>
+    <div class="scroll"><table><thead><tr><th>Invite code</th><th class="n">Friends joined</th><th class="n">Credits earned</th><th class="n hm">Credits left</th><th class="hm">Code made</th></tr></thead><tbody id="iRows"></tbody></table></div>
+    <p class="note">A friend counts once they open an invite link and make their first album, collage or reel. Codes are anonymous (no names, emails or phone numbers). To thank a top creator, ask them to tell you their code from the Share screen.</p>
+  </div>
+
   <div class="grid two" style="margin-top:14px">
     <div class="card"><h2>Paying customers</h2>
       <div class="muted small">AI paid for with credits (Premium AI’s monthly credits or a top-up) is never held back by the daily caps below. Only an emergency brake stops it, in case a bug calls the AI in a loop.</div>
@@ -196,7 +209,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   function render(s) {
-    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts();
+    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts(); loadInvites();
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
     var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0 }, p = s.photo || { cap: s.cap, spentToday: 0 };
@@ -287,6 +300,17 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   var when = function (t) { return t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + (new Date(t).getFullYear() !== new Date().getFullYear() ? ' ' + new Date(t).getFullYear() : '') : '–'; };
+  function loadInvites() {
+    return api('invites').then(function (v) {
+      var j = v.joins || {}, c = v.codes || {}, r = v.reward || {};
+      $('iAll').textContent = int(j.all); $('iToday').textContent = int(j.today) + ' today (India time)';
+      $('iWeek').textContent = int(j.week); $('iMonth').textContent = int(j.month) + ' in the last 30 days';
+      $('iCodes').textContent = int(v.wallets); $('iCodesS').textContent = int(c.week) + ' new in the last 7 days';
+      $('iBal').textContent = int(v.balance); $('iBalS').textContent = 'unspent · ' + int(v.spentToday) + ' of ' + int(v.dailyCredits) + ' spent today';
+      $('iMsg').textContent = 'Rewards: ' + int(r.inviterReward) + ' credits to the inviter per friend (up to ' + int(r.maxRewardsPerMonth) + ' friends a month), ' + int(r.friendWelcome) + ' to the friend. Daily limit for free credits: REF_DAILY_CREDITS.';
+      $('iRows').innerHTML = v.top && v.top.length ? v.top.map(function (t) { return '<tr><td><b>' + esc(t.code) + '</b></td><td class="n">' + int(t.invited) + '</td><td class="n">' + int(t.earned) + '</td><td class="n hm">' + int(t.credits) + '</td><td class="hm">' + esc(when(t.created)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="muted">Nobody has invited a friend yet.</td></tr>';
+    }, function (e) { $('iMsg').textContent = e.message; });
+  }
   function loadAccounts() {
     return api('accounts').then(function (a) {
       $('aTotal').textContent = int(a.total); $('aToday').textContent = int(a.today); $('aWeek').textContent = int(a.week); $('aPaying').textContent = int(a.paying);
@@ -327,7 +351,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     var hide = [], show = []; document.querySelectorAll('[data-mu]').forEach(function (x) { (x.checked ? show : hide).push(x.getAttribute('data-mu')); });
     api('music', { hide: hide, show: show }).then(function (m) { renderMusic(m); $('mmsg').textContent = 'Saved. The app picks it up within about 10 minutes.'; }, function (e) { $('mmsg').textContent = e.message; });
   });
-  var TPACK = { trend: 'Trend', fest: 'Festival', college: 'College', dump: 'Photo dump' }, tplOnce = false;
+  var TPACK = { trend: 'Trend', genz: 'Memes & Hinglish', fest: 'Festival', college: 'College', dump: 'Photo dump' }, tplOnce = false;
   function loadTpl() { return api('templates').then(renderTpl, function (e) { $('tmsg').textContent = e.message; }); }
   function renderTpl(t) {
     var byId = {}; t.list.forEach(function (x) { byId[x.id] = x; });

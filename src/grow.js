@@ -127,7 +127,7 @@ function inviteCard() {
     <p class="small muted">You get ${plural(w.inviterReward, 'AI credit')} for each friend who joins and makes their first album, collage or reel (up to ${w.maxRewardsPerMonth} friends a month). They get ${w.friendWelcome}. One credit = one AI edit like removing an object or a new background.</p>
     ${r ? `<p class="small"><b>Your code: ${esc(r.code)}</b> · ${plural(r.invited || 0, 'friend')} joined · ${plural(r.credits || 0, 'free credit')} left</p>` : ''}
     <div class="row"><button class="btn teal" data-act="invite" data-p="whatsapp" style="--c:#25d366">Invite on WhatsApp</button>${navigator.share ? '<button class="btn" data-act="invite" data-p="share">Share invite…</button>' : ''}<button class="btn ghost" data-act="invite" data-p="copy">Copy link</button></div>
-    <p class="small muted">Only the link is shared. Your photos stay on this device.</p></div>`;
+    <p class="small muted">Only the link is shared. Your photos stay on this device.${!r && !invitedBy() ? ' Got a code from a friend? <button class="btn sm ghost" data-act="refEnter">Enter it</button>' : ''}</p></div>`;
 }
 A.invite = async d => {
   // open the WhatsApp window now, while the tap still counts as a tap (pop-up blockers), then point it at the message
@@ -139,10 +139,38 @@ A.invite = async d => {
   else { try { await navigator.clipboard.writeText(msg); toast('Invite copied. Paste it to a friend.'); } catch (e) { toast(url); } }
   if (S.view === 'share') refresh(); else if (S.view === 'edit') refreshPanel(); else if (S.view === 'vlog') vPaintOut();
 };
+/* mytripedit.com/#invite (linked from the /creators page): your invite link and code in one place, no project needed */
+A.inviteOpen = async () => {
+  await ftCfg();
+  if (!S.cfg?.invites) return toast('Invites aren’t switched on yet. Check back soon.');
+  try { await refEnsure(); } catch (e) { return toast('Couldn’t make an invite link: ' + e.message); }
+  const d = dialog(`${inviteCard().replace('class="card invite" style="margin-top:18px"', 'class="invite"')}<p class="small">Your link: <b data-noi18n>${esc(inviteUrl())}</b></p><div class="row"><button class="btn" id="invClose">Close</button></div>`);
+  $('#invClose').onclick = () => { d.hidden = true; };
+};
+/* Home, for someone who arrived through a friend's link: what they get and the fastest way to make something */
+function inviteWelcomeHTML() {
+  if (!invitedBy() || S.ref) return '';
+  let hide = false; try { hide = !!sessionStorage.getItem('tripedit:welcomeHide'); } catch (e) { } if (hide) return '';
+  const w = RW();
+  return `<section class="band welc-band"><div class="wrap"><div class="welc" id="welcCard"><span class="welc-gift" aria-hidden="true">🎁</span>
+    <div><p class="kicker"><i></i>A friend invited you</p><h2>Make your own reel in 1 tap</h2>
+    <p class="small muted">Pick your photos and clips and TripEdit edits them into this week’s trend reel, free and on your phone.${S.cfg?.invites !== false ? ` When you save your first reel, album or collage you get ${plural(w.friendWelcome, 'free AI edit')}, and so does your friend.` : ''}</p>
+    <div class="row"><button class="btn primary" data-act="quick">${ico('studio', 18)} 1-tap trend reel</button><button class="btn" data-act="newTrip">Trip highlights</button><button class="btn ghost sm" data-act="welcHide">Later</button></div></div></div></div></section>`;
+}
+A.welcHide = () => { try { sessionStorage.setItem('tripedit:welcomeHide', '1'); } catch (e) { } $('#welcCard')?.closest('.welc-band')?.remove(); };
+/* a friend's code typed in by hand (shared by voice or in a chat without the link) */
+A.refEnter = async () => {
+  const c = ((await askText('Friend’s invite code', '')) || '').trim().toUpperCase(); if (!c) return;
+  if (!/^[A-Z2-9]{6}$/.test(c)) return toast('Invite codes are 6 letters and numbers, like K7MPQ4.');
+  if (S.ref) return toast('This device already has its own invite code, so a friend’s code can’t be added.');
+  try { localStorage.setItem('tripedit:invitedBy', c); } catch (e) { }
+  toast('Code saved. Make your first album, collage or reel and you both get free AI edits.', 6000);
+  if (S.view === 'share') refresh(); else if (S.view === 'edit') refreshPanel(); else if (S.view === 'vlog') vPaintOut();
+};
 function aiLeftLine() {
   if (aiCode()) return 'Tester access: no credits are used.';
   const parts = []; if (S.ent?.ai) parts.push(`${S.ent.credits} AI credits left this month`); if (S.ent?.extra > 0) parts.push(`${plural(S.ent.extra, 'bought AI credit')} left`); if (refCredits()) parts.push(`${plural(refCredits(), 'free invite credit')} left`);
   return (parts.join(' · ') || 'No AI credits left') + '.';
 }
 function inviteNudge() { return S.cfg?.invites ? `<p class="small">Or get free AI edits: invite friends and you both get credits. <button class="btn sm teal" data-act="invite" data-p="${onPhone() ? 'share' : 'whatsapp'}">Invite a friend</button></p>` : ''; }
-Object.assign(window.TripEdit, { nextCard, drawMark, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing
+Object.assign(window.TripEdit, { nextCard, drawMark, inviteWelcomeHTML, VlogPlayer, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing

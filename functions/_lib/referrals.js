@@ -72,9 +72,16 @@ export class ReferralStore {
     this.sql.exec(`UPDATE spend_day SET credits = MAX(0, credits - ?) WHERE day = ?`, cost, day);
     return { ok: true };
   }
-  stats({ day }) {
-    const t = this.rows(`SELECT COUNT(*) AS wallets, COALESCE(SUM(invited), 0) AS invited, COALESCE(SUM(credits), 0) AS balance FROM wallet`)[0];
-    return { ...t, spentToday: this.rows(`SELECT credits FROM spend_day WHERE day = ?`, day)[0]?.credits || 0 };
+  /* for the /admin Invites card. Codes only: a wallet holds no name, email or contact. */
+  stats({ day, now = Date.now() }) {
+    const t = this.rows(`SELECT COUNT(*) AS wallets, COALESCE(SUM(invited), 0) AS invited, COALESCE(SUM(credits), 0) AS balance, COALESCE(SUM(earned), 0) AS earned FROM wallet`)[0];
+    const since = ms => this.rows(`SELECT COUNT(*) AS n FROM wallet WHERE referred_by IS NOT NULL AND created >= ?`, ms)[0].n;
+    const start = Date.parse(day + 'T00:00:00+05:30'); // the day runs midnight to midnight India time, like the rest of /admin
+    const joins = { today: since(start), week: since(now - 7 * 864e5), month: since(now - 30 * 864e5), all: since(0) };
+    const codes = { today: this.rows(`SELECT COUNT(*) AS n FROM wallet WHERE created >= ?`, start)[0].n, week: this.rows(`SELECT COUNT(*) AS n FROM wallet WHERE created >= ?`, now - 7 * 864e5)[0].n };
+    const top = this.rows(`SELECT code, invited, earned, credits, created FROM wallet WHERE invited > 0 ORDER BY invited DESC, created ASC LIMIT 10`);
+    const daily = this.rows(`SELECT created FROM wallet WHERE referred_by IS NOT NULL AND created >= ?`, now - 14 * 864e5).reduce((m, r) => { const k = new Date(r.created + 5.5 * 36e5).toISOString().slice(0, 10); m[k] = (m[k] || 0) + 1; return m; }, {});
+    return { ...t, joins, codes, top, daily, spentToday: this.rows(`SELECT credits FROM spend_day WHERE day = ?`, day)[0]?.credits || 0 };
   }
 }
 

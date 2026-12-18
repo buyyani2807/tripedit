@@ -126,18 +126,23 @@ class VlogPlayer {
     if (L.kind === 'sticker' && L.anim !== 'none') rot += Math.sin(lt * 2.4) * 0.08;
     if (a <= 0.01 || !txt) return;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(L.x * W + dx, L.y * H + dy); ctx.rotate(rot); ctx.scale(sc, sc);
-    const fs = u * (L.kind === 'sticker' ? 0.16 : 0.075), font = (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' ? 700 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const meme = L.kind === 'text' && L.style === 'meme'; if (meme) txt = txt.toUpperCase(); // meme captions: big white capitals with a black edge
+    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' ? 700 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const lines = L.kind === 'sticker' ? [txt] : wrapText(ctx, txt, W * 0.8 / (L.size || 1)).slice(0, 4), lh = fs * 1.22, wMax = Math.max(...lines.map(l => ctx.measureText(l).width)), hh = lines.length * lh;
     const col = L.color || '#fff', st = L.kind === 'sticker' ? 'sticker' : L.style || 'shadow';
+    if (st === 'chat') { // a chat-app message bubble (white, or WhatsApp green for "me"), with a small tail
+      const pad = fs * 0.5, bw = wMax + pad * 2, bh = hh + pad * 1.1, left = (L.x ?? 0.5) <= 0.5; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = fs * 0.3; ctx.shadowOffsetY = fs * 0.06;
+      ctx.fillStyle = col; rrect(ctx, -bw / 2, -bh / 2, bw, bh, fs * 0.45); ctx.fill();
+      const tx0 = left ? -bw / 2 + fs * 0.3 : bw / 2 - fs * 0.3; ctx.beginPath(); ctx.moveTo(tx0 - fs * 0.25, bh / 2 - fs * 0.3); ctx.lineTo(left ? -bw / 2 - fs * 0.25 : bw / 2 + fs * 0.25, bh / 2 + fs * 0.12); ctx.lineTo(tx0 + fs * 0.35, bh / 2 - fs * 0.05); ctx.closePath(); ctx.fill(); ctx.restore(); }
     if (st === 'box' || st === 'tag') { const pad = fs * (st === 'tag' ? 0.45 : 0.35); ctx.fillStyle = st === 'tag' ? col : col === '#111111' ? '#fff' : 'rgba(0,0,0,.72)'; rrect(ctx, -wMax / 2 - pad, -hh / 2 - pad * 0.6, wMax + pad * 2, hh + pad * 1.2, st === 'tag' ? (hh + pad * 1.2) / 2 : fs * 0.22); ctx.fill(); }
     lines.forEach((l, k) => {
       const y = (k - (lines.length - 1) / 2) * lh;
       const draw = (x, yy, s) => {
-        if (st === 'outline') { ctx.lineWidth = fs * 0.16; ctx.strokeStyle = col === '#111111' ? '#fff' : '#000'; ctx.strokeText(s, x, yy); }
+        if (st === 'outline' || st === 'meme') { ctx.lineWidth = fs * (st === 'meme' ? 0.22 : 0.16); ctx.strokeStyle = col === '#111111' ? '#fff' : '#000'; ctx.strokeText(s, x, yy); }
         if (st === 'neon') { ctx.shadowColor = col; ctx.shadowBlur = fs * 0.5; }
         if (st === 'shadow' || st === 'sticker') { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fs * 0.18; ctx.shadowOffsetY = fs * 0.04; }
         if (st === 'grad') { const g = ctx.createLinearGradient(-wMax / 2, 0, wMax / 2, 0); g.addColorStop(0, '#ffb03a'); g.addColorStop(0.5, '#ff4f7b'); g.addColorStop(1, '#a35bff'); ctx.fillStyle = g; ctx.lineWidth = fs * 0.1; ctx.strokeStyle = '#fff'; ctx.strokeText(s, x, yy); }
-        else ctx.fillStyle = st === 'tag' ? (col === '#ffffff' || col === '#ffe14d' ? '#111' : '#fff') : st === 'neon' ? '#fff' : col;
+        else ctx.fillStyle = st === 'tag' ? (col === '#ffffff' || col === '#ffe14d' ? '#111' : '#fff') : st === 'chat' ? '#111' : st === 'neon' ? '#fff' : col;
         ctx.fillText(s, x, yy); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       };
       if (L.anim === 'wave' && L.kind === 'text') { const ch = [...l]; let x = -ctx.measureText(l).width / 2; ch.forEach((c, j) => { const w = ctx.measureText(c).width; draw(x + w / 2, y + Math.sin(lt * 6 - j * 0.5) * fs * 0.12, c); x += w; }); }

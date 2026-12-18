@@ -35,6 +35,10 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   // phone B opens the link, makes something, both get credits
   const bp = await phone(); await bp.goto(URL0 + '?ref=' + inv.ref.code); await bp.waitForFunction(() => TripEdit.S.cfg);
   ok(!/ref=/.test(bp.url()) && await bp.evaluate(() => localStorage.getItem('tripedit:invitedBy')), 'invite code remembered, address bar tidied');
+  // the invited friend sees a welcome card on Home with the 1-tap reel
+  await bp.waitForSelector('#welcCard', { timeout: 8000 }).catch(() => { });
+  ok(await bp.isVisible('#welcCard [data-act=quick]') && /3 free AI edits/.test(await bp.textContent('#welcCard')), 'welcome card for an invited friend');
+  await bp.locator('#welcCard').screenshot({ path: OUT + '/welcome-card.png' });
   await bp.evaluate(() => TripEdit.growAfterExport()); await bp.waitForTimeout(400);
   const bref = await bp.evaluate(() => TripEdit.S.ref); ok(bref?.credits === 3, 'friend got 3 credits');
   ok(await bp.evaluate(() => typeof TripEdit.S.ref.code === 'string' && !localStorage.getItem('tripedit:invitedBy')), 'claimed once');
@@ -44,5 +48,14 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   // the tag drawn on a 9:16 video frame and a collage corner
   const marks = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 540; c.height = 960; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 960); g.addColorStop(0, '#5aa0d8'); g.addColorStop(1, '#2a6a3a'); x.fillStyle = g; x.fillRect(0, 0, 540, 960); TripEdit.drawMark(x, 540, 960, 'tl'); TripEdit.drawMark(x, 540, 960); return c.toDataURL('image/png'); });
   require('fs').writeFileSync(OUT + '/marks.png', Buffer.from(marks.split(',')[1], 'base64'));
+  // mytripedit.com/#invite opens the invite card without a project
+  const c3 = await phone(); await c3.goto(URL0 + '#invite'); await c3.waitForSelector('#dlg .invite', { timeout: 10000 }).catch(() => { });
+  ok(await c3.isVisible('#dlg .invite') && /\?ref=[A-Z2-9]{6}/.test(await c3.textContent('#dlg')), '#invite shows a personal link');
+  ok(await c3.isVisible('#dlg [data-act=refEnter]') === false, 'no "enter a code" once this device has its own code');
+  await c3.locator('#dlg .panel').screenshot({ path: OUT + '/invite-dialog.png' });
+  // admin Invites card
+  const ad = await b.newPage(); await ad.goto(URL0 + 'admin'); await ad.fill('#tok', 'owner-secret-123'); await ad.click('#lf button'); await ad.waitForFunction(() => document.getElementById('iAll')?.textContent !== '–', null, { timeout: 10000 }).catch(() => { });
+  ok(+(await ad.textContent('#iAll')) >= 1 && (await ad.textContent('#iRows')).includes(inv.ref.code), 'admin Invites card: ' + await ad.textContent('#iAll') + ' joined, top inviter listed');
+  await ad.setViewportSize({ width: 1100, height: 900 }); await ad.locator('#invCard').screenshot({ path: OUT + '/admin-invites.png' });
   await b.close();
 })();
