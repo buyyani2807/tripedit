@@ -29,6 +29,7 @@ const ICON = {
   cheers: '<path d="M5 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM14 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM7.5 11v8M16.5 11v8M5 21h5M14 21h5"/>',
   rings: '<circle cx="9" cy="14" r="5.5"/><circle cx="15" cy="14" r="5.5"/><path d="M7.5 5.5 9 3h6l1.5 2.5L12 8z"/>',
   cake: '<path d="M4 21h16v-8H4zM4 16c2 1.4 4 1.4 6 0s4-1.4 6 0 3 1.4 4 0M12 13V9M12 6.5c-.8-.9-.8-2 0-3 .8 1 .8 2.1 0 3z"/>',
+  instant: '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><rect x="7.5" y="5" width="9" height="9.5" rx=".5"/><path d="M9 18h6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
 };
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -52,7 +53,7 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, instant: viewInstant, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap })[S.view]();
 }
 function go(v) { if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -77,6 +78,7 @@ addEventListener('popstate', async e => {
     else if (st.v === 'ai') { S.project = null; go('ai'); }
     else if (st.v === 'aivideo') { S.project = null; go('aivideo'); }
     else if (st.v === 'avatar') { S.project = null; go('avatar'); }
+    else if (st.v === 'instant') { S.project = null; go('instant'); }
     else if (st.v === 'friends' && st.g) { if (S.ft?.rec.id === st.g) { S.project = null; go('friends'); } else await openFriends(st.g); }
     else if (st.v === 'ftpick' && st.g) { if (S.ft?.rec.id === st.g && S.ft.G) { S.project = null; go('ftpick'); } else await openFriends(st.g); }
     else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
@@ -128,7 +130,7 @@ async function viewHome() {
   ${tplHomeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
     <h2 style="margin:0 0 10px;font-size:18px">Tools</h2>
-    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['instant', 'Instant photo', 'instant']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
   ${ftHomeHTML()}
   ${spotHTML()}
@@ -591,6 +593,7 @@ function viewShare() {
       : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photo book or calendar</h2><p class="small muted">Lay out this trip’s album as a hardcover photo book or a 12-month wall calendar, then download a print-ready PDF.</p><button class="btn teal" data-act="printOpen">${ico('book', 18)} Make a book or calendar</button></div>
+   <div class="card"><h2>Instant prints</h2><p class="small muted">This trip’s best photos as retro instant-film prints with handwritten captions, a photo dump, or a video of them developing.</p><button class="btn teal" data-act="tripInstant">${ico('instant', 18)} Make instant prints</button></div>
    <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
    <div class="card"><h2>Photos</h2>
      <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
@@ -693,7 +696,7 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-const MEDIA_ACTS = new Set(['quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
+const MEDIA_ACTS = new Set(['quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry', 'insFilm']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
@@ -703,6 +706,6 @@ window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle,
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) sessionStorage.setItem('tripedit:last', S.project.id); else sessionStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);
