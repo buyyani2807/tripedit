@@ -52,16 +52,16 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap })[S.view]();
 }
-function go(v) { if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
+function go(v) { if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
 /* browser and phone Back move between screens: each screen change adds a history entry */
 let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
   const st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
-  if (v === 'join' || v === 'album') return;
+  if (v === 'join' || v === 'album' || v === 'recap') return;
   const same = history.state && history.state.v === v && history.state.p === st.p;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
   navInit = true;

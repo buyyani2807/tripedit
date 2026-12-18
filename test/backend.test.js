@@ -601,6 +601,47 @@ test('friends trips: organiser removes people, turns the invite link off, shares
   await tPost(env, { action: 'album', ...O, on: false });
   assert.equal((await tPost(env, { action: 'albumView', trip: c.id, akey: al.akey })).status, 404);
 });
+test('friends trips: the organiser drops a trip recap; everyone gets it; a recap link shows only the story', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'create', title: 'Goa', nick: 'Riya', start: '2026-12-18', end: '2026-12-21', place: 'North Goa' })).j, O = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  const a = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Aman' })).j, A1 = { trip: c.id, key: c.key, member: a.member, token: a.token };
+  const b = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Bo' })).j, B1 = { trip: c.id, key: c.key, member: b.member, token: b.token };
+  const io = (await tUp(env, O)).j.item;
+  assert.equal((await tPost(env, { action: 'dropRecap', ...O })).status, 400, 'too little to recap yet');
+  const ia = [(await tUp(env, A1)).j.item, (await tUp(env, A1)).j.item, (await tUp(env, A1)).j.item], ib = (await tUp(env, B1, 'video', 3000, 'video/webm')).j.item;
+  await tPost(env, { action: 'vote', ...O, item: ia[1], on: true }); await tPost(env, { action: 'vote', ...B1, item: ia[1], on: true }); await tPost(env, { action: 'vote', ...B1, item: io, on: true });
+  await tPost(env, { action: 'caption', ...B1, item: ib, caption: 'Bo jumps in' });
+  assert.equal((await tPost(env, { action: 'dropRecap', ...A1 })).status, 403, 'only the organiser drops it');
+  const d = (await tPost(env, { action: 'dropRecap', ...O })).j, R = d.trip.recap;
+  assert.match(d.trip.recapKey, /^[0-9a-f]{36}$/);
+  assert.equal(R.title, 'Goa'); assert.equal(R.n.photos, 4); assert.equal(R.n.clips, 1); assert.equal(R.n.people, 3); assert.equal(R.n.days, 4); assert.equal(R.n.stars, 3);
+  assert.equal(R.shot.id, ia[1], 'shot of the trip = most stars'); assert.equal(R.shot.nick, 'Aman'); assert.equal(R.shot.stars, 2);
+  const aw = Object.fromEntries(R.awards.map(x => [x.k, x.nick]));
+  assert.equal(aw.photographer, 'Aman'); assert.equal(new Set(R.awards.map(x => x.m)).size, R.awards.length, 'one award each while there are people without one');
+  assert.ok(R.awards.length >= 3, 'everyone who took part gets an award'); assert.ok(!R.top.some(t => t.id === R.shot.id));
+  assert.equal(R.people.find(p => p.nick === 'Bo').clips, 1);
+  // everyone in the trip sees the same drop
+  const la = (await tPost(env, { action: 'list', ...A1 })).j; assert.equal(la.trip.recap.at, R.at); assert.equal(la.trip.recapKey, d.trip.recapKey);
+  // an invite link (not joined yet) only learns that a recap exists
+  const pk = (await tPost(env, { action: 'peek', trip: c.id, key: c.key })).j; assert.equal(pk.trip.recap, undefined); assert.equal(pk.trip.recapKey, undefined); assert.equal(pk.trip.recapAt, R.at);
+  // the recap link: the story without anyone's per-person numbers or member ids; only its moments can be opened
+  const rv = (await tPost(env, { action: 'recapView', trip: c.id, rkey: d.trip.recapKey })).j;
+  assert.equal(rv.recap.people, undefined); assert.equal(rv.recap.shot.by, undefined); assert.equal(rv.recap.shot.nick, 'Aman'); assert.ok(rv.recap.awards.every(x => x.m === undefined));
+  assert.equal((await tPost(env, { action: 'recapView', trip: c.id, rkey: c.key })).status, 404);
+  const file = (q, i) => tripFile.onRequestGet({ request: new Request(`https://x.example/api/trip/file?t=${c.id}&${q}&i=${i}&p=thumb`), env });
+  const shown = new Set([rv.recap.cover, rv.recap.shot.id, ...rv.recap.top.map(t => t.id)]);
+  for (const i of [io, ...ia, ib]) assert.equal((await file(`r=${d.trip.recapKey}`, i)).status, shown.has(i) ? 200 : 404);
+  // names hidden: friends get stand-in names on the link (inside the trip, names stay)
+  const d2 = (await tPost(env, { action: 'dropRecap', ...O, names: false })).j; assert.equal(d2.trip.recapKey, d.trip.recapKey, 'updating keeps the link');
+  const rv2 = (await tPost(env, { action: 'recapView', trip: c.id, rkey: d.trip.recapKey })).j;
+  assert.match(rv2.recap.shot.nick, /^Friend \d$/); assert.ok(!JSON.stringify(rv2.recap).includes('Aman')); assert.equal(d2.trip.recap.shot.nick, 'Aman');
+  // the organiser turns the link off and on (a new key)
+  assert.equal((await tPost(env, { action: 'recapLink', ...A1, on: false })).status, 403);
+  const off = (await tPost(env, { action: 'recapLink', ...O, on: false })).j; assert.equal(off.trip.recapKey, null);
+  assert.equal((await tPost(env, { action: 'recapView', trip: c.id, rkey: d.trip.recapKey })).status, 404);
+  // (a file someone opened in the last 30 s can still load from the server's short access cache, as with album links)
+  const on = (await tPost(env, { action: 'recapLink', ...O, on: true })).j; assert.match(on.trip.recapKey, /^[0-9a-f]{36}$/); assert.notEqual(on.trip.recapKey, d.trip.recapKey);
+});
 test('join links: the app is served at /join with an invite preview for chat apps', async () => {
   const html = '<!DOCTYPE html><html><head><title>T</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://tripedit.tripedit.workers.dev/"><style></style></head><body></body></html>';
   const env = { ASSETS: { fetch: async req => { assert.equal(new URL(req.url).pathname, '/'); return new Response(html, { headers: { 'content-type': 'text/html' } }); } } };
@@ -608,6 +649,8 @@ test('join links: the app is served at /join with an invite preview for chat app
   const body = await r.text(); assert.match(body, /Join our trip on TripEdit/); assert.match(body, /content="https:\/\/x.example\/join"/);
   const ab = await (await worker.fetch(new Request('https://x.example/album', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {})).text();
   assert.match(ab, /trip album on TripEdit/); assert.match(ab, /content="https:\/\/x.example\/album"/);
+  const rc = await (await worker.fetch(new Request('https://x.example/recap', { headers: { 'user-agent': 'WhatsApp/2.23' } }), env, {})).text();
+  assert.match(rc, /recap just dropped/); assert.match(rc, /content="https:\/\/x.example\/recap"/);
 });
 test('worker module only exports what Cloudflare accepts (handlers, Durable Object classes, functions, objects)', async () => {
   const mod = await import('../worker/index.js');
