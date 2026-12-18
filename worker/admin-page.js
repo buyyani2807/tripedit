@@ -94,6 +94,18 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <p class="note">A friend counts once they open an invite link and make their first album, collage or reel. Codes are anonymous (no names, emails or phone numbers). To thank a top creator, ask them to tell you their code from the Share screen.</p>
   </div>
 
+  <div class="card" style="margin-top:14px" id="fbCard"><h2>Feedback</h2>
+    <div class="grid tiles">
+      <div><div class="k">Messages</div><div class="v" id="fAll">–</div><div class="s" id="fToday"></div></div>
+      <div><div class="k">Last 7 days</div><div class="v" id="fWeek">–</div><div class="s" id="fWeekAvg"></div></div>
+      <div><div class="k">Average rating</div><div class="v" id="fAvg">–</div><div class="s" id="fStars"></div></div>
+      <div><div class="k">Not handled yet</div><div class="v" id="fOpen">–</div><div class="s">tick ✓ when you’ve replied or fixed it</div></div>
+    </div>
+    <div id="fMsg" class="small muted" style="margin-top:10px" role="status"></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>When</th><th>Rating</th><th>Message</th><th class="hm">Reply to</th><th></th></tr></thead><tbody id="fRows"></tbody></table></div>
+    <p class="note">From “Send feedback” in the app and the form on mytripedit.com/contact. Emails are only there if the person typed one to get a reply.</p>
+  </div>
+
   <div class="grid two" style="margin-top:14px">
     <div class="card"><h2>Paying customers</h2>
       <div class="muted small">AI paid for with credits (Premium AI’s monthly credits or a top-up) is never held back by the daily caps below. Only an emergency brake stops it, in case a bug calls the AI in a loop.</div>
@@ -209,7 +221,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   function render(s) {
-    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts(); loadInvites();
+    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts(); loadInvites(); loadFeedback();
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
     var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0 }, p = s.photo || { cap: s.cap, spentToday: 0 };
@@ -311,6 +323,26 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
       $('iRows').innerHTML = v.top && v.top.length ? v.top.map(function (t) { return '<tr><td><b>' + esc(t.code) + '</b></td><td class="n">' + int(t.invited) + '</td><td class="n">' + int(t.earned) + '</td><td class="n hm">' + int(t.credits) + '</td><td class="hm">' + esc(when(t.created)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="muted">Nobody has invited a friend yet.</td></tr>';
     }, function (e) { $('iMsg').textContent = e.message; });
   }
+  var KIND = { idea: 'Idea', bug: 'Something broke', love: 'Love it', other: 'Other / partnership', contact: 'Question' };
+  function stars(n) { return n ? '<span style="color:#ffb03a;letter-spacing:1px">' + '★★★★★'.slice(0, n) + '</span><span class="muted">' + '★★★★★'.slice(n) + '</span>' : '<span class="muted">–</span>'; }
+  function loadFeedback() {
+    return api('feedback').then(function (f) {
+      $('fAll').textContent = int(f.total); $('fToday').textContent = int(f.today) + ' today (India time)';
+      $('fWeek').textContent = int(f.week); $('fWeekAvg').textContent = f.weekAvg == null ? 'no ratings this week' : 'average ' + f.weekAvg + ' ★ this week';
+      $('fAvg').textContent = f.avg == null ? '–' : f.avg + ' ★'; $('fStars').textContent = [5, 4, 3, 2, 1].map(function (s) { return s + '★ ' + int(f.stars[s]); }).join(' · ');
+      $('fOpen').textContent = int(f.open);
+      $('fMsg').textContent = f.emailOn ? 'Each new message is also emailed to ADMIN_EMAIL.' : 'Tip: set ADMIN_EMAIL (and RESEND_API_KEY) in Cloudflare to get each message by email too.';
+      $('fRows').innerHTML = f.items.length ? f.items.map(function (r) {
+        return '<tr' + (r.done ? ' style="opacity:.5"' : '') + '><td>' + esc(when(r.at)) + '<div class="small muted">' + esc(KIND[r.kind] || r.kind) + ' · ' + (r.phone ? 'phone' : 'computer') + (r.page ? ' · ' + esc(r.page) : '') + (r.lang && r.lang !== 'en' ? ' · ' + esc(r.lang) : '') + '</div></td><td>' + stars(r.rating) + '</td><td style="white-space:pre-wrap;min-width:220px">' + (r.text ? esc(r.text) : '<span class="muted">(no message)</span>') + '</td><td class="hm">' + (r.email ? '<a style="color:#ffb03a" href="mailto:' + esc(r.email) + '?subject=' + encodeURIComponent('Re: your TripEdit feedback') + '">' + esc(r.email) + '</a>' : '<span class="muted">–</span>') + '</td><td style="white-space:nowrap"><button class="btn" data-fb="' + r.id + '" data-done="' + (r.done ? 0 : 1) + '" title="' + (r.done ? 'Mark not handled' : 'Mark handled') + '">' + (r.done ? '↺' : '✓') + '</button> <button class="btn" data-fbdel="' + r.id + '" title="Delete">✕</button></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No feedback yet.</td></tr>';
+    }, function (e) { $('fMsg').textContent = e.message; });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fb],[data-fbdel]'); if (!b) return;
+    if (b.dataset.fbdel && !confirm('Delete this message?')) return;
+    b.disabled = true;
+    api('feedback', b.dataset.fbdel ? { id: +b.dataset.fbdel, remove: true } : { id: +b.dataset.fb, done: b.dataset.done === '1' }).then(loadFeedback, function (er) { $('fMsg').textContent = er.message; b.disabled = false; });
+  });
   function loadAccounts() {
     return api('accounts').then(function (a) {
       $('aTotal').textContent = int(a.total); $('aToday').textContent = int(a.today); $('aWeek').textContent = int(a.week); $('aPaying').textContent = int(a.paying);

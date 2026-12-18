@@ -251,6 +251,7 @@ ${P.faq.map(([q, a]) => `<details open><summary>${q}</summary><p>${a}</p></detai
 </main>
 <footer>
 <nav aria-label="Guides"><a href="/">TripEdit home</a>${others.map(o => `<a href="/${o.slug}">${o.h1.split(':')[0]}</a>`).join('')}</nav>
+<nav aria-label="Help"><a href="/contact">Contact us</a><a href="/#feedback">Send feedback</a></nav>
 <nav aria-label="Languages">${Object.entries(LANGS).map(([k, n]) => `<a href="/?lang=${k}" hreflang="${k}" lang="${k}">${n}</a>`).join('')}</nav>
 <p>TripEdit turns trip photos and videos into albums and reels, on your phone.</p>
 </footer>
@@ -261,10 +262,109 @@ ${P.faq.map(([q, a]) => `<details open><summary>${q}</summary><p>${a}</p></detai
 
 for (const P of PAGES) writeFileSync(join(OUT, P.slug + '.html'), page(P));
 
+// Contact page: email, Instagram (when set) and a short form that goes to /api/feedback (the owner sees it on /admin and by email).
+const CONTACT_EMAIL = 'hello@mytripedit.com';
+const INSTAGRAM = ''; // the handle without @, e.g. 'mytripedit'. Empty = not shown.
+function contactPage() {
+  const url = `${SITE}/contact`, title = 'Contact TripEdit: Help, Feedback and Partnerships', desc = 'Questions about TripEdit, an idea, or something not working? Write to us at ' + CONTACT_EMAIL + ' or send a message here. We usually reply within a day or two.';
+  const faq = [
+    ['I paid but Premium isn’t showing', 'Open TripEdit on the same phone and browser you paid on, or sign in with the same Google account or email. Still missing? Write to us with the email or UPI/card receipt and we will fix it.'],
+    ['Do you see my photos and videos?', 'No. TripEdit edits on your phone, so your trip never reaches us. The only exception is a Premium AI edit, which asks first and sends just that one photo, without location. Sending us feedback never includes photos.'],
+    ['How do I delete my data?', 'Delete a trip or project in the app and its files and edits are removed from your device. To delete a sign-in account and its credit history, email us from that address.'],
+    ['Can we work together?', 'Creators, wedding photographers, travel companies and press are welcome. Choose “Partnership or press” below and tell us a little about you.'],
+  ];
+  const ld = { '@context': 'https://schema.org', '@graph': [
+    { '@type': 'ContactPage', '@id': url, url, name: title, description: desc, inLanguage: 'en', isPartOf: { '@id': SITE + '/#website' }, dateModified: UPDATED },
+    { '@type': 'Organization', '@id': SITE + '/#org', name: 'TripEdit', url: SITE + '/', logo: SITE + '/icons/icon-512.png', email: CONTACT_EMAIL, ...(INSTAGRAM ? { sameAs: ['https://www.instagram.com/' + INSTAGRAM + '/'] } : {}),
+      contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, availableLanguage: ['English', 'Hindi'] } },
+    { '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ] };
+  const css = CSS + `
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:22px 0}.way{display:block;padding:16px 18px;border:1px solid #23263a;border-radius:16px;background:#12141d;text-decoration:none;color:#c9cbd8}.way b{display:block;font-size:17px}.way span{font-size:14px}
+form{display:grid;gap:12px;padding:20px;border:1px solid #23263a;border-radius:18px;background:#12141d}label{font-weight:700;color:#fff;font-size:14px}label small{font-weight:400;color:#8c8fa3}
+input,select,textarea{width:100%;font:inherit;color:#e9eaf2;background:#0b0c12;border:1px solid #2a2d3d;border-radius:12px;padding:11px 12px}textarea{min-height:130px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #ff4f7b;outline-offset:1px}
+button.btn{font:inherit;font-weight:700;cursor:pointer;justify-self:start}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}#msg{margin:0;min-height:1.5em}#msg.ok{color:#2fe0c2}#msg.err{color:#ff8fae}`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url}">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0b0c12">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TripEdit">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${IMAGE}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+<style>${css}</style>
+</head>
+<body>
+<header><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="32" height="32">TripEdit</a><a class="btn primary sm" href="/">Open TripEdit</a></header>
+<main>
+<h1>Contact us</h1>
+<p class="lead">A question, an idea, or something not working? We’d love to hear from you. A real person reads every message, and we usually reply within a day or two.</p>
+<div class="ways">
+<a class="way" href="mailto:${CONTACT_EMAIL}"><b>Email</b><span>${CONTACT_EMAIL}</span></a>
+${INSTAGRAM ? `<a class="way" href="https://www.instagram.com/${INSTAGRAM}/" rel="noopener"><b>Instagram</b><span>@${INSTAGRAM}</span></a>\n` : ''}<a class="way" href="/#feedback"><b>Quick feedback</b><span>Rate TripEdit in the app in 10 seconds</span></a>
+</div>
+<h2>Send us a message</h2>
+<form id="cf" novalidate>
+<label for="ck">What is it about?</label>
+<select id="ck" name="kind"><option value="contact">A question</option><option value="idea">An idea or feature request</option><option value="bug">Something isn’t working</option><option value="other">Partnership or press</option></select>
+<label for="ct">Your message</label>
+<textarea id="ct" name="text" maxlength="2000" required placeholder="Tell us what you need. If something broke, say which phone and browser you use and what you were doing."></textarea>
+<label for="ce">Your email <small>(so we can reply)</small></label>
+<input id="ce" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="you@example.com">
+<div class="hp" aria-hidden="true"><label for="cw">Leave this empty</label><input id="cw" name="website" tabindex="-1" autocomplete="off"></div>
+<button class="btn primary" type="submit" id="cs">Send message</button>
+<p id="msg" role="status"></p>
+</form>
+<p style="font-size:14px;color:#8c8fa3">We only use your email to reply. Messages never include your photos or videos.</p>
+<h2>Quick answers</h2>
+${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n')}
+</main>
+<footer>
+<nav aria-label="Guides"><a href="/">TripEdit home</a>${PAGES.map(o => `<a href="/${o.slug}">${o.h1.split(':')[0]}</a>`).join('')}</nav>
+<p>TripEdit turns trip photos and videos into albums and reels, on your phone.</p>
+</footer>
+<script>
+(function () {
+  var f = document.getElementById('cf'), m = document.getElementById('msg'), b = document.getElementById('cs');
+  function say(t, ok) { m.textContent = t; m.className = ok ? 'ok' : 'err'; }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = f.text.value.trim(), email = f.email.value.trim();
+    if (text.length < 2) { say('Please write your message first.'); f.text.focus(); return; }
+    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) { say('That email doesn’t look right.'); f.email.focus(); return; }
+    b.disabled = true; b.textContent = 'Sending…'; say('', true);
+    fetch('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: f.kind.value, text: text, email: email, website: f.website.value, page: 'contact', phone: matchMedia('(pointer:coarse)').matches }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Server error'); }); })
+      .then(function () { f.reset(); say(email ? 'Thank you! We got your message and will reply to ' + email + '.' : 'Thank you! We got your message. Add your email next time if you’d like a reply.', true); })
+      .catch(function (er) { say((er.message || 'Couldn’t send.') + ' You can also email ${CONTACT_EMAIL}.'); })
+      .then(function () { b.disabled = false; b.textContent = 'Send message'; });
+  });
+})();
+</script>
+</body>
+</html>
+`;
+}
+writeFileSync(join(OUT, 'contact.html'), contactPage());
+
 // Sitemap: the home page in each language (with hreflang alternates) and the guide pages.
 const alts = '\n' + [['en', SITE + '/'], ...Object.keys(LANGS).map(k => [k, `${SITE}/?lang=${k}`]), ['x-default', SITE + '/']]
   .map(([l, h]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${esc(h)}"/>`).join('\n');
-const urls = [[SITE + '/', '1.0', alts], ...Object.keys(LANGS).map(k => [`${SITE}/?lang=${k}`, '0.8', alts]), ...PAGES.map(P => [`${SITE}/${P.slug}`, '0.7', ''])];
+const urls = [[SITE + '/', '1.0', alts], ...Object.keys(LANGS).map(k => [`${SITE}/?lang=${k}`, '0.8', alts]), ...PAGES.map(P => [`${SITE}/${P.slug}`, '0.7', '']), [`${SITE}/contact`, '0.4', '']];
 writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls.map(([loc, pr, x]) => `  <url>\n    <loc>${esc(loc)}</loc>\n    <lastmod>${UPDATED}</lastmod>\n    <priority>${pr}</priority>${x}\n  </url>`).join('\n')}
@@ -279,4 +379,4 @@ Disallow: /admin
 
 Sitemap: ${SITE}/sitemap.xml
 `);
-console.log(`seo: ${PAGES.length} pages, sitemap.xml (${urls.length} URLs), robots.txt`);
+console.log(`seo: ${PAGES.length} pages + contact, sitemap.xml (${urls.length} URLs), robots.txt`);

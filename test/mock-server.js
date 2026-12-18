@@ -1,7 +1,7 @@
 // Local stand-in for Cloudflare Pages: serves public/ and runs functions/ with an in-memory KV and a fake Stripe.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'ai/video': await import('../functions/api/ai/video.js'), 'ai/moments': await import('../functions/api/ai/moments.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js'), 'account': await import('../functions/api/account.js'),
-  'admin/usage': await import('../functions/api/admin/usage.js'), 'admin/accounts': await import('../functions/api/admin/accounts.js'), 'admin/invites': await import('../functions/api/admin/invites.js') };
+  'admin/usage': await import('../functions/api/admin/usage.js'), 'admin/accounts': await import('../functions/api/admin/accounts.js'), 'admin/invites': await import('../functions/api/admin/invites.js'), 'feedback': await import('../functions/api/feedback.js'), 'admin/feedback': await import('../functions/api/admin/feedback.js') };
 import { ADMIN_HTML } from '../worker/admin-page.js';
 // invite rewards: the Referrals Durable Object on node:sqlite
 import { DatabaseSync } from 'node:sqlite'; import { Referrals } from '../functions/_lib/referrals.js';

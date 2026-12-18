@@ -1213,3 +1213,47 @@ test('song library: API serves the list and MP3s, admin fills it step by step', 
   assert.equal((await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=../../t/x'), env })).status, 400);
   assert.equal((await songApi.onRequestGet({ request: new Request('https://t.example/api/song?id=fp-nope'), env })).status, 404);
 });
+
+// --- Send feedback + /contact form (stored in the USAGE Durable Object, shown on /admin) ---
+import * as feedbackApi from '../functions/api/feedback.js';
+import * as adminFeedback from '../functions/api/admin/feedback.js';
+import { parseFeedback, feedbackEmail, FEEDBACK } from '../functions/_lib/feedback.js';
+const fbReq = (body, ip = '1.2.3.4') => new Request('https://x.example/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
+
+test('feedback: checks input, saves, limits per IP, owner lists/marks/deletes, emails owner with reply-to', async () => {
+  assert.match(parseFeedback({}).error, /rating/);
+  assert.match(parseFeedback({ rating: 9 }).error, /1 to 5/);
+  assert.match(parseFeedback({ text: 'hi there', email: 'nope' }).error, /email/);
+  assert.equal(parseFeedback({ rating: 4, kind: 'weird', text: 'x'.repeat(5000) }).text.length, FEEDBACK.maxText);
+  assert.equal(parseFeedback({ rating: 4, kind: 'weird' }).kind, 'other');
+  const mails = []; mockFetch((url, init) => { mails.push(JSON.parse(init.body)); return jres({ id: 'm1' }); });
+  const env = { USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', ADMIN_EMAIL: 'owner@example.com', RESEND_API_KEY: 're_x' };
+  const r = await feedbackApi.onRequestPost({ request: fbReq({ rating: 5, kind: 'love', text: 'Reels are great', email: 'Friend@Example.com', page: 'done:reel', lang: 'hi', phone: true }), env });
+  assert.equal(r.status, 200);
+  assert.equal(mails.length, 1); assert.equal(mails[0].reply_to, 'friend@example.com'); assert.deepEqual(mails[0].to, ['owner@example.com']); assert.match(mails[0].subject, /★★★★★/);
+  assert.equal((await feedbackApi.onRequestPost({ request: fbReq({ text: 'spam', website: 'http://x' }), env })).status, 200); // bot field: dropped quietly
+  assert.equal((await feedbackApi.onRequestPost({ request: fbReq({}), env })).status, 400);
+  for (let i = 1; i < FEEDBACK.perIpDay; i++) assert.equal((await feedbackApi.onRequestPost({ request: fbReq({ rating: 3 }), env })).status, 200);
+  assert.equal((await feedbackApi.onRequestPost({ request: fbReq({ rating: 3 }), env })).status, 429); // 9th from one IP today
+  assert.equal((await feedbackApi.onRequestPost({ request: fbReq({ rating: 1, kind: 'bug', text: 'export failed' }, '5.6.7.8'), env })).status, 200);
+  assert.equal((await adminFeedback.onRequestGet({ request: admin('feedback', 'wrong-token-xyz'), env })).status, 401);
+  const l = await (await adminFeedback.onRequestGet({ request: admin('feedback', 'owner-secret-123'), env })).json();
+  assert.equal(l.total, FEEDBACK.perIpDay + 1); assert.equal(l.today, l.total); assert.equal(l.open, l.total); assert.equal(l.stars[5], 1); assert.equal(l.stars[1], 1); assert.equal(l.emailOn, true);
+  assert.equal(l.items[0].text, 'export failed'); assert.equal(l.items.at(-1).email, 'friend@example.com'); assert.equal(l.items.at(-1).lang, 'hi');
+  const id = l.items[0].id;
+  await adminFeedback.onRequestPost({ request: admin('feedback', 'owner-secret-123', { id, done: true }), env });
+  await adminFeedback.onRequestPost({ request: admin('feedback', 'owner-secret-123', { id: l.items[1].id, remove: true }), env });
+  const l2 = await (await adminFeedback.onRequestGet({ request: admin('feedback', 'owner-secret-123'), env })).json();
+  assert.equal(l2.total, l.total - 1); assert.equal(l2.open, l.total - 2); assert.equal(l2.items[0].done, 1);
+  // no USAGE binding: a friendly 503 (the page then offers the email address)
+  assert.equal((await feedbackApi.onRequestPost({ request: fbReq({ rating: 4 }), env: {} })).status, 503);
+  assert.match(feedbackEmail({ rating: null, kind: 'contact', text: 'Hello', email: null }).text, /no email given/);
+});
+
+test('worker routes /api/feedback and /api/admin/feedback', async () => {
+  const env = { USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123', ASSETS: { fetch: () => new Response('') } };
+  const r = await worker.fetch(fbReq({ rating: 4 }), env, { waitUntil: () => { } });
+  assert.equal(r.status, 200);
+  const l = await (await worker.fetch(admin('feedback', 'owner-secret-123'), env, { waitUntil: () => { } })).json();
+  assert.equal(l.total, 1);
+});
