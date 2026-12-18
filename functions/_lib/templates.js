@@ -61,6 +61,10 @@ export const TEMPLATES = {
       hook: '', hi: { name: 'डिजिकैम यादें', desc: 'Y2K कैमरा लुक, फ़्लैश और तारीख़' },
       seq: [{ b: 2, tr: 'flash', fx: 'date' }, { b: 2, tr: 'flash', fx: 'date', kf: 'in' }, { b: 1, tr: 'flash', fx: 'date' }], tags: ['#digicam', '#y2k'] },
 
+    { id: 'pooja', pack: 'trend', emoji: '🪔', name: 'Pooja at home', desc: 'Fades in, blur swipes and a flash on the aarti', music: 'temple', look: 'warm', len: 30,
+      hook: '', hi: { name: 'घर पर पूजा', desc: 'धीरे खुलता वीडियो, ब्लर स्वाइप और आरती पर फ़्लैश' },
+      seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 2, tr: 'swipeup' }, { b: 2, tr: 'flash' }, { b: 4, tr: 'swipedown', kf: 'in' }, { b: 2, tr: 'zoomblur' }, { b: 4, tr: 'swipeup', kf: 'in', fx: 'glow' }, { b: 2, tr: 'zoomblur' }, { b: 2, tr: 'flash', kf: 'punch' }],
+      loop: 1, tags: ['#pooja', '#padipooja', '#devotional'] },
     /* ---- festivals and seasons (shown in "This week" while on or coming up) ---- */
     { id: 'year-recap', pack: 'fest', emoji: '🎆', name: '{year} in 30 seconds', desc: 'Your year, recap style, ending on a countdown', music: 'festive', look: 'vivid', len: 30, when: { from: '12-10', to: '01-07' },
       hook: 'my {year} recap ✨', text: [{ t: '3', at: -3, dur: 1, style: 'outline', color: '#ffe14d', y: 0.5, size: 2.5, anim: 'zoom' }, { t: '2', at: -2, dur: 1, style: 'outline', color: '#ffe14d', y: 0.5, size: 2.5, anim: 'zoom' }, { t: '1', at: -1, dur: 1, style: 'outline', color: '#ffe14d', y: 0.5, size: 2.5, anim: 'zoom' }],
