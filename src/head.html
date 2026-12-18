@@ -876,11 +876,9 @@ html.qk-on,html.qk-on body{overflow:hidden}
 .ct-new::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,79,123,.45) 50%,transparent 70%);transform:translateX(-120%);animation:ctshine 3.2s var(--ease) infinite}
 @keyframes ctshine{60%,100%{transform:translateX(120%)}}
 .ct-pro{background:linear-gradient(120deg,#ffe29a,#ffb03a 45%,#ff8a5b);color:#2a1300;box-shadow:0 4px 14px -4px rgba(255,176,58,.7)}
-.ct-body{margin-top:auto;position:relative;z-index:1;display:grid;gap:6px;padding-right:46px}
+.ct-body{margin-top:auto;position:relative;z-index:1;display:grid;gap:6px}
 .ctile h3{font-size:23px;line-height:1.12;letter-spacing:-.015em;margin:0;text-wrap:balance}
 .ctile p{margin:0;color:rgba(255,255,255,.74);font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.ct-go{position:absolute;right:18px;bottom:18px;z-index:1;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);transition:background .3s,color .3s,transform .35s var(--ease)}
-.ctile:hover .ct-go{background:#fff;color:#111;transform:translateX(3px)}
 .ct-wm{position:absolute;right:-18px;bottom:-22px;z-index:0;color:#fff;opacity:.09;transform:rotate(-14deg);transition:transform .6s var(--ease),opacity .4s}.ct-wm svg{stroke-width:1.2}
 .ctile:hover .ct-wm{opacity:.16;transform:rotate(-6deg) scale(1.06) translate(-6px,-6px)}
 /* tile colours */
@@ -896,8 +894,7 @@ html.qk-on,html.qk-on body{overflow:hidden}
 .ctile.t10{--c1:#3a8bff;--c2:#2a1a6b;--c3:#ff9ec7}
 .ctile.t11{--c1:#c04bff;--c2:#5b1a8a;--c3:#ff7ad9}
 /* wide tiles with a live preview */
-.ctile.wide{grid-column:span 2;min-height:250px}.ctile.wide .ct-body{max-width:54%;padding-right:0}.ctile.wide .ct-go{left:22px;right:auto;position:relative;bottom:auto;margin-top:6px}
-.ctile.wide:hover .ct-go{transform:translateX(4px)}
+.ctile.wide{grid-column:span 2;min-height:250px}.ctile.wide .ct-body{max-width:54%;padding-right:0}
 .ct-art{position:absolute;z-index:0;top:66px;right:16px;bottom:16px;width:42%;pointer-events:none}
 .create.filtered .ctile.wide{grid-column:span 2}
 /* reel */
@@ -960,7 +957,7 @@ html.qk-on,html.qk-on body{overflow:hidden}
   .ctile h3{font-size:17px}.ctile p{font-size:12.5px;-webkit-line-clamp:3}
   .ctile:not(.wide) .ct-tags .go{display:none}
   .ct-tags>span{font-size:10px;padding:5px 8px}
-  .ct-body{padding-right:0}.ctile:not(.wide) .ct-go{display:none}
+  .ct-body{padding-right:0}
   .ct-wm svg{width:96px;height:96px}
   .ctile.wide{min-height:214px}.ctile.wide .ct-body{max-width:56%}.ctile.wide h3{font-size:20px}
   .ct-art{top:60px;right:10px;bottom:12px;width:40%}
