@@ -3,7 +3,7 @@
    sets each shot's length, transition, camera move and effect, its look colours every shot, its text sits on the shots,
    its hook opens the reel and its track plays (unless the creator picked their own music). Each template makes a new
    version beside the others, so it can be previewed and compared like any other edit. */
-const TT_TR = { fade: 'fade', zoom: 'zoom', whip: 'whip', slide: 'whip', flash: 'flash', glitch: 'glitch', spin: 'spin', none: 'cut' };
+const TT_TR = { fade: 'fade', zoom: 'zoom', whip: 'whip', slide: 'whip', swipeup: 'swipeup', swipedown: 'swipedown', zoomblur: 'zoomblur', flash: 'flash', glitch: 'glitch', spin: 'spin', none: 'cut' };
 const TT_KF = { in: 'in', out: 'out', punch: 'punch', left: 'panL', right: 'panR', up: 'in', down: 'out' };
 const tripTpl = id => (id && V.tplData.list.find(t => t.id === id && !(V.tplData.hidden || []).includes(t.id))) || null;
 /* {place}, {year}, {month} and {n} filled from the trip */

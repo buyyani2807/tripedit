@@ -100,7 +100,7 @@ class ReelPlayer {
     const lk = seg.map ? null : lookOf(seg.look) || this.look, f0 = lk && lk[1] !== 'none' && 'filter' in this.ctx && r.kind === 'photo';
     if (f0) this.ctx.filter = lk[1];
     this._drawSeg(r, seg, lt, idx); if (f0) this.ctx.filter = 'none';
-    if (lk?.[2]) { const c = this.ctx; c.save(); c.globalCompositeOperation = lk[2][1]; c.globalAlpha = lk[2][2]; c.fillStyle = lk[2][0]; c.fillRect(0, 0, this.W, this.H); c.restore(); }
+    if (lk?.[2]) { const c = this.ctx; c.save(); c.globalCompositeOperation = lk[2][1]; c.globalAlpha *= lk[2][2]; c.fillStyle = lk[2][0]; c.fillRect(0, 0, this.W, this.H); c.restore(); }
     if (seg.fx) { this.ctx.save(); reelFx(this.ctx, this.W, this.H, seg.fx, lt, seg.dur, this.beat, itemById(seg.id)); this.ctx.restore(); }
   }
   _drawSeg(r, seg, lt, idx) {
@@ -163,6 +163,8 @@ class ReelPlayer {
     if (q < 1 && tr === 'whip') { // fast slide with a streak of motion
       for (const [o, al] of [[0, 1], [0.05, 0.35], [-0.05, 0.35]]) { ctx.globalAlpha = al; ctx.drawImage(this.snap, -W * (eq + o), 0); ctx.save(); ctx.translate(W * (1 - eq + o), 0); draw(); ctx.restore(); }
       ctx.globalAlpha = 1;
+    } else if (q < 1 && (tr === 'swipeup' || tr === 'swipedown' || tr === 'zoomblur')) { // motion-blurred swipe / zoom (vlog.js)
+      vBlurTr(tr, q, W, H, (dx, dy, k, w) => { if (!w) { ctx.drawImage(this.snap, W * (1 - k) / 2 + dx, H * (1 - k) / 2 + dy, W * k, H * k); return; } ctx.save(); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); draw(); ctx.restore(); }, ctx);
     } else if (q < 1 && tr === 'zoom') { // punch in: the new shot lands from slightly larger
       const k = 1.22 - 0.22 * eq; ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); draw(); ctx.restore();
       if (q < 0.5) { ctx.globalAlpha = 1 - q * 2; const k2 = 1 + 0.3 * q; ctx.drawImage(this.snap, W * (1 - k2) / 2, H * (1 - k2) / 2, W * k2, H * k2); ctx.globalAlpha = 1; }
