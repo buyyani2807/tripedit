@@ -820,7 +820,8 @@
   "Free. Opens full screen and works offline.": "फ़्री। फ़ुल स्क्रीन खुलता है और ऑफ़लाइन भी चलता है।",
   "Add": "जोड़ें",
   "Install": "इंस्टॉल करें",
-  "On newer iPhones, tap ··· next to the web address first, then Share.": "नए iPhone पर पहले वेब पते के पास ··· पर टैप करें, फिर शेयर।"
+  "On newer iPhones, tap ··· next to the web address first, then Share.": "नए iPhone पर पहले वेब पते के पास ··· पर टैप करें, फिर शेयर।",
+  "App": "ऐप"
  },
  "prefixes": [
   [
