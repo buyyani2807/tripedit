@@ -814,7 +814,13 @@
   "Echo": "প্রতিধ্বনি",
   "Telephone": "টেলিফোন",
   "Megaphone": "মেগাফোন",
-  "Frame saved as a photo": "ফ্রেম ছবি হিসেবে সেভ হয়েছে"
+  "Frame saved as a photo": "ফ্রেম ছবি হিসেবে সেভ হয়েছে",
+  "Get the TripEdit app": "TripEdit অ্যাপ নিন",
+  "Free. Opens full screen from your Home Screen.": "ফ্রি। হোম স্ক্রিন থেকে ফুল স্ক্রিনে খোলে।",
+  "Free. Opens full screen and works offline.": "ফ্রি। ফুল স্ক্রিনে খোলে, অফলাইনেও চলে।",
+  "Add": "যোগ করুন",
+  "Install": "ইনস্টল করুন",
+  "On newer iPhones, tap ··· next to the web address first, then Share.": "নতুন iPhone-এ আগে ওয়েব ঠিকানার পাশে ··· চাপুন, তারপর শেয়ার।"
  },
  "prefixes": [
   [
