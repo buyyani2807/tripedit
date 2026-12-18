@@ -163,3 +163,51 @@ function homeFx() {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
   els.forEach((el, i) => { el.classList.add('rv-on'); el.style.setProperty('--rd', (i % 4) * 70 + 'ms'); io.observe(el); });
 }
+/* "What will you make today?" bento tiles (Dec 18 premium redesign). Wide tiles carry a small live preview. */
+const CT_ARR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const CT_SPK = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z"/></svg>';
+const CT_ART = {
+  reel: `<span class="cta-phone"><i class="cta-scene"></i><b class="cta-cap"><em>चलो</em> <em>गोवा</em> <em>चलें!</em></b><span class="cta-rec">● REC</span></span>
+    <span class="cta-tl"><i style="--w:26%;--c:#ff4f7b"></i><i style="--w:18%;--c:#ffb03a"></i><i style="--w:30%;--c:#a35bff"></i><i style="--w:20%;--c:#2fe0c2"></i></span>
+    <span class="cta-beat">${'<i></i>'.repeat(14)}</span>`,
+  map: `<svg class="cta-map" viewBox="0 0 220 150" aria-hidden="true"><path class="cta-land" d="M8 118c22-30 48-12 70-34s30-56 62-54 52 22 72 10v110H8z"/><path class="cta-route" d="M30 120C60 112 62 70 96 72s40 38 74 18 26-56 34-62"/><circle class="cta-pin p1" cx="30" cy="120" r="6"/><circle class="cta-pin p2" cx="96" cy="72" r="6"/><circle class="cta-pin p3" cx="170" cy="90" r="6"/><circle class="cta-pin p4" cx="204" cy="28" r="6"/></svg>
+    <span class="cta-day d1">Day 1</span><span class="cta-day d2">Day 2</span><span class="cta-day d3">Day 3</span><span class="cta-dur">▶ 0:45</span>`,
+  ba: `<span class="cta-ba"><svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ctsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".6" stop-color="#ff4f7b"/><stop offset="1" stop-color="#6b2bd6"/></linearGradient></defs><rect width="200" height="130" fill="url(#ctsky)"/><circle cx="140" cy="58" r="20" fill="#ffd27a"/><path d="M0 100l40-38 30 26 38-46 50 52 42-24v60H0z" fill="#2a1450"/><path d="M0 116l52-22 46 16 50-18 52 14v24H0z" fill="#140a2a"/></svg><i class="cta-dull"><svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ctsky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".6" stop-color="#ff4f7b"/><stop offset="1" stop-color="#6b2bd6"/></linearGradient></defs><rect width="200" height="130" fill="url(#ctsky2)"/><circle cx="140" cy="58" r="20" fill="#ffd27a"/><path d="M0 100l40-38 30 26 38-46 50 52 42-24v60H0z" fill="#2a1450"/><path d="M0 116l52-22 46 16 50-18 52 14v24H0z" fill="#140a2a"/></svg></i><i class="cta-line"></i></span><span class="cta-chip">${CT_SPK} AI enhance</span>`,
+  album: `<span class="cta-pg g1"><i></i><b>Haldi</b></span><span class="cta-pg g2"><i></i><b>Sangeet</b></span><span class="cta-pg g3"><i></i><b>Reception</b></span>`,
+  faces: `<span class="cta-faces"><i style="--c:#ffb03a">R</i><i style="--c:#2fe0c2">A</i><i style="--c:#ff7ad9">K</i><i style="--c:#7bd389">S</i><i class="more">+3</i></span>
+    <span class="cta-merge"><i></i><i></i><i></i></span><span class="cta-one">${CT_SPK} 1 reel</span>`,
+};
+const CT_TILES = [
+  // [colour class, action, icon, label, new?, premium?, title, text, wide-art, filter tags]
+  ['t1', 'studio', 'studio', 'Reel Studio', 0, 0, 'Vlog to reel', 'Talking clips + B-roll → captioned, cut, on-beat reel.', 'reel', 'video'],
+  ['t2', 'newTrip', 'trip', 'Trips', 0, 0, 'Trip highlights', 'Hundreds of photos → a day-by-day album and a 30–60s reel.', 'map', 'video photos'],
+  ['t4', 'photoEdit', 'wand', 'AI photo editor', 0, 0, 'Edit photos', 'Open one or a few photos and edit with AI: enhance, remove, background, expand.', 'ba', 'photos ai'],
+  ['t8', 'aiVideo', 'ai', '', 1, 1, 'AI video clips', 'Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.', '', 'ai video'],
+  ['t11', 'avatar', 'face', '', 1, 1, 'AI family avatars', 'Your family as 3D cartoon characters, a vintage travel poster of your trip, anime and more.', '', 'ai photos'],
+  ['t9', 'newEvent', 'rings', 'Events', 1, 0, 'Wedding album and film', 'The photographer’s photos and videos → an album by ceremony (Haldi to Reception) and a highlight film.', 'album', 'video photos people'],
+  ['t6', 'ftNew', 'album', 'With friends', 1, 0, 'Friends trip', 'Everyone adds their photos and clips. One reel from all of it.', 'faces', 'video people'],
+  ['t7', 'newOuting', 'cheers', 'Outings', 1, 0, 'Dinners & nights out', 'Pub night, family lunch, dinner with friends → the best group and food shots and a 20s reel.', '', 'video photos people'],
+  ['t10', 'printHome', 'book', 'Print', 1, 0, 'Photo book or calendar', 'Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.', '', 'photos'],
+  ['t5', 'collageNew', 'grid', 'Collage', 1, 0, 'Collage', 'Modern layouts, borders, backgrounds and a title, saved as one image.', '', 'photos'],
+  ['t3', 'demo', 'wand', 'Try it', 0, 0, 'Sample trip', 'See what it does in 20 seconds, no upload needed.', '', 'video'],
+];
+const CT_FILTERS = [['', 'All'], ['video', 'Videos'], ['photos', 'Photos'], ['ai', 'AI'], ['people', 'With people']];
+function createHTML() {
+  const tile = ([c, act, ic, lab, nw, pr, h, p, art, tags], i) => `<button class="ctile ${c}${art ? ' wide' : ''}" data-act="${act}" data-tags="${tags}" style="--i:${i}">
+    <span class="ct-top"><span class="ic">${ico(ic)}</span><span class="ct-tags">${nw ? '<span class="ct-new">New</span>' : ''}${pr ? `<span class="ct-pro">${CT_SPK}<span>Premium AI</span></span>` : lab ? `<span class="go">${lab}</span>` : ''}</span></span>
+    ${art ? `<span class="ct-art art-${art}" aria-hidden="true">${CT_ART[art]}</span>` : `<span class="ct-wm" aria-hidden="true">${ico(ic, 120)}</span>`}
+    <span class="ct-body"><h3>${h}</h3><p>${p}</p></span><span class="ct-go" aria-hidden="true">${CT_ARR}</span></button>`;
+  return `<div class="ct-head"><h2 class="sec-h">What will you make today?</h2><div class="ct-filt" role="group" aria-label="Show">${CT_FILTERS.map(([v, l]) => `<button type="button" data-ctf="${v}" aria-pressed="${!v}">${l}</button>`).join('')}</div></div>
+    <div class="create">${CT_TILES.map(tile).join('')}</div>`;
+}
+/* spotlight that follows the pointer, and the filter chips */
+function createFx() {
+  const g = main.querySelector('.create'); if (!g) return;
+  g.addEventListener('pointermove', e => { const t = e.target.closest('.ctile'); if (!t) return; const r = t.getBoundingClientRect(); t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px'); });
+  main.querySelectorAll('[data-ctf]').forEach(b => b.onclick = () => {
+    const v = b.dataset.ctf; main.querySelectorAll('[data-ctf]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    g.classList.toggle('filtered', !!v);
+    g.querySelectorAll('.ctile').forEach(t => { t.hidden = !!v && !t.dataset.tags.split(' ').includes(v); });
+  });
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { g.classList.add('in'); io.disconnect(); } }), { rootMargin: '0px 0px -10% 0px' }); io.observe(g); } else g.classList.add('in');
+}
