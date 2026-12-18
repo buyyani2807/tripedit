@@ -162,17 +162,26 @@ async function viewHome() {
 /* the AI section on home: only what the app really does */
 function aiHTML() {
   const f = (i, t, d, tag) => `<div class="aif"><span class="aii">${ico(i)}</span><div><h3>${t}${tag ? ` <em>${tag}</em>` : ''}</h3><p>${d}</p></div></div>`;
+  const t = (i, c, h, d) => `<div class="aitile" style="--c:${c}"><span class="aii">${ico(i, 20)}</span><h3>${h}</h3><p>${d}</p></div>`;
   return `<section class="band aisec"><div class="wrap">
     <div class="aihead"><p class="kicker"><i></i>AI inside</p><h2 class="lh">AI does the boring part of editing. <span class="grad-t">You keep the fun part.</span></h2>
     <p class="muted">Most of it runs on your phone, so your videos never leave it. For the heavy edits a phone can’t do well, Premium AI uses a cloud model, and it asks before sending each photo.</p></div>
     <div class="aigrid">
-      <div class="aicol"><div class="aitag"><span class="dot"></span>On your phone · free · private</div>
-        ${f('cc', 'Captions in 12 Indian languages', 'Speech-to-text writes word-by-word captions in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and more, plus English subtitles.')}
-        ${f('cut', 'Cuts pauses and “umm”s', 'Finds the silences and filler words in your talking clips and cuts them out, with punch-in zooms on the jump cuts.')}
-        ${f('album', 'Picks your best shots', 'Scores every photo for sharpness, faces and duplicates, then builds a balanced album across days and places, and says why it picked each one.')}
-        ${f('beat', 'Edits to the beat', 'Detects the tempo of the music, even your own song, and lands every cut on the beat.')}
-        ${f('bg', 'Cut-outs and backgrounds', 'Separates people from the background on the device, for blur, swaps and tap-to-select.')}
-        ${f('tag', 'Captions and hashtags to post', 'Writes the post caption from what you said and picks trending hashtags for Instagram, YouTube and Facebook.')}
+      <div class="aicol free">
+        <div class="aitop"><div class="aitag"><span class="dot"></span>On your phone · free · private</div>
+          <div class="aichips"><span>${ico('check', 14)}No upload</span><span>${ico('check', 14)}Works offline</span><span>${ico('check', 14)}₹0</span></div></div>
+        <div class="aicap" aria-hidden="true"><div class="aicap-wave">${'<i></i>'.repeat(14)}</div>
+          <div class="aicap-txt"><p class="aicap-l1"><b style="--i:0">चलो</b> <b style="--i:1">Goa</b> <b style="--i:2">चलते</b> <b style="--i:3">हैं!</b></p><p class="aicap-l2">Let’s go to Goa!</p></div>
+          <span class="aicap-tag">Live captions · on device</span></div>
+        <div class="aitiles">
+        ${t('cc', '#2fe0c2', 'Captions in 12 Indian languages', 'Word-by-word captions in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and more, plus English subtitles.')}
+        ${t('cut', '#ffb03a', 'Cuts pauses and “umm”s', 'Finds silences and filler words in talking clips and cuts them, with punch-in zooms on the jump cuts.')}
+        ${t('album', '#5bb8ff', 'Picks your best shots', 'Scores sharpness, faces and duplicates, then builds a balanced album and says why it picked each one.')}
+        ${t('beat', '#ff6f9c', 'Edits to the beat', 'Finds the tempo of the music, even your own song, and lands every cut on the beat.')}
+        ${t('bg', '#a98bff', 'Cut-outs and backgrounds', 'Separates people from the background on the device, for blur, swaps and tap-to-select.')}
+        ${t('tag', '#5fd39a', 'Captions and hashtags to post', 'Writes the post caption from what you said and picks trending hashtags for Instagram, YouTube and Facebook.')}
+        </div>
+        <div class="row aifoot"><button class="btn teal" data-act="studio">Try Reel Studio free</button><span class="small muted">No sign-in needed. Your videos stay on your phone.</span></div>
       </div>
       <div class="aicol pro"><div class="aitag pro"><span class="dot"></span>Premium AI · cloud · asks first</div>
         ${f('wand', 'New background from a sentence', 'Type “sunset beach in Goa” and AI paints it in behind you.')}
