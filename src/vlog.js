@@ -70,8 +70,28 @@ async function vAddFiles(files) {
   }
   V.clips.sort((a, b) => a.time - b.time);
 }
-async function vAnalyze(c) {
-  if (c.status === 'done' || c.status === 'error') return;
+/* reads clips several at a time (photos decode in parallel; videos are heavier, so fewer at once, and fewer again on an iPhone),
+   calling onEach after each one. A clip already being read is waited for, not read twice. */
+const VREAD_AT_ONCE = { photo: IOS ? 3 : 5, video: IOS ? 2 : 3 };
+async function vAnalyzeMany(list, onEach) {
+  const todo = list.filter(c => c.status === 'new'), busy = { photo: 0, video: 0 }, live = new Set();
+  while (todo.length || live.size) {
+    const i = todo.findIndex(c => busy[c.kind] < VREAD_AT_ONCE[c.kind]);
+    if (i < 0) { await Promise.race(live); continue; }
+    const c = todo.splice(i, 1)[0]; busy[c.kind]++;
+    const job = vAnalyze(c).finally(() => { busy[c.kind]--; live.delete(job); onEach && onEach(c); }); live.add(job);
+  }
+}
+/* starts reading clips as soon as they are picked, so they are ready (or nearly) by the time the reel is made */
+function vReadAhead() {
+  let last = 0; const paint = () => { if (Date.now() - last > 250) { last = Date.now(); vPaintClips(); } };
+  return vAnalyzeMany(V.clips, paint).then(() => vPaintClips());
+}
+function vAnalyze(c) {
+  if (c.status === 'done' || c.status === 'error') return Promise.resolve();
+  return c._job || (c._job = vAnalyzeOne(c).finally(() => { c._job = null; }));
+}
+async function vAnalyzeOne(c) {
   try {
     if (c.kind === 'photo') {
       const im = await decodeImage(c.file); c.w = srcW(im); c.h = srcH(im); c.dur = 0;

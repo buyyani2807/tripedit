@@ -309,7 +309,7 @@ function viewVlog() {
     </div></div></section>
     <input type="file" id="vpick" accept="video/*,image/*,.mov,.mp4,.m4v,.heic" multiple hidden>
     <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
-  $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); };
+  $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); vReadAhead(); };
   $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
   vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
 }
@@ -643,8 +643,8 @@ A.vMake = async (d = {}) => {
   if (V.player) { V.player.stop(); V.player = null; }
   V.busy = true; const btn = $('#vMakeBtn'); if (btn) btn.disabled = true;
   try {
-    const todo = V.clips.filter(c => c.status === 'new');
-    for (let k = 0; k < todo.length; k++) { vNote(`Watching clip ${k + 1} of ${todo.length}: finding speech, pauses and the best moments…`); await vAnalyze(todo[k]); vPaintClips(); }
+    const todo = V.clips.filter(c => c.status === 'new' || c._job); let k = 0;
+    if (todo.length) { vNote(`Watching ${plural(todo.length, 'clip')}: finding speech, pauses and the best moments…`); await vAnalyzeMany(todo, () => { k++; vNote(`Watched ${k} of ${todo.length}: finding speech, pauses and the best moments…`); vPaintClips(); }); }
     vPaintOpts();
     const talk = V.clips.filter(c => c.status === 'done' && c.role === 'talk' && c.pcm);
     if (V.opt.cap !== 'off' && talk.length) {

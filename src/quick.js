@@ -83,9 +83,8 @@ async function qMake(first) {
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
     if (first) {
-      const todo = V.clips.filter(c => c.status === 'new'); let k = 0;
-      const one = async () => { while (todo.length) { const c = todo.shift(); await vAnalyze(c); k++; if (run !== Q.run) return; qNote(`Looking at ${k} of ${V.clips.length}…`); qBar(0.25 * k / V.clips.length); } };
-      await Promise.all([one(), one()]); // two at a time: quick on photos, still gentle on a phone's memory
+      let k = 0; // several at a time (vAnalyzeMany): fewer videos at once on a phone, to stay gentle on its memory
+      await vAnalyzeMany(V.clips, () => { k++; if (run !== Q.run) return; qNote(`Looking at ${k} of ${V.clips.length}…`); qBar(0.25 * k / V.clips.length); });
       if (run !== Q.run) return;
       if (!V.clips.some(c => c.status === 'done')) throw new Error(V.clips[0]?.error || 'None of these could be read here');
       await Promise.race([vLoadTemplates(), sleep(2500)]);
