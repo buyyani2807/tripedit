@@ -76,7 +76,7 @@ async function storeQueued(P) {
   if (S.project === P) saveProject();
 }
 // how many files are read at once: photos decode in parallel; videos are heavier, so fewer at a time (iPhones have less memory)
-const IMPORT_AT_ONCE = { photo: IOS ? 3 : 5, video: 2 };
+const IMPORT_AT_ONCE = { photo: IOS ? 3 : 5, video: IOS ? 2 : 3 };
 async function runQueue() {
   if (S.running) return; S.running = true; const P = S.project;
   try {
