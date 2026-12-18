@@ -58,7 +58,7 @@ export async function stripe(env, path, params, method = 'POST') {
 /* Plans: three Premium prices plus the Premium AI subscription. Price ids come from Stripe, set as env vars. */
 export const PLANS = {
   month: { env: 'PRICE_PREMIUM_MONTH', mode: 'subscription', tier: 'premium' }, // Stripe price: $3.99/month (Dec 18)
-  year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' },
+  year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' }, // Stripe price: $29.99/year (Dec 18)
   trip: { env: 'PRICE_PREMIUM_TRIP', mode: 'payment', tier: 'premium', days: 30 }, // one trip = 30 days of Premium (assumption)
   ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 60 },
   // AI credit top-up packs (one-time). Bought credits never expire and work with or without a plan. usd: Stripe price in cents,
