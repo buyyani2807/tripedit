@@ -969,6 +969,61 @@ html.qk-on,html.qk-on body{overflow:hidden}
   .cta-pg b{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.ctile::before,.ct-new::after,.cta-scene,.cta-cap em,.cta-beat i,.cta-route,.cta-pin,.cta-dull,.cta-line,.cta-faces i{animation:none!important}.create .ctile{opacity:1;translate:none}}
+/* tiles look B: poster (bold colour blocks, hard shadows, stickers) */
+.v-poster{gap:18px}
+.v-poster .ctile{--pb:#ff4f9a;--pi:#140010;background:var(--pb);color:var(--pi);border-radius:22px;box-shadow:6px 6px 0 rgba(255,255,255,.92);transition:transform .25s var(--ease),box-shadow .25s var(--ease),opacity .7s var(--ease) calc(var(--i) * 55ms),translate .7s var(--ease) calc(var(--i) * 55ms)}
+.v-poster .ctile::before{display:none}
+.v-poster .ctile::after{opacity:1;background:radial-gradient(200px circle at var(--mx) var(--my),rgba(255,255,255,.28),transparent 65%),repeating-linear-gradient(135deg,rgba(0,0,0,.05) 0 2px,transparent 2px 9px)}
+.v-poster .ctile:hover,.v-poster .ctile:focus-visible{transform:translate(-3px,-3px) rotate(-.6deg);box-shadow:10px 10px 0 #fff}
+.v-poster .ctile:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #fff}
+.v-poster .ctile .ic{background:var(--pi);color:var(--pb);box-shadow:none;border-radius:50%;backdrop-filter:none}
+.v-poster .ctile h3{font-size:clamp(26px,2.3vw,34px);font-weight:800;line-height:.98;letter-spacing:-.035em;text-transform:uppercase}
+.v-poster .ctile.wide h3{font-size:clamp(30px,3vw,46px)}
+.v-poster .ctile p{color:var(--pi);opacity:.78;font-weight:500}
+.v-poster .ctile .go{background:var(--pi);color:var(--pb);border:0;backdrop-filter:none}
+.v-poster .ct-new{position:absolute;right:-4px;top:-6px;width:62px;height:62px;padding:0;justify-content:center;background:#fff;color:#111;font-size:12px;letter-spacing:0;transform:rotate(14deg);clip-path:polygon(50% 0,61% 18%,82% 8%,80% 30%,100% 38%,86% 55%,98% 75%,76% 78%,72% 100%,54% 87%,36% 100%,30% 79%,8% 80%,16% 58%,0 42%,20% 31%,16% 9%,38% 17%);animation:ctwob 2.6s ease-in-out infinite}
+.v-poster .ct-new::after{display:none}
+.v-poster .ct-tags{position:relative;padding-right:0}.v-poster .ctile:has(.ct-new) .ct-tags{padding-right:66px;min-height:30px}
+@keyframes ctwob{50%{transform:rotate(4deg) scale(1.08)}}
+.v-poster .ct-pro{background:#111;color:#ffd23a;box-shadow:none}
+.v-poster .ct-go{background:var(--pi);color:var(--pb);border:0}.v-poster .ctile:hover .ct-go{background:var(--pi);color:var(--pb);transform:translateX(5px) rotate(-8deg)}
+.v-poster .ct-wm{color:var(--pi);opacity:.14}.v-poster .ctile:hover .ct-wm{opacity:.22}
+.v-poster .cta-phone,.v-poster .cta-ba{border:3px solid var(--pi);box-shadow:6px 6px 0 var(--pi)}
+.v-poster .cta-land{fill:rgba(0,0,0,.12)}.v-poster .cta-route{stroke:var(--pi)}.v-poster .cta-pin{stroke:var(--pi)}
+.v-poster .cta-day{background:var(--pi);color:var(--pb);border:0}.v-poster .cta-dur{background:var(--pi);color:var(--pb)}
+.v-poster .cta-pg{box-shadow:5px 5px 0 var(--pi);border:2px solid var(--pi)}
+.v-poster .cta-faces i{border-color:var(--pi)}.v-poster .cta-merge i{background:var(--pi)}.v-poster .cta-one{background:var(--pi);color:var(--pb);box-shadow:none}
+.v-poster .cta-tl i{box-shadow:0 0 0 2px var(--pi) inset}.v-poster .cta-beat i{background:var(--pi)}
+.v-poster .t1{--pb:#ff4f9a;--pi:#160010}.v-poster .t2{--pb:#3f7cff;--pi:#fff}.v-poster .t4{--pb:#ff7a1a;--pi:#1a0800}
+.v-poster .t8{--pb:#7c5cff;--pi:#fff}.v-poster .t11{--pb:#c6ff3d;--pi:#0d1400}.v-poster .t9{--pb:#ff2e4d;--pi:#fff}
+.v-poster .t6{--pb:#22d3a6;--pi:#00170f}.v-poster .t7{--pb:#ffd23a;--pi:#1a1200}.v-poster .t10{--pb:#9fd8ff;--pi:#001226}
+.v-poster .t5{--pb:#00b8ae;--pi:#00110f}.v-poster .t3{--pb:#ffb3d4;--pi:#1a0010}
+/* tiles look C: cinema (moving aurora light, 3D tilt and depth, big feature tile) */
+.v-cinema{gap:16px;perspective:1200px}
+.v-cinema .ctile{--px:0;--py:0;background:#0b0c13;transform:perspective(900px) rotateX(calc(var(--py) * -9deg)) rotateY(calc(var(--px) * 11deg));transition:transform .18s linear,box-shadow .4s,opacity .7s var(--ease) calc(var(--i) * 55ms),translate .7s var(--ease) calc(var(--i) * 55ms);box-shadow:0 0 0 1px rgba(255,255,255,.07) inset,0 30px 60px -30px #000}
+.v-cinema .ctile:hover,.v-cinema .ctile:focus-visible{transform:perspective(900px) rotateX(calc(var(--py) * -9deg)) rotateY(calc(var(--px) * 11deg)) scale(1.02);box-shadow:0 0 0 1px rgba(255,255,255,.14) inset,0 40px 80px -30px color-mix(in srgb,var(--c1) 70%,#000)}
+.v-cinema .ctile::after{inset:-40%;z-index:-1;opacity:.85;filter:blur(38px);background:conic-gradient(from 0deg at 60% 60%,var(--c1),transparent 25%,var(--c3) 40%,transparent 55%,var(--c2) 70%,transparent 85%,var(--c1));animation:ctaur 14s linear infinite}
+.v-cinema .ctile:hover::after{opacity:1;animation-duration:6s}
+@keyframes ctaur{to{rotate:360deg}}
+.v-cinema .ctile p{color:rgba(255,255,255,.8);text-shadow:0 1px 10px rgba(0,0,0,.7)}.v-cinema .ctile h3{filter:drop-shadow(0 2px 12px rgba(0,0,0,.6))}
+.v-cinema .ct-body{padding-right:52px}
+.v-cinema .ctile h3{font-size:26px;letter-spacing:-.03em;background:linear-gradient(100deg,#fff 40%,color-mix(in srgb,var(--c3) 70%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
+.v-cinema .ct-art{translate:calc(var(--px) * -26px) calc(var(--py) * -18px);transition:translate .18s linear}
+.v-cinema .ct-wm{opacity:.18;translate:calc(var(--px) * -30px) calc(var(--py) * -20px)}
+.v-cinema .ctile .ic{translate:calc(var(--px) * 10px) calc(var(--py) * 8px)}
+.v-cinema .ct-go{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.06);backdrop-filter:blur(6px)}
+.v-cinema .ctile[data-act=studio]{grid-row:span 2;min-height:520px}
+.v-cinema .ctile[data-act=studio] .ct-art{top:80px;bottom:150px;left:22px;right:22px;width:auto}
+.v-cinema .ctile[data-act=studio] .cta-phone{right:auto;left:50%;translate:-50% 0;bottom:34px}
+.v-cinema .ctile[data-act=studio] .cta-beat{width:30%}.v-cinema .ctile[data-act=studio] .cta-tl{bottom:0}
+.v-cinema .ctile[data-act=studio] .ct-body{max-width:none}
+.v-cinema .ctile[data-act=studio] h3{font-size:clamp(34px,3.4vw,50px)}
+.v-cinema .ctile[data-act=collageNew],.v-cinema .ctile[data-act=demo]{grid-column:span 2}
+@media(max-width:1023px){.v-cinema .ctile[data-act=studio]{grid-row:auto;min-height:420px}}
+@media(max-width:640px){.v-cinema .ctile[data-act=studio]{min-height:400px}.v-cinema .ctile[data-act=studio] .ct-art{top:64px;bottom:140px;width:auto}.v-cinema .ctile h3{font-size:18px}.v-cinema .ctile.wide h3{font-size:22px}.v-cinema .ctile[data-act=studio] h3{font-size:32px}.v-cinema .ct-body{padding-right:0}
+  .ctile:not(.wide) .ct-pro span{display:none}.ctile:not(.wide) .ct-pro{padding:6px}.v-cinema .ctile[data-act=collageNew],.v-cinema .ctile[data-act=demo]{grid-column:auto}
+  .v-poster .ctile h3{font-size:20px}.v-poster .ctile.wide h3{font-size:26px}.v-poster{gap:14px}.v-poster .ctile{box-shadow:4px 4px 0 rgba(255,255,255,.92)}.v-poster .ct-new{width:50px;height:50px;font-size:10px}.v-poster .ctile:has(.ct-new) .ct-tags{padding-right:50px}}
+@media(prefers-reduced-motion:reduce){.v-cinema .ctile::after,.v-poster .ct-new{animation:none!important}.v-cinema .ctile{transform:none!important}}
 </style>
 </head>
 <body>
