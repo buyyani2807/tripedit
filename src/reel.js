@@ -223,7 +223,7 @@ class ReelPlayer {
         if (!this.playing) return resolve();
         const dt = Math.min(0.1, (now - last) / 1000); last = now;
         if (this.ac && (this.ac.state === 'suspended' || this.ac.state === 'interrupted') && !document.hidden && now - (this.kick || 0) > 500) { this.kick = now; this.ac.resume().catch(() => { }); } // a call or another app paused our sound
-        const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) { const sp = this.split; drawMark(sp ? sp.octx : this.ctx, sp ? sp.OW : this.W, sp ? sp.OH : this.H, 'tl'); }
+        const okk = this.frameAt(Math.min(t, this.total - 0.001)); if (this.opt.mark) { const sp = this.split; drawReelMark(sp ? sp.octx : this.ctx, sp ? sp.OW : this.W, sp ? sp.OH : this.H, Math.min(t, this.total), this.total); }
         rec?.frame();
         if (okk || this.opt.noWait) t += dt; // waits (without skipping) if the next shot isn't decoded yet; not while a voice-over is recorded
         if (this.cur !== lastSeg) { lastSeg = this.cur; onSeg && onSeg(this.tl[this.cur]?.k ?? -1); }

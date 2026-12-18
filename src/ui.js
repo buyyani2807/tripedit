@@ -111,6 +111,7 @@ async function viewHome() {
   const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
   const memo = memoHTML(list);
   main.innerHTML = `${memo}
+  ${inviteWelcomeHTML()}
   ${qBannerHTML()}
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
     <p class="kicker"><i></i>On-device AI editor · made in India</p>
@@ -706,6 +707,6 @@ window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle,
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#account') go('account'); else if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (last && await DB.get('projects', last)) openProject(last); else go('home');
 })();
 setInterval(() => { try { if (S.project) sessionStorage.setItem('tripedit:last', S.project.id); else sessionStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);

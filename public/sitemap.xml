@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://mytripedit.com/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -15,7 +15,7 @@
   </url>
   <url>
     <loc>https://mytripedit.com/?lang=hi</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -28,7 +28,7 @@
   </url>
   <url>
     <loc>https://mytripedit.com/?lang=ta</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -41,7 +41,7 @@
   </url>
   <url>
     <loc>https://mytripedit.com/?lang=te</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -54,7 +54,7 @@
   </url>
   <url>
     <loc>https://mytripedit.com/?lang=bn</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -67,7 +67,7 @@
   </url>
   <url>
     <loc>https://mytripedit.com/?lang=mr</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -80,7 +80,7 @@
   </url>
   <url>
     <loc>https://mytripedit.com/?lang=kn</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://mytripedit.com/"/>
     <xhtml:link rel="alternate" hreflang="hi" href="https://mytripedit.com/?lang=hi"/>
@@ -93,22 +93,27 @@
   </url>
   <url>
     <loc>https://mytripedit.com/trip-reel-maker</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://mytripedit.com/photo-dump-maker</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://mytripedit.com/wedding-album-maker</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://mytripedit.com/indian-language-captions</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-18</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://mytripedit.com/creators</loc>
+    <lastmod>2026-12-18</lastmod>
     <priority>0.7</priority>
   </url>
 </urlset>

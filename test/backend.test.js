@@ -307,6 +307,7 @@ test('UPI checkout refuses unknown plans and says when Razorpay is not set up', 
 // --- invite-a-friend rewards (Durable Object emulated with node:sqlite) ---
 import { Referrals, REF } from '../functions/_lib/referrals.js';
 import * as refApi from '../functions/api/ref.js';
+import * as adminInvites from '../functions/api/admin/invites.js';
 const fakeNS = Cls => {
   const db = new DatabaseSync(':memory:');
   const sql = { exec: (q, ...b) => { const st = db.prepare(q); return /^\s*(SELECT)/i.test(q) ? st.all(...b) : (st.run(...b), []); } };
@@ -340,6 +341,17 @@ test('invites: per-network limit and monthly reward cap', async () => {
   const s = (await refPost(env, { action: 'status', code: a.code, key: a.key })).j;
   assert.equal(s.invited, REF.ipClaimsPerDay + 12); assert.equal(s.earned, REF.maxRewardsPerMonth * REF.inviterReward);
 });
+test('admin invites card: codes, joins and top inviters, owner only, no personal data', async () => {
+  const env = { ...baseEnv(), STABILITY_API_KEY: 'k', REFERRALS: fakeNS(Referrals), ADMIN_TOKEN: 'owner-secret-123' };
+  assert.equal((await adminInvites.onRequestGet({ request: admin('invites', 'wrong'), env })).status, 401);
+  const a = (await refPost(env, { action: 'join' })).j;
+  await refPost(env, { action: 'claim', ref: a.code }, '3.3.3.3'); await refPost(env, { action: 'claim', ref: a.code }, '4.4.4.4');
+  const s = await (await adminInvites.onRequestGet({ request: admin('invites', 'owner-secret-123'), env })).json();
+  assert.equal(s.wallets, 3); assert.equal(s.invited, 2); assert.equal(s.joins.today, 2); assert.equal(s.joins.all, 2); assert.equal(s.codes.week, 3);
+  assert.deepEqual(s.top.map(t => [t.code, t.invited, t.earned]), [[a.code, 2, 2 * REF.inviterReward]]);
+  assert.equal(Object.values(s.daily).reduce((x, y) => x + y, 0), 2); assert.equal(s.reward.friendWelcome, REF.friendWelcome);
+  assert.ok(!/key_hash|"ip"/.test(JSON.stringify(s)));
+});
 test('invite credits pay for AI edits, are refunded on failure, and respect the daily free-credit limit', async () => {
   const env = { ...baseEnv(), STABILITY_API_KEY: 'k', REFERRALS: fakeNS(Referrals), USAGE: fakeUsageNS(), REF_DAILY_CREDITS: '3' };
   const a = (await refPost(env, { action: 'join' })).j, b = { ...(await refPost(env, { action: 'claim', ref: a.code }, '2.2.2.2')).j };
@@ -370,6 +382,7 @@ test('templates: every built-in one is valid and uses only the app\'s own tracks
     assert.equal(cleanTemplate(t).seq.length, t.seq.length, t.id + ' lost cuts when cleaned');
   }
   assert.ok(TEMPLATES.list.filter(t => t.pack === 'fest').length >= 10 && TEMPLATES.list.some(t => t.dump) && TEMPLATES.list.some(t => t.pack === 'college'));
+  assert.ok(TEMPLATES.list.filter(t => t.pack === 'genz').length >= 5 && arrangeTemplates({ list: TEMPLATES.list }).week.some(t => t.pack === 'genz'));
 });
 test('templates: "This week" has festivals that are on or coming up and changes every Monday', () => {
   const d = { list: TEMPLATES.list }, at = s => Date.parse(s);
@@ -671,7 +684,7 @@ test('SEO: every menu language has a localized home page, hreflang link and site
     const json = JSON.parse(readFileSync(new URL(`../src/lang/${l}.json`, import.meta.url), 'utf8'));
     assert.equal(json.title, HOME_LANGS[l].title, 'app title matches the search title for ' + l);
   }
-  for (const p of ['trip-reel-maker', 'photo-dump-maker', 'indian-language-captions']) {
+  for (const p of ['trip-reel-maker', 'photo-dump-maker', 'indian-language-captions', 'creators']) {
     const h = readFileSync(new URL(`../public/${p}.html`, import.meta.url), 'utf8');
     assert.ok(sitemap.includes(`<loc>${SITE}/${p}</loc>`)); assert.match(h, new RegExp(`<link rel="canonical" href="${SITE}/${p}">`));
     assert.match(h, /<h1>/); JSON.parse(h.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);

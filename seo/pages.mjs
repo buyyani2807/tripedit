@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 
 const SITE = 'https://mytripedit.com';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const UPDATED = '2026-12-16'; // change when page content changes (sitemap lastmod)
+const UPDATED = '2026-12-18'; // change when page content changes (sitemap lastmod)
 const IMAGE = SITE + '/og/tripedit-share-2.jpg';
 // The home page in each menu language (see worker/seo.js and the hreflang links in src/head.html)
 const LANGS = { hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', bn: 'বাংলা', mr: 'मराठी', kn: 'ಕನ್ನಡ' };
@@ -132,6 +132,50 @@ const PAGES = [
       ['Is my voice uploaded to a server?', 'No. The speech model runs on your phone. Your clips and voice never leave the device.'],
       ['Does it work on any phone?', 'It works best on a recent phone with Chrome or Safari. Older phones can use the Fast model.'],
       ['Are captions free?', 'Yes. Captions in Reel Studio are free.'],
+    ],
+  },
+  {
+    slug: 'creators',
+    title: 'TripEdit for Creators: Free Reel Templates, Hinglish Captions & Invite Rewards',
+    desc: 'Post more travel and family reels in less time. Free trend templates, meme and Hinglish text, auto captions in Indian languages, and free AI edits for every follower who joins with your link.',
+    h1: 'TripEdit for creators: post a reel a day without editing all night',
+    lead: 'Travel, family, food and college creators use TripEdit to turn raw clips into ready-to-post Reels, Shorts and Status in minutes. It is free, it runs on your phone, and every follower who joins with your link earns you free AI edits.',
+    cta: [['Make a reel now', '/'], ['Get my invite link', '/#invite']],
+    sections: [
+      ['What you get, free', 'ul', [
+        '<b>1-tap trend reels:</b> pick photos or clips and get this week’s trend format, cut on the beat, in seconds.',
+        '<b>Templates that change every Monday:</b> beat drops, POV, countdowns, photo dumps, festival packs (Diwali, Holi, Shaadi season, Garba) and college packs.',
+        '<b>Memes and Hinglish:</b> “Nobody: / Me:”, “Mummy calling vs me” chat bubbles, “Kya scene hai”, “Rating my trip” and “Tell me you’re Indian without telling me”, with meme text and chat-bubble styles you can edit.',
+        '<b>Auto captions in Hindi, Hinglish, Tamil, Telugu and 8 more languages</b>, written on your phone.',
+        '<b>Reel Studio:</b> cuts pauses and “umm”s, punches in on jump cuts, adds B-roll, music on the beat and pro tools like curves, keyframes and green screen.',
+        '<b>Royalty-free music</b> made for TripEdit, so your reels are never muted for copyright.',
+      ]],
+      ['A 7-day posting plan', 'ol', [
+        '<b>Monday:</b> open TripEdit, tap “1-tap trend reel” and post this week’s top trend.',
+        '<b>Tuesday:</b> a “Nobody: / Me:” or “Mummy calling vs me” meme reel from your last outing.',
+        '<b>Wednesday:</b> a photo dump carousel (up to 20 photos in 4:5) plus the quick-cut reel version for Stories.',
+        '<b>Thursday:</b> a talking vlog in Reel Studio with captions in your language.',
+        '<b>Friday:</b> “Rating my trip”: views, food, budget, sleep, one score per shot.',
+        '<b>Saturday:</b> a split-screen reel with a live map on one half, or a trip map intro.',
+        '<b>Sunday:</b> an “On this day” throwback or a Friends trip recap for your group.',
+      ]],
+      ['Grow with your invite link', 'ul', [
+        'Open <a href="/#invite">mytripedit.com/#invite</a> to get your personal link and 6-letter code. No sign-up needed.',
+        'Put the link in your bio or say the code in your reel. Each follower who joins and makes their first reel, album or collage gets <b>3 free AI edits</b>, and you get <b>5</b> (up to 10 friends a month).',
+        'AI edits remove objects, change backgrounds, restore old photos and turn photos into art styles.',
+      ]],
+      ['Captions and hashtags that work', 'ul', [
+        'Hook in the first second: “POV: you finally made the Goa plan happen”, “kya scene hai Manali 🔥”, “rating my Jaipur trip”.',
+        'Keep 3 to 5 hashtags: one place, one format, one mood (for example #goa #photodump #hinglish). TripEdit drafts them for each app.',
+        'Ask a question at the end (“Which one would you pick?”) to get comments.',
+        'Free exports carry a small “Made with TripEdit” tag and a short mytripedit.com ending. Premium can turn both off.',
+      ]],
+    ],
+    faq: [
+      ['Is TripEdit free for creators?', 'Yes. Reels, templates, captions, photo dumps and albums are free. Premium (₹99 a month) adds pro colour and looks and removes the tag. Cloud AI edits use credits, and invite rewards give you free ones.'],
+      ['Can I use trending Instagram audio?', 'Add trending audio inside Instagram after you upload. Export your reel from TripEdit with quiet or no music, and the cuts still land on the beat.'],
+      ['Are my clips uploaded?', 'No. Editing happens on your phone. Only an AI edit you choose sends that one photo, and it asks first.'],
+      ['How do I track my invites?', 'The invite card on the Share screen, or mytripedit.com/#invite, shows how many friends joined and your free credits.'],
     ],
   },
 ];
