@@ -168,7 +168,7 @@ const PAGES = [
         'Hook in the first second: “POV: you finally made the Goa plan happen”, “kya scene hai Manali 🔥”, “rating my Jaipur trip”.',
         'Keep 3 to 5 hashtags: one place, one format, one mood (for example #goa #photodump #hinglish). TripEdit drafts them for each app.',
         'Ask a question at the end (“Which one would you pick?”) to get comments.',
-        'Free exports carry a small “Made with TripEdit” tag and a short mytripedit.com ending. Premium can turn both off.',
+        'Free exports carry a small “Made with TripEdit” tag. Premium can turn it off.',
       ]],
     ],
     faq: [

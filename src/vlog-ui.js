@@ -266,7 +266,7 @@ class VlogPlayer {
         const now = performance.now();
         if (ac.state !== 'running' && now - (this.kick || 0) > 400) { this.kick = now; ac.resume().catch(() => { }); } // a call, Siri or another app took the sound away
         const t = this.hold ? held : clamp(ac.currentTime - t0, 0, total); this.t = t;
-        const ok = this.frame(Math.min(t, total - 0.001), !this.hold); if (this.opt.mark) drawReelMark(this.ctx, this.W, this.H, t, total);
+        const ok = this.frame(Math.min(t, total - 0.001), !this.hold); if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl');
         // iPhones can drop a big canvas's memory mid-export: drawing then silently does nothing and the video freezes while the sound runs on
         if (ok) this.drew = true;
         if (record && this.drew && now - (this.lossAt || 0) > 500) { this.lossAt = now; if (canvasLost(this.ctx, IOS) || this.vtrack?.readyState === 'ended') { this.lost = true; this.playing = false; return resolve(); } }

@@ -18,35 +18,13 @@ function drawMark(ctx, W, H, place = 'br') {
   ctx.fillStyle = '#fff'; ctx.fillText(label, x + pad + dot + fs * 0.45, y + h / 2 + fs * 0.05);
   ctx.restore();
 }
-/* --- the last 1.6 s of a free reel: a small "Made with TripEdit · mytripedit.com" card low on the frame, so people who see the reel
-       can find the app (a corner tag alone doesn't say where). It sits over the final shot, so the reel keeps its length and its sound. --- */
-const OUTRO = 1.6, SITE = 'mytripedit.com';
-const outroOn = (t, total) => total >= 6 && t > total - OUTRO;
-function drawOutro(ctx, W, H, t, total) {
-  const k = clamp((t - (total - OUTRO)) / 0.35, 0, 1), e = 1 - (1 - k) ** 3; if (k <= 0) return;
-  const s = Math.min(W, H), big = Math.round(s * 0.062), sm = Math.round(s * 0.034), dot = big * 0.9;
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'none'; ctx.shadowColor = 'transparent'; ctx.globalAlpha = e;
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  ctx.font = `800 ${big}px ${FONT_UI}`; const bw = ctx.measureText(SITE).width; ctx.font = `600 ${sm}px ${FONT_UI}`; const top = 'Made with TripEdit', tw = ctx.measureText(top).width, sub = 'Make yours free', uw = ctx.measureText(sub).width;
-  const pad = s * 0.045, w = Math.max(dot + big * 0.4 + bw, tw, uw) + pad * 2, h = sm * 1.5 + big * 1.35 + sm * 1.5 + pad, x = (W - w) / 2, y = H * (W > H ? 0.6 : 0.68) + (1 - e) * s * 0.04;
-  ctx.fillStyle = 'rgba(12,14,22,.66)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, s * 0.035); else ctx.rect(x, y, w, h); ctx.fill();
-  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText(top, W / 2, y + pad * 0.5 + sm * 0.75);
-  const ry = y + pad * 0.5 + sm * 1.5 + big * 0.68, rx = W / 2 - (dot + big * 0.4 + bw) / 2;
-  const g = ctx.createLinearGradient(rx, ry - dot / 2, rx + dot, ry + dot / 2); g.addColorStop(0, '#ffb347'); g.addColorStop(0.5, '#ff5f7e'); g.addColorStop(1, '#8b5cf6');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx + dot / 2, ry, dot / 2, 0, 7); ctx.fill();
-  ctx.textAlign = 'left'; ctx.font = `800 ${big}px ${FONT_UI}`; ctx.fillStyle = '#fff'; ctx.fillText(SITE, rx + dot + big * 0.4, ry + big * 0.04);
-  ctx.textAlign = 'center'; ctx.font = `600 ${sm}px ${FONT_UI}`; ctx.fillStyle = '#ffd27a'; ctx.fillText(sub, W / 2, ry + big * 0.68 + sm * 0.95);
-  ctx.restore();
-}
-/* what the reel players call on every frame when the tag is on: the corner tag, then the ending card */
-function drawReelMark(ctx, W, H, t, total) { if (outroOn(t, total)) drawOutro(ctx, W, H, t, total); else drawMark(ctx, W, H, 'tl'); }
 function markToggle() {
-  return `<label class="sw"><input type="checkbox" data-chg="markTog" ${markOn() ? 'checked' : ''}> Small “Made with TripEdit” tag</label>${isPremium() ? '' : '<p class="small muted" style="margin-top:0">Free videos, collages and Story images carry it, and free reels end with a small mytripedit.com card. Premium can turn both off.</p>'}`;
+  return `<label class="sw"><input type="checkbox" data-chg="markTog" ${markOn() ? 'checked' : ''}> Small “Made with TripEdit” tag</label>${isPremium() ? '' : '<p class="small muted" style="margin-top:0">Free videos, collages and Story images carry it. Premium can turn it off.</p>'}`;
 }
 A.markTog = (d, el) => {
   if (!isPremium()) {
     el.checked = true;
-    const dl2 = dialog(`<h3>Remove the tag with Premium</h3><p>Free exports carry a small “Made with TripEdit” tag, and free reels end with a small mytripedit.com card. It helps friends find the app. Premium lets you turn it off, along with all the pro styles and tools.</p><div class="row"><button class="btn primary" id="mkPlans">See Premium</button><button class="btn" id="mkKeep">Keep the tag</button></div>`);
+    const dl2 = dialog(`<h3>Remove the tag with Premium</h3><p>Free exports carry a small “Made with TripEdit” tag. It helps friends find the app. Premium lets you turn it off, along with all the pro styles and tools.</p><div class="row"><button class="btn primary" id="mkPlans">See Premium</button><button class="btn" id="mkKeep">Keep the tag</button></div>`);
     $('#mkPlans').onclick = () => { dl2.hidden = true; A.plans(); }; $('#mkKeep').onclick = () => { dl2.hidden = true; };
     return;
   }
@@ -95,7 +73,7 @@ const inviteUrl = () => location.origin + '/' + (S.ref?.code ? '?ref=' + S.ref.c
 function postCaption(p) {
   const t = S.project?.title || 'Our trip', st = S.project?.settings || {};
   const credit = st.style === 'own' && (st.sound === 'music' || st.sound === 'mix') ? songCredit(st.songLib) : '';
-  return (p === 'status' || p === 'whatsapp' ? `${t} ✨ Made with TripEdit: ${inviteUrl()}` : `${t} ✨ Made with TripEdit · ${SITE}`) + (credit ? '\n' + credit : '');
+  return (p === 'status' || p === 'whatsapp' ? `${t} ✨ Made with TripEdit: ${inviteUrl()}` : `${t} ✨ Made with TripEdit`) + (credit ? '\n' + credit : '');
 }
 A.postTo = async d => {
   const p = d.p, files = d.k === 'reel' ? (S.out.reel ? [{ blob: S.out.reel.blob, name: S.out.reel.name }] : []) : d.k === 'photos' ? S.out.photos?.files || [] : [];
@@ -195,4 +173,4 @@ function aiLeftLine() {
   return (parts.join(' · ') || 'No AI credits left') + '.';
 }
 function inviteNudge() { return S.cfg?.invites ? `<p class="small">Or get free AI edits: invite friends and you both get credits. <button class="btn sm teal" data-act="invite" data-p="${onPhone() ? 'share' : 'whatsapp'}">Invite a friend</button></p>` : ''; }
-Object.assign(window.TripEdit, { nextCard, drawMark, drawOutro, drawReelMark, inviteWelcomeHTML, VlogPlayer, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing
+Object.assign(window.TripEdit, { nextCard, drawMark, inviteWelcomeHTML, VlogPlayer, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing
