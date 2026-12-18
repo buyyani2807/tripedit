@@ -15,7 +15,21 @@ const VFILT = { auto: ['Reel look', ''], natural: ['Natural', 'contrast(1.05) sa
   gold: ['Gold film', 'sepia(.22) saturate(1.25) contrast(1.04) brightness(1.04)', ['#ffb347', 'soft-light', 0.28]], green: ['Green film', 'saturate(.9) contrast(1.05) brightness(1.02)', ['#3fa88a', 'soft-light', 0.3]], instant: ['Instant', 'contrast(.86) brightness(1.08) saturate(.92) sepia(.12)', ['#2fa5b8', 'soft-light', 0.22]], y2k: ['Y2K digicam', 'contrast(1.22) saturate(1.2) brightness(1.06) hue-rotate(6deg)', ['#7fb2ff', 'soft-light', 0.22]],
   moody: ['Moody', 'saturate(.7) contrast(1.15) brightness(.88)', ['#1f4e5f', 'soft-light', 0.35]], sunset: ['Sunset', 'saturate(1.25) contrast(1.05) brightness(1.03)', ['#ff5e62', 'soft-light', 0.3]], bolly: ['Bollywood', 'saturate(1.5) contrast(1.14) brightness(1.04)', ['#ff9f1c', 'soft-light', 0.18]], neon: ['Neon night', 'saturate(1.45) contrast(1.2) brightness(.95)', ['#b14cff', 'soft-light', 0.32]],
   none: ['Original', 'none'] };
-const VTR = { none: 'Cut', fade: 'Fade', flash: 'Flash', slide: 'Slide', zoom: 'Zoom', whip: 'Whip', spin: 'Spin', glitch: 'Glitch' };
+const VTR = { none: 'Cut', fade: 'Fade', dip: 'Dip to black', flash: 'Flash', slide: 'Slide', zoom: 'Zoom', whip: 'Whip', swipeup: 'Swipe up', swipedown: 'Swipe down', zoomblur: 'Zoom blur', spin: 'Spin', glitch: 'Glitch' };
+/* motion-blurred transitions (Swipe up/down, Zoom blur), drawn as stacked copies so they also blur on iPhone, where canvas
+   filters don't work. drawAt(dx, dy, scale, which) draws the old (which 0) or new (which 1) shot moved or scaled. p = 0..1 */
+function vBlurTr(tr, p, W, H, drawAt, ctx) {
+  const e = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2, amt = Math.sin(p * Math.PI);
+  if (tr === 'swipeup' || tr === 'swipedown') {
+    const d = tr === 'swipeup' ? -1 : 1, L = amt * H * 0.13, n = L > 3 ? 10 : 1;
+    for (let k = 0; k < n; k++) { const u = n > 1 ? (k / (n - 1) - 0.5) * L : 0; ctx.globalAlpha = 1 / (k + 1); drawAt(0, d * e * H + u, 1, 0); drawAt(0, d * (e - 1) * H + u, 1, 1); }
+  } else { // zoomblur: the old shot rushes in, the new one lands from the same rush, a soft flash at the swap
+    const first = p < 0.5, q = first ? p * 2 : (1 - p) * 2, s = 1 + 0.55 * q * q, b = 0.18 * q, n = b > 0.01 ? 7 : 1;
+    for (let k = 0; k < n; k++) { ctx.globalAlpha = 1 / (k + 1); drawAt(0, 0, s * (1 + b * k / Math.max(1, n - 1)), first ? 0 : 1); }
+    const f = Math.max(0, 1 - Math.abs(p - 0.5) * 6) * 0.55; if (f > 0) { ctx.globalAlpha = f; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+  }
+  ctx.globalAlpha = 1;
+}
 const VFX = { none: 'None', glitch: 'Glitch', vhs: 'Retro VHS', leak: 'Light leak', grain: 'Film grain', vignette: 'Vignette', shake: 'Shake', pulse: 'Beat pulse', rgb: 'RGB split', bw: 'Colour pop', dust: 'Dust & scratches', date: 'Date stamp', glow: 'Dreamy glow', prism: 'Prism', strobe: 'Beat strobe' };
 /* text and sticker layers drawn over the reel */
 const VTA = { pop: 'Pop', fade: 'Fade', slide: 'Slide up', type: 'Typewriter', bounce: 'Bounce', wave: 'Wave', zoom: 'Zoom', neon: 'Flicker', none: 'Still' };
@@ -285,7 +299,7 @@ function vPlan() {
     if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
     const seq = tp.seq, loop = tp.loop || 0, len = tp.once ? seq.reduce((a, e) => a + e.b, 0) * beat + (off > 0.05 ? off : 0) : o.len, target = pre.max ? Math.min(len, pre.max) : len; // once: the pattern plays one time (countdowns)
     const at = k => seq[k < seq.length ? k : loop + (k - seq.length) % (seq.length - loop)];
-    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, txt: e.t }); t += d; };
+    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k || e.tr === 'fade' || e.tr === 'dip' ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, txt: e.t }); t += d; };
     let k = 0; t = off > 0.05 ? off : 0;
     if (t) { const r = takeRoll(t, null); if (r) segs.push({ kind: 'roll', ...r, dur: t, start: 0, look: tp.look }); }
     if (tp.dump) { // a photo dump: every photo and clip once, in the order they were taken
