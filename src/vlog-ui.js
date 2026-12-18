@@ -88,13 +88,15 @@ class VlogPlayer {
   /* transition into a clip (first 0.4 s), then the clip's effect, on top of the drawn frame */
   compose(sh, t) {
     const { ctx, W, H, base } = this, seg = this.plan.segs[sh.si] || {}, st = seg.start ?? 0, lt = t - st, TD = 0.4;
-    const tr = seg.tr && seg.tr !== 'none' && sh.si > 0 && lt < TD && this.snap && this.snapFor === sh.si ? seg.tr : null, p = tr ? clamp(lt / TD, 0, 1) : 1, e = 1 - (1 - p) ** 3;
+    const tr = seg.tr && seg.tr !== 'none' && lt < TD && (sh.si > 0 ? this.snap && this.snapFor === sh.si : seg.tr === 'fade') ? (sh.si > 0 ? seg.tr : 'open') : null, p = tr ? clamp(lt / TD, 0, 1) : 1, e = 1 - (1 - p) ** 3;
     ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     if (seg.fx === 'shake') ctx.translate(Math.sin(t * 47) * W * 0.008, Math.cos(t * 39) * H * 0.006);
     if (seg.fx === 'pulse' && this.plan.beat) { const b = this.plan.beat, ph = ((t - (this.plan.off || 0)) % b + b) % b / b, k = 1 + 0.05 * Math.max(0, 1 - ph * 5); ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); }
     const xf = !tr && vAnimXf(seg, lt, W, H);
     if (xf) vDrawXf(ctx, base, xf, W, H);
     else if (!tr) ctx.drawImage(base, 0, 0);
+    else if (tr === 'open') { ctx.globalAlpha = e; ctx.drawImage(base, 0, 0); } // first clip with Fade: fades in from black
+    else if (tr === 'swipeup' || tr === 'swipedown' || tr === 'zoomblur') vBlurTr(tr, p, W, H, (dx, dy, k, w) => { const im = w ? base : this.snap; if (k === 1) ctx.drawImage(im, dx, dy); else ctx.drawImage(im, W * (1 - k) / 2 + dx, H * (1 - k) / 2 + dy, W * k, H * k); }, ctx);
     else if (tr === 'fade') { ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1 - e; ctx.drawImage(this.snap, 0, 0); }
     else if (tr === 'flash') { ctx.drawImage(p < 0.3 ? this.snap : base, 0, 0); ctx.globalAlpha = 1 - Math.abs(p - 0.3) / 0.7; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
     else if (tr === 'slide') { ctx.drawImage(this.snap, -e * W, 0); ctx.drawImage(base, (1 - e) * W, 0); }
