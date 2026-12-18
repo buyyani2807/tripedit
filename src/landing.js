@@ -164,7 +164,6 @@ function homeFx() {
   els.forEach((el, i) => { el.classList.add('rv-on'); el.style.setProperty('--rd', (i % 4) * 70 + 'ms'); io.observe(el); });
 }
 /* "What will you make today?" bento tiles (Dec 18 premium redesign). Wide tiles carry a small live preview. */
-const CT_ARR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const CT_SPK = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z"/></svg>';
 const CT_ART = {
   reel: `<span class="cta-phone"><i class="cta-scene"></i><b class="cta-cap"><em>चलो</em> <em>गोवा</em> <em>चलें!</em></b><span class="cta-rec">● REC</span></span>
@@ -196,7 +195,7 @@ function createHTML() {
   const tile = ([c, act, ic, lab, nw, pr, h, p, art, tags], i) => `<button class="ctile ${c}${art ? ' wide' : ''}" data-act="${act}" data-tags="${tags}" style="--i:${i}">
     <span class="ct-top"><span class="ic">${ico(ic)}</span><span class="ct-tags">${nw ? '<span class="ct-new">New</span>' : ''}${pr ? `<span class="ct-pro">${CT_SPK}<span>Premium AI</span></span>` : lab ? `<span class="go">${lab}</span>` : ''}</span></span>
     ${art ? `<span class="ct-art art-${art}" aria-hidden="true">${CT_ART[art]}</span>` : `<span class="ct-wm" aria-hidden="true">${ico(ic, 120)}</span>`}
-    <span class="ct-body"><h3>${h}</h3><p>${p}</p></span><span class="ct-go" aria-hidden="true">${CT_ARR}</span></button>`;
+    <span class="ct-body"><h3>${h}</h3><p>${p}</p></span></button>`;
   return `<div class="ct-head"><h2 class="sec-h">What will you make today?</h2><div class="ct-filt" role="group" aria-label="Show">${CT_FILTERS.map(([v, l]) => `<button type="button" data-ctf="${v}" aria-pressed="${!v}">${l}</button>`).join('')}</div></div>
     <div class="create">${CT_TILES.map(tile).join('')}</div>`;
 }
