@@ -192,21 +192,18 @@ const CT_TILES = [
   ['t3', 'demo', 'wand', 'Try it', 0, 0, 'Sample trip', 'See what it does in 20 seconds, no upload needed.', '', 'video'],
 ];
 const CT_FILTERS = [['', 'All'], ['video', 'Videos'], ['photos', 'Photos'], ['ai', 'AI'], ['people', 'With people']];
-/* tile look being compared: ?tiles=glass|poster|cinema (remembered on this device) */
-function ctLook() { const q = new URLSearchParams(location.search).get('tiles'), ok = ['glass', 'poster', 'cinema']; try { if (ok.includes(q)) localStorage.setItem('tripedit:tiles', q); const v = localStorage.getItem('tripedit:tiles'); return ok.includes(v) ? v : 'glass'; } catch { return ok.includes(q) ? q : 'glass'; } }
 function createHTML() {
   const tile = ([c, act, ic, lab, nw, pr, h, p, art, tags], i) => `<button class="ctile ${c}${art ? ' wide' : ''}" data-act="${act}" data-tags="${tags}" style="--i:${i}">
     <span class="ct-top"><span class="ic">${ico(ic)}</span><span class="ct-tags">${nw ? '<span class="ct-new">New</span>' : ''}${pr ? `<span class="ct-pro">${CT_SPK}<span>Premium AI</span></span>` : lab ? `<span class="go">${lab}</span>` : ''}</span></span>
     ${art ? `<span class="ct-art art-${art}" aria-hidden="true">${CT_ART[art]}</span>` : `<span class="ct-wm" aria-hidden="true">${ico(ic, 120)}</span>`}
     <span class="ct-body"><h3>${h}</h3><p>${p}</p></span><span class="ct-go" aria-hidden="true">${CT_ARR}</span></button>`;
   return `<div class="ct-head"><h2 class="sec-h">What will you make today?</h2><div class="ct-filt" role="group" aria-label="Show">${CT_FILTERS.map(([v, l]) => `<button type="button" data-ctf="${v}" aria-pressed="${!v}">${l}</button>`).join('')}</div></div>
-    <div class="create v-${ctLook()}">${CT_TILES.map(tile).join('')}</div>`;
+    <div class="create">${CT_TILES.map(tile).join('')}</div>`;
 }
 /* spotlight that follows the pointer, and the filter chips */
 function createFx() {
   const g = main.querySelector('.create'); if (!g) return;
-  g.addEventListener('pointermove', e => { const t = e.target.closest('.ctile'); if (!t) return; const r = t.getBoundingClientRect(); t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px'); t.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5).toFixed(3)); t.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5).toFixed(3)); });
-  g.addEventListener('pointerout', e => { const t = e.target.closest('.ctile'); if (t && !t.contains(e.relatedTarget)) { t.style.setProperty('--px', 0); t.style.setProperty('--py', 0); } });
+  g.addEventListener('pointermove', e => { const t = e.target.closest('.ctile'); if (!t) return; const r = t.getBoundingClientRect(); t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px'); });
   main.querySelectorAll('[data-ctf]').forEach(b => b.onclick = () => {
     const v = b.dataset.ctf; main.querySelectorAll('[data-ctf]').forEach(x => x.setAttribute('aria-pressed', x === b));
     g.classList.toggle('filtered', !!v);
