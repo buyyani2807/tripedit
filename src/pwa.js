@@ -26,32 +26,9 @@ function installButton() {
   const b = $('#instBtn'); if (!b) return;
   // Android/desktop Chrome and Edge give us a real install prompt; iPhone Safari needs the Share menu, so we show how.
   b.hidden = !canInstall();
-  instBarSync();
 }
 const iosSafari = () => isIOS && /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
 const canInstall = () => !PWA.standalone && !!(PWA.prompt || iosSafari());
-/* the "Get the app" bar at the top of Home on phones (Dec 18): the header button is only an icon there, and people missed it.
-   Shown when this browser can install TripEdit and it isn't already open as the app; ✕ hides it for 7 days. */
-const INSTBAR_KEY = 'tripedit:instbar';
-function instBarShow() {
-  if (!canInstall() || !matchMedia('(max-width: 760px)').matches) return false;
-  try { if (Date.now() - Number(localStorage.getItem(INSTBAR_KEY) || 0) < 7 * 864e5) return false; } catch (e) { }
-  return true;
-}
-function instBarHTML() {
-  return `<section class="band instband"><div class="wrap"><div class="instbar">
-    <img src="/icons/icon-192.png" alt="" width="44" height="44">
-    <div class="ib-tx"><b>Get the TripEdit app</b><span class="small muted">${isIOS ? 'Free. Opens full screen from your Home Screen.' : 'Free. Opens full screen and works offline.'}</span></div>
-    <button class="btn sm primary" data-act="install">${ico('down', 16)}<span>${isIOS ? 'Add' : 'Install'}</span></button>
-    <button class="ib-x" data-act="instBarHide" aria-label="Not now">✕</button>
-  </div></div></section>`;
-}
-function instBarSync() {
-  const m = $('#main'), bar = $('.instband'), want = typeof S !== 'undefined' && S.view === 'home' && !S.project && instBarShow();
-  if (!want) { bar?.remove(); return; }
-  if (!bar && m && m.firstElementChild) m.insertAdjacentHTML('afterbegin', instBarHTML());
-}
-A.instBarHide = () => { try { localStorage.setItem(INSTBAR_KEY, String(Date.now())); } catch (e) { } $('.instband')?.remove(); };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); PWA.prompt = e; installButton(); });
 addEventListener('appinstalled', () => { PWA.prompt = null; PWA.standalone = true; installButton(); toast('TripEdit is on your home screen'); });
 A.install = async () => {

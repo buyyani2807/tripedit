@@ -112,7 +112,7 @@ async function viewHome() {
   const keep = await keepNoteHTML(list); if (S.view !== 'home') return;
   const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
   const memo = memoHTML(list);
-  main.innerHTML = `${instBarShow() ? instBarHTML() : ''}${memo}
+  main.innerHTML = `${memo}
   ${inviteWelcomeHTML()}
   ${qBannerHTML()}
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
