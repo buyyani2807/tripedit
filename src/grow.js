@@ -64,7 +64,7 @@ function postRow(kind) {
 const NEXT = { reel: ['vNewReel', 'studio', 'New reel'], collage: ['collageNew', 'grid', 'New collage'], photos: ['photoEdit', 'wand', 'Edit new photos'], trip: ['newTrip', 'trip', 'New trip'] };
 function nextCard(kind) {
   const order = [kind, ...Object.keys(NEXT).filter(k => k !== kind)];
-  return `<div class="nextc" data-next="${kind}"><b>${ico('check', 18)} Done. Make another?</b><div class="row">${order.map((k, i) => `<button class="btn ${i ? 'sm' : 'primary'}" data-act="${NEXT[k][0]}">${ico(NEXT[k][1], i ? 16 : 18)} ${NEXT[k][2]}</button>`).join('')}</div></div>`;
+  return `<div class="nextc" data-next="${kind}"><b>${ico('check', 18)} Done. Make another?</b><div class="row">${order.map((k, i) => `<button class="btn ${i ? 'sm' : 'primary'}" data-act="${NEXT[k][0]}">${ico(NEXT[k][1], i ? 16 : 18)} ${NEXT[k][2]}</button>`).join('')}</div>${fbAskHTML(kind)}</div>`;
 }
 /* show it in a page's #doneNext slot (collage, photo editor) */
 function showNext(kind) { const el = $('#doneNext'); if (!el) return; el.innerHTML = nextCard(kind); el.hidden = false; }

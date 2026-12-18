@@ -1,8 +1,9 @@
 // Premium AI spending cap and usage log, for the owner's private dashboard (/admin).
 // Stored in one Durable Object ("UsageMeter", SQLite) that Cloudflare creates on deploy from wrangler.toml.
 // It keeps counts only: day, operation, credits, estimated dollars, and the Stripe customer id (or "tester") per call.
-// No photo, prompt or email is ever stored. Data older than KEEP_DAYS is pruned.
+// No photo or prompt is ever stored. Data older than KEEP_DAYS is pruned. The same storage also keeps Send feedback messages (feedback.js), which may hold an email the sender typed.
 import { json } from './util.js';
+import { FeedbackStore, feedbackRoute } from './feedback.js';
 
 // Estimated price per call in US dollars (Stability list prices, 1 credit = $0.01; unchanged since the move to Comfy). Rounded up so the cap errs safe.
 // avatar: one Seedream 5.0 Flash picture on the Comfy Router, $0.018 (reference photos free), booked as $0.02.
@@ -203,9 +204,10 @@ export class UsageStore {
 
 /* The Durable Object itself: a tiny JSON-over-fetch wrapper around UsageStore. */
 export class UsageMeter {
-  constructor(ctx) { this.store = new UsageStore(ctx.storage.sql); }
+  constructor(ctx) { this.store = new UsageStore(ctx.storage.sql); this.fb = new FeedbackStore(ctx.storage.sql); }
   async fetch(request) {
     const path = new URL(request.url).pathname, body = request.method === 'POST' ? await request.json() : {};
+    if (path.startsWith('/feedback/')) return feedbackRoute(this.fb, path, body) || json({ error: 'not found' }, 404); // Send feedback messages (see feedback.js)
     if (path === '/reserve') return json(this.store.reserve(body));
     if (path === '/settle') { this.store.settle(body); return json({ ok: true }); }
     if (path === '/stats') return json(this.store.stats(body.today ? body : Object.fromEntries(new URL(request.url).searchParams)));

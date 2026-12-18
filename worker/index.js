@@ -25,6 +25,8 @@ import * as adminSubs from '../functions/api/admin/subs.js';
 import * as adminAccounts from '../functions/api/admin/accounts.js';
 import * as adminMusic from '../functions/api/admin/music.js';
 import * as adminInvites from '../functions/api/admin/invites.js';
+import * as adminFeedback from '../functions/api/admin/feedback.js';
+import * as feedback from '../functions/api/feedback.js';
 import * as songs from '../functions/api/songs.js';
 import * as song from '../functions/api/song.js';
 import * as trip from '../functions/api/trip.js';
@@ -42,7 +44,7 @@ const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/ai/video': aiVideo, '/api/ai/moments': aiMoments, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref, '/api/account': account,
   '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
-  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/print': adminPrint, '/api/admin/subs': adminSubs, '/api/admin/accounts': adminAccounts, '/api/admin/templates': adminTemplates, '/api/admin/music': adminMusic, '/api/admin/invites': adminInvites,
+  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/print': adminPrint, '/api/admin/subs': adminSubs, '/api/admin/accounts': adminAccounts, '/api/admin/templates': adminTemplates, '/api/admin/music': adminMusic, '/api/admin/invites': adminInvites, '/api/admin/feedback': adminFeedback, '/api/feedback': feedback,
   '/api/songs': songs, '/api/song': song,
   '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,
 };
