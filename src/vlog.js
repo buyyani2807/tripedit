@@ -122,9 +122,9 @@ async function vVisual(c) {
   try { await vVisualRead(c, v); } finally { v.removeAttribute('src'); v.load(); }
 }
 async function vVisualRead(c, v) {
-  await once(v, 'loadedmetadata', 15000);
+  await once(v, 'loadedmetadata', c.file.size > 150e6 ? 40000 : 15000); // a big video can take a while just to open on a phone
   // an iPhone may not load a video's pictures until it has been played: wait for the first frame (vidReady nudges it), then seek
-  await vidReady(v, 15000).catch(() => { });
+  const woke = await vidReady(v, 10000).then(() => true, () => false);
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
   c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
   const K = clamp(Math.round(c.dur / (IOS ? 1.5 : 1.1)), 3, IOS ? 14 : 20) /* each sample is a seek, the slow part (most of all on 4K phone video): about one every 1-1.5 s is enough to rank moments */, sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
@@ -132,7 +132,8 @@ async function vVisualRead(c, v) {
   for (let k = 0; k < K; k++) {
     const t = (k + 0.5) / K * c.dur;
     // a frame that doesn't come in time is skipped rather than failing the whole clip; two in a row and the clip is ranked on what was read
-    try { await seekFrame(v, t, S2.length ? 6000 : 12000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
+    if (!woke) break; // its pictures never loaded: don't wait on seeks too
+    try { await seekFrame(v, t, S2.length ? 6000 : 8000); miss = 0; } catch (e) { if (/format/.test(e.message) || !S2.length || ++miss >= 2) break; continue; }
     sx.drawImage(v, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data, w = sm.width, h = sm.height;
     const g = new Float32Array(w * h); let mean = 0; for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean += g[i]; } mean /= g.length;
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
@@ -141,7 +142,13 @@ async function vVisualRead(c, v) {
     if (k === 0 && !c.thumb) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); freeCanvas(tc); vPaintClips(); } // a picture straight away; the middle frame replaces it below
     if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
-  if (!S2.length) throw new Error(`This video took too long to read here (${v.readyState}/${v.networkState}). Tap Make my reel to try it again.`);
+  if (!S2.length) {
+    // no frame came in time (big videos on iPhones): keep the clip anyway, with evenly spread moments instead of ranked ones,
+    // so a slow phone never leaves a video out of the reel
+    console.warn('video frames timed out', c.name, v.readyState, v.networkState);
+    c.blind = true; c.wins = Array.from({ length: K }, (_, k) => ({ t: (k + 0.5) / K * c.dur, score: 0.5 - k * 0.01 })); c.motion = 0.05; c.exposure = 1;
+    return;
+  }
   if (!c.m) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   const mx = Math.max(1, ...S2.map(s => s.sharp));
   S2.forEach(s => { s.score = 0.55 * s.sharp / mx + 0.3 * (1 - Math.abs(s.mean - 125) / 125) + 0.25 * Math.min(1, s.mot * 10) - (s.mot > 0.2 ? 0.35 : 0) - (s.mean < 35 ? 0.4 : 0); });
@@ -151,7 +158,7 @@ async function vVisualRead(c, v) {
 }
 /* 16 kHz mono PCM: used for speech detection and for on-device captions */
 async function vDecodePcm(file) {
-  if (file.size > 700e6) throw new Error('too big');
+  if (file.size > (IOS ? 250e6 : 700e6)) throw new Error('too big'); // the whole file is read into memory: on an iPhone a big one can reload the page
   const buf = await file.arrayBuffer(), oc = new OfflineAudioContext(1, 16000, 16000);
   const ab = await oc.decodeAudioData(buf);
   const n = ab.length, out = new Float32Array(n);
