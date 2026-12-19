@@ -191,6 +191,12 @@ async function vidReady(v, ms = 15000) {
   const k = setTimeout(() => { if (v.readyState < 2) { v._nudge = true; v.play().then(() => { if (v._nudge) v.pause(); }, () => { }); } }, 2000);
   try { await once(v, 'loadeddata', ms); } finally { clearTimeout(k); v._nudge = false; }
 }
+// a seek for reading one frame: if the frame hasn't come after 1.5 s, an iPhone gets the same play-and-pause nudge
+async function seekFrame(v, t, ms) {
+  const k = setTimeout(() => { v._nudge = true; v.play().then(() => { if (v._nudge) v.pause(); v.currentTime = t; }, () => { }); }, 1500);
+  v.currentTime = t;
+  try { await once(v, 'seeked', ms); } finally { clearTimeout(k); if (v._nudge) { v._nudge = false; v.pause(); } }
+}
 // true when a 2D canvas has lost its memory (iPhones do this under memory pressure): drawing then does nothing and reads come back see-through.
 // Only ask about canvases that were just painted with something opaque. The pixel read is for iPhones only: Chrome may move a canvas that is read often off the GPU.
 function canvasLost(ctx, read) {

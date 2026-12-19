@@ -185,9 +185,9 @@ async function analyzeVideo(it, blob) {
     // and the best one's frame is kept as the thumbnail (no seeking back to it)
     const K = clamp(Math.round(v.duration / 2), 3, 6); const samples = []; let prev = null, miss = 0;
     for (let k = 0; k < K; k++) {
-      const t = (k + 0.5) / K * v.duration; v.currentTime = t;
+      const t = (k + 0.5) / K * v.duration;
       // a frame that doesn't come in time is skipped, not the whole video; two in a row and it is ranked on what was read
-      try { await once(v, 'seeked', IOS ? 5000 : 8000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
+      try { await seekFrame(v, t, samples.length ? 6000 : 12000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
       const big = scaled(v, 720), c = scaled(big, 256); const m = analyzeCanvas(c);
       const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let diff = 0;
       if (prev) { for (let i = 0; i < g.length; i += 16) diff += Math.abs(g[i] - prev[i]); diff /= g.length / 16 * 255; }
