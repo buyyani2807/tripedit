@@ -183,14 +183,17 @@ async function analyzeVideo(it, blob) {
     if (!isFinite(v.duration) || v.duration <= 0) throw new Error('This video has no readable length.');
     // each seek makes the browser decode from the nearest keyframe, the slow part, so a few well-spread samples are taken
     // and the best one's frame is kept as the thumbnail (no seeking back to it)
-    const K = clamp(Math.round(v.duration / 2), 3, 6); const samples = []; let prev = null;
+    const K = clamp(Math.round(v.duration / 2), 3, 6); const samples = []; let prev = null, miss = 0;
     for (let k = 0; k < K; k++) {
-      const t = (k + 0.5) / K * v.duration; v.currentTime = t; await once(v, 'seeked', 8000);
+      const t = (k + 0.5) / K * v.duration; v.currentTime = t;
+      // a frame that doesn't come in time is skipped, not the whole video; two in a row and it is ranked on what was read
+      try { await once(v, 'seeked', IOS ? 5000 : 8000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
       const big = scaled(v, 720), c = scaled(big, 256); const m = analyzeCanvas(c);
       const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let diff = 0;
       if (prev) { for (let i = 0; i < g.length; i += 16) diff += Math.abs(g[i] - prev[i]); diff /= g.length / 16 * 255; }
       prev = g; freeCanvas(c); samples.push({ t, m, motion: diff, big });
     }
+    if (!samples.length) throw new Error('This video took too long to read here. Tap Retry.');
     const maxSh = Math.max(...samples.map(s => s.m.sharp), 1);
     samples.forEach(s => { const e = 1 - Math.abs(s.m.mean - 120) / 120; s.score = 0.5 * s.m.sharp / maxSh + 0.3 * e + 0.2 * Math.min(1, s.motion * 12) - (s.motion > 0.18 ? 0.3 : 0); });
     const best = samples.reduce((a, b) => b.score > a.score ? b : a);
