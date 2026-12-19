@@ -49,7 +49,8 @@ async function runPeopleCheck(P) {
   try { await faceTools(); await faceRec(); } catch (e) { S.pplOff = true; console.warn('people', e); }
   for (const it of todo) {
     if (S.project !== P || S.pplOff) break;
-    try { await analyzeFaces(it, true); } catch (e) { it.peErr = true; console.warn('people', it.name, e); }
+    if (heavySkipped('ppl', it.id)) it.peErr = true;
+    else try { await heavyStep('ppl', it.id, () => analyzeFaces(it, true)); } catch (e) { it.peErr = true; console.warn('people', it.name, e); }
     run.done++; if (run.done % 4 === 0) paintPpl(); await idle();
   }
   if (S.pplRun === run) S.pplRun = null;
