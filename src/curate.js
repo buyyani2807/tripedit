@@ -1,6 +1,11 @@
 /* ---------- app state ---------- */
 const S = { project: null, thumbs: new Map(), orig: new Map(), edit: null, files: new Map(), view: 'home', running: false, out: { reel: null, photos: null }, player: null, persist: false };
 const isVideoFile = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+/* The photo-and-video pickers list image types one by one instead of "image/*". On iPhone, "image/*" makes Safari take each file
+   from the Photos sheet as it is and then re-save EVERY picked video itself, one after another, before the page gets anything:
+   the long wait after ✓. Without it the Photos sheet hands videos over as they are and only converts the ones Safari can't
+   read (and HEIC photos arrive as JPEG). The same list is in src/head.html (#picker, #repicker). */
+const MEDIA_ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif,image/avif,video/*,.heic,.heif,.mov,.mp4,.m4v';
 const isMediaFile = f => /^(image|video)\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif|mp4|mov|m4v|webm|3gp)$/i.test(f.name);
 const itemById = id => S.project?.items.find(i => i.id === id);
 const ready = P => P.items.filter(i => i.status === 'done');
