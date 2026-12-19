@@ -72,7 +72,7 @@ async function vAddFiles(files) {
 }
 /* reads clips several at a time (photos decode in parallel; videos are heavier, so fewer at once, and fewer again on an iPhone),
    calling onEach after each one. A clip already being read is waited for, not read twice. */
-const VREAD_AT_ONCE = { photo: IOS ? 3 : 5, video: IOS ? 2 : 3 };
+const VREAD_AT_ONCE = { photo: IOS ? 3 : 5, video: IOS ? 1 : 3 }; // iPhone: one video at a time, or its seeks stall
 async function vAnalyzeMany(list, onEach) {
   const todo = list.filter(c => c.status === 'new'), busy = { photo: 0, video: 0 }, live = new Set();
   while (todo.length || live.size) {
@@ -109,13 +109,20 @@ async function vAnalyzeOne(c) {
 /* samples frames for sharpness, exposure and motion, then ranks short windows for B-roll */
 async function vVisual(c) {
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = c.url;
+  // the video is always let go of, even when reading it fails: a phone has only a few video decoders, and one held by a
+  // failed clip made the next clips time out too
+  try { await vVisualRead(c, v); } finally { v.removeAttribute('src'); v.load(); }
+}
+async function vVisualRead(c, v) {
   await once(v, 'loadedmetadata', 15000);
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
   c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
   const K = clamp(Math.round(c.dur / (IOS ? 1.5 : 1.1)), 3, IOS ? 14 : 20) /* each sample is a seek, the slow part (most of all on 4K phone video): about one every 1-1.5 s is enough to rank moments */, sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
-  const S2 = []; let prev = null;
+  const S2 = []; let prev = null, miss = 0;
   for (let k = 0; k < K; k++) {
-    const t = (k + 0.5) / K * c.dur; v.currentTime = t; await once(v, 'seeked', 8000);
+    const t = (k + 0.5) / K * c.dur; v.currentTime = t;
+    // a frame that doesn't come in time is skipped rather than failing the whole clip; two in a row and the clip is ranked on what was read
+    try { await once(v, 'seeked', IOS ? 5000 : 8000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
     sx.drawImage(v, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data, w = sm.width, h = sm.height;
     const g = new Float32Array(w * h); let mean = 0; for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean += g[i]; } mean /= g.length;
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
@@ -124,12 +131,13 @@ async function vVisual(c) {
     if (k === 0 && !c.thumb) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); freeCanvas(tc); vPaintClips(); } // a picture straight away; the middle frame replaces it below
     if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
+  if (!S2.length) throw new Error('This video took too long to read here. Try it again, or add fewer videos at once.');
+  if (!c.m) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   const mx = Math.max(1, ...S2.map(s => s.sharp));
   S2.forEach(s => { s.score = 0.55 * s.sharp / mx + 0.3 * (1 - Math.abs(s.mean - 125) / 125) + 0.25 * Math.min(1, s.mot * 10) - (s.mot > 0.2 ? 0.35 : 0) - (s.mean < 35 ? 0.4 : 0); });
   c.wins = S2.map(s => ({ t: s.t, score: s.score })).sort((a, b) => b.score - a.score);
   c.motion = Math.round(S2.reduce((a, s) => a + s.mot, 0) / S2.length * 1000) / 1000;
   c.exposure = clamp(Math.sqrt(120 / Math.max(25, S2.reduce((a, s) => a + s.mean, 0) / S2.length)), 0.9, 1.2);
-  v.removeAttribute('src'); v.load();
 }
 /* 16 kHz mono PCM: used for speech detection and for on-device captions */
 async function vDecodePcm(file) {
