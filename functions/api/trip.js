@@ -1,4 +1,4 @@
-import { json } from '../_lib/util.js';
+import { json, readToken, getRecord, putRecord } from '../_lib/util.js';
 import { TRIP, tripCall, tripKeyHash, albumKeyHash, screenKeyHash, memberHash, cleanSlug, tripIp, newSecret, cleanId, cleanKey, cleanItemId, dropFiles } from '../_lib/trips.js';
 // Friends trips (shared albums). POST JSON { action, trip, key, member, token, ... }:
 //   create { title, nick }        -> a new trip: its id + link key, and this person's member id + token (only hashes are stored)
@@ -70,6 +70,16 @@ export async function onRequestPost({ request, env }) {
   }
   if (a === 'album') { const ak = b.on ? newSecret() : null; return out(await tripCall(env, 'album', { ...await who(), albumHash: ak ? await albumKeyHash(ak) : null, albumKey: ak }), { akey: ak }); }
   if (a === 'wallMod') return out(await tripCall(env, 'wallMod', { ...await who(), items: [].concat(b.items || []).map(cleanItemId).filter(Boolean), wishes: [].concat(b.wishes || []).map(w => String(w).slice(0, 12)), state: b.state ?? null }));
+  if (a === 'wallUnlock') {
+    // one wedding pack unlocks one guest wall: the purchase record remembers which
+    if (!env.ENTITLEMENTS || !env.TOKEN_SECRET) return json({ error: 'Payments aren’t switched on yet' }, 501);
+    const tk = await readToken(env.TOKEN_SECRET, b.ent), rec = tk?.cid ? await getRecord(env, tk.cid) : null;
+    if (!rec || rec.plan !== 'wedding' || rec.status !== 'active') return json({ error: 'Get the wedding pack first to unlock the full guest wall' }, 402);
+    if (rec.wallTrip && rec.wallTrip !== trip) return json({ error: 'This wedding pack already unlocked another guest wall' }, 409);
+    const r = await tripCall(env, 'wallUnlock', await who()); if (!r.ok) return out(r);
+    if (!rec.wallTrip) await putRecord(env, tk.cid, { ...rec, wallTrip: trip });
+    return out(r);
+  }
   if (a === 'wallSet') { const sk = b.newScreen ? newSecret() : null; return out(await tripCall(env, 'wallSet', { ...await who(), auto: b.auto, names: b.names, start: b.start, end: b.end, place: b.place, screenHash: sk ? await screenKeyHash(sk) : null }), sk ? { skey: sk } : {}); }
   if (a === 'dropRecap') return out(await tripCall(env, 'dropRecap', { ...await who(), names: b.names !== false, recapKey: newSecret() }));
   if (a === 'recapLink') return out(await tripCall(env, 'recapLink', { ...await who(), recapKey: b.on ? newSecret() : null }));

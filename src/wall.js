@@ -82,6 +82,7 @@ function wlPaint() {
   const proj = rec.project || null;
   el.innerHTML = `<div class="ftcover wlcover"><div><p class="kicker"><i></i>Wedding guest wall</p><h1 data-noi18n>${esc(rec.names)}</h1>${when ? `<p class="ftwhen" data-noi18n>${esc(when)}</p>` : ''}</div></div>
     <p class="muted">${G ? `${plural(Math.max(0, guests), 'guest')} · ${plural(items.length, 'photo or clip', 'photos and clips')} · ${plural(cnt('show'), 'on the wall', 'on the wall')}${T?.expires ? ' · kept until ' + fmtDate(T.expires) : ''}` : 'Loading…'}</p>
+    ${T?.wall && !T.wall.paid ? `<div class="note wlfree"><span><b>Free guest wall: ${items.length} of ${T.wall.max} photos used.</b> The wedding pack (${price('wedding')}) unlocks up to 2,000 photos and clips from every guest, plus AI credits for the album and film.${wedOpen() ? '' : ' ' + soonTag()}</span>${wedOpen() ? `<button class="btn sm primary" data-act="wallUnlock">Unlock</button>` : ''}</div>` : ''}
     <div class="ftgrid2">
       <div class="card wlqr"><h2>Your guest QR code</h2><div class="wlqrrow"><canvas id="wlQR" width="400" height="400" aria-label="QR code for ${esc(wlShort(rec.slug))}"></canvas>
         <div><p class="small muted">Guests scan it with their phone camera, or open</p><p class="wllink" data-noi18n>${esc(wlShort(rec.slug))}</p><p class="small muted">Put a card on every table, at the entrance and the photo booth, and send the link in the family WhatsApp group.</p></div></div>
@@ -108,6 +109,12 @@ function wlPaint() {
     <p class="small muted">Guests’ photos are made smaller on their phones and sent without location. Guests can’t see each other’s photos: only the ones you approve, on the hall screen and in the album. The guest wall and its photos are deleted on ${T?.expires ? fmtDate(T.expires) : 'its end date'}, so bring them into your album before then. <button class="linkbtn danger" data-act="wallDrop">Delete the guest wall now</button></p>`;
   const c = $('#wlQR'); if (c) qrDraw(c.getContext('2d'), wlGuestUrl(rec.slug), 0, 0, 400);
 }
+/* the wedding pack unlocks this wall: buy it first (the purchase comes back to this screen), then the pack is tied to this wall */
+A.wallUnlock = async () => {
+  const W = S.wl; if (!W) return;
+  if (S.ent?.plan !== 'wedding' || !tokenGet()) { toast('Get the wedding pack, then tap Unlock again', 4000); return buy('wedding'); }
+  try { const G = await ftApi({ action: 'wallUnlock', ...wlFam(W.rec), ent: tokenGet() }); W.G = G; wlPaint(); toast('Guest wall unlocked: up to 2,000 photos and clips'); } catch (e) { toast(e.message, 5000); }
+};
 A.wallTab = d => { if (S.wl) { S.wl.tab = d.v; S.wl.more = false; wlPaint(); } };
 A.wallMore = () => { if (S.wl) { S.wl.more = true; wlPaint(); } };
 async function wlMod(body) {

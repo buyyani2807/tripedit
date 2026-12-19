@@ -1314,3 +1314,22 @@ test('guest wall: short link, guests join by name and only add, family approves,
   assert.equal((await tPost(env, { action: 'remove', ...guest, key: 'f'.repeat(36), item: u2.j.item })).status, 200);
   assert.equal((await tPost(env, { action: 'wallMine', ...guest })).j.sent, 1);
 });
+test('guest wall: free walls take 100 photos; a wedding pack unlocks one wall to 2,000', async () => {
+  const env = { ...tripEnv(), TOKEN_SECRET: 'tok_secret', ENTITLEMENTS: kv() };
+  const c = (await tPost(env, { action: 'wallCreate', names: 'Asha & Dev' })).j, fam = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  assert.equal(c.trip.wall.paid, false); assert.equal(c.trip.wall.max, 100);
+  for (let i = 0; i < 100; i++) assert.equal((await tUp(env, fam)).status, 200);
+  const full = await tUp(env, fam); assert.equal(full.status, 409); assert.match(full.j.error, /100 free photos/);
+  // no pack, someone else's plan, then a wedding pack
+  assert.equal((await tPost(env, { action: 'wallUnlock', ...fam, ent: 'nope' })).status, 402);
+  env.ENTITLEMENTS.m.set('cust:c_month', JSON.stringify({ plan: 'month', status: 'active' }));
+  assert.equal((await tPost(env, { action: 'wallUnlock', ...fam, ent: await signToken('tok_secret', { cid: 'c_month' }) })).status, 402);
+  env.ENTITLEMENTS.m.set('cust:c_wed', JSON.stringify({ plan: 'wedding', tier: 'ai', status: 'active', credits: 120 }));
+  const ent = await signToken('tok_secret', { cid: 'c_wed' });
+  const u = (await tPost(env, { action: 'wallUnlock', ...fam, ent })); assert.equal(u.status, 200); assert.equal(u.j.trip.wall.paid, true); assert.equal(u.j.trip.wall.max, 2000);
+  assert.equal((await tUp(env, fam)).status, 200);
+  assert.equal(JSON.parse(env.ENTITLEMENTS.m.get('cust:c_wed')).wallTrip, c.id);
+  assert.equal((await tPost(env, { action: 'wallUnlock', ...fam, ent })).status, 200, 'unlocking the same wall again is fine');
+  const c2 = (await tPost(env, { action: 'wallCreate', names: 'Other couple' })).j;
+  assert.equal((await tPost(env, { action: 'wallUnlock', trip: c2.id, key: c2.key, member: c2.member, token: c2.token, ent })).status, 409, 'one pack, one wall');
+});

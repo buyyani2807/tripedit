@@ -30,13 +30,14 @@ export const TRIP = {
 export const WALL = {
   days: 60,                    // kept two months, so the family has time to make the album and film
   maxMembers: 400,
-  maxItems: 2000,
+  maxItems: 2000,              // with the wedding pack
+  freeItems: 100,              // a free guest wall: enough for guests to try it (and see TripEdit); the wedding pack unlocks the rest
   maxItemsPerMember: 60,
   maxTripBytes: 2048 * 1048576,
   ipJoinsPerDay: 500,          // the whole venue shares one Wi-Fi address
   maxWish: 200,
 };
-const lim = t => t && t.wall_slug ? { ...TRIP, ...WALL } : TRIP;
+const lim = t => t && t.wall_slug ? { ...TRIP, ...WALL, maxItems: t.wall_paid ? WALL.maxItems : WALL.freeItems } : TRIP;
 const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
 const KEEP_IP_DAYS = 3;
 export const cleanId = s => typeof s === 'string' && /^[a-z2-9]{10}$/.test(s) ? s : null;
@@ -72,7 +73,7 @@ export class TripStore {
     for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT'], ['item', 'pick TEXT'], ['item', 'meta TEXT'], ['trip', 'sel_at INTEGER'], ['trip', 'reel_ok TEXT'], ['trip', 'album_hash TEXT'], ['member', 'gone INTEGER'], ['trip', 'recap TEXT'], ['trip', 'recap_key TEXT'],
       // Dec 19: wedding guest walls (wall_slug set): the short link, the hall screen's key (hashed), auto-approve, the couple's
       // names and date, and the album key guests can open. Each photo waits (wall NULL) until the family shows or hides it.
-      ['trip', 'wall_slug TEXT'], ['trip', 'wall_hash TEXT'], ['trip', 'wall_auto INTEGER'], ['trip', 'wall_names TEXT'], ['trip', 'wall_album TEXT'],
+      ['trip', 'wall_slug TEXT'], ['trip', 'wall_hash TEXT'], ['trip', 'wall_auto INTEGER'], ['trip', 'wall_names TEXT'], ['trip', 'wall_album TEXT'], ['trip', 'wall_paid INTEGER'],
       ['item', 'wall TEXT'], ['member', 'wish TEXT'], ['member', 'wish_ok INTEGER'], ['member', 'wish_at INTEGER']]) {
       try { sql.exec(`ALTER TABLE ${tb} ADD COLUMN ${col}`); } catch (e) { } // already there
     }
@@ -107,7 +108,7 @@ export class TripStore {
     for (const i of items) { i.votes = votes.get(i.id) || []; i.hasMeta = !!i.hasMeta; }
     const drafts = this.rows(`SELECT id, n, name, summary, plan, at FROM draft WHERE trip = ? ORDER BY at DESC LIMIT ?`, t.id, TRIP.maxDrafts).map(d => ({ ...d, plan: JSON.parse(d.plan) }));
     const feedback = this.rows(`SELECT id, draft, member, kind, item, emoji, text, state, at FROM fb WHERE trip = ? ORDER BY at`, t.id);
-    return { ok: true, past, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null, album: !!t.album_hash, recap: t.recap ? JSON.parse(t.recap) : null, recapKey: t.recap_key || null, wall: t.wall_slug ? { slug: t.wall_slug, auto: !!t.wall_auto, names: t.wall_names || '', album: t.wall_album || null } : null }, members, items, drafts, feedback, me: me || null, limits: { maxItems: lim(t).maxItems, maxItemsPerMember: lim(t).maxItemsPerMember, maxMembers: lim(t).maxMembers } };
+    return { ok: true, past, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null, album: !!t.album_hash, recap: t.recap ? JSON.parse(t.recap) : null, recapKey: t.recap_key || null, wall: t.wall_slug ? { slug: t.wall_slug, auto: !!t.wall_auto, names: t.wall_names || '', album: t.wall_album || null, paid: !!t.wall_paid, max: lim(t).maxItems } : null }, members, items, drafts, feedback, me: me || null, limits: { maxItems: lim(t).maxItems, maxItemsPerMember: lim(t).maxItemsPerMember, maxMembers: lim(t).maxMembers } };
   }
 
   /* make a trip; the person who makes it is its first member and its owner */
@@ -247,6 +248,12 @@ export class TripStore {
     if (screenHash) this.sql.exec(`UPDATE trip SET wall_hash = ? WHERE id = ?`, screenHash, trip);
     return { ok: true, ...this.view(this.trip(trip, keyHash, now, member, tokenHash), member) };
   }
+  /* the wedding pack unlocks the full guest wall (2,000 photos and clips); the Worker checks the purchase first */
+  wallUnlock({ trip, keyHash, now, member, tokenHash }) {
+    const t = this.owner(trip, keyHash, now, member, tokenHash); if (!t) return { ok: false, error: 'Only the family’s phone can unlock the guest wall', status: 403 };
+    this.sql.exec(`UPDATE trip SET wall_paid = 1 WHERE id = ?`, trip);
+    return { ok: true, ...this.view(this.trip(trip, keyHash, now, member, tokenHash), member) };
+  }
   /* what the hall screen shows: approved photos and clips with each guest's name and wish (newest first), and approved wishes */
   wallScreen({ trip, screenHash, now }) {
     const t = this.rows(`SELECT * FROM trip WHERE id = ?`, trip)[0];
@@ -303,8 +310,8 @@ export class TripStore {
     fp = cleanFp(fp);
     if (fp) { const d = this.rows(`SELECT id, member FROM item WHERE trip = ? AND fp = ?`, trip, fp)[0]; if (d) return { ok: false, error: 'Already in the trip', status: 409, dup: d.id, by: d.member }; }
     const L = lim(t), all = this.rows(`SELECT COUNT(*) AS n, COALESCE(SUM(member = ?), 0) AS mine FROM item WHERE trip = ?`, member, trip)[0];
-    if (all.n >= L.maxItems) return { ok: false, error: `This ${t.wall_slug ? 'guest wall' : 'trip'} is full (${L.maxItems} photos and clips).`, status: 409 };
-    if (all.mine >= L.maxItemsPerMember) return { ok: false, error: `You’ve added ${L.maxItemsPerMember}, the most one person can add.`, status: 409 };
+    if (all.n >= L.maxItems) return { ok: false, error: t.wall_slug && !t.wall_paid ? `This guest wall has reached its ${L.maxItems} free photos. The family can unlock more with the wedding pack.` : `This ${t.wall_slug ? 'guest wall' : 'trip'} is full (${L.maxItems} photos and clips).`, status: 409, full: true };
+    if (all.mine >= L.maxItemsPerMember && !(t.wall_slug && member === t.owner)) return { ok: false, error: `You’ve added ${L.maxItemsPerMember}, the most one person can add.`, status: 409 };
     const size = bytes + thumbBytes;
     if (t.bytes + size > L.maxTripBytes) return { ok: false, error: `This ${t.wall_slug ? 'guest wall' : 'trip'} is out of space (${Math.round(L.maxTripBytes / 1073741824)} GB).`, status: 409 };
     if (this.totalBytes() + size > (totalGB || TRIP.totalGB) * 1073741824) return { ok: false, error: 'Shared trips are out of space right now. Please try again in a few days.', status: 507 };
@@ -471,7 +478,7 @@ export async function dropFiles(bucket, trip) {
   do { const l = await bucket.list({ prefix: `t/${trip}/`, cursor, limit: 1000 }); if (l.objects.length) await bucket.delete(l.objects.map(o => o.key)); cursor = l.truncated ? l.cursor : null; } while (cursor);
 }
 
-const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'vote', 'pick', 'approve', 'approveReel', 'shareDraft', 'feedback', 'settle', 'meta', 'metas', 'drop', 'stats', 'relink', 'kick', 'album', 'albumView', 'access', 'dropRecap', 'recapLink', 'recapView', 'wallCreate', 'wallPeek', 'wallJoin', 'wallMine', 'wallWish', 'wallMod', 'wallSet', 'wallScreen'];
+const ACTIONS = ['create', 'peek', 'join', 'list', 'reserve', 'commit', 'cancel', 'remove', 'rename', 'details', 'caption', 'vote', 'pick', 'approve', 'approveReel', 'shareDraft', 'feedback', 'settle', 'meta', 'metas', 'drop', 'stats', 'relink', 'kick', 'album', 'albumView', 'access', 'dropRecap', 'recapLink', 'recapView', 'wallCreate', 'wallPeek', 'wallJoin', 'wallMine', 'wallWish', 'wallMod', 'wallSet', 'wallScreen', 'wallUnlock'];
 /* On a guest wall, guests only add: they can't list, vote or download what other guests sent (those wait for the family). */
 const GUEST_OK = ['reserve', 'commit', 'cancel', 'remove', 'wallMine', 'wallWish'];
 export class Trips {
