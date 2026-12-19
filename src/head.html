@@ -427,10 +427,10 @@ input[type=range]{accent-color:var(--coral)}
 .colpick button[aria-pressed=true]{border-color:var(--coral)}.colpick b{position:absolute;right:4px;top:4px;background:var(--coral);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;display:grid;place-items:center}
 .colpick .colAdd{display:grid;place-items:center;color:var(--mute);border:2px dashed var(--line)}
 .ch{font-size:14px;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
-.colLayouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.colLayouts{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:76px;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding-bottom:6px;-webkit-overflow-scrolling:touch}.colLayouts button{scroll-snap-align:start}.colLayouts span{max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .colLayouts button{display:grid;gap:4px;justify-items:center;padding:8px 4px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:11px}
-.colLayouts svg{width:44px;height:44px}.colLayouts rect{fill:currentColor;opacity:.55}
-.colLayouts button[aria-pressed=true]{border-color:var(--coral);color:var(--ink)}.colLayouts button[aria-pressed=true] rect{fill:var(--coral);opacity:1}
+.colLayouts svg{width:44px;height:44px}.colLayouts rect,.colLayouts polygon,.colLayouts circle{fill:currentColor;opacity:.55}.colLayouts .ov{stroke:var(--card);stroke-width:1.5}
+.colLayouts button[aria-pressed=true]{border-color:var(--coral);color:var(--ink)}.colLayouts button[aria-pressed=true] :is(rect,polygon,circle){fill:var(--coral);opacity:1}
 .colbg{flex-wrap:wrap;gap:8px}.colbg i{font-size:10px;color:#fff;font-style:normal}
 /* Friends trips */
 .ftmembers{gap:6px;margin:6px 0 14px}.ftm{gap:6px;padding:3px 10px 3px 3px}.ftm i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#111;font-weight:800;font-size:12px}
