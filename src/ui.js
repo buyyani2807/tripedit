@@ -321,7 +321,7 @@ function fmtTip(inp) {
     <div class="row">${inp ? '<button class="btn primary" id="fmtGo">Open Photos</button><button class="btn ghost" id="fmtNo">Not now</button>' : '<button class="btn primary" id="fmtGo">Got it</button>'}</div></div>`);
   try { localStorage.setItem(FMT_TIP, String(Date.now())); } catch { }
   const shut = () => { d.hidden = true; };
-  $('#fmtGo').onclick = () => { shut(); if (!inp) return; fmtPass = inp; try { inp.click(); } finally { fmtPass = null; } };
+  $('#fmtGo').onclick = () => { shut(); if (!inp) return; blessVideos(); fmtPass = inp; try { inp.click(); } finally { fmtPass = null; } };
   const no = $('#fmtNo'); if (no) no.onclick = shut;
   $('#fmtGo').focus();
 }
@@ -756,10 +756,12 @@ A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
 const MEDIA_ACTS = new Set(['wgPick', 'wgCam', 'quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry', 'insFilm']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
+// picking and making taps bless a few video elements, so an iPhone lets the clips be opened and read right after (openVideo)
+const PICK_ACTS = new Set(['pick', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); else if (IOS && PICK_ACTS.has(el.dataset.act)) blessVideos(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
-window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle, looksLikeOuting, setOuting, eventTitle, eventChapterNames, setEvent, eventStars, evShot, evColours, evAiScore, evAiChapterName, evAiTodo, dayLabel, EDITS, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup, renderEdit, viewEdit, renderPhoto, fitPass, artPass, beautyPass, stampWords }; // handy for testing
+window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle, looksLikeOuting, setOuting, eventTitle, eventChapterNames, setEvent, eventStars, evShot, evColours, evAiScore, evAiChapterName, evAiTodo, dayLabel, EDITS, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup, renderEdit, viewEdit, renderPhoto, fitPass, artPass, beautyPass, stampWords, readMovMeta }; // handy for testing
 (async () => {
   /* a fresh visit (new tab, app relaunch) opens on Home; only a reload of the same tab returns to the open project.
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */

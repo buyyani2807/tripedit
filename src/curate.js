@@ -174,10 +174,9 @@ async function analyzePhoto(it, blob) {
   try { return await toBlob(th, 'image/jpeg', 0.82); } finally { freeCanvas(th); }
 }
 async function analyzeVideo(it, blob) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-  const url = URL.createObjectURL(blob); v.src = url;
+  const url = URL.createObjectURL(blob); let v;
   try {
-    await once(v, 'loadedmetadata', 15000);
+    v = await openVideo(url, blob.size > 150e6 ? 40000 : 15000);
     if (!v.videoWidth) throw new Error('This video can’t be decoded in this browser.');
     it.w = v.videoWidth; it.h = v.videoHeight; it.dur = Math.round(v.duration * 100) / 100;
     if (!isFinite(v.duration) || v.duration <= 0) throw new Error('This video has no readable length.');
@@ -201,7 +200,7 @@ async function analyzeVideo(it, blob) {
     const len = Math.min(3.2, v.duration); it.seg = { in: Math.round(clamp(best.t - len / 2, 0, v.duration - len) * 100) / 100, len: Math.round(len * 100) / 100 };
     samples.forEach(s => s !== best && freeCanvas(s.big));
     try { return await toBlob(best.big, 'image/jpeg', 0.82); } finally { freeCanvas(best.big); }
-  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  } finally { shutVideo(v); URL.revokeObjectURL(url); }
 }
 
 /* ---------- days and destinations ---------- */
