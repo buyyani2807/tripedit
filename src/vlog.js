@@ -95,7 +95,7 @@ async function vAnalyzeOne(c) {
   try {
     if (c.kind === 'photo') {
       const im = await decodeImage(c.file); c.w = srcW(im); c.h = srcH(im); c.dur = 0;
-      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); { const sm = scaled(t, 256); c.m = analyzeCanvas(sm); freeCanvas(sm); } c.still = scaled(im, 2200); if (im.close) im.close(); // c.m: the scene, for edits around the footage
+      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); { const sm = scaled(t, 256); c.m = analyzeCanvas(sm); freeCanvas(sm); } c.still = await vStillOf(im); if (im.close) im.close(); // c.m: the scene, for edits around the footage
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
     const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time; if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
@@ -104,7 +104,15 @@ async function vAnalyzeOne(c) {
     c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
     if (!c.role) c.role = c.speech.talk ? 'talk' : 'broll';
     c.status = 'done';
-  } catch (e) { c.status = 'error'; c.error = e.message || 'Could not read this file'; }
+  } catch (e) { c.status = 'error'; c.error = e.message || 'Could not read this file'; c.retry = /too long/.test(c.error); }
+}
+/* a photo's working copy (up to 2200 px) is kept as a JPEG picture, not a canvas: Safari caps the memory of all canvases
+   together, and two dozen photo canvases used it up, after which iPhone videos stopped giving frames */
+async function vStillOf(im) {
+  const cv = scaled(im, 2200);
+  try { const b = await toBlob(cv, 'image/jpeg', 0.92), img = new Image(); img.src = URL.createObjectURL(b); await img.decode(); return img; }
+  catch (e) { return scaled(im, 2200); }
+  finally { freeCanvas(cv); }
 }
 /* samples frames for sharpness, exposure and motion, then ranks short windows for B-roll */
 async function vVisual(c) {
@@ -115,14 +123,16 @@ async function vVisual(c) {
 }
 async function vVisualRead(c, v) {
   await once(v, 'loadedmetadata', 15000);
+  // an iPhone may not load a video's pictures until it has been played: wait for the first frame (vidReady nudges it), then seek
+  await vidReady(v, 15000).catch(() => { });
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
   c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
   const K = clamp(Math.round(c.dur / (IOS ? 1.5 : 1.1)), 3, IOS ? 14 : 20) /* each sample is a seek, the slow part (most of all on 4K phone video): about one every 1-1.5 s is enough to rank moments */, sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
   const S2 = []; let prev = null, miss = 0;
   for (let k = 0; k < K; k++) {
-    const t = (k + 0.5) / K * c.dur; v.currentTime = t;
+    const t = (k + 0.5) / K * c.dur;
     // a frame that doesn't come in time is skipped rather than failing the whole clip; two in a row and the clip is ranked on what was read
-    try { await once(v, 'seeked', IOS ? 5000 : 8000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
+    try { await seekFrame(v, t, S2.length ? 6000 : 12000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
     sx.drawImage(v, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data, w = sm.width, h = sm.height;
     const g = new Float32Array(w * h); let mean = 0; for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean += g[i]; } mean /= g.length;
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
@@ -131,7 +141,7 @@ async function vVisualRead(c, v) {
     if (k === 0 && !c.thumb) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); freeCanvas(tc); vPaintClips(); } // a picture straight away; the middle frame replaces it below
     if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
-  if (!S2.length) throw new Error('This video took too long to read here. Try it again, or add fewer videos at once.');
+  if (!S2.length) throw new Error(`This video took too long to read here (${v.readyState}/${v.networkState}). Tap Make my reel to try it again.`);
   if (!c.m) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   const mx = Math.max(1, ...S2.map(s => s.sharp));
   S2.forEach(s => { s.score = 0.55 * s.sharp / mx + 0.3 * (1 - Math.abs(s.mean - 125) / 125) + 0.25 * Math.min(1, s.mot * 10) - (s.mot > 0.2 ? 0.35 : 0) - (s.mean < 35 ? 0.4 : 0); });
