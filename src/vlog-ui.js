@@ -308,9 +308,8 @@ function viewVlog() {
       <div id="vright" class="vright"></div>
     </div></div></section>
     <input type="file" id="vpick" accept="${MEDIA_ACCEPT}" multiple hidden>
-    <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
+`;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote('Adding your clips… you can tap “Make my reel” any time.'); vReadAhead().then(() => { if (!V.busy) vNote(`${plural(V.clips.filter(c => c.status === 'done').length, 'clip')} ready. Tap “Make my reel”.`); }); };
-  $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
   vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
 }
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
@@ -330,13 +329,13 @@ function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
   const sel = (k, opts, label, hint = '') => `<label><span>${label}</span><select data-chg="vOpt" data-k="${k}">${Object.entries(opts).map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint}</label>`;
   const chk = (k, label) => `<label class="ck"><input type="checkbox" data-chg="vOpt" data-k="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
-  const own = V.music ? `${V.music.lib ? 'Free song' : 'My song'}: ${esc(V.music.name)}` : 'My own song…';
+  const own = V.music ? `${V.music.lib ? 'Free song' : 'My song'}: ${esc(V.music.name)}` : 'Song from my phone…';
   el.innerHTML = `<div class="vopts">
     ${sel('lang', Object.fromEntries(Object.entries(VLANG).map(([k, v]) => [k, v[0]])), 'Spoken language')}
     ${sel('cap', VCAP, 'Captions')}
     ${sel('pace', Object.fromEntries(Object.entries(VPACE).map(([k, v]) => [k, v.name])), 'Cut pace')}
     ${sel('look', Object.fromEntries(Object.entries(VLOOK).map(([k, v]) => [k, v[0]])), 'Look')}
-    <label><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option>${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}<option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select>${o.music === 'own' && V.music?.lib ? `<span class="small muted">${esc(songCredit(V.music.lib))}. Free to post anywhere; this line goes in your caption.</span>` : o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : ''}</label>
+    <label><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option>${V.music ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}<option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select>${o.music === 'own' && V.music?.lib ? `<span class="small muted">${esc(songCredit(V.music.lib))}. Free to post anywhere; this line goes in your caption.</span>` : o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : ''}}${o.music !== 'own' ? '<span class="small muted"><button class="linkish" data-act="vMySongs">🎵 Use a song from my phone</button></span>' : ''}</label>
     ${o.music !== 'none' ? `<label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
     ${o.music === 'own' && V.music ? `<label><span>Song starts at (seconds)</span><input type="text" inputmode="decimal" value="${o.songAt}" data-chg="vOpt" data-k="songAt"></label>` : ''}
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
@@ -599,10 +598,17 @@ A.vSongLib = async () => {
   catch (x) { toast('That song couldn’t be read here.'); }
   vPaintOpts(); vRebuild();
 };
+/* a song already on the phone (src/mysongs.js) */
+A.vMySongs = async () => {
+  const r = await mySongsOpen(); if (!r) return; vNote('Reading your song…');
+  try { await vLoadSong(r.file); V.music.name = r.file.name.replace(/\.[^.]+$/, ''); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); }
+  catch (x) { toast('That song couldn’t be read here.'); }
+  vPaintOpts(); vRebuild();
+};
 A.vOpt = (d, el) => {
   const k = d.k; let v = el.type === 'checkbox' ? el.checked : el.value;
   if (['mvol', 'len', 'songAt', 'hookDur'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
-  if (k === 'music' && v === 'own' && !V.music) { V.opt.music = 'own'; $('#vsong').click(); return; }
+  if (k === 'music' && (v === 'newsong' || (v === 'own' && !V.music))) { el.value = V.opt.music; return A.vMySongs(); }
   if (k === 'music' && v === 'lib') { el.value = V.opt.music; return A.vSongLib(); }
   V.opt[k] = v; vSaveOpt();
   if (['music', 'cap'].includes(k)) vPaintOpts();

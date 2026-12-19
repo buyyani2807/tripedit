@@ -416,7 +416,7 @@ function reelPanel(P) {
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${(P.event ? EVENT_LENS : P.outing ? OUTING_LENS : [30, 45, 60]).map(n => opt('reelLen', n, n >= 60 ? n / 60 + ' min' : n + 's')).join('')}</div>${P.event && st.reelLen > 180 ? '<p class="small muted">Over 3 minutes: export it in Landscape for TV, YouTube or WhatsApp. Reels and Shorts stop at 3 minutes.</p>' : ''}
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
-    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, free songs, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? (st.songLib ? 'Free song: ' : 'My song: ') + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? (st.songLib ? `<p class="small muted">${esc(songCredit(st.songLib))}. Free to post anywhere; this line goes in your caption. Cuts are timed to its beat.</p>` : '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>') : songLibOn() ? '<p class="small muted"><button class="linkish" data-act="songLib">Browse free songs</button> you can post anywhere.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
+    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, free songs, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? (st.songLib ? 'Free song: ' : 'My song: ') + esc(st.songName) : 'Song from my phone…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? (st.songLib ? `<p class="small muted">${esc(songCredit(st.songLib))}. Free to post anywhere; this line goes in your caption. Cuts are timed to its beat.</p>` : '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>') : ''}<p class="small muted"><button class="linkish" data-act="mySongs">🎵 Use a song from my phone</button>${songLibOn() ? ' or <button class="linkish" data-act="songLib">browse free songs</button> you can post anywhere' : ''}.</p>` : ''}
     ${mapIntroHTML(P)}
     <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> ${P.event ? 'Show the event’s name and chapter titles' : P.outing ? 'Show the outing’s name and place' : 'Show trip, day and place titles'}</label>
     ${P.reelStale ? '<button class="btn teal" data-act="regen">Update with new picks</button>' : ''}
@@ -442,7 +442,7 @@ A.sound = (d, el) => { S.project.settings.sound = el.value; saveProject(); refre
 A.style = (d, el) => {
   const P = S.project, v = el.value;
   if (v === 'lib') { el.value = P.settings.style; return A.songLib(); }
-  if (v === 'newsong' || (v === 'own' && !P.settings.songName)) { el.value = P.settings.style; const f = $('#songPick'); f.onchange = () => { const x = f.files[0]; f.value = ''; useSong(x, null); }; f.click(); return; }
+  if (v === 'newsong' || (v === 'own' && !P.settings.songName)) { el.value = P.settings.style; return A.mySongs(); }
   P.settings.style = v; P.settings.styleUser = true; saveProject(); refresh();
 };
 /* the creator's own song for the trip reel: kept on this device with the trip, beat found so cuts land on it */
@@ -456,6 +456,8 @@ async function useSong(f, lib) {
   } catch (e) { toast('That audio file couldn’t be read here.'); }
 }
 /* a free song from the library (src/songs.js) */
+/* a song already on the phone (src/mysongs.js) */
+A.mySongs = async () => { const P = S.project, r = await mySongsOpen(); if (r && S.project === P) await useSong(r.file, null); };
 A.songLib = async () => { const P = S.project, r = await songLibOpen(); if (r && S.project === P) await useSong(r.file, r.lib); };
 async function songBuffer(P) {
   if (S.song?.id === P.id) return S.song.buf;
