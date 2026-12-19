@@ -385,20 +385,23 @@ function weddingPackHTML(compact) {
     <p class="small muted">For a wedding, engagement or big event: ${what}</p>
     ${open ? `<button class="btn primary" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
 }
-/* rupees in India, US dollars everywhere else (Cloudflare's country from /api/config; before that answers, the phone's time zone).
-   A buyer can switch with the "Pay in…" button. Once payments are live, the currency must be one that can be paid in:
-   rupees only if only Razorpay is set up, dollars only if only Stripe is. */
+/* One price list per visitor, picked by where the page is opened from: rupees in India, US dollars everywhere else. Nobody is shown
+   the other currency or told prices differ (Sudheer, Dec 19), so there is no "Pay in…" switch. The country comes from Cloudflare:
+   the Worker writes it into the page (<meta name="tripedit-country">) so the first paint is already right, and /api/config confirms it.
+   Unknown (XX) or Tor (T1): the phone's time zone. Once payments are live the currency must be payable: rupees only if only
+   Razorpay is set up, dollars only if only Stripe is. */
 const tzIndia = () => { try { return /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return true; } };
-const abroad = () => { const c = S.cfg?.country; return c && c !== 'XX' && c !== 'T1' ? c !== 'IN' : !tzIndia(); };
-const wantUsd = () => S.payUsd ?? abroad();
-const inUsd = () => S.pay?.payments ? !!S.pay.stripe && (!S.pay.upi || wantUsd()) : wantUsd();
+const ccKnown = c => /^[A-Z]{2}$/.test(c || '') && c !== 'XX' && c !== 'T1';
+const pageCountry = () => { try { return (document.querySelector('meta[name="tripedit-country"]')?.content || '').toUpperCase(); } catch (e) { return ''; } };
+const guessAbroad = () => { const c = pageCountry(); return ccKnown(c) ? c !== 'IN' : !tzIndia(); }; // before /api/config answers
+const abroad = () => { const c = S.cfg?.country; return ccKnown(c) ? c !== 'IN' : guessAbroad(); };
+const inUsd = () => S.pay?.payments ? !!S.pay.stripe && (!S.pay.upi || abroad()) : abroad();
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
 const price0 = () => inUsd() ? '$0' : '₹0';
 const planOn = k => !!(inUsd() ? S.pay?.stripePlans?.[k] : S.pay?.upi ? S.pay.inr?.[k] : S.pay?.plans?.[k]);
-const payNote = () => inUsd() ? `Secure checkout by Stripe, in US dollars. One trip = 30 days of Premium.${S.pay?.upi ? ' <button class="btn ghost sm" data-act="payCur" data-v="inr">Pay in rupees with UPI</button>' : ''}`
-  : `Pay with any UPI app (Google Pay, PhonePe, Paytm, BHIM), RuPay or other cards, or netbanking, through Razorpay. Monthly and yearly plans renew by UPI Autopay; cancel any time in TripEdit. One trip = 30 days of Premium.${S.pay?.stripe ? ' <button class="btn ghost sm" data-act="payCur" data-v="usd">Outside India? Pay in US dollars</button>' : ''}`;
-A.payCur = d => { S.payUsd = d.v === 'usd'; refresh(); };
+const payNote = () => inUsd() ? 'Secure card checkout by Stripe. One trip = 30 days of Premium.'
+  : 'Pay with any UPI app (Google Pay, PhonePe, Paytm, BHIM), RuPay or other cards, or netbanking, through Razorpay. Monthly and yearly plans renew by UPI Autopay; cancel any time in TripEdit. One trip = 30 days of Premium.';
 A.plans = () => { closeSheet(); $('#dlg').hidden = true; S.backTo = S.view === 'plans' ? S.backTo : S.view; go('plans'); };
 function viewPlans() {
   const prem = isPremium();

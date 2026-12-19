@@ -40,7 +40,7 @@ const PAGES = [
       ['For vloggers: Reel Studio', 'p', 'Drop raw vlog clips into Reel Studio. It cuts the pauses and the “umm”s, punches in on jump cuts, puts B-roll over long lines, writes captions and syncs music to the beat. Export presets for Instagram Reels, YouTube Shorts, WhatsApp Status and 16:9 YouTube.'],
     ],
     faq: [
-      ['Is the trip reel maker free?', 'Yes. Making and exporting a highlight reel is free. Premium (₹99 a month or ₹49 for one trip in India; $3.99 a month or $4.99 a trip elsewhere) adds pro colour, more styles, retouch, object removal and other advanced edits.'],
+      ['Is the trip reel maker free?', 'Yes. Making and exporting a highlight reel is free. Premium (₹99 a month or ₹49 for one trip) adds pro colour, more styles, retouch, object removal and other advanced edits.'],
       ['Do I need to install an app?', 'No. TripEdit runs in your browser on Android, iPhone, Windows and Mac. On Android you can tap Install app, and on iPhone you can add it to the home screen.'],
       ['Are my photos and videos uploaded?', 'No. Picking, editing and making the reel happen on your device. Location is stripped from exports.'],
       ['Can I use a trending Instagram song?', 'Instagram’s music can only be added inside Instagram. Export the reel without music (or with quiet music) and TripEdit shows you how to add the song there.'],
@@ -172,7 +172,7 @@ const PAGES = [
       ]],
     ],
     faq: [
-      ['Is TripEdit free for creators?', 'Yes. Reels, templates, captions, photo dumps and albums are free. Premium (₹99 a month in India, $3.99 elsewhere) adds pro colour and looks and removes the tag. Cloud AI edits use credits, and invite rewards give you free ones.'],
+      ['Is TripEdit free for creators?', 'Yes. Reels, templates, captions, photo dumps and albums are free. Premium (₹99 a month) adds pro colour and looks and removes the tag. Cloud AI edits use credits, and invite rewards give you free ones.'],
       ['Can I use trending Instagram audio?', 'Add trending audio inside Instagram after you upload. Export your reel from TripEdit with quiet or no music, and the cuts still land on the beat.'],
       ['Are my clips uploaded?', 'No. Editing happens on your phone. Only an AI edit you choose sends that one photo, and it asks first.'],
       ['How do I track my invites?', 'The invite card on the Share screen, or mytripedit.com/#invite, shows how many friends joined and your free credits.'],
