@@ -1333,3 +1333,18 @@ test('guest wall: free walls take 100 photos; a wedding pack unlocks one wall to
   const c2 = (await tPost(env, { action: 'wallCreate', names: 'Other couple' })).j;
   assert.equal((await tPost(env, { action: 'wallUnlock', trip: c2.id, key: c2.key, member: c2.member, token: c2.token, ent })).status, 409, 'one pack, one wall');
 });
+test('guest wall: family helpers join with the helper link and approve; guests and removed helpers cannot', async () => {
+  const env = tripEnv();
+  const c = (await tPost(env, { action: 'wallCreate', names: 'Meera & Arjun' })).j, fam = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  assert.equal(c.trip.wall.skey, c.skey, 'the family can share the screen link with helpers');
+  const g = (await tPost(env, { action: 'wallJoin', slug: c.slug, nick: 'Guest' })).j; const up = await tUp(env, { trip: g.trip, key: '', member: g.member, token: g.token });
+  const hj = (await tPost(env, { action: 'join', trip: c.id, key: c.key, nick: 'Kiran' })).j, helper = { trip: c.id, key: c.key, member: hj.member, token: hj.token };
+  assert.equal(hj.members.find(m => m.id === hj.member).helper, true); assert.equal(hj.members.find(m => m.id === g.member).helper, undefined);
+  assert.equal(hj.trip.wall.skey, c.skey);
+  assert.equal((await tPost(env, { action: 'wallMod', ...helper, items: [up.j.item], state: 'show' })).status, 200);
+  assert.equal((await tPost(env, { action: 'album', ...helper, on: true })).status, 200);
+  assert.equal((await tPost(env, { action: 'drop', ...helper })).status, 403, 'only the family phone deletes the wall');
+  assert.equal((await tPost(env, { action: 'wallMod', ...g, key: c.key, items: [up.j.item], state: 'hide' })).status, 403, 'a guest is never a helper');
+  await tPost(env, { action: 'kick', ...fam, who: hj.member });
+  assert.equal((await tPost(env, { action: 'wallMod', ...helper, items: [up.j.item], state: 'hide' })).status, 403, 'a removed helper loses access');
+});

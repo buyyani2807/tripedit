@@ -56,7 +56,7 @@ function refresh(partial) {
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
   document.body.classList.toggle('guestmode', S.view === 'wguest'); document.body.classList.toggle('tvmode', S.view === 'wtv'); // a guest's upload page and the hall screen hide the app's menus
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, instant: viewInstant, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap, wall: viewWall, wguest: viewWGuest, wtv: viewWTv })[S.view]();
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, instant: viewInstant, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap, wall: viewWall, wguest: viewWGuest, wtv: viewWTv, wfam: viewWFam })[S.view]();
 }
 function go(v) { if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -65,7 +65,7 @@ let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
   const st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
-  if (v === 'join' || v === 'album' || v === 'recap' || v === 'wguest' || v === 'wtv') return;
+  if (v === 'join' || v === 'album' || v === 'recap' || v === 'wguest' || v === 'wtv' || v === 'wfam') return;
   const same = history.state && history.state.v === v && history.state.p === st.p;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
   navInit = true;

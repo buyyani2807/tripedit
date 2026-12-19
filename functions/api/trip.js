@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
   }
   if (a === 'wallCreate') {
     const key = newSecret(), token = newSecret(), skey = newSecret();
-    const r = await tripCall(env, 'wallCreate', { ip: await tripIp(request), keyHash: await tripKeyHash(key), tokenHash: await memberHash(token), screenHash: await screenKeyHash(skey), names: b.names, slug: b.slug, start: b.start, end: b.end, place: b.place, auto: !!b.auto });
+    const r = await tripCall(env, 'wallCreate', { ip: await tripIp(request), keyHash: await tripKeyHash(key), tokenHash: await memberHash(token), screenHash: await screenKeyHash(skey), screenKey: skey, names: b.names, slug: b.slug, start: b.start, end: b.end, place: b.place, auto: !!b.auto });
     return out(r, { key, token, skey });
   }
   if (a === 'wallPeek' || a === 'wallJoin') {
@@ -80,7 +80,7 @@ export async function onRequestPost({ request, env }) {
     if (!rec.wallTrip) await putRecord(env, tk.cid, { ...rec, wallTrip: trip });
     return out(r);
   }
-  if (a === 'wallSet') { const sk = b.newScreen ? newSecret() : null; return out(await tripCall(env, 'wallSet', { ...await who(), auto: b.auto, names: b.names, start: b.start, end: b.end, place: b.place, screenHash: sk ? await screenKeyHash(sk) : null }), sk ? { skey: sk } : {}); }
+  if (a === 'wallSet') { const sk = b.newScreen ? newSecret() : null; return out(await tripCall(env, 'wallSet', { ...await who(), auto: b.auto, names: b.names, start: b.start, end: b.end, place: b.place, screenHash: sk ? await screenKeyHash(sk) : null, screenKey: sk }), sk ? { skey: sk } : {}); }
   if (a === 'dropRecap') return out(await tripCall(env, 'dropRecap', { ...await who(), names: b.names !== false, recapKey: newSecret() }));
   if (a === 'recapLink') return out(await tripCall(env, 'recapLink', { ...await who(), recapKey: b.on ? newSecret() : null }));
   if (a === 'drop') { const r = await tripCall(env, 'drop', await who()); if (r.ok) await dropFiles(env.TRIPS, trip); return out(r); }

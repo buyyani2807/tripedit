@@ -14,7 +14,8 @@ const wgPut = (slug, rec) => { try { const o = wgAll(); o[slug] = rec; localStor
 const wlHost = () => /^https?:$/.test(location.protocol) && !/^(localhost|127\.|0\.0\.0\.0|\[)/.test(location.hostname) ? location.origin : 'https://mytripedit.com';
 const wlGuestUrl = slug => `${wlHost()}/w/${slug}`;
 const wlShort = slug => wlGuestUrl(slug).replace(/^https?:\/\//, '');
-const wlScreenUrl = rec => `${location.origin}/wall#${rec.id}.${rec.skey}`;
+const wlScreenUrl = rec => `${location.origin}/wall#${rec.id}.${rec.skey || S.wl?.G?.trip.wall?.skey}`;
+const wlHelpUrl = rec => `${wlHost()}/family#${rec.id}.${rec.key}`;
 const wlFam = rec => ({ trip: rec.id, key: rec.key, member: rec.member, token: rec.token });
 const wlRange = (a, b) => { if (!a) return ''; const f = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); return b && b !== a ? `${f(a)} – ${f(b)}` : f(a); };
 const WL_EMOJI = ['🙏', '❤️', '🎉', '✨', '💐', '🥳'];
@@ -42,7 +43,7 @@ A.wallNew = async () => {
     <div class="row wldates"><label class="small muted">From<input type="date" id="wlS" value="${esc(d0)}"></label><label class="small muted">To <span>(optional)</span><input type="date" id="wlE"></label></div>
     <label class="small muted">Venue or city <span>(optional)</span><input type="text" id="wlP" maxlength="60" placeholder="Hyderabad" autocomplete="off"></label>
     <p class="small">Guest link: <b id="wlL" data-noi18n></b></p>
-    <label class="sw small"><input type="checkbox" id="wlA"> Show guests’ photos without waiting for my OK</label>
+    <label class="sw small"><input type="checkbox" id="wlA" checked> Show guests’ photos straight away <span class="muted">(you can hide any later; turn off to approve each one first)</span></label>
     <div class="row"><button class="btn primary" id="wlGo">Make our QR code</button><button class="btn" id="wlNo">Cancel</button></div>`);
   const nIn = $('#wlN'), link = () => { $('#wlL').textContent = wlShort(slugOf(nIn.value) || 'your-names'); };
   const slugOf = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, '-').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
@@ -64,7 +65,7 @@ A.wallOpen = d => { const rec = wlAll()[d.id]; if (!rec) return; rec.seen = Date
 /* ---------- the family's screen ---------- */
 async function wlLoad(quiet) {
   const W = S.wl; if (!W) return;
-  try { const G = await ftApi({ action: 'list', ...wlFam(W.rec) }); if (S.wl !== W) return; W.G = G; Object.assign(W.rec, { names: G.trip.wall?.names || W.rec.names, expires: G.trip.expires }); wlPut(W.rec); if (S.view === 'wall') wlPaint(); }
+  try { const G = await ftApi({ action: 'list', ...wlFam(W.rec) }); if (S.wl !== W) return; W.G = G; Object.assign(W.rec, { names: G.trip.wall?.names || W.rec.names, expires: G.trip.expires, skey: G.trip.wall?.skey || W.rec.skey }); wlPut(W.rec); if (S.view === 'wall') wlPaint(); }
   catch (e) { if (e.status === 404 || e.status === 403) { if (!quiet) toast('This guest wall has ended.'); } else if (!quiet) toast(e.message); }
 }
 function viewWall() {
@@ -76,12 +77,12 @@ function wlPaint() {
   const el = $('#wlWrap'), W = S.wl; if (!el || !W) return;
   const { rec, G } = W, T = G?.trip, when = T ? [wlRange(T.start, T.end), T.place].filter(Boolean).join(' · ') : '';
   const items = G?.items || [], st = i => i.wall || 'wait', cnt = k => items.filter(i => st(i) === k).length;
-  const wishes = (G?.members || []).filter(m => m.wish), guests = (G?.members || []).length - 1;
+  const wishes = (G?.members || []).filter(m => m.wish), helpers = (G?.members || []).filter(m => m.helper), guests = (G?.members || []).filter(m => m.id !== T?.owner && !m.helper).length;
   const tab = W.tab || (cnt('wait') ? 'wait' : 'show'), shown = items.filter(i => st(i) === tab).sort((a, b) => b.added - a.added);
   const nick = id => G ? ftNick(G, id) : '', wishOf = id => G?.members.find(m => m.id === id)?.wish || '';
   const proj = rec.project || null;
   el.innerHTML = `<div class="ftcover wlcover"><div><p class="kicker"><i></i>Wedding guest wall</p><h1 data-noi18n>${esc(rec.names)}</h1>${when ? `<p class="ftwhen" data-noi18n>${esc(when)}</p>` : ''}</div></div>
-    <p class="muted">${G ? `${plural(Math.max(0, guests), 'guest')} · ${plural(items.length, 'photo or clip', 'photos and clips')} · ${plural(cnt('show'), 'on the wall', 'on the wall')}${T?.expires ? ' · kept until ' + fmtDate(T.expires) : ''}` : 'Loading…'}</p>
+    <p class="muted">${G ? `${plural(guests, 'guest')} · ${plural(items.length, 'photo or clip', 'photos and clips')} · ${plural(cnt('show'), 'on the wall', 'on the wall')}${T?.expires ? ' · kept until ' + fmtDate(T.expires) : ''}` : 'Loading…'}</p>
     ${T?.wall && !T.wall.paid ? `<div class="note wlfree"><span><b>Free guest wall: ${items.length} of ${T.wall.max} photos used.</b> The wedding pack (${price('wedding')}) unlocks up to 2,000 photos and clips from every guest, plus AI credits for the album and film.${wedOpen() ? '' : ' ' + soonTag()}</span>${wedOpen() ? `<button class="btn sm primary" data-act="wallUnlock">Unlock</button>` : ''}</div>` : ''}
     <div class="ftgrid2">
       <div class="card wlqr"><h2>Your guest QR code</h2><div class="wlqrrow"><canvas id="wlQR" width="400" height="400" aria-label="QR code for ${esc(wlShort(rec.slug))}"></canvas>
@@ -99,6 +100,9 @@ function wlPaint() {
         <div class="row">${tab !== 'show' ? `<button class="btn sm teal" data-act="wallMod" data-id="${i.id}" data-v="show">✓ Show</button>` : ''}${tab !== 'hide' ? `<button class="btn sm ghost" data-act="wallMod" data-id="${i.id}" data-v="hide">Hide</button>` : ''}</div></div>`).join('')}</div>${shown.length > 120 && !W.more ? '<button class="btn sm" data-act="wallMore">Show all</button>' : ''}` : `<p class="empty">${tab === 'wait' ? (items.length ? 'Nothing waiting. New photos from guests show up here.' : 'No photos yet. They arrive here as guests scan the QR code.') : tab === 'show' ? 'Nothing on the wall yet.' : 'Nothing hidden.'}</p>`}
       ${wishes.length ? `<h3 style="margin-top:16px">Wishes · ${wishes.length}</h3><div class="wlwishes">${wishes.sort((a, b) => (b.wish_at || 0) - (a.wish_at || 0)).map(m => `<div class="wlwish ${m.wish_ok === 0 ? 'off' : ''}"><p data-noi18n>“${esc(m.wish)}”</p><p class="small muted" data-noi18n>${esc(m.nick)}${m.wish_ok === 1 ? ' · on the wall' : m.wish_ok === 0 ? ' · hidden' : ' · waiting'}</p><div class="row">${m.wish_ok !== 1 ? `<button class="btn sm teal" data-act="wallWishMod" data-id="${m.id}" data-v="show">✓ Show</button>` : ''}${m.wish_ok !== 0 ? `<button class="btn sm ghost" data-act="wallWishMod" data-id="${m.id}" data-v="hide">Hide</button>` : ''}</div></div>`).join('')}</div>` : ''}
     </div>
+    <div class="card"><h2>Helpers</h2><p class="small muted">Busy on the day? Send the helper link to a cousin or friend. They type their name and can approve or hide photos from their own phone. Keep this link inside the family: it isn’t for guests.</p>
+      ${helpers.length ? `<p class="small">Helping: <b data-noi18n>${esc(helpers.map(h => h.nick).join(', '))}</b></p>` : ''}
+      <div class="row"><button class="btn teal" data-act="wallHelp" data-p="whatsapp" style="--c:#25d366">Send helper link on WhatsApp</button><button class="btn ghost" data-act="wallHelp" data-p="copy">Copy helper link</button></div></div>
     <div class="card wlafter"><h2>After the wedding</h2>
       <p class="small muted">Bring the approved guest photos and clips into your wedding album. TripEdit sorts them into the ceremonies (Haldi, Mehendi, Sangeet, Pheras…) by the time each was taken, next to the photographer’s photos, for the album, the highlight film and the printed book.</p>
       <div class="row"><button class="btn primary" data-act="wallBring" ${cnt('show') ? '' : 'disabled'}>${ico('album', 16)} Add ${plural(cnt('show'), 'approved photo', 'approved photos')} to the wedding album</button></div>
@@ -106,7 +110,7 @@ function wlPaint() {
       <p class="small muted">A link to the approved photos and the wishes book, for the guests to see and save. Guests also find it on the page they used to send photos.</p>
       ${T?.album ? `<div class="row"><button class="btn teal" data-act="wallAlbumSend" data-p="whatsapp" style="--c:#25d366">Send thank-you on WhatsApp</button><button class="btn ghost" data-act="wallAlbumSend" data-p="copy">Copy album link</button><button class="btn ghost danger" data-act="wallAlbumOff">Turn off</button></div>` : `<button class="btn" data-act="wallAlbumOn" ${cnt('show') ? '' : 'disabled'}>Make the album link</button>`}
     </div>
-    <p class="small muted">Guests’ photos are made smaller on their phones and sent without location. Guests can’t see each other’s photos: only the ones you approve, on the hall screen and in the album. The guest wall and its photos are deleted on ${T?.expires ? fmtDate(T.expires) : 'its end date'}, so bring them into your album before then. <button class="linkbtn danger" data-act="wallDrop">Delete the guest wall now</button></p>`;
+    <p class="small muted">Guests’ photos are made smaller on their phones and sent without location. Guests can’t see each other’s photos: only the ones you approve, on the hall screen and in the album. The guest wall and its photos are deleted on ${T?.expires ? fmtDate(T.expires) : 'its end date'}, so bring them into your album before then. ${rec.helper ? '' : '<button class="linkbtn danger" data-act="wallDrop">Delete the guest wall now</button>'}</p>`;
   const c = $('#wlQR'); if (c) qrDraw(c.getContext('2d'), wlGuestUrl(rec.slug), 0, 0, 400);
 }
 /* the wedding pack unlocks this wall: buy it first (the purchase comes back to this screen), then the pack is tied to this wall */
@@ -147,6 +151,7 @@ async function wlShare(p, url, msg, title) {
   try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { toast(url, 8000); }
 }
 A.wallSend = d => { const r = S.wl?.rec; if (r) wlShare(d.p, wlGuestUrl(r.slug), `📸 ${r.names}’s wedding: please share your photos and wishes with us! Open ${wlGuestUrl(r.slug)} , type your name and add your photos. No app needed. They’ll play on the big screen in the hall 🎉`, r.names); };
+A.wallHelp = d => { const r = S.wl?.rec; if (r) wlShare(d.p, wlHelpUrl(r), `Can you help us approve guests’ photos for ${r.names}’s wedding? Open this on your phone and type your name: ${wlHelpUrl(r)} (family only, please don’t forward to guests)`, r.names); };
 A.wallTv = () => { const r = S.wl?.rec; if (r) open(wlScreenUrl(r), '_blank'); };
 A.wallTvLink = () => { const r = S.wl?.rec; if (r) wlShare('copy', wlScreenUrl(r)); };
 A.wallTvNew = async () => {
@@ -239,6 +244,12 @@ A.wallBring = async () => {
 function wallBoot() {
   const m = /^\/w\/([a-z0-9-]{3,40})\/?$/i.exec(location.pathname);
   if (m) { const slug = m[1].toLowerCase(); history.replaceState(null, '', '/w/' + slug); S.wg = { slug, rec: wgAll()[slug] || null }; go('wguest'); return true; }
+  if (location.pathname === '/family') {
+    const k = /^#([a-z2-9]{10})\.([0-9a-f]{36})$/.exec(location.hash); history.replaceState(null, '', '/');
+    if (!k) { toast('This helper link looks incomplete. Ask the family to send it again.', 6000); return false; }
+    if (wlAll()[k[1]]) { A.wallOpen({ id: k[1] }); return true; }
+    S.wfam = { id: k[1], key: k[2] }; go('wfam'); return true;
+  }
   if (location.pathname === '/wall') {
     const k = /^#([a-z2-9]{10})\.([0-9a-f]{36})$/.exec(location.hash);
     if (!k) { toast('This screen link looks incomplete. Copy it again from the family’s phone.', 6000); history.replaceState(null, '', '/'); return false; }
@@ -339,6 +350,27 @@ A.wgWish = async () => {
   const W = S.wg, t = $('#wgW'); if (!W?.rec || !t) return; const text = t.value.trim(); if (!text) return t.focus();
   try { const r = await api('trip', { action: 'wallWish', trip: W.rec.trip, member: W.rec.member, token: W.rec.token, text }); W.peek.wish = r.wish; toast('Your wish was sent 🙏'); wgPaint(); } catch (e) { toast(e.message, 5000); }
 };
+
+/* ---------- a family helper joins from the helper link (/family#<trip>.<key>) ---------- */
+function viewWFam() {
+  const J = S.wfam; if (!J) return go('home');
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:520px" id="wfWrap"><p class="kicker"><i></i>Wedding guest wall</p><p class="muted">Loading…</p></div></section>`;
+  (async () => {
+    let p; try { p = await ftApi({ action: 'peek', trip: J.id, key: J.key }); } catch (e) { const el = $('#wfWrap'); if (el) el.innerHTML = `<h1>This link doesn’t work</h1><p class="muted">${esc(e.message)}</p>`; return; }
+    const el = $('#wfWrap'); if (!el || S.wfam !== J) return;
+    el.innerHTML = `<p class="kicker"><i></i>Wedding guest wall</p><h1>Help with “<span data-noi18n>${esc(p.trip.title)}</span>”</h1><p class="muted">The family asked you to help approve guests’ photos and wishes for the hall screen and the album. You can show or hide them from this phone.</p>
+      <label class="small muted">Your name<input type="text" id="wfN" maxlength="24" value="${esc(ftMyNick())}" placeholder="Your name"></label>
+      <div class="row" style="margin-top:12px"><button class="btn primary big" id="wfGo">Start helping</button></div>`;
+    $('#wfGo').onclick = async () => {
+      const nick = $('#wfN').value.trim(); if (!nick) return $('#wfN').focus(); $('#wfGo').disabled = true;
+      try {
+        const r = await ftApi({ action: 'join', trip: J.id, key: J.key, nick }); ftMyNick(nick);
+        const rec = { id: J.id, key: J.key, member: r.member, token: r.token, skey: r.trip.wall?.skey || null, slug: r.trip.wall?.slug, names: r.trip.wall?.names || p.trip.title, expires: r.trip.expires, seen: Date.now(), project: null, helper: true };
+        wlPut(rec); S.wfam = null; S.wl = { rec, G: r }; go('wall'); toast('You’re helping. New photos show up here.');
+      } catch (e) { $('#wfGo').disabled = false; toast(e.message, 5000); }
+    };
+  })();
+}
 
 /* ---------- the hall screen: mytripedit.com/wall#<trip>.<screen key> ---------- */
 function viewWTv() {

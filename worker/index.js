@@ -74,6 +74,7 @@ const SHARED = {
   '/album': ['Our trip album on TripEdit', 'The photos and clips our group picked from the trip, in one album.'],
   '/recap': ['Our trip recap just dropped 🎁', 'The numbers, the awards and the best moments of our trip. Made with TripEdit.'],
   '/w': ['Share your wedding photos with the couple 📸', 'Scan, type your name and send your photos and a wish. No app, no sign-up. They show on the big screen in the hall.'],
+  '/family': ['Help approve our wedding guest photos', 'You’ve been asked to help the family approve guests’ photos for the hall screen and the album.'],
   '/wall': ['Wedding guest wall', 'The live slideshow of guests’ photos and wishes for the hall screen.'],
 };
 /* the shared-link page a path belongs to: /join, /album, /recap, /wall, or /w/<couple> (a wedding guest wall's short link) */

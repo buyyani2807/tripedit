@@ -73,7 +73,7 @@ export class TripStore {
     for (const [tb, col] of [['trip', 'start_day TEXT'], ['trip', 'end_day TEXT'], ['trip', 'place TEXT'], ['trip', 'cover TEXT'], ['item', 'caption TEXT'], ['item', 'fp TEXT'], ['item', 'pick TEXT'], ['item', 'meta TEXT'], ['trip', 'sel_at INTEGER'], ['trip', 'reel_ok TEXT'], ['trip', 'album_hash TEXT'], ['member', 'gone INTEGER'], ['trip', 'recap TEXT'], ['trip', 'recap_key TEXT'],
       // Dec 19: wedding guest walls (wall_slug set): the short link, the hall screen's key (hashed), auto-approve, the couple's
       // names and date, and the album key guests can open. Each photo waits (wall NULL) until the family shows or hides it.
-      ['trip', 'wall_slug TEXT'], ['trip', 'wall_hash TEXT'], ['trip', 'wall_auto INTEGER'], ['trip', 'wall_names TEXT'], ['trip', 'wall_album TEXT'], ['trip', 'wall_paid INTEGER'],
+      ['trip', 'wall_slug TEXT'], ['trip', 'wall_hash TEXT'], ['trip', 'wall_auto INTEGER'], ['trip', 'wall_names TEXT'], ['trip', 'wall_album TEXT'], ['trip', 'wall_paid INTEGER'], ['trip', 'wall_skey TEXT'], ['member', 'helper INTEGER'],
       ['item', 'wall TEXT'], ['member', 'wish TEXT'], ['member', 'wish_ok INTEGER'], ['member', 'wish_at INTEGER']]) {
       try { sql.exec(`ALTER TABLE ${tb} ADD COLUMN ${col}`); } catch (e) { } // already there
     }
@@ -101,14 +101,14 @@ export class TripStore {
     return id;
   }
   view(t, me) {
-    const all = this.rows(`SELECT id, nick, joined, gone, wish, wish_ok, wish_at FROM member WHERE trip = ? ORDER BY joined`, t.id).map(m => { if (!t.wall_slug || !m.wish) { delete m.wish; delete m.wish_ok; delete m.wish_at; } return m; });
+    const all = this.rows(`SELECT id, nick, joined, gone, wish, wish_ok, wish_at, helper FROM member WHERE trip = ? ORDER BY joined`, t.id).map(m => { if (!t.wall_slug || !m.wish) { delete m.wish; delete m.wish_ok; delete m.wish_at; } if (m.helper) m.helper = true; else delete m.helper; return m; });
     const members = all.filter(m => !m.gone).map(({ gone, ...m }) => m), past = all.filter(m => m.gone).map(m => ({ id: m.id, nick: m.nick }));
     const items = this.rows(`SELECT id, member, kind, bytes, w, h, dur, time, added, caption, fp, pick, wall, meta IS NOT NULL AS hasMeta FROM item WHERE trip = ? AND ok = 1 ORDER BY COALESCE(time, added), added`, t.id);
     const votes = new Map(); for (const v of this.rows(`SELECT item, member FROM vote WHERE trip = ? ORDER BY at`, t.id)) { if (!votes.has(v.item)) votes.set(v.item, []); votes.get(v.item).push(v.member); }
     for (const i of items) { i.votes = votes.get(i.id) || []; i.hasMeta = !!i.hasMeta; }
     const drafts = this.rows(`SELECT id, n, name, summary, plan, at FROM draft WHERE trip = ? ORDER BY at DESC LIMIT ?`, t.id, TRIP.maxDrafts).map(d => ({ ...d, plan: JSON.parse(d.plan) }));
     const feedback = this.rows(`SELECT id, draft, member, kind, item, emoji, text, state, at FROM fb WHERE trip = ? ORDER BY at`, t.id);
-    return { ok: true, past, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null, album: !!t.album_hash, recap: t.recap ? JSON.parse(t.recap) : null, recapKey: t.recap_key || null, wall: t.wall_slug ? { slug: t.wall_slug, auto: !!t.wall_auto, names: t.wall_names || '', album: t.wall_album || null, paid: !!t.wall_paid, max: lim(t).maxItems } : null }, members, items, drafts, feedback, me: me || null, limits: { maxItems: lim(t).maxItems, maxItemsPerMember: lim(t).maxItemsPerMember, maxMembers: lim(t).maxMembers } };
+    return { ok: true, past, trip: { id: t.id, title: t.title, owner: t.owner, created: t.created, expires: t.expires, bytes: t.bytes, start: t.start_day || null, end: t.end_day || null, place: t.place || '', cover: t.cover || null, selAt: t.sel_at || null, approved: t.reel_ok ? JSON.parse(t.reel_ok) : null, album: !!t.album_hash, recap: t.recap ? JSON.parse(t.recap) : null, recapKey: t.recap_key || null, wall: t.wall_slug ? { slug: t.wall_slug, auto: !!t.wall_auto, names: t.wall_names || '', album: t.wall_album || null, paid: !!t.wall_paid, max: lim(t).maxItems, skey: t.wall_skey || null } : null }, members, items, drafts, feedback, me: me || null, limits: { maxItems: lim(t).maxItems, maxItemsPerMember: lim(t).maxItemsPerMember, maxMembers: lim(t).maxMembers } };
   }
 
   /* make a trip; the person who makes it is its first member and its owner */
@@ -129,13 +129,15 @@ export class TripStore {
     const t = this.trip(trip, keyHash, now); if (!t) return { ok: false, error: 'This trip link has expired or isn’t valid. Ask your friend for a new one.', status: 404 };
     const v = this.view(t), { recap, recapKey, ...tv } = v.trip; return { ok: true, trip: { ...tv, recapAt: recap ? recap.at : null }, organiser: v.members.find(m => m.id === t.owner)?.nick || '', members: v.members.map(m => ({ nick: m.nick })), photos: v.items.filter(i => i.kind === 'photo').length, clips: v.items.filter(i => i.kind === 'video').length };
   }
-  join({ day, ip, now, trip, keyHash, tokenHash, nick }) {
+  join({ day, ip, now, trip, keyHash, tokenHash, nick, guest }) {
     const t = this.trip(trip, keyHash, now); if (!t) return this.peek({ trip, keyHash, now });
     nick = cleanNick(nick); if (!nick) return { ok: false, error: 'Add your name first', status: 400 };
     const n = this.rows(`SELECT COUNT(*) AS n FROM member WHERE trip = ? AND gone IS NULL`, trip)[0].n; if (n >= lim(t).maxMembers) return { ok: false, error: `This trip already has ${lim(t).maxMembers} people, the most it can have.`, status: 409 };
     const r = this.ipRow(day, ip); if (r.joins >= lim(t).ipJoinsPerDay) return { ok: false, error: 'Too many joins from this network today. Try again tomorrow.', status: 429 };
     this.sql.exec(`UPDATE ip_day SET joins = joins + 1 WHERE day = ? AND ip = ?`, day, ip);
     const member = this.newMember(trip, nick, tokenHash, now);
+    // on a guest wall, someone who joins with the trip's own key (the family's helper link) helps approve; guests come by the short link
+    if (t.wall_slug && !guest) this.sql.exec(`UPDATE member SET helper = 1 WHERE trip = ? AND id = ?`, trip, member);
     return { ...this.view(t, member), member };
   }
   list({ trip, keyHash, now, member, tokenHash }) {
@@ -176,7 +178,7 @@ export class TripStore {
   /* a view-only album link of the trip's chosen photos and clips (organiser); albumHash null turns it off */
   album({ trip, keyHash, now, member, tokenHash, albumHash, albumKey }) {
     const t = this.trip(trip, keyHash, now, member, tokenHash); if (!t) return { ok: false, error: 'This trip has ended or was deleted.', status: 404 };
-    if (t.owner !== member || !this.member(trip, member, tokenHash)) return { ok: false, error: 'Only the organiser can share the album', status: 403 };
+    if (!(t.wall_slug ? this.owner(trip, keyHash, now, member, tokenHash) : t.owner === member && this.member(trip, member, tokenHash))) return { ok: false, error: 'Only the organiser can share the album', status: 403 };
     this.sql.exec(`UPDATE trip SET album_hash = ? WHERE id = ?`, albumHash || null, trip);
     // a guest wall's album is for every guest: its key is kept as it is, so the guest page (/w/<name>) can link to it
     if (t.wall_slug) this.sql.exec(`UPDATE trip SET wall_album = ? WHERE id = ?`, albumHash && typeof albumKey === 'string' && /^[0-9a-f]{36}$/.test(albumKey) ? albumKey : null, trip);
@@ -195,12 +197,12 @@ export class TripStore {
   /* ---------- wedding guest wall ---------- */
   /* the family turns on the guest wall: a shared trip with a short link (/w/<slug>) for guests and a key for the hall screen.
      The family's phone is the trip's owner ("Family"). */
-  wallCreate({ day, ip, now, keyHash, tokenHash, screenHash, names, slug, start, end, place, auto }) {
+  wallCreate({ day, ip, now, keyHash, tokenHash, screenHash, screenKey, names, slug, start, end, place, auto }) {
     names = cleanTitle(names).slice(0, 40); if (!names) return { ok: false, error: 'Add the couple’s names first', status: 400 };
     const base = cleanSlug(slug) || cleanSlug(names) || 'wedding'; let s = base;
     for (let n = 2; this.rows(`SELECT 1 FROM trip WHERE wall_slug = ?`, s).length; n++) s = n < 10 ? `${base.slice(0, 29)}-${n}` : `${base.slice(0, 26)}-${this.code(5)}`;
     const r = this.create({ day, ip, now, keyHash, tokenHash, title: `${names} · Wedding`, nick: 'Family', start, end, place }); if (!r.ok) return r;
-    this.sql.exec(`UPDATE trip SET wall_slug = ?, wall_hash = ?, wall_auto = ?, wall_names = ?, expires = ? WHERE id = ?`, s, screenHash, auto ? 1 : 0, names, now + WALL.days * 864e5, r.id);
+    this.sql.exec(`UPDATE trip SET wall_slug = ?, wall_hash = ?, wall_skey = ?, wall_auto = ?, wall_names = ?, expires = ? WHERE id = ?`, s, screenHash, typeof screenKey === 'string' && /^[0-9a-f]{36}$/.test(screenKey) ? screenKey : null, auto ? 1 : 0, names, now + WALL.days * 864e5, r.id);
     return { ...this.view(this.trip(r.id, keyHash, now), r.member), id: r.id, member: r.member, slug: s };
   }
   wallRow(slug, now) { const t = cleanSlug(slug) && this.rows(`SELECT * FROM trip WHERE wall_slug = ?`, cleanSlug(slug))[0]; return t && t.expires > now ? t : null; }
@@ -213,7 +215,7 @@ export class TripStore {
   /* a guest joins with just their name: they get a member token for this phone, and can only add photos and a wish */
   wallJoin({ day, ip, now, slug, tokenHash, nick }) {
     const t = this.wallRow(slug, now); if (!t) return this.wallPeek({ slug, now });
-    const r = this.join({ day, ip, now, trip: t.id, keyHash: t.key_hash, tokenHash, nick }); if (!r.ok) return r;
+    const r = this.join({ day, ip, now, trip: t.id, keyHash: t.key_hash, tokenHash, nick, guest: true }); if (!r.ok) return r;
     return { ok: true, trip: t.id, member: r.member, ...this.wallPeek({ slug, now }) };
   }
   guest(trip, member, tokenHash, now) { const t = this.rows(`SELECT * FROM trip WHERE id = ?`, trip)[0]; return t && t.wall_slug && t.expires > now && this.member(trip, member, tokenHash) && !this.rows(`SELECT 1 FROM member WHERE trip = ? AND id = ? AND gone IS NOT NULL`, trip, member).length ? t : null; }
@@ -229,7 +231,8 @@ export class TripStore {
     this.sql.exec(`UPDATE member SET wish = ?, wish_ok = ?, wish_at = ? WHERE trip = ? AND id = ?`, text || null, text && (t.wall_auto || member === t.owner) ? 1 : null, now, trip, member);
     return { ok: true, wish: text };
   }
-  owner(trip, keyHash, now, member, tokenHash) { const t = this.trip(trip, keyHash, now, member, tokenHash); return t && t.wall_slug && t.key_hash === keyHash && t.owner === member && this.member(trip, member, tokenHash) ? t : null; }
+  /* the family: the phone that turned the wall on, or a helper who joined with the family's helper link */
+  owner(trip, keyHash, now, member, tokenHash) { const t = this.trip(trip, keyHash, now, member, tokenHash), m = t && this.member(trip, member, tokenHash); return t && t.wall_slug && t.key_hash === keyHash && m && !m.gone && (t.owner === member || m.helper) ? t : null; }
   /* the family shows or hides photos and wishes. 'show' puts them on the hall screen and in the album; 'hide' keeps them off both. */
   wallMod({ trip, keyHash, now, member, tokenHash, items, wishes, state }) {
     const t = this.owner(trip, keyHash, now, member, tokenHash); if (!t) return { ok: false, error: 'Only the family’s phone can approve photos', status: 403 };
@@ -239,13 +242,13 @@ export class TripStore {
     return { ok: true, ...this.view(t, member) };
   }
   /* the family's settings: auto-approve, names, dates, place; a new hall-screen key (the old screen link stops) */
-  wallSet({ trip, keyHash, now, member, tokenHash, auto, names, start, end, place, screenHash }) {
+  wallSet({ trip, keyHash, now, member, tokenHash, auto, names, start, end, place, screenHash, screenKey }) {
     const t = this.owner(trip, keyHash, now, member, tokenHash); if (!t) return { ok: false, error: 'Only the family’s phone can change the guest wall', status: 403 };
     if (auto !== undefined) this.sql.exec(`UPDATE trip SET wall_auto = ? WHERE id = ?`, auto ? 1 : 0, trip);
     if (names !== undefined) { const n = cleanTitle(names).slice(0, 40); if (n) this.sql.exec(`UPDATE trip SET wall_names = ?, title = ? WHERE id = ?`, n, `${n} · Wedding`, trip); }
     if (start !== undefined || end !== undefined) { const d = tripDays(start, end); this.sql.exec(`UPDATE trip SET start_day = ?, end_day = ? WHERE id = ?`, d.start, d.end, trip); }
     if (place !== undefined) this.sql.exec(`UPDATE trip SET place = ? WHERE id = ?`, cleanPlace(place) || null, trip);
-    if (screenHash) this.sql.exec(`UPDATE trip SET wall_hash = ? WHERE id = ?`, screenHash, trip);
+    if (screenHash) this.sql.exec(`UPDATE trip SET wall_hash = ?, wall_skey = ? WHERE id = ?`, screenHash, typeof screenKey === 'string' && /^[0-9a-f]{36}$/.test(screenKey) ? screenKey : null, trip);
     return { ok: true, ...this.view(this.trip(trip, keyHash, now, member, tokenHash), member) };
   }
   /* the wedding pack unlocks the full guest wall (2,000 photos and clips); the Worker checks the purchase first */
