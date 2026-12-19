@@ -43,7 +43,7 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   console.log('mix', JSON.stringify(z)); if (Math.abs(z.hz - 880) > 40) fail('mix did not start inside the sound'); else ok('mix uses trimmed start'); if (z.after > 0.01) fail('mix played past the trimmed end'); else ok('mix stops at trimmed end');
   // 3. own song part
   await page.evaluate(() => { TripEdit.V.asel = null; });
-  await page.setInputFiles('#vsong', path.join(DIR, 'song.wav')); await page.waitForFunction(() => TripEdit.V.music && TripEdit.V.opt.music === 'own', null, { timeout: 20000 });
+  page.evaluate(() => TripEdit.A.vMySongs()); await page.waitForSelector('#msPick', { state: 'attached' }); await page.setInputFiles('#msPick', path.join(DIR, 'song.wav')); await page.waitForFunction(() => TripEdit.V.music && TripEdit.V.opt.music === 'own', null, { timeout: 20000 });
   await page.waitForSelector('#vSongTrim .trbw'); await page.locator('#vSongTrim').scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/trim-song.png' });
   const at0 = await page.evaluate(() => TripEdit.V.opt.songAt || 0); await drag('#vSongTrim .trbw', 40); const at1 = await page.evaluate(() => TripEdit.V.opt.songAt);
   console.log('song', at0, '→', at1); if (!(at1 > at0 + 0.3)) fail('song part did not move'); else ok('song part slides');

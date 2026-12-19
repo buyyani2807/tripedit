@@ -1,0 +1,92 @@
+/* ---------- My songs: the creator's own song files from this phone, kept on this device for the next reel ----------
+   What a website can reach differs by phone, so the sheet says so plainly:
+   · Android: the picker shows audio files on the phone (Music, Downloads, WhatsApp Audio, Bluetooth...). Songs downloaded
+     inside Spotify, JioSaavn, Gaana or YouTube Music are locked to those apps and never show up there.
+   · iPhone: a website's picker opens the Files app, not the Music app (Apple doesn't let websites read the Music library,
+     and Apple Music downloads are copy-protected). So MP3/M4A/WAV saved in Files work, and "Use the sound of a video"
+     opens Photos: a saved video (a song playing, a screen recording, a clip from WhatsApp) gives its sound.
+   Songs used once stay in "Songs you added" on this device (never uploaded), so the next reel is one tap. */
+const MYSONG_MAX = 12, MYSONG_KEY = 'te.mysongs', MYSONG_SECS = 300;
+const mySongList = () => { try { return JSON.parse(localStorage.getItem(MYSONG_KEY)) || []; } catch (e) { return []; } };
+const mySongSave = l => { try { localStorage.setItem(MYSONG_KEY, JSON.stringify(l)); } catch (e) { /* private mode: the list just isn't kept */ } };
+const mySongTip = () => IOS
+  ? 'On iPhone, websites can open songs saved in the <b>Files</b> app (MP3, M4A, WAV), not songs in the Music app: Apple keeps those locked. A song in a video works too: pick the video from Photos and its sound becomes the reel’s song.'
+  : 'Pick an MP3, M4A or WAV from Music, Downloads or WhatsApp Audio. Songs downloaded inside Spotify, JioSaavn, Gaana or YouTube Music are locked to those apps, so they won’t show up.';
+/* 16-bit WAV of a decoded sound, so the sound of a video can be kept without keeping the whole video */
+function mySongWav(ab) {
+  const ch = Math.min(2, ab.numberOfChannels), n = Math.min(ab.length, Math.round(MYSONG_SECS * ab.sampleRate)), dv = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n * ch * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true);
+  dv.setUint32(24, ab.sampleRate, true); dv.setUint32(28, ab.sampleRate * ch * 2, true); dv.setUint16(32, ch * 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * ch * 2, true);
+  const d = [...Array(ch)].map((_, c) => ab.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) { const s = Math.max(-1, Math.min(1, d[c][i])); dv.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return new Blob([dv], { type: 'audio/wav' });
+}
+/* reads a picked file: a song as it is, a video as the WAV of its sound. Throws a message the person can act on */
+async function mySongRead(f, fromVideo) {
+  if (f.size > (IOS ? 250e6 : 700e6)) throw new Error('That file is too big to read on this phone. Try a shorter one.');
+  let ab; try { ab = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer()); }
+  catch (e) { throw new Error(fromVideo ? 'That video’s sound couldn’t be read here.' : 'That song couldn’t be read. It may be locked by a music app, or in a format this browser can’t play (try MP3 or M4A).'); }
+  if (ab.duration < 3) throw new Error(fromVideo ? 'That video has no sound to use.' : 'That song is too short to use.');
+  const name = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 60) || 'My song', blob = fromVideo ? mySongWav(ab) : f;
+  return { name: fromVideo && /^(IMG|VID|RPReplay|trim)/i.test(name) ? 'Sound of ' + name : name, blob, dur: Math.min(ab.duration, fromVideo ? MYSONG_SECS : ab.duration) };
+}
+/* remembers a song in "Songs you added" (newest first, oldest dropped past MYSONG_MAX) */
+async function mySongKeep(s) {
+  let l = mySongList(); const same = l.find(x => x.name === s.name && x.size === s.blob.size);
+  if (same) { l = [same, ...l.filter(x => x !== same)]; mySongSave(l); return same; }
+  const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: s.name, size: s.blob.size, dur: Math.round(s.dur), type: s.blob.type || 'audio/mpeg' };
+  try { await DB.put('blobs', 'mysong:' + e.id, s.blob); } catch (x) { return null; } // storage full: still usable for this reel
+  l = [e, ...l]; for (const old of l.splice(MYSONG_MAX)) DB.del('blobs', 'mysong:' + old.id).catch(() => {});
+  mySongSave(l); return e;
+}
+const mySongFile = (blob, e) => new File([blob], e.name + (/wav/.test(e.type) ? '.wav' : /mp4|m4a|aac/.test(e.type) ? '.m4a' : '.mp3'), { type: e.type });
+/* opens the sheet; resolves to { file, lib: null } once a song is chosen, or null */
+function mySongsOpen() {
+  return new Promise(res => {
+    let au = null, playing = '', busy = false;
+    const d = dialog(`<h3>My songs</h3>
+      <p class="small muted">Use a song that’s already on this phone. It stays on this device and is never uploaded.</p>
+      <div class="msbtns"><button class="btn primary" data-ms="pick">🎵 Pick a song file</button><button class="btn" data-ms="video">🎬 Use the sound of a video</button></div>
+      <p class="small muted mstip">${mySongTip()}</p>
+      <div id="msList"></div>
+      <p class="small muted">Use only songs you own or have a licence for. Film and label songs can get a reel muted on Instagram and YouTube.</p>
+      <div class="row"><button class="btn" data-ms="close">Close</button></div>
+      <input type="file" id="msPick" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" hidden><input type="file" id="msVid" accept="video/*" hidden>`);
+    d.querySelector('.panel').classList.add('slpanel');
+    const stop = () => { if (au) { au.pause(); URL.revokeObjectURL(au.src); au = null; } playing = ''; };
+    const end = v => { stop(); d.hidden = true; d.onclick = null; res(v); };
+    const paint = () => {
+      const l = mySongList(), el = $('#msList'); if (!el) return;
+      el.innerHTML = l.length ? `<p class="small"><b>Songs you added</b></p><div class="sllist">${l.map(e => `<div class="slrow"><button class="btn sm slplay" data-ms="play" data-id="${e.id}" aria-label="${playing === e.id ? 'Stop' : 'Play'} ${esc(e.name)}">${playing === e.id ? '■' : '▶'}</button><span class="sltitle" data-noi18n>${esc(e.name)}<small class="muted"> · ${fmtDur(e.dur)}</small></span><button class="btn sm teal" data-ms="use" data-id="${e.id}">Use</button><button class="btn ghost sm" data-ms="del" data-id="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')}</div>` : '';
+    };
+    const take = async (f, fromVideo, btn) => {
+      if (!f) return; busy = true; const was = btn.textContent; btn.textContent = fromVideo ? 'Reading the sound…' : 'Reading the song…';
+      try { const s = await mySongRead(f, fromVideo), e = await mySongKeep(s); end({ file: e ? mySongFile(s.blob, e) : new File([s.blob], s.name + (fromVideo ? '.wav' : ''), { type: s.blob.type }), lib: null }); }
+      catch (x) { busy = false; btn.textContent = was; toast(x.message); }
+    };
+    const pick = $('#msPick'), vid = $('#msVid');
+    pick.onchange = () => { const f = pick.files[0]; pick.value = ''; take(f, false, d.querySelector('[data-ms=pick]')); };
+    vid.onchange = () => { const f = vid.files[0]; vid.value = ''; take(f, true, d.querySelector('[data-ms=video]')); };
+    d.onclick = async ev => {
+      const b = ev.target.closest('[data-ms]'); if (!b || busy) return; const k = b.dataset.ms, id = b.dataset.id, e = mySongList().find(x => x.id === id);
+      if (k === 'close') return end(null);
+      if (k === 'pick') return pick.click();
+      if (k === 'video') return vid.click();
+      if (!e) return;
+      if (k === 'play') {
+        const again = playing === id; stop();
+        if (!again) { const blob = await DB.get('blobs', 'mysong:' + id).catch(() => null); if (!blob) { toast('That song is no longer on this device.'); return; } au = new Audio(URL.createObjectURL(blob)); playing = id; au.onended = () => { playing = ''; paint(); }; au.play().catch(() => { playing = ''; paint(); toast('This song couldn’t play here.'); }); }
+        return paint();
+      }
+      if (k === 'del') { if (playing === id) stop(); mySongSave(mySongList().filter(x => x.id !== id)); DB.del('blobs', 'mysong:' + id).catch(() => {}); return paint(); }
+      if (k === 'use') {
+        stop(); const blob = await DB.get('blobs', 'mysong:' + id).catch(() => null);
+        if (!blob) { mySongSave(mySongList().filter(x => x.id !== id)); paint(); toast('That song is no longer on this device. Pick it again.'); return; }
+        mySongSave([e, ...mySongList().filter(x => x.id !== id)]); end({ file: mySongFile(blob, e), lib: null });
+      }
+    };
+    paint();
+  });
+}
+Object.assign(window.TripEdit, { mySongsOpen, mySongList }); // handy for testing
