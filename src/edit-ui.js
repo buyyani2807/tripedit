@@ -1,6 +1,8 @@
 /* ---------- editor screen ---------- */
 const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['fit', 'Fit & frame', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['art', 'Art', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['draw', 'Draw', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const LIVE_TOOLS = ['remove', 'bg', 'text', 'stickers', 'draw']; // tools you use on the photo itself: Fit & frame is hidden while they are open so taps land on the photo
+{ const tb = document.querySelector('.top'), set = () => document.documentElement.style.setProperty('--toph', (tb?.offsetHeight || 56) + 'px'); // header height for the pinned photo (head.html)
+  if (tb && window.ResizeObserver) new ResizeObserver(set).observe(tb); else addEventListener('resize', set); set(); }
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); const p = takeAiPick(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [], ...p?.e }; go('edit'); aiPickFocus(p); }; // p: a tool picked on the AI tools screen (aihub.js)
 function viewEdit() {
