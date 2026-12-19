@@ -235,7 +235,7 @@ function viewUpload() {
     ${O ? `<label class="small muted venue">Where was it? <span>(optional, names the album, e.g. “Friday at Toit”)</span><input data-chg="venue" value="${esc(P.venue || '')}" placeholder="Restaurant, pub, someone’s home…" maxlength="40" autocomplete="off"></label>` : ''}
     <div class="drop" id="drop">
       <button class="btn primary big" data-act="pick">Choose photos and videos</button>
-      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>
+      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}
     </div>
     <div class="prog" id="prog" aria-live="polite"></div>
     <div id="days"></div>
@@ -268,6 +268,30 @@ function paintDays() {
   <div class="days">${P._days.map(d => `<div class="day"><div><strong>${P.event ? `<input class="chapin" data-chg="dayName" data-key="${d.key}" value="${esc(dayLabel(P, d.key))}" list="evChaps" aria-label="Chapter name">` : esc(dayLabel(P, d.key))}</strong><br><span class="small muted">${fmtDay(d.key)}</span></div><div class="strip">${d.items.slice(0, 8).map(i => img(i.id)).join('')}</div><div class="small muted" style="text-align:right">${plural(d.items.length, 'file')}<br>${esc(destLine(P, d))}</div></div>`).join('')}</div>`;
 }
 A.pick = () => $('#picker').click(); A.repick = () => $('#repicker').click();
+/* ---------- waiting for the phone's photo picker ----------
+   After ✓ in the iPhone Photos sheet, iOS gets each video ready (it re-saves it in a format the browser can read) before the page
+   receives anything, and the sheet just stays open meanwhile: long videos can take many seconds, and people thought the app had frozen.
+   So on phones a "Getting your photos and videos…" bar shows from the tap until the files arrive (or the sheet is cancelled),
+   and the Choose buttons say what to expect. */
+const PICKW = { el: null, t: null, inp: null };
+const phonePick = () => IOS || matchMedia('(pointer:coarse)').matches;
+function pickWaitOn(inp) {
+  if (!phonePick()) return;
+  let el = PICKW.el; if (!el) { el = PICKW.el = document.createElement('div'); el.className = 'pickw'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  el.innerHTML = `<span class="qk-spin" aria-hidden="true"></span><span><b>Getting your photos and videos from your phone…</b><span class="small">After you tap ✓, long videos take a few seconds each to come through. No need to tap again.</span></span><button class="pickw-x" aria-label="Hide">✕</button>`;
+  el.querySelector('.pickw-x').onclick = pickWaitOff; el.hidden = false;
+  clearTimeout(PICKW.t); PICKW.t = setTimeout(pickWaitOff, 10 * 60e3);
+  PICKW.inp = inp;
+}
+// listened for on the document in the capture phase, so the file count is read before the picker's own handler clears it
+const pickWaitDone = e => {
+  if (e.target !== PICKW.inp) return; PICKW.inp = null; const n = e.type === 'change' ? e.target.files?.length : 0;
+  if (n && PICKW.el) { PICKW.el.querySelector('b').textContent = `Adding ${plural(n, 'file')}…`; PICKW.el.querySelector('.small').textContent = 'You’ll see each one appear as it’s read.'; clearTimeout(PICKW.t); PICKW.t = setTimeout(pickWaitOff, 1500); } else pickWaitOff();
+};
+document.addEventListener('change', pickWaitDone, true); document.addEventListener('cancel', pickWaitDone, true);
+function pickWaitOff() { clearTimeout(PICKW.t); if (PICKW.el) PICKW.el.hidden = true; }
+document.addEventListener('click', e => { const i = e.target; if (i instanceof HTMLInputElement && i.type === 'file' && /image|video/.test(i.accept || '')) pickWaitOn(i); }, true);
+const pickTip = () => IOS ? '<p class="small muted pick-tip">On iPhone, the Photos sheet stays open for a moment after you tap ✓ while it gets videos ready. That’s normal: just wait for it to close.</p>' : '';
 $('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };

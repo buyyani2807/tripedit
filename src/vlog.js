@@ -112,7 +112,7 @@ async function vVisual(c) {
   await once(v, 'loadedmetadata', 15000);
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
   c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
-  const K = clamp(Math.round(c.dur / 0.8), 3, 28), sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
+  const K = clamp(Math.round(c.dur / (IOS ? 1.5 : 1.1)), 3, IOS ? 14 : 20) /* each sample is a seek, the slow part (most of all on 4K phone video): about one every 1-1.5 s is enough to rank moments */, sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
   const S2 = []; let prev = null;
   for (let k = 0; k < K; k++) {
     const t = (k + 0.5) / K * c.dur; v.currentTime = t; await once(v, 'seeked', 8000);
@@ -121,6 +121,7 @@ async function vVisual(c) {
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
     let mot = 0; if (prev) { for (let i = 0; i < g.length; i++) mot += Math.abs(g[i] - prev[i]); mot /= g.length * 255; }
     prev = g; S2.push({ t, mean, sharp: Math.sqrt(lap), mot });
+    if (k === 0 && !c.thumb) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); freeCanvas(tc); vPaintClips(); } // a picture straight away; the middle frame replaces it below
     if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
   const mx = Math.max(1, ...S2.map(s => s.sharp));

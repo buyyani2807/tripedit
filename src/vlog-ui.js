@@ -307,7 +307,7 @@ function viewVlog() {
       </div>
       <div id="vright" class="vright"></div>
     </div></div></section>
-    <input type="file" id="vpick" accept="video/*,image/*,.mov,.mp4,.m4v,.heic" multiple hidden>
+    <input type="file" id="vpick" accept="${MEDIA_ACCEPT}" multiple hidden>
     <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); vReadAhead(); };
   $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
@@ -316,13 +316,15 @@ function viewVlog() {
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
   const el = $('#vclips'); if (!el) return;
-  el.innerHTML = V.clips.length ? `<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
+  const nDone = V.clips.filter(c => c.status === 'done' || c.status === 'error').length, reading = V.clips.length - nDone;
+  const head = V.clips.length && reading ? `<div class="vadding" role="status"><strong>Adding ${Math.min(nDone + 1, V.clips.length)} of ${V.clips.length}…</strong><span class="small muted">Pictures fill in as each one is read. You can pick a style meanwhile.</span><div class="bar"><span style="width:${Math.round(nDone / V.clips.length * 100)}%"></span></div></div>` : '';
+  el.innerHTML = V.clips.length ? `${head}<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
       <span class="vth">${c.thumb ? `<img src="${c.thumb}" alt="">` : `<i>${c.kind === 'photo' ? 'Photo' : 'Video'}</i>`}</span>
-      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound')) : 'Not read yet'}</span></span>
+      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound')) : c._job ? 'Reading…' : 'Waiting…'}</span></span>
       ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
-    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button><p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
+    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button>${pickTip()}<p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
 }
 function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
@@ -516,7 +518,7 @@ A.vRec = async () => {
   if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster();
 };
 A.vAddPip = async () => {
-  const f = await vFilePick('video/*,image/*'); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
+  const f = await vFilePick(MEDIA_ACCEPT); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
   try {
     if (m.kind === 'photo') { m.img = new Image(); m.img.src = url; await m.img.decode(); }
     else { const v = document.createElement('video'); v.preload = 'metadata'; v.src = url; await once(v, 'loadedmetadata', 10000); m.dur = v.duration || 4; }

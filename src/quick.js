@@ -33,7 +33,7 @@ function qBannerFill() { const el = $('#qkTrend'); if (el) el.innerHTML = qTrend
 A.quick = () => {
   let inp = $('#qkpick');
   if (!inp) {
-    inp = document.createElement('input'); inp.type = 'file'; inp.id = 'qkpick'; inp.multiple = true; inp.hidden = true; inp.accept = 'image/*,video/*,.mov,.mp4,.m4v,.heic';
+    inp = document.createElement('input'); inp.type = 'file'; inp.id = 'qkpick'; inp.multiple = true; inp.hidden = true; inp.accept = MEDIA_ACCEPT;
     inp.onchange = e => { const f = [...e.target.files].filter(isMediaFile); e.target.value = ''; if (f.length) qStart(f); };
     document.body.appendChild(inp);
   }

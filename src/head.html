@@ -298,6 +298,12 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .vclips{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
 .vclip{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
 .vclip.error{border-color:var(--warn)}
+.vadding{display:grid;gap:4px;margin:0 0 10px}
+.pickw{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:80;width:min(440px,calc(100vw - 24px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(29,33,48,.96);color:var(--ink);border:1px solid rgba(255,255,255,.1);box-shadow:var(--shadow)}
+.pickw[hidden]{display:none}.pickw>span:nth-child(2){display:grid;gap:2px;flex:1}.pickw .small{opacity:.8}
+.pickw-x{background:none;border:0;color:inherit;font-size:16px;padding:4px 6px;cursor:pointer}
+.pick-tip{margin-top:6px}
+.pickw .qk-spin{width:22px;height:22px;border-width:3px;flex:none}
 .vth{flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:11px;color:var(--mute)}.vth img{width:100%;height:100%;object-fit:cover}
 .vmeta{flex:1;display:flex;flex-direction:column;line-height:1.3}.vmeta b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .seg2{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg2 button{border:0;background:none;padding:6px 10px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}.seg2 button[aria-pressed=true]{background:var(--teal);color:var(--bg)}
@@ -682,6 +688,11 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 /* install + language buttons (header) and their small dialog */
 .inst-btn,.lang-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .inst-btn[hidden]{display:none}
+/* Dec 18: the install button is the highlighted one in the header (gradient + soft pulse), so phones can't miss it */
+.inst-btn{background:var(--grad);border-color:transparent;color:#fff;box-shadow:var(--glow);animation:instpulse 2.6s ease-in-out 3}
+.inst-btn .sh{display:none}
+@keyframes instpulse{0%,100%{box-shadow:var(--glow)}50%{box-shadow:0 0 0 5px rgba(255,79,123,.28),var(--glow)}}
+@media(prefers-reduced-motion:reduce){.inst-btn{animation:none}}
 .lang-btn span{min-width:1.6em;text-align:left}
 .ldlg-card{background:var(--bg2,var(--bg));border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:20px;width:min(380px,100%);display:grid;gap:10px;box-shadow:var(--shadow);animation:pop .22s var(--ease)}
 .ldlg-card h3{margin:0 0 4px}
@@ -704,7 +715,7 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
   .steps i{display:inline-grid;width:18px;height:18px;font-size:10px;border-width:1.5px}
 }
 @media(max-width:480px){
-  .inst-btn{max-width:none;padding:6px 10px}.inst-btn span{display:none}
+  .inst-btn{max-width:none;padding:6px 10px}.inst-btn .lg{display:none}.inst-btn .sh{display:inline}
   .lang-btn svg{display:none}.lang-btn span{min-width:0}
 }
 @media(max-width:400px){.steps i{display:none}.steps .wide{display:none}}
@@ -1034,7 +1045,7 @@ html.qk-on,html.qk-on body{overflow:hidden}
   <button class="btn sm ai-btn" data-act="aiHub">AI tools</button>
   <button class="btn sm prem" data-act="plans">Premium</button>
   <button class="btn sm acct-btn" id="acctBtn" data-act="account" aria-label="Sign in" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg><span data-noi18n>Sign in</span></button>
-  <button class="btn sm inst-btn" id="instBtn" data-act="install" aria-label="Install app" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Install app</span></button>
+  <button class="btn sm inst-btn" id="instBtn" data-act="install" aria-label="Install app" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lg">Install app</span><span class="sh">App</span></button>
   <button class="btn sm lang-btn" id="langBtn" data-act="langMenu" aria-label="Language: English"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span data-noi18n>EN</span></button>
 </header>
 <main id="main"><p class="band">Loading TripEdit…</p><noscript><section class="band"><div class="wrap"><h1>TripEdit: trip reel maker, photo dump and album app</h1><p>Turn your trip's photos and videos into a ready-to-post reel, a photo dump carousel and a curated album in one tap, with captions in Indian languages. TripEdit runs in your browser and needs JavaScript turned on.</p><p><a href="/trip-reel-maker">Trip reel maker</a> · <a href="/photo-dump-maker">Photo dump maker</a> · <a href="/indian-language-captions">Captions in Indian languages</a></p></div></section></noscript></main>
@@ -1044,7 +1055,7 @@ html.qk-on,html.qk-on body{overflow:hidden}
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb03a"/><stop offset=".55" stop-color="#ff4f7b"/><stop offset="1" stop-color="#a35bff"/></linearGradient></defs></svg>
-<input type="file" id="picker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
+<input type="file" id="picker" multiple accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif,image/avif,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden>
 <input type="file" id="bkPicker" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <input type="file" id="photoPicker" multiple accept="image/*,.heic,.heif" hidden>
-<input type="file" id="repicker" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4" hidden>
+<input type="file" id="repicker" multiple accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif,image/avif,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden>
