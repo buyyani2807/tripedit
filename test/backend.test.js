@@ -1348,3 +1348,11 @@ test('guest wall: family helpers join with the helper link and approve; guests a
   await tPost(env, { action: 'kick', ...fam, who: hj.member });
   assert.equal((await tPost(env, { action: 'wallMod', ...helper, items: [up.j.item], state: 'hide' })).status, 403, 'a removed helper loses access');
 });
+test('guest wall: a photo the guest’s phone flags (blurry, dark, burst copy) stays off the wall even with auto-approve', async () => {
+  const env = tripEnv(); const c = (await tPost(env, { action: 'wallCreate', names: 'Ria & Sam', auto: true })).j;
+  const g = (await tPost(env, { action: 'wallJoin', slug: c.slug, nick: 'G' })).j;
+  const up = async flag => { const f = new FormData(); for (const [k, v] of Object.entries({ trip: g.trip, member: g.member, token: g.token, kind: 'photo', w: 10, h: 10, ...(flag ? { flag } : {}) })) f.set(k, String(v)); f.set('file', new File([new Uint8Array(10)], 'f', { type: 'image/jpeg' })); f.set('thumb', new File([new Uint8Array(5)], 't.jpg', { type: 'image/jpeg' })); return (await (await tripUpload.onRequestPost({ request: new Request('https://x/api/trip/upload', { method: 'POST', body: f }), env })).json()).item; };
+  const good = await up(), blur = await up('blur'), odd = await up('nonsense');
+  const l = (await tPost(env, { action: 'list', trip: c.id, key: c.key, member: c.member, token: c.token })).j, by = id => l.items.find(i => i.id === id);
+  assert.deepEqual([by(good).wall, by(blur).wall, by(blur).flag, by(odd).wall, by(odd).flag], ['show', 'hide', 'blur', 'show', null]);
+});

@@ -96,7 +96,7 @@ function wlPaint() {
       <p class="small muted">${T?.wall?.auto ? 'New photos go straight to the hall screen. Hide anything you don’t want shown; it stays out of the album too.' : 'New photos wait here until you show them. Hidden photos stay off the hall screen and out of the album.'}</p>
       <div class="row" role="tablist" aria-label="Photos">${[['wait', 'Waiting'], ['show', 'On the wall'], ['hide', 'Hidden']].map(([k, l]) => `<button class="chip" role="tab" data-act="wallTab" data-v="${k}" aria-selected="${tab === k}">${l} · ${cnt(k)}</button>`).join('')}${tab === 'wait' && cnt('wait') > 1 ? `<button class="btn sm teal" data-act="wallModAll" data-v="show">Show all ${cnt('wait')}</button>` : ''}</div>
       ${shown.length ? `<div class="wlgrid">${shown.slice(0, W.more ? 2000 : 120).map(i => `<div class="wli"><button class="fti" data-act="wallView" data-id="${i.id}" aria-label="Open"><img src="${ftUrl(rec, i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}</button>
-        <p class="small" data-noi18n><b>${esc(nick(i.member))}</b>${wishOf(i.member) ? `<br><span class="muted">${esc(wishOf(i.member).slice(0, 60))}</span>` : ''}</p>
+        ${i.flag && i.wall === 'hide' ? `<p class="small wlauto">Auto-hidden: ${WQ[i.flag] || 'low quality'}</p>` : ''}<p class="small" data-noi18n><b>${esc(nick(i.member))}</b>${wishOf(i.member) ? `<br><span class="muted">${esc(wishOf(i.member).slice(0, 60))}</span>` : ''}</p>
         <div class="row">${tab !== 'show' ? `<button class="btn sm teal" data-act="wallMod" data-id="${i.id}" data-v="show">✓ Show</button>` : ''}${tab !== 'hide' ? `<button class="btn sm ghost" data-act="wallMod" data-id="${i.id}" data-v="hide">Hide</button>` : ''}</div></div>`).join('')}</div>${shown.length > 120 && !W.more ? '<button class="btn sm" data-act="wallMore">Show all</button>' : ''}` : `<p class="empty">${tab === 'wait' ? (items.length ? 'Nothing waiting. New photos from guests show up here.' : 'No photos yet. They arrive here as guests scan the QR code.') : tab === 'show' ? 'Nothing on the wall yet.' : 'Nothing hidden.'}</p>`}
       ${wishes.length ? `<h3 style="margin-top:16px">Wishes · ${wishes.length}</h3><div class="wlwishes">${wishes.sort((a, b) => (b.wish_at || 0) - (a.wish_at || 0)).map(m => `<div class="wlwish ${m.wish_ok === 0 ? 'off' : ''}"><p data-noi18n>“${esc(m.wish)}”</p><p class="small muted" data-noi18n>${esc(m.nick)}${m.wish_ok === 1 ? ' · on the wall' : m.wish_ok === 0 ? ' · hidden' : ' · waiting'}</p><div class="row">${m.wish_ok !== 1 ? `<button class="btn sm teal" data-act="wallWishMod" data-id="${m.id}" data-v="show">✓ Show</button>` : ''}${m.wish_ok !== 0 ? `<button class="btn sm ghost" data-act="wallWishMod" data-id="${m.id}" data-v="hide">Hide</button>` : ''}</div></div>`).join('')}</div>` : ''}
     </div>
@@ -322,6 +322,26 @@ function wgAdd(files) {
 A.wgPick = () => { const p = $('#wgPicker') || Object.assign(document.body.appendChild(document.createElement('input')), { type: 'file', id: 'wgPicker', multiple: true, accept: MEDIA_ACCEPT, hidden: true }); p.onchange = () => { wgAdd([...p.files]); p.value = ''; }; p.click(); };
 A.wgCam = () => { const p = $('#wgCamIn') || Object.assign(document.body.appendChild(document.createElement('input')), { type: 'file', id: 'wgCamIn', accept: 'image/*', capture: 'environment', hidden: true }); p.onchange = () => { wgAdd([...p.files]); p.value = ''; }; p.click(); };
 A.wgRetry = () => { for (const x of S.wgq || []) if (x.st === 'error' && x.f) { x.st = 'wait'; x.err = null; } wgPaint(); wgRun(); };
+/* ---------- picking the good ones on the guest's phone ----------
+   Each photo is checked before it is sent: a blurry, very dark or blown-out photo, or a near-copy of one this guest just sent
+   (a burst), still goes to the family but is kept off the hall screen and the guests' album. The family can bring one back. */
+const WQ = { blur: 'Blurry', dark: 'Too dark', bright: 'Too bright', dup: 'Near-copy of another photo' };
+async function wgQuality(thumbBlob) {
+  const bmp = await decodeImage(thumbBlob), c = scaled(bmp, 256); if (bmp.close) bmp.close();
+  try { return analyzeCanvas(c); } finally { freeCanvas(c); }
+}
+function wgFlag(m, time, seen) {
+  if (!m) return '';
+  // thresholds from real phone photos (Dec 19): in focus ~2,000+, slightly soft ~170, clearly blurred ~25–30; kept loose so only obvious misses go
+  if (m.mean < 35 || (m.lo > 0.55 && m.mean < 55)) return 'dark';
+  if (m.hi > 0.33) return 'bright';
+  if (m.sharp < WQ_SHARP) return 'blur';
+  // a burst: taken within 20 s of another photo from this guest and looks almost the same (12x12 brightness grid)
+  for (const s of seen) if (Math.abs(s.time - time) < 20e3 && s.tg && m.tg && gridDiff(s.tg, m.tg) < 0.035) return 'dup';
+  return '';
+}
+const WQ_SHARP = 50;
+const gridDiff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length / 255; };
 async function wgRun() {
   const W = S.wg; if (S.wgRunning || !W?.rec) return; S.wgRunning = true; let lock = null;
   try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
@@ -332,8 +352,10 @@ async function wgRun() {
         x.st = 'prep'; wgPaintQ();
         x.fp = await ftFp(x.f);
         const prep = await ftLimit(x.kind === 'video' ? ftClip(x.f, p => { x.p = p; wgPaintQ(); }) : ftPhoto(x.f), x.kind === 'video' ? 120e3 : 45e3, x.kind);
+        let flag = '';
+        if (x.kind === 'photo') { try { const m = await wgQuality(prep.thumb); flag = wgFlag(m, prep.time, S.wgSeen = S.wgSeen || []); if (!flag) S.wgSeen.push({ time: prep.time, tg: m.tg }); } catch (e) { } }
         x.st = 'up'; x.p = 0; wgPaintQ();
-        await ftUpload(rec, x.kind, { ...prep, fp: x.fp }, p => { x.p = p; wgPaintQ(); });
+        await ftUpload(rec, x.kind, { ...prep, fp: x.fp, flag }, p => { x.p = p; wgPaintQ(); });
         x.st = 'done'; x.f = null;
       } catch (e) {
         if (e.dup) { x.st = 'skip'; x.f = null; continue; }
@@ -440,4 +462,4 @@ function wtvShow(html, bg, blob) {
   if (bg) $('#wtvBg').style.backgroundImage = `url('${bg}')`;
   setTimeout(() => { for (const o of old) { const v = $('video', o); if (v) { v.pause(); if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src); } o.remove(); } }, 1400);
 }
-Object.assign(window.TripEdit, { wlAll, wgAll, qrMatrix });
+Object.assign(window.TripEdit, { wlAll, wgAll, qrMatrix, wgQuality, wgFlag });

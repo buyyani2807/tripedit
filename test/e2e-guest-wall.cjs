@@ -36,6 +36,7 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   await g.screenshot({ path: OUT + '/gw-3-guest-name.png' });
   await g.fill('#wgN', 'Ravi uncle'); await g.click('#wgGo'); await g.waitForSelector('text=Hi Ravi uncle');
   const fc = g.waitForEvent('filechooser'); await g.click('[data-act=wgPick]');
+  const BAD = 3; // IMG_bad_blurry, IMG_bad_dark and a burst copy: the guest's phone flags them
   const files = fs.readdirSync(MEDIA).filter(f => /\.(jpg|mp4)$/i.test(f)).map(f => MEDIA + '/' + f);
   await (await fc).setFiles(files);
   await g.fill('#wgW', 'Wishing you a lifetime of happiness!'); await g.click('[data-act=wgEmoji][data-v="🙏"]');
@@ -61,19 +62,22 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   await fam.evaluate(async () => { const { S } = TripEdit; await new Promise(r => setTimeout(r, 100)); });
   await fam.reload(); await fam.waitForFunction(() => TripEdit.S.cfg?.trips);
   await fam.evaluate(() => TripEdit.A.wallOpen({ id: Object.keys(TripEdit.wlAll())[0] })); await fam.waitForSelector('.wli');
-  ok(await fam.locator('.wli').count() === files.length, 'family sees all waiting: ' + await fam.locator('.wli').count());
+  const flags = await fam.evaluate(() => Object.fromEntries(TripEdit.S.wl.G.items.filter(i => i.flag).map(i => [i.flag, i.wall])));
+  ok(JSON.stringify(flags) === JSON.stringify({ blur: 'hide', dark: 'hide', dup: 'hide' }) || (flags.blur === 'hide' && flags.dark === 'hide' && flags.dup === 'hide' && Object.keys(flags).length === 3), 'blurry, dark and burst copy are kept off the wall: ' + JSON.stringify(flags));
+  ok(await fam.locator('.wli').count() === files.length - BAD, 'family sees the rest waiting: ' + await fam.locator('.wli').count());
   ok(await fam.isVisible('.wlwish >> text=Ravi uncle'), 'family sees the wish');
   await fam.screenshot({ path: OUT + '/gw-6-approve.png', fullPage: true });
+  await fam.click('[data-act=wallTab][data-v=hide]'); await fam.waitForSelector('.wlauto'); await fam.screenshot({ path: OUT + '/gw-6c-auto-hidden.png', fullPage: true }); await fam.click('[data-act=wallTab][data-v=wait]');
   // a cousin helps from their own phone with the helper link, and hides the first photo
   await fam.click('[data-act=wallHelp][data-p=whatsapp]'); const hl = decodeURIComponent((await fam.evaluate(() => window.__opened)).split('text=')[1]).match(/https?:\S+\/family#\S+/)[0];
   const h = await ctx(); await h.goto(hl.replace(/^https?:\/\/[^/]+/, URL0.replace(/\/$/, ''))); await h.waitForSelector('#wfN'); await h.fill('#wfN', 'Kiran'); await h.click('#wfGo');
-  await h.waitForSelector('.wli'); ok(await h.locator('.wli').count() === files.length, 'helper sees the waiting photos');
+  await h.waitForSelector('.wli'); ok(await h.locator('.wli').count() === files.length - BAD, 'helper sees the waiting photos');
   ok(!(await h.isVisible('[data-act=wallDrop]')), 'a helper cannot delete the wall');
   await h.locator('.wli [data-act=wallMod][data-v=hide]').first().click(); await h.waitForTimeout(800);
   await h.screenshot({ path: OUT + '/gw-6b-helper.png', fullPage: true });
   await fam.evaluate(() => TripEdit.A.wallOpen({ id: Object.keys(TripEdit.wlAll())[0] })); await fam.waitForSelector('.wli'); await fam.waitForTimeout(1500);
   await fam.click('[data-act=wallModAll]'); await fam.waitForTimeout(800); await fam.click('[data-act=wallWishMod][data-v=show]'); await fam.waitForTimeout(800);
-  const st = await fam.evaluate(() => TripEdit.S.wl.G.items.map(i => i.wall)); ok(st.filter(s => s === 'show').length === files.length - 1 && st.includes('hide'), 'approved all but one: ' + st.join(','));
+  const st = await fam.evaluate(() => TripEdit.S.wl.G.items.map(i => i.wall)); ok(st.filter(s => s === 'show').length === files.length - 1 - BAD, 'approved all but one and the auto-hidden: ' + st.join(','));
 
   // the hall screen picks them up with the name and wish
   await tv.waitForSelector('.wtvslide img, .wtvslide video', { timeout: 30000 }); await tv.waitForTimeout(1600);
@@ -86,7 +90,7 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
 
   // after the wedding: approved guest photos go into the wedding, sorted into ceremony chapters by time
   await fam.click('[data-act=wallBring]'); await fam.waitForFunction(() => TripEdit.S.view === 'upload');
-  await fam.waitForFunction(n => TripEdit.S.project.items.filter(i => i.status === 'done').length >= n, files.length - 1, { timeout: 120000 });
+  await fam.waitForFunction(n => TripEdit.S.project.items.filter(i => i.status === 'done').length >= n, files.length - 1 - BAD, { timeout: 120000 });
   await fam.waitForSelector('.chapin'); const chaps = await fam.$$eval('.chapin', els => els.map(e => e.value));
   ok(chaps.length >= 4, 'guest photos sort into chapters: ' + chaps.join(', '));
   ok(await fam.evaluate(() => TripEdit.S.project.items.every(i => i.wallItem && i.by === 'Ravi uncle')), 'each photo remembers the guest');
@@ -98,7 +102,7 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   await fam.click('[data-act=wallAlbumSend][data-p=whatsapp]'); const wa = await fam.evaluate(() => window.__opened);
   ok(/wa\.me.*album/.test(wa), 'thank-you message on WhatsApp has the album link');
   await g.reload(); await g.waitForSelector('text=The wedding album is ready'); await g.screenshot({ path: OUT + '/gw-9-guest-album.png', fullPage: true });
-  await g.click('.wgalb a'); await g.waitForSelector('.fti'); ok(await g.locator('.fti').count() === files.length - 1, 'album has the approved photos only');
+  await g.click('.wgalb a'); await g.waitForSelector('.fti'); ok(await g.locator('.fti').count() === files.length - 1 - BAD, 'album has the approved photos only');
   ok(await g.isVisible('text=Wishes book') && await g.isVisible('.mwtag'), 'album has the wishes book and the Made with TripEdit tag');
   await g.screenshot({ path: OUT + '/gw-10-album.png', fullPage: true });
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));

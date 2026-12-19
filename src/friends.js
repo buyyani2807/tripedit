@@ -339,7 +339,7 @@ async function ftClip(f, onP) {
   } finally { cancelAnimationFrame(raf); try { rec?.state !== 'inactive' && rec?.stop(); } catch (e) { } try { src?.disconnect(); } catch (e) { } giveVideo(v); freeCanvas(c); URL.revokeObjectURL(url); }
 }
 function ftUpload(rec, kind, p, onP) {
-  const fd = new FormData(); for (const [k, v] of Object.entries({ ...ftWho(rec), kind, w: p.w, h: p.h, dur: p.dur || '', time: p.time || '', fp: p.fp || '' })) fd.set(k, String(v));
+  const fd = new FormData(); for (const [k, v] of Object.entries({ ...ftWho(rec), kind, w: p.w, h: p.h, dur: p.dur || '', time: p.time || '', fp: p.fp || '', ...(p.flag ? { flag: p.flag } : {}) })) fd.set(k, String(v));
   fd.set('thumb', p.thumb, 'thumb.jpg'); fd.set('file', p.file, kind === 'photo' ? 'photo.jpg' : 'clip');
   return new Promise((res, rej) => {
     const r = new XMLHttpRequest(); r.open('POST', '/api/trip/upload'); r.timeout = 180000; r.ontimeout = () => rej(Object.assign(new Error('The upload stalled. Tap Try again when the connection is better.'), { status: 0 })); r.upload.onprogress = e => e.lengthComputable && onP(e.loaded / e.total);

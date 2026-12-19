@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
   if (!type) return json({ error: 'Only photos and clips can be added' }, 400);
   const r = await tripCall(env, 'reserve', {
     trip, keyHash: key ? await tripKeyHash(key) : '', member: String(f.get('member') || '').slice(0, 12), tokenHash: await memberHash(String(f.get('token') || '')),
-    kind, bytes: file.size, thumbBytes: thumb.size, w: f.get('w'), h: f.get('h'), dur: f.get('dur'), time: f.get('time'), fp: f.get('fp') || null, totalGB: Number(env.TRIPS_MAX_GB) || undefined,
+    kind, bytes: file.size, thumbBytes: thumb.size, w: f.get('w'), h: f.get('h'), dur: f.get('dur'), time: f.get('time'), fp: f.get('fp') || null, flag: f.get('flag') || null, totalGB: Number(env.TRIPS_MAX_GB) || undefined,
   });
   if (!r.ok) return json({ error: r.error, dup: r.dup, by: r.by }, r.status || 400);
   try {

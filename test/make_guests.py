@@ -25,7 +25,13 @@ for name, t0, bg, fg in CER:
     for k in range(2):
         n += 1; t = t0 + dt.timedelta(minutes=17 * k)
         save(scene(bg, fg, f'{name} {k + 1}'), f'{out}/IMG_{name}_{k + 1}.JPG', t, gps=(n % 2 == 1))
+# what a guest's phone should keep off the wall: a shaky photo, one in the dark, and a burst copy a few seconds later
+from PIL import ImageFilter, ImageEnhance
+t = dt.datetime(2027, 2, 14, 21, 10); src = Image.open(f'{out}/IMG_pheras_1.JPG')
+save(src.filter(ImageFilter.GaussianBlur(30)), f'{out}/IMG_bad_blurry.JPG', t, False)
+save(ImageEnhance.Brightness(src).enhance(0.08), f'{out}/IMG_bad_dark.JPG', t + dt.timedelta(minutes=2), False)
+burst = Image.open(f'{out}/IMG_sangeet_1.JPG'); save(burst, f'{out}/IMG_sangeet_1_burst.JPG', dt.datetime(2027, 2, 13, 21, 0, 4), False)
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
                 '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', f'{out}/VID_sangeet.mp4'], check=True)
 t = dt.datetime(2027, 2, 13, 21, 40).timestamp(); os.utime(f'{out}/VID_sangeet.mp4', (t, t))
-print('made', n, 'photos and 1 clip in', out)
+print('made', n + 3, 'photos (3 meant to be kept off the wall) and 1 clip in', out)
