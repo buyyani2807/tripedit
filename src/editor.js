@@ -380,7 +380,8 @@ function retouchPass(c, rt) {
 /* "AI" one-click enhancer extra: local contrast (clarity) on top of the auto exposure/white balance fix */
 function clarityPass(c, amt) {
   const bl = blurCopy(c, Math.max(8, Math.round(Math.max(c.width, c.height) / 40))); const [, bi] = px(bl), bd = bi.data; const [x, im] = px(c), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765, w = 4 * l * (1 - l); for (let ch = 0; ch < 3; ch++) d[i + ch] += (d[i + ch] - bd[i + ch]) * amt * w; }
+  // skin gets only a touch, so faces don't turn harsh or blotchy
+  for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765, w = 4 * l * (1 - l) * (isSkinPx(d[i], d[i + 1], d[i + 2]) ? 0.3 : 1); for (let ch = 0; ch < 3; ch++) d[i + ch] += (d[i + ch] - bd[i + ch]) * amt * w; }
   x.putImageData(im, 0, 0);
 }
 function sharpenPass(c, amt) {
@@ -437,7 +438,7 @@ function editPipeline(c, it, P, opt = {}) {
   if (e.restore.on) restorePass(c, e.restore.str);
   if (e.heal.length) healPass(c, e.heal);
   if (auto) { applyEnh(c, enhParams(it.m, night, P.settings.enhAmt ?? 1)); if (night) nightPass(c); }
-  if (e.auto) clarityPass(c, 0.35);
+  if (e.auto) clarityPass(c, 0.25);
   colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt);
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
   if (e.retouch.teeth || e.retouch.eyes) beautyPass(c, e.retouch);
