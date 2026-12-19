@@ -112,7 +112,7 @@ async function vVisual(c) {
   await once(v, 'loadedmetadata', 15000);
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
   c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
-  const K = clamp(Math.round(c.dur / 0.8), 3, 28), sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
+  const K = clamp(Math.round(c.dur / (IOS ? 1.5 : 1.1)), 3, IOS ? 14 : 20) /* each sample is a seek, the slow part (most of all on 4K phone video): about one every 1-1.5 s is enough to rank moments */, sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
   const S2 = []; let prev = null;
   for (let k = 0; k < K; k++) {
     const t = (k + 0.5) / K * c.dur; v.currentTime = t; await once(v, 'seeked', 8000);

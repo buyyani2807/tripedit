@@ -307,7 +307,7 @@ function viewVlog() {
       </div>
       <div id="vright" class="vright"></div>
     </div></div></section>
-    <input type="file" id="vpick" accept="video/*,image/*,.mov,.mp4,.m4v,.heic" multiple hidden>
+    <input type="file" id="vpick" accept="${MEDIA_ACCEPT}" multiple hidden>
     <input type="file" id="vsong" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>`;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote(`${plural(V.clips.length, 'clip')} added. Tap “Make my reel”.`); vReadAhead(); };
   $('#vsong').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) { if (!V.music) { V.opt.music = 'sunny'; vPaintOpts(); } return; } vNote('Reading your song…'); try { await vLoadSong(f); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); } catch (x) { V.opt.music = 'sunny'; toast('That audio file couldn’t be read here.'); } vPaintOpts(); vRebuild(); };
@@ -518,7 +518,7 @@ A.vRec = async () => {
   if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster();
 };
 A.vAddPip = async () => {
-  const f = await vFilePick('video/*,image/*'); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
+  const f = await vFilePick(MEDIA_ACCEPT); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
   try {
     if (m.kind === 'photo') { m.img = new Image(); m.img.src = url; await m.img.decode(); }
     else { const v = document.createElement('video'); v.preload = 'metadata'; v.src = url; await once(v, 'loadedmetadata', 10000); m.dur = v.duration || 4; }

@@ -230,7 +230,7 @@ A.ftView = async d => {
 };
 
 /* ---------- adding photos and clips: made small and private on the phone, then uploaded one by one ---------- */
-A.ftPick = () => { const p = $('#ftPicker') || Object.assign(document.body.appendChild(document.createElement('input')), { type: 'file', id: 'ftPicker', multiple: true, accept: 'image/*,video/*,.heic,.heif,.mov,.mp4', hidden: true }); p.onchange = () => { ftAdd([...p.files]); p.value = ''; }; p.click(); };
+A.ftPick = () => { const p = $('#ftPicker') || Object.assign(document.body.appendChild(document.createElement('input')), { type: 'file', id: 'ftPicker', multiple: true, accept: MEDIA_ACCEPT, hidden: true }); p.onchange = () => { ftAdd([...p.files]); p.value = ''; }; p.click(); };
 /* the upload list: what is being prepared and sent, what was skipped and why, and what failed (with Try again) */
 function ftQueueHTML() {
   const q = S.ftq, F = S.ft; if (!q.length) return ftPendingHTML();
