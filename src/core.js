@@ -171,6 +171,35 @@ function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = 
 /* ---------- iPhone/iPad media: Safari only lets a page start sound and video from a tap, so the reel buttons "bless" an audio context and a few video elements during the tap, and the players use those ---------- */
 const IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const MEDIA = { ac: null, pool: [] };
+/* ---------- crash guard ----------
+   On an iPhone, Safari closes a page that uses too much memory and reloads it. If the same heavy work starts again on the
+   reload, the page closes again until Safari gives up ("A problem repeatedly occurred"). tripedit:alive is set while the
+   page is on screen and cleared when it is hidden or closed the normal way, so finding it set at start means the last
+   visit was closed by the phone. tripedit:heavy names the clip a background check (sound, steadying, faces) was working
+   on: that check is then skipped for that clip from now on, and the rest carry on. Heavy checks also run one at a time. */
+const CRASH = (() => {
+  const r = { crashed: false, culprit: null };
+  try {
+    r.crashed = localStorage.getItem('tripedit:alive') === '1';
+    const h = localStorage.getItem('tripedit:heavy');
+    if (r.crashed && h) { r.culprit = h; const sk = JSON.parse(localStorage.getItem('tripedit:heavySkip') || '[]'); if (!sk.includes(h)) sk.push(h); localStorage.setItem('tripedit:heavySkip', JSON.stringify(sk.slice(-80))); }
+    localStorage.removeItem('tripedit:heavy');
+  } catch (e) { }
+  return r;
+})();
+const aliveMark = on => { try { if (on) localStorage.setItem('tripedit:alive', '1'); else localStorage.removeItem('tripedit:alive'); } catch (e) { } };
+aliveMark(document.visibilityState !== 'hidden');
+document.addEventListener('visibilitychange', () => aliveMark(document.visibilityState !== 'hidden'));
+addEventListener('pagehide', () => aliveMark(false)); addEventListener('pageshow', () => aliveMark(document.visibilityState !== 'hidden'));
+const heavySkipped = (job, id) => { try { return JSON.parse(localStorage.getItem('tripedit:heavySkip') || '[]').includes(job + ':' + id); } catch (e) { return false; } };
+let heavyQ = Promise.resolve();
+function heavyStep(job, id, fn) {
+  const run = heavyQ.then(async () => {
+    try { localStorage.setItem('tripedit:heavy', job + ':' + id); } catch (e) { }
+    try { return await fn(); } finally { try { localStorage.removeItem('tripedit:heavy'); } catch (e) { } }
+  });
+  heavyQ = run.catch(() => { }); return run;
+}
 function mediaUnlock(n = 8) {
   try {
     if (!MEDIA.ac || MEDIA.ac.state === 'closed') MEDIA.ac = new AudioContext({ latencyHint: 'playback' });

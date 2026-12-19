@@ -157,8 +157,8 @@ async function vVisualRead(c, v) {
   c.exposure = clamp(Math.sqrt(120 / Math.max(25, S2.reduce((a, s) => a + s.mean, 0) / S2.length)), 0.9, 1.2);
 }
 /* 16 kHz mono PCM: used for speech detection and for on-device captions */
-async function vDecodePcm(file) {
-  if (file.size > (IOS ? 250e6 : 700e6)) throw new Error('too big'); // the whole file is read into memory: on an iPhone a big one can reload the page
+async function vDecodePcm(file, max) {
+  if (file.size > (max || (IOS ? 250e6 : 700e6))) throw new Error('too big'); // the whole file is read into memory: on an iPhone a big one can reload the page
   const buf = await file.arrayBuffer(), oc = new OfflineAudioContext(1, 16000, 16000);
   const ab = await oc.decodeAudioData(buf);
   const n = ab.length, out = new Float32Array(n);
