@@ -503,7 +503,7 @@ function vReverseBuf(ab, from, len) {
 }
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
 async function vMixAudio(plan, onProg, level = 1) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo, a.ss, a.len]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
@@ -534,10 +534,10 @@ async function vMixAudio(plan, onProg, level = 1) {
     let buf = V.abuf.get(a.id); if (!buf || a.t0 >= plan.total) continue;
     if (a.fx && a.fx !== 'none') buf = await vVoiceFx(buf, a.fx, VVFX_TAIL[a.fx] || 0);
     const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = buf; src.connect(g); g.connect(a.kind === 'voice' ? hp : oc.destination);
-    const d = Math.max(0.01, Math.min(buf.duration, plan.total - a.t0)); vFades(g.gain, a.t0, a.t0 + d, a.vol ?? 1, a.fi, a.fo);
-    src.start(a.t0, 0, d);
+    const ss = Math.min(a.ss || 0, Math.max(0, buf.duration - 0.01)), d = Math.max(0.01, Math.min(a.len ? vALen(a) : buf.duration - ss, plan.total - a.t0)); vFades(g.gain, a.t0, a.t0 + d, a.vol ?? 1, a.fi, a.fo);
+    src.start(a.t0, ss, d);
   }
-  const ducks = [...talkSegs.filter(s => (s.vol ?? 1) > 0).map(s => ({ start: s.start, dur: s.dur })), ...V.audio.filter(a => a.kind === 'voice' && V.abuf.get(a.id)).map(a => ({ start: a.t0, dur: V.abuf.get(a.id).duration }))].sort((a, b) => a.start - b.start);
+  const ducks = [...talkSegs.filter(s => (s.vol ?? 1) > 0).map(s => ({ start: s.start, dur: s.dur })), ...V.audio.filter(a => a.kind === 'voice' && V.abuf.get(a.id)).map(a => ({ start: a.t0, dur: vALen(a) }))].sort((a, b) => a.start - b.start);
   if (V.opt.music !== 'none' && level > 0) {
     onProg && onProg('Laying the music on the beat…');
     let mb = null, at = 0;
