@@ -354,8 +354,8 @@ A.editAnother = () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE_USD = { month: '$3.99', year: '$29.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$11.99' }; // approved Dec 2026 ($3.99/mo and $29.99/yr from Dec 18), charged by Stripe; Premium AI includes 60 AI credits a month
-const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900, wedding: 99900 };
+const PRICE_USD = { month: '$3.99', year: '$29.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$17.99' }; // approved Dec 2026 (wedding pack ₹1,499 / $17.99 with the guest wall from Dec 19) ($3.99/mo and $29.99/yr from Dec 18), charged by Stripe; Premium AI includes 60 AI credits a month
+const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900, wedding: 149900 };
 const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, never expire, work with or without a plan
 /* one wording for the plans everywhere (home "Simple pricing" and the Plans page), so they never drift apart */
 const PLAN_COPY = {
@@ -379,7 +379,7 @@ function packsHTML() {
 const WED_CREDITS = 120, wedOpen = () => payMode() && planOn('wedding');
 function weddingPackHTML(compact) {
   const open = wedOpen();
-  const what = `${WED_CREDITS} AI credits (about twice what a whole wedding uses: every moment found in 300 photos, titles, an AI cover, painted portraits, moving photos and fixes) and 30 days of Premium. Credits never expire.`;
+  const what = `${WED_CREDITS} AI credits (about twice what a whole wedding uses: every moment found in 300 photos, titles, an AI cover, painted portraits, moving photos and fixes) 30 days of Premium, and a full guest wall: guests send up to 2,000 photos and clips by QR code (free walls take 100). Credits never expire.`;
   if (compact) return `<div class="note wedpk"><b>Wedding pack · ${price('wedding')}</b>${open ? '' : ' ' + soonTag()}<p class="small muted">${what}</p>${open ? `<button class="btn primary sm" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
   return `<div class="card packs wedpk"><h2>${ico('rings', 20)} Wedding pack${open ? '' : ' ' + soonTag()}</h2><p class="price">${price('wedding')}<small> once</small></p>
     <p class="small muted">For a wedding, engagement or big event: ${what}</p>
