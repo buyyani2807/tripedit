@@ -116,28 +116,125 @@ function collageState(P) {
   if (!P.collage) P.collage = { ids: [], layout: 0, aspect: '4:5', gap: 0.012, radius: 0.02, margin: 0.025, bg: 'night', title: '', font: 'bold', tcolor: '#ffffff', tpos: 'bottom', cells: {}, look: 'none', fx: 'none' };
   return P.collage;
 }
-/* layouts for n photos, as [x, y, w, h] in a unit square (stretched to the chosen shape) */
+/* layouts for n photos, as [x, y, w, h] in a unit square (stretched to the chosen shape).
+   A layout can also give each photo a shape in s[i]: { p: [[x, y], ...] } a slanted/diagonal piece of the square,
+   { k: 'circle' | 'arch' | 'hex' | 'diamond' } a shape cut from its box, and over: true for a photo laid on top of the others.
+   The first layouts keep their old order so saved collages keep their look; new ones are added after them. */
 function collageLayouts(n) {
   const out = [], rows = (counts, hs) => { const r = []; let y = 0; const H = hs || counts.map(() => 1 / counts.length); counts.forEach((c, k) => { for (let i = 0; i < c; i++) r.push([i / c, y, 1 / c, H[k]]); y += H[k]; }); return r; };
   const cols = (counts, ws) => rows(counts, ws).map(([x, y, w, h]) => [y, x, h, w]);
   const split = n2 => { const a = []; let left = n2; while (left > 0) { const k = left === 4 ? 2 : Math.min(3, left); a.push(k); left -= k; } return a; };
-  if (n <= 1) return [{ name: 'Single', r: [[0, 0, 1, 1]] }];
-  if (n === 2) return [{ name: 'Side by side', r: rows([2]) }, { name: 'Stacked', r: rows([1, 1]) }, { name: 'Big and small', r: [[0, 0, 0.62, 1], [0.62, 0, 0.38, 1]] }, { name: 'Tall top', r: rows([1, 1], [0.62, 0.38]) }];
-  const g = Math.ceil(Math.sqrt(n)), gridCounts = []; { let left = n; while (left > 0) { gridCounts.push(Math.min(g, left)); left -= g; } }
-  out.push({ name: 'Grid', r: rows(gridCounts) });
-  const rest = split(n - 1);
-  out.push({ name: 'Hero on top', r: rows([1, ...rest], [0.58, ...rest.map(() => 0.42 / rest.length)]) });
-  out.push({ name: 'Hero on the left', r: cols([1, ...rest], [0.6, ...rest.map(() => 0.4 / rest.length)]) });
-  out.push({ name: 'Columns', r: cols(split(n)) });
-  if (n <= 4) out.push({ name: 'Strips', r: rows(Array(n).fill(1)) });
-  if (n >= 4) { // magazine: two big, the rest small
-    const small = split(n - 2); out.push({ name: 'Magazine', r: [...rows([2], [0.55]), ...rows(small, small.map(() => 0.45 / small.length)).map(([x, y, w, h]) => [x, y + 0.55, w, h])] });
+  const gridOf = m => { const g = Math.ceil(Math.sqrt(m)), a = []; let left = m; while (left > 0) { a.push(Math.min(g, left)); left -= g; } return a; };
+  const box = (r, x0, y0, w0, h0) => r.map(([x, y, w, h]) => [x0 + x * w0, y0 + y * h0, w * w0, h * h0]);
+  const shaped = (name, r, s) => ({ name, r, s });
+  if (n <= 1) {
+    const one = [[0, 0, 1, 1]];
+    return [{ name: 'Single', r: one }, shaped('Circle', one, [{ k: 'circle' }]), shaped('Arch', one, [{ k: 'arch' }]), shaped('Hexagon', one, [{ k: 'hex' }]), shaped('Diamond', one, [{ k: 'diamond' }]),
+      shaped('Slanted', [[0.08, 0, 0.84, 1]], [{ p: [[0.2, 0], [1, 0], [0.8, 1], [0, 1]] }]), { name: 'Postcard', r: [[0.08, 0.08, 0.84, 0.84]] }, { name: 'Wide band', r: [[0, 0.18, 1, 0.64]] }];
   }
-  if (n >= 3) { // mosaic: alternating wide and narrow
+  if (n === 2) out.push({ name: 'Side by side', r: rows([2]) }, { name: 'Stacked', r: rows([1, 1]) }, { name: 'Big and small', r: [[0, 0, 0.62, 1], [0.62, 0, 0.38, 1]] }, { name: 'Tall top', r: rows([1, 1], [0.62, 0.38]) });
+  else {
+    out.push({ name: 'Grid', r: rows(gridOf(n)) });
+    const rest = split(n - 1);
+    out.push({ name: 'Hero on top', r: rows([1, ...rest], [0.58, ...rest.map(() => 0.42 / rest.length)]) });
+    out.push({ name: 'Hero on the left', r: cols([1, ...rest], [0.6, ...rest.map(() => 0.4 / rest.length)]) });
+    out.push({ name: 'Columns', r: cols(split(n)) });
+    if (n <= 4) out.push({ name: 'Strips', r: rows(Array(n).fill(1)) });
+    if (n >= 4) { // magazine: two big, the rest small
+      const small = split(n - 2); out.push({ name: 'Magazine', r: [...rows([2], [0.55]), ...rows(small, small.map(() => 0.45 / small.length)).map(([x, y, w, h]) => [x, y + 0.55, w, h])] });
+    }
+    // mosaic: alternating wide and narrow
     const counts = split(n), H = 1 / counts.length, r = []; counts.forEach((c, k) => { const ws = c === 1 ? [1] : c === 2 ? (k % 2 ? [0.38, 0.62] : [0.62, 0.38]) : (k % 2 ? [0.25, 0.4, 0.35] : [0.4, 0.25, 0.35]); let x = 0; ws.forEach(w => { r.push([x, k * H, w, H]); x += w; }); });
     out.push({ name: 'Mosaic', r });
   }
-  return out;
+  /* ---- more layouts (Dec 19) ---- */
+  const m = n - 1, rest = split(m), half = Math.ceil(m / 2);
+  if (n === 2) out.push({ name: 'Small and big', r: [[0, 0, 0.38, 1], [0.38, 0, 0.62, 1]] }, { name: 'Tall bottom', r: rows([1, 1], [0.38, 0.62]) },
+    { name: 'Thirds', r: [[0, 0, 0.67, 1], [0.67, 0, 0.33, 1]] });
+  else {
+    // photo 1 is the big one in each of these
+    const heroFirst = (r, k) => [r[k], ...r.filter((_, i) => i !== k)];
+    out.push({ name: 'Hero at the bottom', r: heroFirst(rows([...rest, 1], [...rest.map(() => 0.42 / rest.length), 0.58]), m) });
+    out.push({ name: 'Hero on the right', r: heroFirst(cols([...rest, 1], [...rest.map(() => 0.4 / rest.length), 0.6]), m) });
+    out.push({ name: 'Hero in the middle', r: [[0, 0.24, 1, 0.52], ...box(rows([half]), 0, 0, 1, 0.24), ...box(rows([m - half]), 0, 0.76, 1, 0.24)] });
+    out.push({ name: 'Centre stage', r: [[0.26, 0, 0.48, 1], ...box(cols([half]), 0, 0, 0.26, 1), ...box(cols([m - half]), 0.74, 0, 0.26, 1)] });
+    out.push({ name: 'Rows', r: rows(split(n)) });
+    { const a = Math.floor(m / 2); out.push({ name: 'Corner hero', r: [[0, 0, 0.66, 0.66], ...box(cols([a]), 0.66, 0, 0.34, 0.66), ...box(rows([m - a]), 0, 0.66, 1, 0.34)] }); }
+    if (n >= 4) out.push({ name: 'Top and bottom', r: [[0, 0, 1, 0.38], ...box(rows([n - 2]), 0, 0.38, 1, 0.24), [0, 0.62, 1, 0.38]] });
+    if (n >= 4) out.push({ name: 'Two big', r: [[0, 0, 0.6, 0.5], [0, 0.5, 0.6, 0.5], ...box(cols([n - 2]), 0.6, 0, 0.4, 1)] });
+    if (n >= 5) out.push({ name: 'Big and grid', r: [[0, 0, 0.5, 1], ...box(cols(gridOf(m)), 0.5, 0, 0.5, 1)] });
+    // the same wide-and-narrow mosaic, turned on its side
+    const counts = split(n), W1 = 1 / counts.length, r2 = []; counts.forEach((c, k) => { const hs = c === 1 ? [1] : c === 2 ? (k % 2 ? [0.38, 0.62] : [0.62, 0.38]) : (k % 2 ? [0.25, 0.4, 0.35] : [0.4, 0.25, 0.35]); let y = 0; hs.forEach(h => { r2.push([k * W1, y, W1, h]); y += h; }); });
+    out.push({ name: 'Tall mosaic', r: r2 });
+    if (n === 5) out.push({ name: 'Pinwheel', r: [[0.34, 0.33, 0.32, 0.34], [0, 0, 0.66, 0.33], [0.66, 0, 0.34, 0.66], [0.34, 0.67, 0.66, 0.33], [0, 0.33, 0.34, 0.67]] });
+  }
+  // spirals: each photo takes 60% of the space that is left, turning each time (golden-ratio style)
+  const spiral = (startWide) => { const r = []; let x = 0, y = 0, w = 1, h = 1, wide = startWide; for (let i = 0; i < n; i++) { if (i === n - 1) { r.push([x, y, w, h]); break; } const k = 0.6; if (wide) { r.push([x, y, w * k, h]); x += w * k; w *= 1 - k; } else { r.push([x, y, w, h * k]); y += h * k; h *= 1 - k; } wide = !wide; } return r; };
+  if (n >= 3 && n <= 5) { out.push({ name: 'Spiral', r: spiral(true) }, { name: 'Spiral down', r: spiral(false) }); }
+  // balanced: halve the photos and the space again and again
+  const bal = (k, x, y, w, h, wide) => { if (k === 1) return [[x, y, w, h]]; const a = Math.ceil(k / 2), f = a / k; return wide ? [...bal(a, x, y, w * f, h, !wide), ...bal(k - a, x + w * f, y, w * (1 - f), h, !wide)] : [...bal(a, x, y, w, h * f, !wide), ...bal(k - a, x, y + h * f, w, h * (1 - f), !wide)]; };
+  if (n >= 3) out.push({ name: 'Balanced', r: bal(n, 0, 0, 1, 1, true) }, { name: 'Balanced rows', r: bal(n, 0, 0, 1, 1, false) });
+  // slanted pieces: each row's dividers lean, like a magazine cover
+  const slant = (counts, d) => { const r = [], s = []; const H = 1 / counts.length; counts.forEach((c, k) => { const y0 = k * H, y1 = y0 + H, lean = (d * H) * (k % 2 ? -1 : 1); for (let i = 0; i < c; i++) { const xa = i / c, xb = (i + 1) / c, t0 = i ? xa + lean : 0, b0 = i ? xa - lean : 0, t1 = i < c - 1 ? xb + lean : 1, b1 = i < c - 1 ? xb - lean : 1; const p = [[t0, y0], [t1, y0], [b1, y1], [b0, y1]]; s.push({ p }); r.push([Math.min(t0, b0), y0, Math.max(t1, b1) - Math.min(t0, b0), H]); } }); return { r, s }; };
+  const tr = l => ({ r: l.r.map(([x, y, w, h]) => [y, x, h, w]), s: l.s.map(o => ({ p: o.p.map(([x, y]) => [y, x]) })) });
+  { const a = slant(n <= 4 ? [n] : split(n), 0.12); out.push(shaped('Slanted', a.r, a.s)); const b = tr(slant(n <= 4 ? [n] : split(n), 0.12)); out.push(shaped('Slanted rows', b.r, b.s)); }
+  if (n === 2) { out.push(shaped('Diagonal', [[0, 0, 1, 1], [0, 0, 1, 1]], [{ p: [[0, 0], [1, 0], [0, 1]] }, { p: [[1, 0], [1, 1], [0, 1]] }]), shaped('Diagonal the other way', [[0, 0, 1, 1], [0, 0, 1, 1]], [{ p: [[0, 0], [1, 0], [1, 1]] }, { p: [[0, 0], [1, 1], [0, 1]] }])); }
+  if (n === 3) out.push(shaped('Diagonal bands', [[0, 0, 0.7, 0.7], [0, 0, 1, 1], [0.3, 0.3, 0.7, 0.7]], [{ p: [[0, 0], [0.7, 0], [0, 0.7]] }, { p: [[0.7, 0], [1, 0], [1, 0.3], [0.3, 1], [0, 1], [0, 0.7]] }, { p: [[1, 0.3], [1, 1], [0.3, 1]] }]));
+  if (n === 4) out.push(shaped('Cross', [[0, 0, 1, 0.5], [0.5, 0, 0.5, 1], [0, 0.5, 1, 0.5], [0, 0, 0.5, 1]], [{ p: [[0, 0], [1, 0], [0.5, 0.5]] }, { p: [[1, 0], [1, 1], [0.5, 0.5]] }, { p: [[1, 1], [0, 1], [0.5, 0.5]] }, { p: [[0, 1], [0, 0], [0.5, 0.5]] }]));
+  if (n === 5) out.push(shaped('Diamond', [[0.2, 0.2, 0.6, 0.6], [0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5], [0, 0.5, 0.5, 0.5]],
+    [{ p: [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]] }, { p: [[0, 0], [0.5, 0], [0, 0.5]] }, { p: [[0.5, 0], [1, 0], [1, 0.5]] }, { p: [[1, 0.5], [1, 1], [0.5, 1]] }, { p: [[0, 0.5], [0.5, 1], [0, 1]] }]));
+  // a round photo laid over the others (photo 1 in the circle)
+  { const d = n === 2 ? 0.46 : 0.42, under = n === 2 ? rows([2]) : rows(gridOf(m)); out.push(shaped('Circle in the middle', [[0.5 - d / 2, 0.5 - d / 2, d, d], ...under], [{ k: 'circle', over: true }, ...under.map(() => null)])); }
+  if (n <= 5) { const k = n - 1, w = Math.min(0.3, 0.88 / k), r = [[0, 0, 1, 1]], s = [null]; for (let i = 0; i < k; i++) { r.push([0.94 - w * (k - i) - 0.02 * (k - 1 - i), 0.94 - w, w, w]); s.push({ k: 'rect', over: true }); } out.push(shaped(n === 2 ? 'Picture in picture' : 'Big with insets', r, s)); }
+  if (n === 2) out.push(shaped('Overlap', [[0.36, 0.36, 0.6, 0.6], [0.04, 0.04, 0.6, 0.6]], [null, { k: 'rect', over: true }]));
+  if (n === 2) out.push(shaped('Round inset', [[0, 0, 1, 1], [0.56, 0.56, 0.38, 0.38]], [null, { k: 'circle', over: true }]));
+  // every photo cut to a shape, on the background
+  { const g = rows(gridOf(n)); out.push(shaped('Circles', g, g.map(() => ({ k: 'circle' }))), shaped('Arches', g, g.map(() => ({ k: 'arch' }))), shaped('Hexagons', g, g.map(() => ({ k: 'hex' }))), shaped('Diamonds', g, g.map(() => ({ k: 'diamond' })))); }
+  // drop any layout that came out the same as an earlier one
+  const seen = new Set(); return out.filter(l => { const key = JSON.stringify([l.r.map(a => a.map(v => Math.round(v * 100))), (l.s || []).map(o => o ? (o.k || 'p') + (o.p ? JSON.stringify(o.p) : '') : '')]); if (seen.has(key)) return false; seen.add(key); return l.r.length === n; });
+}
+/* turn a layout into cells in pixels: the box of each photo (x, y, w, h, for framing and zoom), plus its outline
+   (poly = points, circ = round) and over = laid on top. Slanted pieces are shrunk by half the spacing on every side. */
+function insetPoly(pts, d) {
+  if (!d) return pts; const n = pts.length, cx = pts.reduce((a, p) => a + p[0], 0) / n, cy = pts.reduce((a, p) => a + p[1], 0) / n;
+  const lines = pts.map((a, i) => { const b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; let nx = -dy / L, ny = dx / L; if ((cx - a[0]) * nx + (cy - a[1]) * ny < 0) { nx = -nx; ny = -ny; } return [a[0] + nx * d, a[1] + ny * d, dx, dy]; });
+  return lines.map((l2, i) => { const l1 = lines[(i + n - 1) % n], den = l1[2] * l2[3] - l1[3] * l2[2]; if (Math.abs(den) < 1e-9) return [l2[0], l2[1]]; const t = ((l2[0] - l1[0]) * l2[3] - (l2[1] - l1[1]) * l2[2]) / den; return [l1[0] + l1[2] * t, l1[1] + l1[3] * t]; });
+}
+function bboxOf(pts) { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }; }
+function layoutCells(lay, X0, Y0, IW, IH, g) {
+  return lay.r.map(([x, y, w, h], i) => {
+    const s = lay.s?.[i], over = !!s?.over;
+    if (s?.p) { const poly = insetPoly(s.p.map(([u, v]) => [X0 + u * IW, Y0 + v * IH]), g / 2); return { ...bboxOf(poly), poly, over }; }
+    const cx = X0 + x * IW + g / 2, cy = Y0 + y * IH + g / 2, cw = w * IW - g, ch = h * IH - g;
+    if (s?.k === 'circle') { const d = Math.min(cw, ch); return { x: cx + (cw - d) / 2, y: cy + (ch - d) / 2, w: d, h: d, circ: true, over }; }
+    if (s?.k === 'hex') { const hw = Math.min(cw, ch * Math.sqrt(3) / 2), hh = hw * 2 / Math.sqrt(3), X = cx + (cw - hw) / 2, Y = cy + (ch - hh) / 2; const poly = [[X + hw / 2, Y], [X + hw, Y + hh / 4], [X + hw, Y + hh * 3 / 4], [X + hw / 2, Y + hh], [X, Y + hh * 3 / 4], [X, Y + hh / 4]]; return { x: X, y: Y, w: hw, h: hh, poly, over }; }
+    if (s?.k === 'diamond') { const d = Math.min(cw, ch), X = cx + (cw - d) / 2, Y = cy + (ch - d) / 2; return { x: X, y: Y, w: d, h: d, poly: [[X + d / 2, Y], [X + d, Y + d / 2], [X + d / 2, Y + d], [X, Y + d / 2]], over }; }
+    if (s?.k === 'arch') { const aw = Math.min(cw, ch * 0.8), X = cx + (cw - aw) / 2, R = aw / 2, poly = [[X, cy + ch]]; for (let k = 0; k <= 16; k++) { const t = Math.PI - Math.PI * k / 16; poly.push([X + R + R * Math.cos(t), cy + R - R * Math.sin(t)]); } poly.push([X + aw, cy + ch]); return { x: X, y: cy, w: aw, h: ch, poly, over, arch: true }; }
+    return { x: cx, y: cy, w: cw, h: ch, over };
+  });
+}
+/* draw a cell's outline as the current path (rounded corners where it has corners) */
+function cellPath(x, cl, rad) {
+  if (cl.circ) { x.beginPath(); x.arc(cl.x + cl.w / 2, cl.y + cl.h / 2, cl.w / 2, 0, Math.PI * 2); return; }
+  if (!cl.poly) return rrect(x, cl.x, cl.y, cl.w, cl.h, rad);
+  const p = cl.poly, n = p.length; x.beginPath();
+  if (cl.arch || !rad) { x.moveTo(p[0][0], p[0][1]); for (let i = 1; i < n; i++) x.lineTo(p[i][0], p[i][1]); x.closePath(); return; }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m0 = mid(p[n - 1], p[0]); x.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n], pr = p[(i + n - 1) % n], r = Math.min(rad, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, Math.hypot(a[0] - pr[0], a[1] - pr[1]) / 2); x.arcTo(a[0], a[1], b[0], b[1], r); }
+  x.closePath();
+}
+function inCell(cl, X, Y) {
+  if (cl.circ) return Math.hypot(X - cl.x - cl.w / 2, Y - cl.y - cl.h / 2) <= cl.w / 2;
+  if (cl.poly) { let inside = false; const p = cl.poly; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > Y) !== (p[j][1] > Y) && X < (p[j][0] - p[i][0]) * (Y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside; return inside; }
+  return X >= cl.x && X <= cl.x + cl.w && Y >= cl.y && Y <= cl.y + cl.h;
+}
+/* the photo under a point: ones laid on top first */
+function cellIndexAt(cells, X, Y) { for (let i = 0; i < cells.length; i++) if (cells[i].over && inCell(cells[i], X, Y)) return i; return cells.findIndex(cl => !cl.over && inCell(cl, X, Y)); }
+/* a small picture of a layout for its button */
+function layoutIcon(l) {
+  return layoutCells(l, 2.6, 2.6, 34.8, 34.8, 1.2).map(cl => cl.circ ? `<circle cx="${(cl.x + cl.w / 2).toFixed(1)}" cy="${(cl.y + cl.h / 2).toFixed(1)}" r="${(cl.w / 2).toFixed(1)}"${cl.over ? ' class="ov"' : ''}/>`
+    : cl.poly ? `<polygon points="${cl.poly.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`
+    : `<rect x="${cl.x.toFixed(1)}" y="${cl.y.toFixed(1)}" width="${Math.max(1, cl.w).toFixed(1)}" height="${Math.max(1, cl.h).toFixed(1)}" rx="2"${cl.over ? ' class="ov"' : ''}/>`).join('');
 }
 /* a heavily blurred, darkened copy of part of a photo, made by shrinking it to a few pixels and stretching it back:
    works in every browser (iPhone Safari ignores the canvas blur filter, which left a sharp copy behind the photo) */
@@ -173,7 +270,7 @@ function rrect(x, X, Y, W, H, r) { r = Math.min(r, W / 2, H / 2); x.beginPath();
 function collageCells(c, W, H) {
   const L = collageLayouts(c.ids.length), lay = L[c.layout % L.length], m = c.margin * Math.min(W, H), g = c.gap * Math.min(W, H);
   const tb = c.title ? Math.round(Math.min(W, H) * 0.11) : 0, top = c.title && c.tpos === 'top' ? tb : 0, IW = W - 2 * m, IH = H - 2 * m - tb;
-  return lay.r.map(([x, y, w, h], i) => ({ id: c.ids[i], x: m + x * IW + g / 2, y: m + top + y * IH + g / 2, w: w * IW - g, h: h * IH - g }));
+  return layoutCells(lay, m, m + top, IW, IH, g).map((cl, i) => ({ ...cl, id: c.ids[i] }));
 }
 function drawCollage(cv, P, imgs, sel, opts = {}) {
   const c = collageState(P), W = cv.width, H = cv.height, x = cv.getContext('2d'), bg = COL_BG[c.bg] || c.bg;
@@ -182,8 +279,11 @@ function drawCollage(cv, P, imgs, sel, opts = {}) {
   else if (String(bg).startsWith('g:')) { const [a, b] = bg.slice(2).split(','), gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, a); gr.addColorStop(1, b); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
   else { x.fillStyle = bg === 'blur' ? '#0b0d14' : bg; x.fillRect(0, 0, W, H); }
   const cells = collageCells(c, W, H), rad = c.radius * Math.min(W, H), look = opts.strip && !FREE_STYLES.includes(c.look) ? 'none' : c.look;
-  cells.forEach((cl, i) => {
-    const im = collageLooked(c, imgs[cl.id], look); x.save(); rrect(x, cl.x, cl.y, cl.w, cl.h, rad); x.clip();
+  // photos laid on top of the others go last, with a thin edge in the background colour around them
+  const ringFill = () => { if (bg === 'blur') return '#ffffff'; if (String(bg).startsWith('g:')) { const [a, b] = bg.slice(2).split(','), gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr; } return bg; };
+  [...cells].sort((a, b) => a.over - b.over).forEach(cl => {
+    if (cl.over) { const e = Math.max(c.gap * Math.min(W, H), Math.min(W, H) * 0.008); x.save(); cellPath(x, { ...cl, x: cl.x - e, y: cl.y - e, w: cl.w + 2 * e, h: cl.h + 2 * e, poly: null }, rad + e); x.fillStyle = ringFill(); x.fill(); x.restore(); }
+    const im = collageLooked(c, imgs[cl.id], look); x.save(); cellPath(x, cl, rad); x.clip();
     if (im) { const st = c.cells[cl.id] || {}, z = st.z || 1, r = cropRect(im.width, im.height, cl.w / cl.h, { fx: st.fx ?? itemById(cl.id)?.m?.fx ?? 0.5, fy: st.fy ?? itemById(cl.id)?.m?.fy ?? 0.5 }), cw = r.w / z, ch = r.h / z, fx = st.fx ?? 0.5, fy = st.fy ?? 0.5;
       x.imageSmoothingQuality = 'high';
       if (cw <= im.width + 0.5 && ch <= im.height + 0.5) { const sx = clamp(r.x + (r.w - cw) * fx, 0, im.width - cw), sy = clamp(r.y + (r.h - ch) * fy, 0, im.height - ch); x.drawImage(im, sx, sy, cw, ch, cl.x, cl.y, cl.w, cl.h); }
@@ -197,7 +297,7 @@ function drawCollage(cv, P, imgs, sel, opts = {}) {
     x.restore();
   });
   if (c.fx && c.fx !== 'none') drawFx(x, W, H, c.fx, { still: true, amt: 0.85, seed: fxSeed(P.id), date: itemById(c.ids[0])?.time });
-  if (sel >= 0 && cells[sel]) { const cl = cells[sel]; x.save(); x.lineWidth = Math.max(3, W / 250); x.strokeStyle = '#ff6a4d'; rrect(x, cl.x + 1, cl.y + 1, cl.w - 2, cl.h - 2, rad); x.stroke(); x.restore(); }
+  if (sel >= 0 && cells[sel]) { const cl = cells[sel]; x.save(); x.lineWidth = Math.max(3, W / 250); x.strokeStyle = '#ff6a4d'; cellPath(x, cl, rad); x.stroke(); x.restore(); }
   if (c.title) {
     const tb = Math.round(Math.min(W, H) * 0.11), m = c.margin * Math.min(W, H), cy = c.tpos === 'top' ? m + tb / 2 : H - m - tb / 2;
     let s = tb * 0.62; x.font = FONTS[c.font || 'bold'].replace('{s}', s.toFixed(1)); const tw = x.measureText(c.title).width, maxW = W - 2 * m - tb * 0.4; if (tw > maxW) { s *= maxW / tw; x.font = FONTS[c.font || 'bold'].replace('{s}', s.toFixed(1)); }
@@ -221,7 +321,7 @@ function viewCollage() {
      <div class="colpick">${ready.map(i => `<button data-act="colToggle" data-id="${i.id}" aria-pressed="${c.ids.includes(i.id)}">${img(i.id, i.name)}${c.ids.includes(i.id) ? `<b>${c.ids.indexOf(i.id) + 1}</b>` : ''}</button>`).join('')}<button class="colAdd" data-act="photosAdd" aria-label="Add photos">${ico('plus', 22)}</button></div>
      ${sel >= 0 && selId ? `<div class="aibox"><b>Photo ${sel + 1}</b><p class="small muted">Drag on it to move the framing. Pinch with two fingers to zoom.</p>${sl2('colZoom', 'Zoom', st.z || 1, COL_ZMIN, 3, 0.05)}<div class="row" style="align-items:center;gap:8px"><span class="small muted">Around zoomed-out photos</span><div class="seg3" style="flex:1">${pill('colFill', 'v', 'blur', 'Blur', (c.zfill || COL_ZOOM_FILL) === 'blur')}${pill('colFill', 'v', 'plain', 'Colour', (c.zfill || COL_ZOOM_FILL) === 'plain')}</div></div>
        <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="colSwap" aria-pressed="${!!S.colSwap}">${S.colSwap ? 'Tap another photo to swap' : 'Swap with…'}</button><button class="btn sm" data-act="colEdit">Edit this photo</button><button class="btn sm ghost" data-act="colDeselect">Done</button></div></div>` : ''}
-     <h3 class="ch">Layout</h3><div class="colLayouts">${L.map((l, k) => `<button data-act="colLayout" data-k="${k}" aria-pressed="${c.layout % L.length === k}" title="${l.name}"><svg viewBox="0 0 40 40">${l.r.map(([x, y, w, h]) => `<rect x="${x * 36 + 2.6}" y="${y * 36 + 2.6}" width="${Math.max(1, w * 36 - 1.2)}" height="${Math.max(1, h * 36 - 1.2)}" rx="2"/>`).join('')}</svg><span>${l.name}</span></button>`).join('')}</div>
+     <h3 class="ch">Layout <span class="small muted">${L.length} for ${c.ids.length} photo${c.ids.length === 1 ? '' : 's'}</span></h3><div class="colLayouts">${L.map((l, k) => `<button data-act="colLayout" data-k="${k}" aria-pressed="${c.layout % L.length === k}" title="${l.name}"><svg viewBox="0 0 40 40">${layoutIcon(l)}</svg><span>${l.name}</span></button>`).join('')}</div>
      <h3 class="ch">Shape</h3><div class="seg3 seg5">${Object.keys(COL_ASPECT).map(k => pill('colAspect', 'v', k, k, c.aspect === k)).join('')}</div>
      ${sl2('colGap', 'Spacing', c.gap, 0, 0.05, 0.002)}${sl2('colMargin', 'Border', c.margin, 0, 0.08, 0.002)}${sl2('colRadius', 'Rounded corners', c.radius, 0, 0.08, 0.002)}
      <h3 class="ch">Background</h3><div class="row colbg">${Object.entries(COL_BG).map(([k, v]) => `<button class="sw8" data-act="colBg" data-v="${k}" aria-pressed="${c.bg === k}" aria-label="${k}" style="background:${v === 'blur' ? 'linear-gradient(135deg,#556,#99a)' : v.startsWith('g:') ? `linear-gradient(135deg,${v.slice(2)})` : v}">${v === 'blur' ? '<i>blur</i>' : ''}</button>`).join('')}</div>
@@ -235,6 +335,8 @@ function viewCollage() {
      <p class="small muted">Saved as a high-quality JPEG (${collageSize(c, 2400).join(' × ')} px).</p><p class="small muted" data-noi18n style="opacity:.5" id="colDbg">Build ${APP_BUILD}</p>
     </div></div></div></section>`;
   saveProject(); collageStage(); colDbgLine();
+  // keep the picked layout in view in the sideways layout strip
+  { const lb = $('.colLayouts'), on = lb?.querySelector('[aria-pressed="true"]'); if (lb && on) lb.scrollLeft = Math.max(0, on.offsetLeft - lb.offsetLeft - (lb.clientWidth - on.offsetWidth) / 2); }
 }
 const sl2 = (act, label, v, min, max, step) => `<label class="sld"><span>${label}<b>${Math.round((v - min) / (max - min) * 100)}</b></span><input type="range" data-inp="${act}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
 let colDraw = 0;
@@ -245,7 +347,7 @@ async function collageStage() {
   /* one finger drags the framing of the selected photo; two fingers (or a trackpad pinch) zoom it.
      A tap on another photo selects it when the finger lifts, so a pinch can start on any photo. */
   const pts = new Map(), pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
-  const cellAt = (X, Y) => cells.findIndex(cl => X >= cl.x && X <= cl.x + cl.w && Y >= cl.y && Y <= cl.y + cl.h);
+  const cellAt = (X, Y) => cellIndexAt(cells, X, Y);
   const stOf = k => { const id = c.ids[k]; return c.cells[id] || (c.cells[id] = {}); };
   const showZoom = colShowZoom;
   const startPinch = () => {
