@@ -210,7 +210,7 @@ class ReelPlayer {
       // music and clip sound go through one bus, which dips while the voice-over speaks
       this.bus = this.ac.createGain(); this.bus.connect(this.out);
       if (voOn) this.voBuf = await voBuffer(P, vo, this.ac).catch(() => null);
-      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = this.ml; this.music.connect(this.musicGain); if (own) { this.songAt = P.settings.songPhase || 0; this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.bus); } else this.musicGain.connect(this.bus); }
+      if (mode === 'music' || mode === 'mix') { const own = P.settings.style === 'own' ? await songBuffer(P).catch(() => null) : null; const buf = own || await renderMusic(P.settings.style === 'own' ? 'sunny' : P.settings.style, this.total); this.music = this.ac.createBufferSource(); this.music.buffer = buf; this.musicGain = this.ac.createGain(); this.musicGain.gain.value = this.ml; this.music.connect(this.musicGain); if (own) { this.songAt = songStartAt(P, own); this.fade = this.ac.createGain(); this.musicGain.connect(this.fade); this.fade.connect(this.bus); } else this.musicGain.connect(this.bus); }
     }
     await Promise.all([0, 1, 2].map(i => this.seg(i)));
     let rec = null;

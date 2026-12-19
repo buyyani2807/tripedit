@@ -330,7 +330,7 @@ function viewReview() {
     </div>
     <div class="cta"><button class="btn primary big" data-act="go" data-v="share">Continue to Share</button></div>
   </div></section>`;
-  bindPlayer(); runSoundCheck(P); runStab(P); tripTplLoad(); paintFaces(main); runPeopleCheck(P);
+  bindPlayer(); mountSongTrim(P); runSoundCheck(P); runStab(P); tripTplLoad(); paintFaces(main); runPeopleCheck(P);
 }
 function tile(i, dim) {
   return `<div class="tile ${dim ? 'dim' : ''}"><button class="open" data-act="sheet" data-id="${i.id}" aria-label="Open ${esc(i.name)}">${img(i.id, i.name)}</button>
@@ -362,7 +362,7 @@ function reelPanel(P) {
   <div class="opts">
     <div class="seg3" role="group" aria-label="Length">${(P.event ? EVENT_LENS : P.outing ? OUTING_LENS : [30, 45, 60]).map(n => opt('reelLen', n, n >= 60 ? n / 60 + ' min' : n + 's')).join('')}</div>${P.event && st.reelLen > 180 ? '<p class="small muted">Over 3 minutes: export it in Landscape for TV, YouTube or WhatsApp. Reels and Shorts stop at 3 minutes.</p>' : ''}
     <label class="small muted">Sound<select data-chg="sound"><option value="music" ${st.sound === 'music' ? 'selected' : ''}>Music</option><option value="mix" ${st.sound === 'mix' ? 'selected' : ''}>Music + clip sound</option><option value="clip" ${st.sound === 'clip' ? 'selected' : ''}>Original clip sound only</option><option value="none" ${st.sound === 'none' ? 'selected' : ''}>No sound</option></select></label>
-    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, free songs, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? (st.songLib ? 'Free song: ' : 'My song: ') + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? (st.songLib ? `<p class="small muted">${esc(songCredit(st.songLib))}. Free to post anywhere; this line goes in your caption. Cuts are timed to its beat.</p>` : '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>') : songLibOn() ? '<p class="small muted"><button class="linkish" data-act="songLib">Browse free songs</button> you can post anywhere.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>` : ''}
+    ${st.sound === 'music' || st.sound === 'mix' ? `<label class="small muted">Track (${Object.keys(STYLES).length} originals made on this device, free songs, or your own song)<select data-chg="style">${trackOptions(st.style, `<optgroup label="Your music"><option value="own" ${st.style === 'own' ? 'selected' : ''}>${st.songName ? (st.songLib ? 'Free song: ' : 'My song: ') + esc(st.songName) : 'My own song…'}</option>${st.songName ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}</optgroup>`)}</select></label>${st.style === 'own' ? (st.songLib ? `<p class="small muted">${esc(songCredit(st.songLib))}. Free to post anywhere; this line goes in your caption. Cuts are timed to its beat.</p>` : '<p class="small muted">Use only songs you own or have a licence for. Cuts are timed to its beat.</p>') : songLibOn() ? '<p class="small muted"><button class="linkish" data-act="songLib">Browse free songs</button> you can post anywhere.</p>' : ''}<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>${st.style === 'own' && st.songName ? '<div class="songpart"><span class="small muted">Part of the song to use</span><div id="songTrim"></div><div class="row" style="justify-content:space-between"><span class="small muted">Drag the yellow box along the song.</span><button class="btn sm ghost" data-act="songHear">▶ Hear this part</button></div></div>' : ''}` : ''}
     ${mapIntroHTML(P)}
     <label class="sw"><input type="checkbox" data-chg="titles" ${st.titles ? 'checked' : ''}> ${P.event ? 'Show the event’s name and chapter titles' : P.outing ? 'Show the outing’s name and place' : 'Show trip, day and place titles'}</label>
     ${P.reelStale ? '<button class="btn teal" data-act="regen">Update with new picks</button>' : ''}
@@ -397,12 +397,29 @@ async function useSong(f, lib) {
   try {
     const ab = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer()), bt = vDetectBeat(ab);
     await DB.put('blobs', P.id + ':song', f); S.song = { id: P.id, buf: ab };
-    Object.assign(P.settings, { style: 'own', songName: lib ? lib.t : f.name, songLib: lib || null, songBpm: bt.bpm, songPhase: bt.phase }); saveProject(); refresh();
+    Object.assign(P.settings, { style: 'own', songName: lib ? lib.t : f.name, songLib: lib || null, songBpm: bt.bpm, songPhase: bt.phase, songStart: 0 }); saveProject(); refresh();
     toast(`Song ready · about ${Math.round(bt.bpm)} BPM`);
   } catch (e) { toast('That audio file couldn’t be read here.'); }
 }
 /* a free song from the library (src/songs.js) */
 A.songLib = async () => { const P = S.project, r = await songLibOpen(); if (r && S.project === P) await useSong(r.file, r.lib); };
+// which part of your own song the trip reel uses: a reel-long box slid along the song's waveform (settings.songStart).
+// Playback starts on the beat nearest that point so cuts still land on the beat.
+const tripReelLen = P => Math.max(3, (P.reel?.segs || []).reduce((t, s) => t + (s.dur || 0), 0) || P.settings.reelLen || 30);
+function songStartAt(P, buf) {
+  const st = P.settings, ph = st.songPhase || 0, want = st.songStart || 0; if (!want) return ph;
+  const b = st.songBpm ? 60 / st.songBpm : 0, at = b ? ph + Math.round((want - ph) / b) * b : want;
+  return clamp(at, 0, Math.max(0, (buf?.duration || at + 1) - 1));
+}
+async function mountSongTrim(P) {
+  const host = $('#songTrim'); if (!host) return; const buf = await songBuffer(P).catch(() => null); if (!buf || !host.isConnected) return;
+  const len = Math.min(tripReelLen(P), buf.duration), a0 = Math.min(P.settings.songStart || 0, Math.max(0, buf.duration - len));
+  trimBar(host, { total: buf.duration, a: a0, b: a0 + len, min: len, max: len, fixed: true, label: 'Part of the song', draw: cv => trimWave(cv, buf),
+    onChange: a => { a = +a.toFixed(2); if (Math.abs(a - (P.settings.songStart || 0)) < 0.01) return; P.settings.songStart = a; saveProject(); songHearPart(buf, songStartAt(P, buf), Math.min(4, len)); } });
+}
+let songHearSrc = null;
+function songHearPart(buf, at, len) { try { songHearSrc?.stop(); } catch (e) { } const ac = new AudioContext(), s = ac.createBufferSource(); s.buffer = buf; s.connect(ac.destination); s.start(0, at, len); s.onended = () => { ac.close(); if (songHearSrc === s) songHearSrc = null; }; songHearSrc = s; }
+A.songHear = async () => { const P = S.project, buf = await songBuffer(P).catch(() => null); if (buf) songHearPart(buf, songStartAt(P, buf), Math.min(8, tripReelLen(P), buf.duration)); };
 async function songBuffer(P) {
   if (S.song?.id === P.id) return S.song.buf;
   const b = await DB.get('blobs', P.id + ':song'); if (!b) return null;
@@ -481,12 +498,12 @@ A.cc = (d, el) => { const it = itemById(d.id); it.ccOff = !el.checked; saveProje
 A.segMove = d => { const P = S.project, k = +d.seg, j = k + (+d.dir), s = P.reel.segs; if (j < 0 || j >= s.length) return; tlSnap(P); [s[k], s[j]] = [s[j], s[k]]; saveProject(); closeSheet(); refreshKeep(); };
 A.segDel = d => { const P = S.project; tlSnap(P); P.reel.segs.splice(+d.seg, 1); saveProject(); closeSheet(); refreshKeep(); toast('Removed from reel'); };
 A.segAdd = d => { const P = S.project, it = itemById(d.id); tlSnap(P); const at = P.reel.segs.findIndex(s => itemById(s.id)?.time > it.time); const g = { id: it.id, dur: it.type === 'video' ? (it.trim?.len ?? it.seg.len) : 2, in: it.type === 'video' ? (it.trim?.in ?? it.seg.in) : 0, title: false }; if (at < 0) P.reel.segs.push(g); else P.reel.segs.splice(Math.max(1, at), 0, g); saveProject(); closeSheet(); refreshKeep(); toast('Added to reel'); };
-A.trim = (d, el) => {
-  const P = S.project, it = itemById(d.id); const tin = +$('#trIn').value, tl = +$('#trLen').value;
-  it.trim = { in: Math.min(tin, Math.max(0, it.dur - tl)), len: tl }; if (P.reel) P.reel.edited = true;
+function setTrim(it, tin, tl) {
+  const P = S.project; tl = +tl.toFixed(2);
+  it.trim = { in: +Math.min(tin, Math.max(0, it.dur - tl)).toFixed(2), len: tl }; if (P.reel) P.reel.edited = true;
   P.reel?.segs.forEach(s => { if (s.id === it.id) { s.in = it.trim.in; s.dur = it.trim.len; } });
-  $('#trTxt').textContent = `${it.trim.in.toFixed(1)}s – ${(it.trim.in + it.trim.len).toFixed(1)}s`; const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
-};
+  const v = $('#sheetVid'); if (v) v.currentTime = it.trim.in; saveProject();
+}
 // re-render in place: keeps the scroll position and any section the person has open (a background check, like People
 // finishing, can refresh the screen while they're reading another panel)
 function refreshKeep() {
@@ -523,8 +540,7 @@ function openSheet(id, seg) {
     </div>
     ${it.type === 'photo' ? `<label class="sw"><input type="checkbox" data-chg="enh" data-id="${id}" ${it.enhOff ? '' : 'checked'}> One-tap enhance (exposure, white balance, colour; skin tones protected)</label>` :
       `<h3>Trim</h3><p class="small muted" id="trTxt">${(it.trim?.in ?? it.seg.in).toFixed(1)}s – ${((it.trim?.in ?? it.seg.in) + (it.trim?.len ?? it.seg.len)).toFixed(1)}s of ${it.dur.toFixed(1)}s</p>
-       <label class="small muted">Start<input type="range" id="trIn" min="0" max="${Math.max(0, it.dur - 1).toFixed(2)}" step="0.1" value="${it.trim?.in ?? it.seg.in}" data-inp="trim" data-id="${id}"></label>
-       <label class="small muted">Length<input type="range" id="trLen" min="1.2" max="${Math.min(8, it.dur).toFixed(2)}" step="0.1" value="${it.trim?.len ?? it.seg.len}" data-inp="trim" data-id="${id}"></label>
+       <div id="trBar"></div><p class="small muted" style="margin:0 0 8px">Drag the yellow ends to trim (up to ${Math.min(8, it.dur).toFixed(0)}s), or drag the middle to use another part.</p>
        <label class="sw"><input type="checkbox" data-chg="cc" data-id="${id}" ${it.ccOff ? '' : 'checked'}> Light colour correction</label>
        <label class="sw"><input type="checkbox" data-chg="stabOne" data-id="${id}" ${it.stabOff ? '' : 'checked'}> Steady this clip if it shakes${it.stab?.v === STAB_V && !it.stab.err ? ` <span class="small muted">· ${it.stab.shake >= STAB_MIN ? 'shake found, steadied in the reel' : 'already steady'}</span>` : ''}</label>`}
     <label class="small muted">Day<select data-chg="moveDay" data-id="${id}">${dayOpts}<option value="">Use capture time</option></select></label>
@@ -535,7 +551,14 @@ function openSheet(id, seg) {
     const a = $('#cmpA'); const draw = () => { const b = $('#cmpB'); if (!b) return; b.width = a.naturalWidth; b.height = a.naturalHeight; b.getContext('2d').drawImage(a, 0, 0); editPipeline(b, it, P, { opaque: true }); setSplit(); };
     const setSplit = () => { const v = +$('#cmpR').value; $('#cmpB').style.clipPath = `inset(0 0 0 ${v}%)`; $('#cmpS').style.left = v + '%'; };
     prepEdit(it).catch(() => { }).then(() => { if (a.complete && a.naturalWidth) draw(); else a.onload = draw; }); $('#cmpR').oninput = setSplit;
-  } else getBlob(it).then(b => { const v = $('#sheetVid'); if (!v || !b) return; const u = URL.createObjectURL(b); v.src = u; v.onloadedmetadata = () => { v.currentTime = it.trim?.in ?? it.seg.in; }; });
+  } else getBlob(it).then(b => {
+    const v = $('#sheetVid'); if (!v || !b) return; const u = URL.createObjectURL(b); v.src = u; v.onloadedmetadata = () => { v.currentTime = it.trim?.in ?? it.seg.in; };
+    const a0 = it.trim?.in ?? it.seg.in, l0 = it.trim?.len ?? it.seg.len;
+    trimBar($('#trBar'), { total: it.dur, a: a0, b: a0 + l0, min: Math.min(1.2, it.dur), max: Math.min(8, it.dur), label: 'Trim clip',
+      draw: cv => trimFilm(cv, 'i:' + it.id, u, it.dur, thumb(it.id)),
+      onInput: (a, b2, edge) => { const t = edge === 'b' ? b2 - 0.05 : a; if (v.readyState >= 1) { v.pause(); v.currentTime = t; } $('#trTxt').textContent = `${a.toFixed(1)}s – ${b2.toFixed(1)}s of ${it.dur.toFixed(1)}s`; },
+      onChange: (a, b2) => setTrim(it, a, b2 - a) });
+  });
 }
 A.lockS = d => { A.lock(d); openSheet(d.id); };
 A.restoreS = d => { A.restore(d); openSheet(d.id); };
