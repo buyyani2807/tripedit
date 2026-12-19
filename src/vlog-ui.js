@@ -295,7 +295,7 @@ function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.rou
 /* ---------- Reel Studio screen ---------- */
 function viewVlog() {
   main.innerHTML = `<section class="band studio"><div class="wrap">
-    <div class="shead"><p class="kicker">Reel Studio · for creators</p><h1>Raw clips in. Post-ready reel out.</h1>
+    ${dscBar('studio')}<div class="shead"><p class="kicker">Reel Studio · for creators</p><h1>Raw clips in. Post-ready reel out.</h1>
     <p class="muted">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
     <div class="sgrid">
       <div>

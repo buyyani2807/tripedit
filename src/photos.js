@@ -65,7 +65,7 @@ function photoTile(i) {
 }
 function viewPhotos() {
   const P = S.project; if (!P) return go('home'); const ph = photoItems(P), ready = ph.filter(i => i.status === 'done');
-  main.innerHTML = `<section class="band"><div class="wrap">
+  main.innerHTML = `<section class="band"><div class="wrap">${dscBar('photos')}
     <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
       <div><p class="kicker"><i></i>Photo editor</p><h2 style="margin:4px 0">${esc(P.title)}</h2><p class="muted small" style="margin:0">Tap a photo to edit it: one-tap enhance, styles, retouch, object removal, background, expand, text, upscale and Premium AI.</p></div>
       <div class="row"><button class="btn" data-act="photosAdd">${ico('plus', 18)} Add photos</button><button class="btn teal" data-act="go" data-v="collage" ${ready.length ? '' : 'disabled'}>${ico('grid', 18)} Make a collage</button></div>
@@ -312,7 +312,7 @@ function viewCollage() {
   const L = collageLayouts(c.ids.length), sel = S.colSel ?? -1, selId = c.ids[sel], st = selId ? (c.cells[selId] || {}) : null;
   const pill = (act, k, v, l, on) => `<button data-act="${act}" data-${k}="${esc(String(v))}" aria-pressed="${on}">${l}</button>`;
   main.innerHTML = `<section class="band edit"><div class="wrap">
-   <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="collageBack">← ${P.kind === 'photos' ? 'Photos' : 'Back'}</button><strong>Collage</strong><button class="btn sm primary" data-act="collageSave">${ico('down', 16)} Save</button></div>
+   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row"><button class="btn sm" data-act="collageBack">← ${P.kind === 'photos' ? 'Photos' : 'Back'}</button>${dscBtn('collage')}</div><strong class="etitle">Collage</strong><button class="btn sm primary" data-act="collageSave">${ico('down', 16)} Save</button></div>
    <div id="doneNext" hidden></div>
    <div class="estage"><div class="stage colstage" id="stage"><canvas id="colc"></canvas><div class="busy" id="busy" hidden>Working…</div>
      <div class="colzoom" id="colZoomBar" ${sel >= 0 && selId ? '' : 'hidden'}><button data-act="colZ" data-d="-1" aria-label="Zoom out">−</button><span id="colZv">${(st?.z || 1).toFixed(1)}×</span><button data-act="colZ" data-d="1" aria-label="Zoom in">+</button></div></div>

@@ -228,7 +228,7 @@ function counts(P) {
 function viewUpload() {
   const P = S.project;
   const O = !!P.outing, E = !!P.event;
-  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">${dscBar('trip')}
     <div class="seg3 kindsw" role="group" aria-label="What is this?"><button data-act="setKind" data-v="trip" aria-pressed="${!O && !E}">${ico('trip', 16)} Trip</button><button data-act="setKind" data-v="outing" aria-pressed="${O}">${ico('cheers', 16)} Outing</button><button data-act="setKind" data-v="event" aria-pressed="${E}">${ico('rings', 16)} Event</button></div>
     <h1>${E ? `Add your ${evName(P).toLowerCase()}` : O ? 'Add your outing' : 'Add your trip'}</h1>
     ${E ? eventSetupHTML(P) : ''}
@@ -355,7 +355,7 @@ function viewReview() {
   reelCuts(P);
   const ph = ready(P).filter(i => i.type === 'photo').length, vd = ready(P).filter(i => i.type === 'video').length;
   const secs = albumSections(P), skipped = ready(P).filter(i => i.type === 'photo' && !i._pick);
-  main.innerHTML = `<section class="band"><div class="wrap">
+  main.innerHTML = `<section class="band"><div class="wrap">${dscBar('trip')}
     <div id="bgprog">${bgProgress()}</div>
     <input class="titleIn" data-inp="title" value="${esc(P.title)}" aria-label="Album title">
     <p class="muted">${tripRange(P)} · ${plural(P._picks.length, 'photo')} picked from ${ph}${vd ? `, ${plural(vd, 'clip')}` : ''} · ${plural(P._days.length, P.event ? 'chapter' : 'day')}${P._dests.length ? `, ${plural(P._dests.length, 'place')}` : ''}. Tap any photo to swap, lock, enhance or crop it.</p>
@@ -639,7 +639,7 @@ function viewShare() {
   const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
   const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [STORY, 'Story 9:16'], [0, 'Original']];
-  main.innerHTML = `<section class="band"><div class="wrap">
+  main.innerHTML = `<section class="band"><div class="wrap">${dscBar('trip')}
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    ${P.reel?.segs?.length ? `<div class="card wacard${waBack(P) ? ' tb' : ''}" id="waCard">${waCardHTML(P)}</div>` : ''}
