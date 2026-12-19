@@ -354,7 +354,7 @@ A.editAnother = () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE_USD = { month: '$3.99', year: '$29.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$17.99' }; // approved Dec 2026 (wedding pack ₹1,499 / $17.99 with the guest wall from Dec 19) ($3.99/mo and $29.99/yr from Dec 18), charged by Stripe; Premium AI includes 60 AI credits a month
+const PRICE_USD = { month: '$3.99', year: '$29.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$24.99' }; // approved Dec 2026 (wedding pack ₹1,499 / $24.99 with the guest wall from Dec 19) ($3.99/mo and $29.99/yr from Dec 18), charged by Stripe; Premium AI includes 60 AI credits a month
 const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900, wedding: 149900 };
 const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, never expire, work with or without a plan
 /* one wording for the plans everywhere (home "Simple pricing" and the Plans page), so they never drift apart */

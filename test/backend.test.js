@@ -1145,7 +1145,7 @@ test('wedding pack: 120 credits plus 30 days of Premium; a running subscription 
   const { applyCheckout } = await import('../functions/api/verify.js');
   const { PLANS, status, getRecord, putRecord } = await import('../functions/_lib/util.js');
   const env = baseEnv(), now = Date.UTC(2026, 11, 17);
-  assert.equal(PLANS.wedding.credits, 120); assert.equal(PLANS.wedding.usd, 1799); assert.equal(INR.wedding, 149900);
+  assert.equal(PLANS.wedding.credits, 120); assert.equal(PLANS.wedding.usd, 2499); assert.equal(INR.wedding, 149900);
   let rec = await applyCheckout(env, 'c1', { id: 's1', metadata: { plan: 'wedding' } }, now), st = status(rec, now + 1);
   assert.equal(st.extra, 120); assert.equal(st.premium, true); assert.equal(rec.until, now + 30 * 864e5); assert.equal(st.plan, 'wedding');
   assert.equal(status(rec, now + 31 * 864e5).premium, false); assert.equal(status(rec, now + 31 * 864e5).extra, 120); // credits outlive the Premium days

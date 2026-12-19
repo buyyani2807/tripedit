@@ -66,9 +66,9 @@ export const PLANS = {
   // Worst case every credit goes on the costliest edits ($0.05 a credit): 25 = $1.25, 60 = $3.00.
   pack25: { env: 'PRICE_PACK_25', mode: 'payment', tier: 'credits', credits: 25, usd: 249, name: '25 TripEdit AI credits' },
   pack60: { env: 'PRICE_PACK_60', mode: 'payment', tier: 'credits', credits: 60, usd: 549, name: '60 TripEdit AI credits' },
-  // Wedding pack (approved Dec 17 at ₹999 / $11.99; Dec 19 ₹1,499 / $17.99 with the guest wall unlock): 120 AI credits (a typical wedding uses ~60: moments in 300 photos 15, titles 1,
+  // Wedding pack (approved Dec 17 at ₹999 / $11.99; Dec 19 ₹1,499 / $24.99 with the guest wall unlock): 120 AI credits (a typical wedding uses ~60: moments in 300 photos 15, titles 1,
   // AI cover 8, 3 portraits, 2 AI clips 20, ~15 fixes) plus 30 days of Premium for the event. Worst case 120 x $0.05 = $6.
-  wedding: { env: 'PRICE_WEDDING', mode: 'payment', tier: 'credits', credits: 120, days: 30, usd: 1799, name: 'TripEdit wedding pack: 120 AI credits, 30 days of Premium and a full guest wall' },
+  wedding: { env: 'PRICE_WEDDING', mode: 'payment', tier: 'credits', credits: 120, days: 30, usd: 2499, name: 'TripEdit wedding pack: 120 AI credits, 30 days of Premium and a full guest wall' },
 };
 export const isPack = plan => PLANS[plan]?.tier === 'credits';
 // Provider: Stability AI's image models. Since Dec 10, 2026 Stability serves them only through Comfy (stability.comfy.org,
