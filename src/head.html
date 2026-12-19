@@ -1046,6 +1046,15 @@ html.qk-on,html.qk-on body{overflow:hidden}
   .cta-ip b{font-size:10px;padding:5px 0 7px}
 }
 @media(prefers-reduced-motion:reduce){.ctile::before,.ct-new::after,.cta-scene,.cta-cap em,.cta-beat i,.cta-route,.cta-pin,.cta-dull,.cta-line,.cta-faces i{animation:none!important}.cta-ip i::after{display:none}.cta-play{animation:none}.create .ctile{opacity:1;translate:none}}
+/* phone/tablet editors (Dec 19): the photo or collage stays pinned under the top bar while the tools scroll below it,
+   so every change can be checked without scrolling back up. --toph is the live header height (set in edit-ui.js). */
+@media(max-width:899px){
+  .estage>.stage{position:sticky;top:var(--toph,56px);z-index:6;border-radius:0 0 18px 18px;box-shadow:0 -16px 0 var(--bg),0 14px 22px -12px rgba(0,0,0,.85)}
+  .estage>.stage canvas{max-height:42vh;max-height:42svh}
+  .estage>.colstage canvas{max-height:42vh;max-height:42svh}
+  .estage{gap:12px}
+}
+@media(max-width:899px) and (max-height:520px){.estage>.stage canvas,.estage>.colstage canvas{max-height:34vh;max-height:34svh}}
 </style>
 </head>
 <body>
