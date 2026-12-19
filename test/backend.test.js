@@ -1257,3 +1257,60 @@ test('worker routes /api/feedback and /api/admin/feedback', async () => {
   const l = await (await worker.fetch(admin('feedback', 'owner-secret-123'), env, { waitUntil: () => { } })).json();
   assert.equal(l.total, 1);
 });
+
+// --- Wedding guest wall (a Friends trip with a short link, guest-only uploads, family approval and a hall screen) ---
+test('guest wall: short link, guests join by name and only add, family approves, hall screen and album show approved only', async () => {
+  const env = tripEnv();
+  assert.equal((await tPost(env, { action: 'wallCreate', names: '  ' })).status, 400);
+  const c = (await tPost(env, { action: 'wallCreate', names: 'Priya & Rahul', start: '2027-02-12', end: '2027-02-14', place: 'Hyderabad' })).j;
+  assert.equal(c.slug, 'priya-rahul'); assert.match(c.skey, /^[0-9a-f]{36}$/); assert.equal(c.trip.wall.slug, 'priya-rahul'); assert.equal(c.trip.title, 'Priya & Rahul · Wedding');
+  assert.ok(c.trip.expires - Date.now() > 59 * 864e5, 'kept two months');
+  const c2 = (await tPost(env, { action: 'wallCreate', names: 'Priya & Rahul' })).j; assert.equal(c2.slug, 'priya-rahul-2', 'same names get their own link');
+  const fam = { trip: c.id, key: c.key, member: c.member, token: c.token };
+  const pk = (await tPost(env, { action: 'wallPeek', slug: 'Priya-Rahul' })).j; assert.equal(pk.wall.names, 'Priya & Rahul'); assert.equal(pk.wall.place, 'Hyderabad'); assert.equal(pk.wall.album, null);
+  assert.equal((await tPost(env, { action: 'wallPeek', slug: 'nobody-here' })).status, 404);
+  // many guests on one venue Wi-Fi can join (Friends trips allow 40 joins per network a day)
+  for (let i = 0; i < 45; i++) assert.equal((await tPost(env, { action: 'wallJoin', slug: 'priya-rahul', nick: 'Guest ' + i }, '9.9.9.9')).status, 200);
+  const g = (await tPost(env, { action: 'wallJoin', slug: 'priya-rahul', nick: 'Ravi uncle' }, '9.9.9.9')).j; assert.equal(g.trip, c.id);
+  const guest = { trip: g.trip, member: g.member, token: g.token };
+  // a guest uploads with no trip key, just their token; it waits for the family
+  const u1 = await tUp(env, { ...guest, key: '' }); assert.equal(u1.status, 200);
+  const u2 = await tUp(env, { ...guest, key: '' }); assert.equal(u2.status, 200);
+  assert.equal((await tUp(env, { ...guest, key: '', token: 'x' })).status, 404);
+  assert.equal((await tPost(env, { action: 'wallWish', ...guest, text: 'Congrats bhai! 🎉 <script>' })).j.wish, 'Congrats bhai! 🎉 script');
+  let mine = (await tPost(env, { action: 'wallMine', ...guest })).j; assert.equal(mine.sent, 2); assert.equal(mine.shown, 0); assert.equal(mine.nick, 'Ravi uncle');
+  // guests can't list the wall or download other people's photos, even with a guessed key
+  assert.equal((await tPost(env, { action: 'list', ...guest, key: 'f'.repeat(36) })).status, 403);
+  assert.equal((await tPost(env, { action: 'metas', ...guest, key: 'f'.repeat(36) })).status, 403);
+  // nothing on the hall screen until the family approves
+  let sc = (await tPost(env, { action: 'wallScreen', trip: c.id, skey: c.skey })).j; assert.equal(sc.items.length, 0); assert.equal(sc.total, 2); assert.equal(sc.wishes.length, 0);
+  assert.equal((await tPost(env, { action: 'wallScreen', trip: c.id, skey: '0'.repeat(36) })).status, 404);
+  const scr = (i, k = c.skey) => tripFile.onRequestGet({ request: new Request(`https://x.example/api/trip/file?t=${c.id}&w=${k}&i=${i}&p=thumb`), env });
+  assert.equal((await scr(u1.j.item)).status, 404);
+  // the family's list shows what waits, with the wish
+  let l = (await tPost(env, { action: 'list', ...fam })).j; assert.equal(l.items.filter(i => i.wall === null).length, 2); assert.equal(l.members.find(m => m.id === g.member).wish, 'Congrats bhai! 🎉 script');
+  assert.equal((await tPost(env, { action: 'wallMod', ...guest, key: c.key, items: [u1.j.item], state: 'show' })).status, 403, 'a guest with the key still is not the family');
+  l = (await tPost(env, { action: 'wallMod', ...fam, items: [u1.j.item], wishes: [g.member], state: 'show' })).j; assert.equal(l.items.find(i => i.id === u1.j.item).wall, 'show');
+  await tPost(env, { action: 'wallMod', ...fam, items: [u2.j.item], state: 'hide' });
+  sc = (await tPost(env, { action: 'wallScreen', trip: c.id, skey: c.skey })).j;
+  assert.deepEqual(sc.items.map(i => [i.id, i.by, i.wish]), [[u1.j.item, 'Ravi uncle', 'Congrats bhai! 🎉 script']]); assert.equal(sc.wishes.length, 1);
+  assert.equal((await scr(u1.j.item)).status, 200); assert.equal((await scr(u2.j.item)).status, 404);
+  mine = (await tPost(env, { action: 'wallMine', ...guest })).j; assert.equal(mine.shown, 1);
+  // auto-approve: new arrivals go straight up
+  await tPost(env, { action: 'wallSet', ...fam, auto: true });
+  const u3 = await tUp(env, { ...guest, key: '' }); sc = (await tPost(env, { action: 'wallScreen', trip: c.id, skey: c.skey })).j; assert.equal(sc.items[0].id, u3.j.item);
+  // a new screen link turns the old one off
+  const ns = (await tPost(env, { action: 'wallSet', ...fam, newScreen: true })).j; assert.match(ns.skey, /^[0-9a-f]{36}$/);
+  assert.equal((await tPost(env, { action: 'wallScreen', trip: c.id, skey: c.skey })).status, 404); assert.equal((await tPost(env, { action: 'wallScreen', trip: c.id, skey: ns.skey })).status, 200);
+  // the family shares the album: guests see its link on their page, and it holds approved photos and wishes only
+  const al = (await tPost(env, { action: 'album', ...fam, on: true })).j; assert.match(al.akey, /^[0-9a-f]{36}$/);
+  mine = (await tPost(env, { action: 'wallMine', ...guest })).j; assert.equal(mine.wall.album, al.akey); assert.equal(mine.wall.trip, c.id);
+  const av = (await tPost(env, { action: 'albumView', trip: c.id, akey: al.akey })).j; assert.deepEqual(av.items.map(i => i.id).sort(), [u1.j.item, u3.j.item].sort()); assert.equal(av.wishes[0].by, 'Ravi uncle'); assert.equal(av.trip.wall, true);
+  const alf = i => tripFile.onRequestGet({ request: new Request(`https://x.example/api/trip/file?t=${c.id}&a=${al.akey}&i=${i}&p=thumb`), env });
+  assert.equal((await alf(u1.j.item)).status, 200); assert.equal((await alf(u2.j.item)).status, 404);
+  await tPost(env, { action: 'album', ...fam, on: false }); assert.equal((await tPost(env, { action: 'wallMine', ...guest })).j.wall.album, null);
+  // a guest can take back their own photo
+  assert.equal((await tPost(env, { action: 'remove', ...guest, key: 'f'.repeat(36), item: u3.j.item })).status, 200);
+  assert.equal((await tPost(env, { action: 'remove', ...guest, key: 'f'.repeat(36), item: u2.j.item })).status, 200);
+  assert.equal((await tPost(env, { action: 'wallMine', ...guest })).j.sent, 1);
+});

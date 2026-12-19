@@ -73,10 +73,14 @@ const SHARED = {
   '/join': ['Join our trip on TripEdit', 'Add your photos and clips to our shared trip album. TripEdit makes one reel from everyone’s videos.'],
   '/album': ['Our trip album on TripEdit', 'The photos and clips our group picked from the trip, in one album.'],
   '/recap': ['Our trip recap just dropped 🎁', 'The numbers, the awards and the best moments of our trip. Made with TripEdit.'],
+  '/w': ['Share your wedding photos with the couple 📸', 'Scan, type your name and send your photos and a wish. No app, no sign-up. They show on the big screen in the hall.'],
+  '/wall': ['Wedding guest wall', 'The live slideshow of guests’ photos and wishes for the hall screen.'],
 };
+/* the shared-link page a path belongs to: /join, /album, /recap, /wall, or /w/<couple> (a wedding guest wall's short link) */
+export const sharedPath = path => SHARED[path] && path !== '/w' ? path : /^\/w\/[a-z0-9-]{3,40}$/i.test(path) ? '/w' : null;
 export function joinPreview(html, origin, path = '/join') {
   const [T, D] = SHARED[path];
-  return html.replace(/(<meta[^>]+property="og:title"[^>]+content=")[^"]*/i, '$1' + T).replace(/(<meta[^>]+name="twitter:title"[^>]+content=")[^"]*/i, '$1' + T)
+  return html.replace(/(<meta[^>]+property="og:title"[^>]+content=")[^"]*/i, '$1' + T).replace(/<title>[^<]*<\/title>/i, `<title>${T}</title>`).replace(/(<meta[^>]+name="twitter:title"[^>]+content=")[^"]*/i, '$1' + T)
     .replace(/(<meta[^>]+property="og:description"[^>]+content=")[^"]*/i, '$1' + D).replace(/(<meta[^>]+name="(?:twitter:)?description"[^>]+content=")[^"]*/gi, '$1' + D)
     .replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + origin + path);
 }
@@ -99,7 +103,7 @@ export default {
     if (path === '/admin') return new Response(request.method === 'HEAD' ? null : ADMIN_HTML, { headers: ADMIN_HEADERS });
     // Friends trip invite links (/join#<trip>.<key>), view-only album links (/album#<trip>.<key>) and recap links (/recap#..): the app itself, with a
     // link preview that says what it is. The key is after the #, so it never reaches the server or the preview bots.
-    const join = SHARED[path] ? path : null;
+    const join = sharedPath(path);
     let res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);
     if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
     const lang = !join && (path === '' || path === '/index.html') ? homeLang(url) : null; // the home page in another language (/?lang=hi...)
@@ -107,7 +111,7 @@ export default {
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
     if (PREVIEW_BOT.test(request.headers.get('user-agent') || '')) {
       let body = previewPage(await res.text(), url.origin);
-      if (join) body = joinPreview(body, url.origin, join);
+      if (join) body = joinPreview(body, url.origin, join).replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + url.origin + (join === '/w' ? path : join));
       if (lang) body = localizeTags(body, lang);
       const headers = { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' };
       if (join) headers['x-robots-tag'] = 'noindex';
@@ -119,7 +123,7 @@ export default {
       .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
       .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', SHARED[join][0]); } })
       .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', SHARED[join][1]); } })
-      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + join); } });
+      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + (join === '/w' ? path : join)); } });
     // Search engines: the localized home page gets its own title, description and canonical (worker/seo.js).
     if (lang) rw = localizeHome(rw, lang);
     res = rw.transform(res);

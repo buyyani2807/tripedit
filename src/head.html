@@ -1068,6 +1068,37 @@ html.qk-on,html.qk-on body{overflow:hidden}
 @media(max-width:480px){.edit .etitle{display:none}}
 @keyframes dscIn{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.dscq{animation:none}}
+/* wedding guest wall: family screen, guest page (/w/...) and the hall screen (/wall) */
+.linkbtn{background:none;border:0;padding:0;color:var(--teal);font:inherit;text-decoration:underline;cursor:pointer}.linkbtn.danger{color:var(--coral)}
+.wlcard{margin-top:12px;border:1px solid rgba(255,176,58,.35);background:linear-gradient(135deg,rgba(255,176,58,.10),rgba(255,79,123,.06))}
+.wlsw{display:flex;gap:12px;align-items:center}.wlsw>div{flex:1}.wlsw p{margin:2px 0 0}.wlic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--grad);color:#1a0610;flex:none}
+.wlcover{background:radial-gradient(120% 90% at 100% 0,rgba(255,176,58,.45),transparent 60%),linear-gradient(140deg,#8a1538,#3a0f4f)}
+.wlqrrow{display:flex;gap:14px;align-items:center;margin-bottom:10px}.wlqrrow canvas{width:150px;height:150px;border-radius:12px;background:#fff;flex:none}.wllink{font-weight:800;font-size:17px;margin:2px 0 6px;word-break:break-all}
+.wlmodh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.wlmodh h2{margin:0}
+.wlgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}@media(min-width:700px){.wlgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.wli .fti{width:100%}.wli p{margin:6px 0 4px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}.wli .row{gap:6px}
+.wlwishes{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:8px}.wlwish{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px}.wlwish p{margin:0 0 6px}.wlwish.off{opacity:.55}
+.wldates{gap:10px}.wldates label{flex:1}
+.mwtag{text-align:center;margin:22px 0 0}.mwtag a{display:inline-block;padding:6px 14px;border-radius:999px;border:1px solid var(--line);color:var(--mute);text-decoration:none;font-size:13px}.mwtag b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+body.guestmode .top>*:not(.brand),body.guestmode .tabbar,body.tvmode .top,body.tvmode .tabbar{display:none!important}body.guestmode,body.tvmode{padding-bottom:0}
+.wgband{padding-top:14px}.wghead{text-align:center;padding:22px 16px 18px;border-radius:22px;margin-bottom:14px;background:radial-gradient(120% 80% at 50% 0,rgba(255,176,58,.35),transparent 65%),linear-gradient(160deg,#7a1233,#2b0c3d)}
+.wginv{margin:0;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#ffd27a;font-weight:700}.wghead h1{margin:6px 0 2px;font-family:Georgia,"Times New Roman",serif;font-size:30px;color:#fff}.wgwhen{margin:0;color:#f6d9c0}
+.wgstrip{display:flex;gap:6px;justify-content:center;margin-top:12px}.wgstrip i{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#ffb03a,#e8941a)}.wgstrip i:nth-child(2){background:linear-gradient(135deg,#2e9a52,#1b6b3a)}.wgstrip i:nth-child(3){background:linear-gradient(135deg,#a3123a,#5b0d2b)}
+.wglab{display:block;font-weight:700;margin:6px 0 4px}.wglab input{margin-top:6px;font-size:18px}.wgbtn{width:100%;margin-top:10px}.wghi{margin:6px 0 10px}
+.wgdone{text-align:center}.wgpop{font-size:46px;animation:wgpop .6s var(--ease)}@keyframes wgpop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+#wgW{width:100%;font:inherit;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:10px;resize:vertical}.wgemo{gap:6px;margin-top:8px}.wgemo .chip{font-size:18px}
+.wgalb{border:1px solid rgba(95,211,154,.4)}.wgfoot{text-align:center;margin-top:18px}.wgfoot a{color:var(--ink)}
+.wtv{position:fixed;inset:0;z-index:50;background:#08060b;overflow:hidden;color:#fff;cursor:none}
+.wtvbg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(40px) brightness(.35) saturate(1.3);transition:background-image 1.2s}
+.wtvstage{position:absolute;inset:0}.wtvslide{position:absolute;inset:7vh 6vw 9vh;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(1.03);transition:opacity 1.2s var(--ease),transform 7s linear}.wtvslide.on{opacity:1;transform:scale(1)}
+.wtvslide img,.wtvslide video{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;border:6px solid #f3d38a;box-shadow:0 0 0 2px #8a5a12,0 30px 80px rgba(0,0,0,.7)}
+.frame-mehendi img,.frame-mehendi video{border-color:#7fd08a}.frame-sangeet img,.frame-sangeet video{border-color:#c9a6ff}.frame-pheras img,.frame-pheras video{border-color:#ff8a8a}
+.wtvcap{position:absolute;left:0;bottom:-5vh;max-width:60%;background:rgba(10,6,12,.78);border-left:5px solid #f3b13a;border-radius:10px;padding:1.2vh 1.6vw;backdrop-filter:blur(6px)}.wtvcap b{font-size:2.4vh;color:#ffd27a}.wtvcap p{margin:.4vh 0 0;font-size:2.6vh;font-family:Georgia,serif;font-style:italic}
+.wtvwish{flex-direction:column;text-align:center;padding:0 10vw}.wtvwish .q{font-family:Georgia,serif;font-style:italic;font-size:6vh;line-height:1.25;margin:0;text-shadow:0 4px 30px rgba(0,0,0,.6)}.wtvwish .by{font-size:3vh;color:#ffd27a;margin-top:3vh}
+.wtvtop{position:absolute;left:2vw;right:2vw;top:2vh;display:flex;justify-content:space-between;font-size:2vh;color:#ffd9a8;text-shadow:0 2px 10px #000;font-weight:600}
+.wtvqr{position:absolute;right:2vw;bottom:2.5vh;background:#fff;color:#1a0d12;border-radius:14px;padding:1vh;display:flex;flex-direction:column;align-items:center;gap:.3vh;width:15vh}.wtvqr canvas{width:13vh;height:13vh}.wtvqr span{font-size:1.3vh;font-weight:700;text-align:center}.wtvqr b{font-size:1.1vh;word-break:break-all;text-align:center}
+.wtvmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 10vw}.wtvmsg h1{font-family:Georgia,serif;font-size:8vh;margin:0}.wtvmsg p{font-size:3vh;color:#ffd9a8}
+.wtvfs{position:absolute;left:50%;transform:translateX(-50%);top:1.5vh;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 14px;cursor:pointer;opacity:.6}.wtv:fullscreen .wtvfs{display:none}
 </style>
 </head>
 <body>
