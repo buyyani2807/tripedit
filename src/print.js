@@ -228,7 +228,7 @@ function viewPrint() {
   const pr = printState(P), plan = printPlan(P), size = printSize(P), secs = printPhotos(P), N = plan.n, book = pr.kind === 'book';
   const label = (pg, i) => pg.t === 'cover' || pg.t === 'calcover' ? 'Cover' : pg.t === 'month' ? `${PR_MONTHS[pg.m].slice(0, 3)} ${pg.y}` : pg.t === 'end' ? `Page ${i} · end` : `Page ${i}`;
   const yrs = [new Date().getFullYear(), new Date().getFullYear() + 1];
-  main.innerHTML = `<section class="band printv"><div class="wrap">
+  main.innerHTML = `<section class="band printv"><div class="wrap">${dscBar('print')}
     <p class="kicker"><i></i>Print</p>
     <h1>Photo book and calendar</h1>
     <p class="muted">Made from this trip’s album on your phone. Download a print-ready PDF (300 DPI, 3 mm bleed) for any photo lab.</p>

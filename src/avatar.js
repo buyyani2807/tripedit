@@ -51,7 +51,7 @@ async function avtUrl(id) {
 }
 function viewAvatar() {
   const on = avtReady();
-  main.innerHTML = `<section class="band aihub aivideo avatars"><div class="wrap">
+  main.innerHTML = `<section class="band aihub aivideo avatars"><div class="wrap">${dscBar('avatar')}
     <p class="kicker"><i></i>AI avatars · Premium AI</p>
     <h1 class="lh">Your family as <span class="grad-t">cartoon heroes.</span></h1>
     <p class="muted">Turn the people in your photos into 3D cartoon characters, a vintage travel poster of your trip, anime and more, with faces you’ll still recognise.</p>

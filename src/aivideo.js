@@ -61,7 +61,7 @@ function aivIdeas() {
 }
 function viewAiVideo() {
   const on = aivReady();
-  main.innerHTML = `<section class="band aihub aivideo"><div class="wrap">
+  main.innerHTML = `<section class="band aihub aivideo"><div class="wrap">${dscBar('aivideo')}
     <p class="kicker"><i></i>AI video · Premium AI</p>
     <h1 class="lh">Type it, or bring a photo <span class="grad-t">to life.</span></h1>
     <p class="muted">Describe a moment, or start from one of your trip photos, and AI makes a 5-second moving clip (720p) for your reel.</p>
