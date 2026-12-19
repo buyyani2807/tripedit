@@ -7,8 +7,10 @@ const thumb = id => S.thumbs.get(id) || '';
 const img = (id, alt = '') => `<img src="${thumb(id)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 
 const ICON = {
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   grid: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -29,6 +31,7 @@ const ICON = {
   cheers: '<path d="M5 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM14 3h5l-.6 6a1.9 1.9 0 0 1-3.8 0zM7.5 11v8M16.5 11v8M5 21h5M14 21h5"/>',
   rings: '<circle cx="9" cy="14" r="5.5"/><circle cx="15" cy="14" r="5.5"/><path d="M7.5 5.5 9 3h6l1.5 2.5L12 8z"/>',
   cake: '<path d="M4 21h16v-8H4zM4 16c2 1.4 4 1.4 6 0s4-1.4 6 0 3 1.4 4 0M12 13V9M12 6.5c-.8-.9-.8-2 0-3 .8 1 .8 2.1 0 3z"/>',
+  instant: '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><rect x="7.5" y="5" width="9" height="9.5" rx=".5"/><path d="M9 18h6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
 };
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -52,7 +55,8 @@ function refresh(partial) {
   if (partial && S.view === 'photos') { paintPhotoGrid(); return; }
   if (partial && S.view === 'best') { paintBestProg(); return; }
   if (partial) return;
-  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap })[S.view]();
+  document.body.classList.toggle('guestmode', S.view === 'wguest'); document.body.classList.toggle('tvmode', S.view === 'wtv'); // a guest's upload page and the hall screen hide the app's menus
+  steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, instant: viewInstant, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap, wall: viewWall, wguest: viewWGuest, wtv: viewWTv, wfam: viewWFam })[S.view]();
 }
 function go(v) { if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
@@ -61,7 +65,7 @@ let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
   const st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
-  if (v === 'join' || v === 'album' || v === 'recap') return;
+  if (v === 'join' || v === 'album' || v === 'recap' || v === 'wguest' || v === 'wtv' || v === 'wfam') return;
   const same = history.state && history.state.v === v && history.state.p === st.p;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
   navInit = true;
@@ -77,6 +81,7 @@ addEventListener('popstate', async e => {
     else if (st.v === 'ai') { S.project = null; go('ai'); }
     else if (st.v === 'aivideo') { S.project = null; go('aivideo'); }
     else if (st.v === 'avatar') { S.project = null; go('avatar'); }
+    else if (st.v === 'instant') { S.project = null; go('instant'); }
     else if (st.v === 'friends' && st.g) { if (S.ft?.rec.id === st.g) { S.project = null; go('friends'); } else await openFriends(st.g); }
     else if (st.v === 'ftpick' && st.g) { if (S.ft?.rec.id === st.g && S.ft.G) { S.project = null; go('ftpick'); } else await openFriends(st.g); }
     else if (st.p && st.p !== S.project?.id) await openProject(st.p, st.v === 'edit' ? 'review' : st.v);
@@ -123,27 +128,14 @@ async function viewHome() {
   </section>
   ${marqueeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
-    <h2 class="sec-h">What will you make today?</h2>
-    <div class="create">
-      <button class="ctile t1" data-act="studio"><span class="ic">${ico('studio')}</span><span class="go">Reel Studio</span><h3>Vlog to reel</h3><p>Talking clips + B-roll → captioned, cut, on-beat reel.</p></button>
-      <button class="ctile t2" data-act="newTrip"><span class="ic">${ico('trip')}</span><span class="go">Trips</span><h3>Trip highlights</h3><p>Hundreds of photos → a day-by-day album and a 30–60s reel.</p></button>
-      <button class="ctile t7" data-act="newOuting"><span class="ic">${ico('cheers')}</span><span class="go">New · outings</span><h3>Dinners & nights out</h3><p>Pub night, family lunch, dinner with friends → the best group and food shots and a 20s reel.</p></button>
-      <button class="ctile t6" data-act="ftNew"><span class="ic">${ico('album')}</span><span class="go">New · with friends</span><h3>Friends trip</h3><p>Everyone adds their photos and clips. One reel from all of it.</p></button>
-      <button class="ctile t4" data-act="photoEdit"><span class="ic">${ico('wand')}</span><span class="go">AI photo editor</span><h3>Edit photos</h3><p>Open one or a few photos and edit with AI: enhance, remove, background, expand.</p></button>
-      <button class="ctile t8" data-act="aiVideo"><span class="ic">${ico('ai')}</span><span class="go">New · Premium AI</span><h3>AI video clips</h3><p>Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.</p></button>
-      <button class="ctile t8" data-act="avatar"><span class="ic">${ico('face')}</span><span class="go">New · Premium AI</span><h3>AI family avatars</h3><p>Your family as 3D cartoon characters, a vintage travel poster of your trip, anime and more.</p></button>
-      <button class="ctile t2" data-act="printHome"><span class="ic">${ico('book')}</span><span class="go">New · print</span><h3>Photo book or calendar</h3><p>Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.</p></button>
-      <button class="ctile t3" data-act="demo"><span class="ic">${ico('wand')}</span><span class="go">Try it</span><h3>Sample trip</h3><p>See what it does in 20 seconds, no upload needed.</p></button>
-      <button class="ctile t5" data-act="collageNew"><span class="ic">${ico('grid')}</span><span class="go">New</span><h3>Collage</h3><p>Modern layouts, borders, backgrounds and a title, saved as one image.</p></button>
-      <button class="ctile t9" data-act="newEvent"><span class="ic">${ico('rings')}</span><span class="go">New · events</span><h3>Wedding album and film</h3><p>The photographer’s photos and videos → an album by ceremony (Haldi to Reception) and a highlight film.</p></button>
-    </div>
+    ${createHTML()}
   </div></section>
   ${tplHomeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
     <h2 style="margin:0 0 10px;font-size:18px">Tools</h2>
-    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['instant', 'Instant photo', 'instant']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
-  ${ftHomeHTML()}
+  ${ftHomeHTML()}${wallHomeHTML()}
   ${spotHTML()}
   ${aiHTML()}
   ${list.length ? '' : landingHTML()}
@@ -156,7 +148,7 @@ async function viewHome() {
     ${PRIV}</div></section>
   ${!list.length && DB.ok ? `<section class="band" style="padding-top:0"><div class="wrap"><div class="note dupn"><span>New phone, or TripEdit was cleared? Bring back a project you backed up.</span><button class="btn sm" data-act="bkRestore">Restore a backup</button></div></div></section>` : ''}
   ${list.length ? landingHTML() : ''}`;
-  homeFx();
+  homeFx(); createFx();
   tplHome();
   memoPaint();
 }
@@ -170,7 +162,7 @@ function aiHTML() {
     <div class="aigrid">
       <div class="aicol free">
         <div class="aitop"><div class="aitag"><span class="dot"></span>On your phone · free · private</div>
-          <div class="aichips"><span>${ico('check', 14)}No upload</span><span>${ico('check', 14)}Works offline</span><span>${ico('check', 14)}₹0</span></div></div>
+          <div class="aichips"><span>${ico('check', 14)}No upload</span><span>${ico('check', 14)}Works offline</span><span>${ico('check', 14)}${price0()}</span></div></div>
         <div class="aicap" aria-hidden="true"><div class="aicap-wave">${'<i></i>'.repeat(14)}</div>
           <div class="aicap-txt"><p class="aicap-l1"><b style="--i:0">चलो</b> <b style="--i:1">Goa</b> <b style="--i:2">चलते</b> <b style="--i:3">हैं!</b></p><p class="aicap-l2">Let’s go to Goa!</p></div>
           <span class="aicap-tag">Live captions · on device</span></div>
@@ -238,7 +230,7 @@ function counts(P) {
 function viewUpload() {
   const P = S.project;
   const O = !!P.outing, E = !!P.event;
-  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">${dscBar('trip')}
     <div class="seg3 kindsw" role="group" aria-label="What is this?"><button data-act="setKind" data-v="trip" aria-pressed="${!O && !E}">${ico('trip', 16)} Trip</button><button data-act="setKind" data-v="outing" aria-pressed="${O}">${ico('cheers', 16)} Outing</button><button data-act="setKind" data-v="event" aria-pressed="${E}">${ico('rings', 16)} Event</button></div>
     <h1>${E ? `Add your ${evName(P).toLowerCase()}` : O ? 'Add your outing' : 'Add your trip'}</h1>
     ${E ? eventSetupHTML(P) : ''}
@@ -246,7 +238,7 @@ function viewUpload() {
     ${O ? `<label class="small muted venue">Where was it? <span>(optional, names the album, e.g. “Friday at Toit”)</span><input data-chg="venue" value="${esc(P.venue || '')}" placeholder="Restaurant, pub, someone’s home…" maxlength="40" autocomplete="off"></label>` : ''}
     <div class="drop" id="drop">
       <button class="btn primary big" data-act="pick">Choose photos and videos</button>
-      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>
+      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}
     </div>
     <div class="prog" id="prog" aria-live="polite"></div>
     <div id="days"></div>
@@ -279,6 +271,68 @@ function paintDays() {
   <div class="days">${P._days.map(d => `<div class="day"><div><strong>${P.event ? `<input class="chapin" data-chg="dayName" data-key="${d.key}" value="${esc(dayLabel(P, d.key))}" list="evChaps" aria-label="Chapter name">` : esc(dayLabel(P, d.key))}</strong><br><span class="small muted">${fmtDay(d.key)}</span></div><div class="strip">${d.items.slice(0, 8).map(i => img(i.id)).join('')}</div><div class="small muted" style="text-align:right">${plural(d.items.length, 'file')}<br>${esc(destLine(P, d))}</div></div>`).join('')}</div>`;
 }
 A.pick = () => $('#picker').click(); A.repick = () => $('#repicker').click();
+/* ---------- waiting for the phone's photo picker ----------
+   After ✓ in the iPhone Photos sheet, iOS gets each video ready (it re-saves it in a format the browser can read) before the page
+   receives anything, and the sheet just stays open meanwhile: long videos can take many seconds, and people thought the app had frozen.
+   So on phones a "Getting your photos and videos…" bar shows from the tap until the files arrive (or the sheet is cancelled),
+   and the Choose buttons say what to expect. */
+const PICKW = { el: null, t: null, inp: null };
+const phonePick = () => IOS || matchMedia('(pointer:coarse)').matches;
+function pickWaitOn(inp) {
+  if (!phonePick()) return;
+  let el = PICKW.el; if (!el) { el = PICKW.el = document.createElement('div'); el.className = 'pickw'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  el.innerHTML = `<span class="qk-spin" aria-hidden="true"></span><span><b>Getting your photos and videos from your phone…</b><span class="small">After you tap ✓, long videos take a few seconds each to come through. No need to tap again.</span></span><button class="pickw-x" aria-label="Hide">✕</button>`;
+  el.querySelector('.pickw-x').onclick = pickWaitOff; el.hidden = false;
+  clearTimeout(PICKW.t); PICKW.t = setTimeout(pickWaitOff, 10 * 60e3);
+  PICKW.inp = inp;
+}
+// listened for on the document in the capture phase, so the file count is read before the picker's own handler clears it
+const pickWaitDone = e => {
+  if (e.target !== PICKW.inp) return; PICKW.inp = null; const n = e.type === 'change' ? e.target.files?.length : 0;
+  if (n && PICKW.el) { PICKW.el.querySelector('b').textContent = `Adding ${plural(n, 'file')}…`; PICKW.el.querySelector('.small').textContent = 'You’ll see each one appear as it’s read.'; clearTimeout(PICKW.t); PICKW.t = setTimeout(pickWaitOff, 1500); } else pickWaitOff();
+};
+document.addEventListener('change', pickWaitDone, true); document.addEventListener('cancel', pickWaitDone, true);
+function pickWaitOff() { clearTimeout(PICKW.t); if (PICKW.el) PICKW.el.hidden = true; }
+document.addEventListener('click', e => {
+  const i = e.target; if (!(i instanceof HTMLInputElement && i.type === 'file' && /image|video/.test(i.accept || ''))) return;
+  if (fmtTipDue(i)) { e.preventDefault(); e.stopImmediatePropagation(); fmtTip(i); return; }
+  pickWaitOn(i);
+}, true);
+/* ---------- iPhone: "Format: Current" before the Photos sheet ----------
+   For a page that takes videos, Safari opens the Photos sheet in its "most compatible" format, so iOS converts every video it
+   thinks the browser can't play (HEVC/HDR -> H.264), one at a time, before the page gets anything: 12 clips took 92 s on Wi-Fi
+   (Dec 19). The person can switch that off inside the sheet (⋯ > Options > Format: Current), which made the same pick near-instant;
+   a web page can't set it (asking for image/* gets "current" but then WebKit re-saves every video itself, see MEDIA_ACCEPT).
+   So the first time an iPhone user opens a picker that takes videos, a card shows how, and its button opens the sheet.
+   After that the line under the Choose buttons (pickTip) keeps the tip, with "Show me how" to see the card again. */
+const FMT_TIP = 'tripedit:fmtTip';
+let fmtPass = null; // the input the card itself is opening: let that click through
+const fmtSeen = () => { try { return !!localStorage.getItem(FMT_TIP); } catch { return true; } };
+// the Photos sheet has its Format option from iOS 17 (iOS 17: "Options" at the bottom left; later ones: a ⋯ or options button
+// at the bottom). Safari 26 freezes the OS number in its user agent at 18_x, so its own Version/ number counts too; iPads
+// say they are Macs and are taken as new.
+const IOS_VER = (() => { const u = navigator.userAgent, os = /OS (\d+)_/.exec(u), sv = /Version\/(\d+)/.exec(u); return Math.max(os ? +os[1] : 0, sv ? +sv[1] : 0) || 99; })();
+const FMT_OPT = IOS && IOS_VER >= 17;
+const fmtTipDue = i => FMT_OPT && i !== fmtPass && /video/.test(i.accept || '') && !fmtSeen();
+function fmtTip(inp) {
+  const d = dialog(`<div class="fmt-tip"><h3>Add videos in seconds</h3>
+    <p class="small">Change one setting in the iPhone Photos screen <b>before you tap ✓ or Add</b>. Without it, your iPhone converts every video first, which can take a minute or more.</p>
+    <ol class="fmt-steps">
+      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-dot on">⋯</i><i class="fv-pill"></i><i class="fv-dot">⌕</i></span><span><b>1.</b> Tap <b>⋯</b> or <b>Options</b> at the bottom of the screen</span></li>
+      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-menu on">Options <em>›</em></i></span><span><b>2.</b> If you see a menu, tap <b>Options</b></span></li>
+      <li><span class="fmt-vis fv-list" aria-hidden="true"><i>Automatic</i><i class="on">Current ✓</i><i>Most Compatible</i></span><span><b>3.</b> Under Format, choose <b>Current</b></span></li>
+    </ol>
+    <p class="small muted">Then pick your photos and videos as usual. They keep their full quality. If adding gets slow again, check it’s still on Current.</p>
+    <div class="row">${inp ? '<button class="btn primary" id="fmtGo">Open Photos</button><button class="btn ghost" id="fmtNo">Not now</button>' : '<button class="btn primary" id="fmtGo">Got it</button>'}</div></div>`);
+  try { localStorage.setItem(FMT_TIP, String(Date.now())); } catch { }
+  const shut = () => { d.hidden = true; };
+  $('#fmtGo').onclick = () => { shut(); if (!inp) return; blessVideos(); fmtPass = inp; try { inp.click(); } finally { fmtPass = null; } };
+  const no = $('#fmtNo'); if (no) no.onclick = shut;
+  $('#fmtGo').focus();
+}
+A.fmtTip = () => fmtTip(null);
+const pickTip = () => !IOS ? '' : FMT_OPT ? '<p class="small muted pick-tip">iPhone tip: videos come in much faster if you set <b>⋯ › Options › Format</b> to <b>Current</b> in the Photos screen, before you tap ✓ or Add. <button class="linkish" data-act="fmtTip">Show me how</button></p>'
+  : '<p class="small muted pick-tip">On iPhone, the Photos screen stays open for a moment after you tap Add or ✓ while it gets videos ready. That’s normal: just wait for it to close.</p>';
 $('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
@@ -309,7 +363,7 @@ function viewReview() {
   reelCuts(P);
   const ph = ready(P).filter(i => i.type === 'photo').length, vd = ready(P).filter(i => i.type === 'video').length;
   const secs = albumSections(P), skipped = ready(P).filter(i => i.type === 'photo' && !i._pick);
-  main.innerHTML = `<section class="band"><div class="wrap">
+  main.innerHTML = `<section class="band"><div class="wrap">${dscBar('trip')}
     <div id="bgprog">${bgProgress()}</div>
     <input class="titleIn" data-inp="title" value="${esc(P.title)}" aria-label="Album title">
     <p class="muted">${tripRange(P)} · ${plural(P._picks.length, 'photo')} picked from ${ph}${vd ? `, ${plural(vd, 'clip')}` : ''} · ${plural(P._days.length, P.event ? 'chapter' : 'day')}${P._dests.length ? `, ${plural(P._dests.length, 'place')}` : ''}. Tap any photo to swap, lock, enhance or crop it.</p>
@@ -616,7 +670,7 @@ function viewShare() {
   const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
   const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [STORY, 'Story 9:16'], [0, 'Original']];
-  main.innerHTML = `<section class="band"><div class="wrap">
+  main.innerHTML = `<section class="band"><div class="wrap">${dscBar('trip')}
   <h1>Share</h1><p class="muted">Files are created on this device. Nothing is shared until you tap Save or Share.</p>
   <div class="share">
    ${P.reel?.segs?.length ? `<div class="card wacard${waBack(P) ? ' tb' : ''}" id="waCard">${waCardHTML(P)}</div>` : ''}
@@ -627,6 +681,7 @@ function viewShare() {
       : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photo book or calendar</h2><p class="small muted">Lay out this trip’s album as a hardcover photo book or a 12-month wall calendar, then download a print-ready PDF.</p><button class="btn teal" data-act="printOpen">${ico('book', 18)} Make a book or calendar</button></div>
+   <div class="card"><h2>Instant prints</h2><p class="small muted">This trip’s best photos as retro instant-film prints with handwritten captions, a photo dump, or a video of them developing.</p><button class="btn teal" data-act="tripInstant">${ico('instant', 18)} Make instant prints</button></div>
    <div class="card"><h2>Collage</h2><p class="small muted">Put your favourite shots from this trip into one image, with modern layouts, borders and a title.</p><button class="btn teal" data-act="tripCollage">${ico('grid', 18)} Make a collage</button></div>
    <div class="card"><h2>Photos</h2>
      <div class="seg3" role="group" aria-label="Which photos" style="margin-bottom:8px">${[['album', `Album (${P._picks.length})`], ['carousel', `Carousel (${P._carousel.length})`], ['cover', 'Cover']].map(([k, l]) => `<button data-act="scope" data-v="${k}" aria-pressed="${scope === k}">${l}</button>`).join('')}</div>
@@ -729,16 +784,21 @@ A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) r
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 
 /* ---------- event wiring ---------- */
-const MEDIA_ACTS = new Set(['quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
+const MEDIA_ACTS = new Set(['wgPick', 'wgCam', 'quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry', 'insFilm']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
+// picking and making taps bless a few video elements, so an iPhone lets the clips be opened and read right after (openVideo)
+const PICK_ACTS = new Set(['pick', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); else if (IOS && PICK_ACTS.has(el.dataset.act)) blessVideos(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
-window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle, looksLikeOuting, setOuting, eventTitle, eventChapterNames, setEvent, eventStars, evShot, evColours, evAiScore, evAiChapterName, evAiTodo, dayLabel, EDITS, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup, renderEdit, viewEdit, renderPhoto, fitPass, artPass, beautyPass, stampWords }; // handy for testing
+window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle, looksLikeOuting, setOuting, eventTitle, eventChapterNames, setEvent, eventStars, evShot, evColours, evAiScore, evAiChapterName, evAiTodo, dayLabel, EDITS, itemById, reelLength, albumSections, tryAnotherEdit, cutChanges, sceneOf, tripProfile, rankEdits, reelCuts, placeAt, autoTitle, regroup, renderEdit, viewEdit, renderPhoto, fitPass, artPass, beautyPass, stampWords, readMovMeta }; // handy for testing
 (async () => {
   /* a fresh visit (new tab, app relaunch) opens on Home; only a reload of the same tab returns to the open project.
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last)) openProject(last); else go('home');
+  if (ftBoot() || wallBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last) && (!CRASH.crashed || CRASH.culprit)) openProject(last); else go('home');
+  // the phone closed TripEdit last time (out of memory): say what was done about it, so the reload isn't a mystery
+  if (CRASH.culprit) toast('Your phone closed TripEdit while it checked a big clip. That check is now skipped for that clip, and your trip is safe.', 8000);
+  else if (CRASH.crashed && last) toast('Your phone closed TripEdit last time. Your trip is saved: open it from Home.', 8000);
 })();
 setInterval(() => { try { if (S.project) sessionStorage.setItem('tripedit:last', S.project.id); else sessionStorage.removeItem('tripedit:last'); } catch (e) { } }, 1000);

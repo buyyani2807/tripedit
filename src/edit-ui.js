@@ -1,6 +1,8 @@
 /* ---------- editor screen ---------- */
 const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['fit', 'Fit & frame', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['art', 'Art', 0], ['portrait', 'Portrait', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['draw', 'Draw', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const LIVE_TOOLS = ['remove', 'bg', 'text', 'stickers', 'draw']; // tools you use on the photo itself: Fit & frame is hidden while they are open so taps land on the photo
+{ const tb = document.querySelector('.top'), set = () => document.documentElement.style.setProperty('--toph', (tb?.offsetHeight || 56) + 'px'); // header height for the pinned photo (head.html)
+  if (tb && window.ResizeObserver) new ResizeObserver(set).observe(tb); else addEventListener('resize', set); set(); }
 const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); const p = takeAiPick(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [], ...p?.e }; go('edit'); aiPickFocus(p); }; // p: a tool picked on the AI tools screen (aihub.js)
 function viewEdit() {
@@ -8,7 +10,7 @@ function viewEdit() {
   if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx; if (!it.edit.geo) it.edit.geo = defEdit().geo; { const d0 = defEdit(); if (!it.edit.draw) it.edit.draw = []; if (!it.edit.art) it.edit.art = d0.art; if (!it.edit.fit) it.edit.fit = d0.fit; it.edit.retouch = { ...d0.retouch, ...it.edit.retouch }; }
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
-   <div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm" data-act="editDone">← Done</button><strong>Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
+   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row"><button class="btn sm" data-act="editDone">← Done</button>${dscBtn('photo')}</div><strong class="etitle">Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
    <div class="estage"><div class="stage" id="stage"><canvas id="ec"></canvas><canvas id="em"></canvas><div class="busy" id="busy" hidden>Working…</div></div>
     <div class="eside">
      <div class="row" style="justify-content:space-between"><button class="btn sm" id="cmpBtn">Hold to compare</button><span class="small muted">Edits apply to a copy. The original stays untouched.</span></div>
@@ -352,8 +354,8 @@ A.editAnother = () => {
 };
 
 /* ---------- plans and paywall ---------- */
-const PRICE_USD = { month: '$2.99', year: '$19.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$11.99' }; // approved Dec 2026, charged by Stripe; Premium AI includes 60 AI credits a month
-const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900, wedding: 99900 };
+const PRICE_USD = { month: '$3.99', year: '$29.99', trip: '$4.99', ai: '$5.99', pack25: '$2.49', pack60: '$5.49', wedding: '$24.99' }; // approved Dec 2026 (wedding pack ₹1,499 / $24.99 with the guest wall from Dec 19) ($3.99/mo and $29.99/yr from Dec 18), charged by Stripe; Premium AI includes 60 AI credits a month
+const INR_DEFAULT = { trip: 4900, month: 9900, year: 79900, ai: 39900, pack25: 19900, pack60: 44900, wedding: 149900 };
 const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, never expire, work with or without a plan
 /* one wording for the plans everywhere (home "Simple pricing" and the Plans page), so they never drift apart */
 const PLAN_COPY = {
@@ -377,20 +379,29 @@ function packsHTML() {
 const WED_CREDITS = 120, wedOpen = () => payMode() && planOn('wedding');
 function weddingPackHTML(compact) {
   const open = wedOpen();
-  const what = `${WED_CREDITS} AI credits (about twice what a whole wedding uses: every moment found in 300 photos, titles, an AI cover, painted portraits, moving photos and fixes) and 30 days of Premium. Credits never expire.`;
+  const what = `${WED_CREDITS} AI credits (about twice what a whole wedding uses: every moment found in 300 photos, titles, an AI cover, painted portraits, moving photos and fixes) 30 days of Premium, and a full guest wall: guests send up to 2,000 photos and clips by QR code (free walls take 100). Credits never expire.`;
   if (compact) return `<div class="note wedpk"><b>Wedding pack · ${price('wedding')}</b>${open ? '' : ' ' + soonTag()}<p class="small muted">${what}</p>${open ? `<button class="btn primary sm" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
   return `<div class="card packs wedpk"><h2>${ico('rings', 20)} Wedding pack${open ? '' : ' ' + soonTag()}</h2><p class="price">${price('wedding')}<small> once</small></p>
     <p class="small muted">For a wedding, engagement or big event: ${what}</p>
     ${open ? `<button class="btn primary" data-act="buy" data-plan="wedding">Get the wedding pack · ${price('wedding')}</button>` : ''}</div>`;
 }
-const inUsd = () => !!S.pay?.stripe && (!S.pay?.upi || S.payUsd); // rupees unless only Stripe is set up, or the buyer picked dollars
+/* One price list per visitor, picked by where the page is opened from: rupees in India, US dollars everywhere else. Nobody is shown
+   the other currency or told prices differ (Sudheer, Dec 19), so there is no "Pay in…" switch. The country comes from Cloudflare:
+   the Worker writes it into the page (<meta name="tripedit-country">) so the first paint is already right, and /api/config confirms it.
+   Unknown (XX) or Tor (T1): the phone's time zone. Once payments are live the currency must be payable: rupees only if only
+   Razorpay is set up, dollars only if only Stripe is. */
+const tzIndia = () => { try { return /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return true; } };
+const ccKnown = c => /^[A-Z]{2}$/.test(c || '') && c !== 'XX' && c !== 'T1';
+const pageCountry = () => { try { return (document.querySelector('meta[name="tripedit-country"]')?.content || '').toUpperCase(); } catch (e) { return ''; } };
+const guessAbroad = () => { const c = pageCountry(); return ccKnown(c) ? c !== 'IN' : !tzIndia(); }; // before /api/config answers
+const abroad = () => { const c = S.cfg?.country; return ccKnown(c) ? c !== 'IN' : guessAbroad(); };
+const inUsd = () => S.pay?.payments ? !!S.pay.stripe && (!S.pay.upi || abroad()) : abroad();
 const rupees = p => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const price = k => inUsd() ? PRICE_USD[k] : rupees((S.pay?.inr || INR_DEFAULT)[k]);
 const price0 = () => inUsd() ? '$0' : '₹0';
 const planOn = k => !!(inUsd() ? S.pay?.stripePlans?.[k] : S.pay?.upi ? S.pay.inr?.[k] : S.pay?.plans?.[k]);
-const payNote = () => inUsd() ? `Secure checkout by Stripe, in US dollars. One trip = 30 days of Premium.${S.pay?.upi ? ' <button class="btn ghost sm" data-act="payCur" data-v="inr">Pay in rupees with UPI</button>' : ''}`
-  : `Pay with any UPI app (Google Pay, PhonePe, Paytm, BHIM), RuPay or other cards, or netbanking, through Razorpay. Monthly and yearly plans renew by UPI Autopay; cancel any time in TripEdit. One trip = 30 days of Premium.${S.pay?.stripe ? ' <button class="btn ghost sm" data-act="payCur" data-v="usd">Outside India? Pay in US dollars</button>' : ''}`;
-A.payCur = d => { S.payUsd = d.v === 'usd'; refresh(); };
+const payNote = () => inUsd() ? 'Secure card checkout by Stripe. One trip = 30 days of Premium.'
+  : 'Pay with any UPI app (Google Pay, PhonePe, Paytm, BHIM), RuPay or other cards, or netbanking, through Razorpay. Monthly and yearly plans renew by UPI Autopay; cancel any time in TripEdit. One trip = 30 days of Premium.';
 A.plans = () => { closeSheet(); $('#dlg').hidden = true; S.backTo = S.view === 'plans' ? S.backTo : S.view; go('plans'); };
 function viewPlans() {
   const prem = isPremium();

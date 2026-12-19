@@ -20,19 +20,20 @@ const qTop = () => qTemplates(99)[0] || null;
 /* home banner: this week's top trend, one button */
 function qBannerHTML() {
   return `<section class="band qkband"><div class="wrap"><div class="qkcard">
-    <div class="qk-tx"><p class="kicker"><i></i>New · 1 tap</p><h2>Pick photos. <span class="grad-t">Get this week’s trend reel.</span></h2>
+    <div class="qk-vis" aria-hidden="true"><span class="qk-ph p1"></span><span class="qk-ph p2"></span><span class="qk-ph p3"><i class="qk-play"></i><b class="qk-beat"><i></i><i></i><i></i><i></i></b></span></div>
+    <div class="qk-tx"><p class="kicker"><span class="qk-new">New</span>1 tap · no settings</p><h2>Pick photos. <span class="grad-t">Get this week’s trend reel.</span></h2>
     <p class="muted small" id="qkTrend">${qTrendLine()}</p></div>
     <button class="btn primary big qk-go" data-act="quick">${ico('studio', 20)} 1-tap trend reel</button>
   </div></div></section>`;
 }
-function qTrendLine() { const t = qTop(); return t ? `<span>Trending now:</span> <b data-noi18n>${esc(t.emoji)} ${esc(tplName(t))}</b>. <span>No settings, ready in seconds.</span>` : 'No settings, ready in seconds.'; }
+function qTrendLine() { const t = qTop(); return t ? `<span>Trending now:</span> <b data-noi18n>${esc(t.emoji)} ${esc(tplName(t))}</b>. <span>Ready in seconds.</span>` : 'Ready in seconds.'; }
 function qBannerFill() { const el = $('#qkTrend'); if (el) el.innerHTML = qTrendLine(); }
 
 /* the tap opens the photo picker straight away (browsers only allow that from a tap) */
 A.quick = () => {
   let inp = $('#qkpick');
   if (!inp) {
-    inp = document.createElement('input'); inp.type = 'file'; inp.id = 'qkpick'; inp.multiple = true; inp.hidden = true; inp.accept = 'image/*,video/*,.mov,.mp4,.m4v,.heic';
+    inp = document.createElement('input'); inp.type = 'file'; inp.id = 'qkpick'; inp.multiple = true; inp.hidden = true; inp.accept = MEDIA_ACCEPT;
     inp.onchange = e => { const f = [...e.target.files].filter(isMediaFile); e.target.value = ''; if (f.length) qStart(f); };
     document.body.appendChild(inp);
   }
@@ -69,7 +70,7 @@ function qActs(state) {
   const el = $('#qkAct'); if (!el) return;
   const next = Q.list.length > 1 ? Q.list[(Q.ti + 1) % Q.list.length] : null;
   el.innerHTML = state === 'ready' ? `<button class="btn primary big qk-share" data-act="qShare">${ico('send', 20)} ${vMobile() ? 'Share' : 'Save video'}</button>
-      <div class="row">${vMobile() ? '<button class="btn sm" data-act="qSave">Save video</button>' : ''}${next ? `<button class="btn sm" data-act="qNext">${esc(next.emoji)} <span>Try another trend</span></button>` : ''}<button class="btn sm ghost" data-act="qStudio">Edit in Studio</button></div>
+      <div class="row">${vMobile() ? '<button class="btn sm" data-act="qSave">Save video</button>' : ''}${next ? `<button class="btn sm" data-act="qNext">${esc(next.emoji)} <span>Try another trend</span></button>` : ''}<button class="btn sm ghost" data-act="qStudio">Edit in Studio</button><button class="btn sm" data-act="qAgain">${ico('plus', 16)} New reel</button></div>
       <p class="small muted">${vMobile() ? 'Pick Instagram, WhatsApp or Snapchat. The caption and hashtags are copied, so just paste.' : 'Send it to your phone to post. The caption and hashtags are copied.'}</p>`
     : state === 'error' ? `<div class="row"><button class="btn primary" data-act="quick">Pick again</button><button class="btn sm ghost" data-act="qStudio">Open Studio</button></div>`
       : `<button class="btn sm ghost" data-act="qClose">Cancel</button>`;
@@ -82,9 +83,8 @@ async function qMake(first) {
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
     if (first) {
-      const todo = V.clips.filter(c => c.status === 'new'); let k = 0;
-      const one = async () => { while (todo.length) { const c = todo.shift(); await vAnalyze(c); k++; if (run !== Q.run) return; qNote(`Looking at ${k} of ${V.clips.length}…`); qBar(0.25 * k / V.clips.length); } };
-      await Promise.all([one(), one()]); // two at a time: quick on photos, still gentle on a phone's memory
+      let k = 0; // several at a time (vAnalyzeMany): fewer videos at once on a phone, to stay gentle on its memory
+      await vAnalyzeMany(V.clips, () => { k++; if (run !== Q.run) return; qNote(`Looking at ${k} of ${V.clips.length}…`); qBar(0.25 * k / V.clips.length); });
       if (run !== Q.run) return;
       if (!V.clips.some(c => c.status === 'done')) throw new Error(V.clips[0]?.error || 'None of these could be read here');
       await Promise.race([vLoadTemplates(), sleep(2500)]);
@@ -131,6 +131,7 @@ A.qShare = () => {
   saveFile(o.blob, o.name); toast('Video saved and caption copied. Send it to your phone to post.', 4500);
 };
 A.qSave = () => { if (V.out) saveFile(V.out.blob, V.out.name); };
+A.qAgain = () => { if (Q.busy) return; A.quick(); }; // pick other photos; the new reel replaces this one only once they are picked
 A.qNext = () => { if (Q.busy || Q.list.length < 2) return; Q.ti = (Q.ti + 1) % Q.list.length; qMake(false); };
 A.qStudio = () => { const had = !!V.plan; qClose(true); A.studio(); if (had) { vPaintRight(); if (V.out) vPaintOut(); } };
 A.qClose = () => qClose();

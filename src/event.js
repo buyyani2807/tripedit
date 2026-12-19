@@ -213,7 +213,7 @@ function eventSetupHTML(P) {
   const t = evType(P);
   return `<div class="evset"><div class="chips" role="group" aria-label="What kind of event">${Object.entries(EVENT_TYPES).map(([k, v]) => `<button class="chip" data-act="evType" data-v="${k}" aria-pressed="${t === k}">${ico(v.icon, 15)} ${v.name}</button>`).join('')}</div>
     <p class="small muted">${EVENT_TYPES[t].hint}</p>
-    <label class="small muted venue">${t === 'corporate' ? 'Name of the event' : t === 'birthday' ? 'Whose birthday?' : t === 'other' ? 'What was it?' : 'Whose ' + EVENT_TYPES[t].name.toLowerCase() + '?'} <span>(optional, names the album and the film)</span><input data-chg="evNames" value="${esc(P.event?.names || '')}" placeholder="${{ wedding: 'Priya & Rahul', engagement: 'Priya & Rahul', birthday: 'Aarav’s 5th', corporate: 'Annual day 2026', other: 'Griha pravesh' }[t]}" maxlength="40" autocomplete="off"></label></div>`;
+    <label class="small muted venue">${t === 'corporate' ? 'Name of the event' : t === 'birthday' ? 'Whose birthday?' : t === 'other' ? 'What was it?' : 'Whose ' + EVENT_TYPES[t].name.toLowerCase() + '?'} <span>(optional, names the album and the film)</span><input data-chg="evNames" value="${esc(P.event?.names || '')}" placeholder="${{ wedding: 'Priya & Rahul', engagement: 'Priya & Rahul', birthday: 'Aarav’s 5th', corporate: 'Annual day 2026', other: 'Griha pravesh' }[t]}" maxlength="40" autocomplete="off"></label></div>${evWallHTML(P)}`;
 }
 const evChapterList = P => `<datalist id="evChaps">${EVENT_CHAPTERS[evType(P)].map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
 function evReviewHTML(P) {

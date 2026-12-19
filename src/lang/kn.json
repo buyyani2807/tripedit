@@ -814,7 +814,14 @@
   "Echo": "ಪ್ರತಿಧ್ವನಿ",
   "Telephone": "ಟೆಲಿಫೋನ್",
   "Megaphone": "ಮೆಗಾಫೋನ್",
-  "Frame saved as a photo": "ಫ್ರೇಮ್ ಫೋಟೋ ಆಗಿ ಉಳಿಸಲಾಗಿದೆ"
+  "Frame saved as a photo": "ಫ್ರೇಮ್ ಫೋಟೋ ಆಗಿ ಉಳಿಸಲಾಗಿದೆ",
+  "Get the TripEdit app": "TripEdit ಆ್ಯಪ್ ಪಡೆಯಿರಿ",
+  "Free. Opens full screen from your Home Screen.": "ಉಚಿತ. ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಿಂದ ಫುಲ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ತೆರೆಯುತ್ತದೆ.",
+  "Free. Opens full screen and works offline.": "ಉಚಿತ. ಫುಲ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ತೆರೆಯುತ್ತದೆ, ಆಫ್‌ಲೈನ್‌ನಲ್ಲೂ ಕೆಲಸ ಮಾಡುತ್ತದೆ.",
+  "Add": "ಸೇರಿಸಿ",
+  "Install": "ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ",
+  "On newer iPhones, tap ··· next to the web address first, then Share.": "ಹೊಸ iPhoneಗಳಲ್ಲಿ, ಮೊದಲು ವೆಬ್ ವಿಳಾಸದ ಪಕ್ಕದ ··· ಒತ್ತಿ, ನಂತರ ಶೇರ್ ಒತ್ತಿ.",
+  "App": "ಆ್ಯಪ್"
  },
  "prefixes": [
   [

@@ -6,7 +6,7 @@ const OUT = process.env.OUT || '/tmp', URL0 = process.env.URL0 || 'http://localh
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok', m); };
 (async () => {
   const b = await chromium.launch(), errs = [];
-  const phone = async () => { const c = await b.newContext({ ...devices['iPhone 13'] }); await c.addInitScript(() => { navigator.share = async d => { window.__shared = d; }; }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
+  const phone = async () => { const c = await b.newContext({ ...devices['iPhone 13'] }); await c.addInitScript(() => { try { localStorage.setItem('tripedit:fmtTip', '1'); } catch { } }); // skip the one-time iPhone picker tip await c.addInitScript(() => { navigator.share = async d => { window.__shared = d; }; }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
   const add = async (p, files) => { const fc = p.waitForEvent('filechooser'); await p.click('[data-act=ftPick]'); await (await fc).setFiles(files); await p.waitForFunction(() => TripEdit.S.ftq.length && TripEdit.S.ftq.every(q => !['wait', 'prep', 'up'].includes(q.st)), null, { timeout: 240000 }); };
   const jpg = fs.readdirSync(TRIP).filter(f => /^IMG_\d+\.JPG$/.test(f)).sort().map(f => TRIP + '/' + f);
   const join = async (link, nick) => { const p = await phone(); await p.goto(link); await p.waitForSelector('#ftJGo'); await p.fill('#ftJN', nick); await p.click('#ftJGo'); await p.waitForFunction(() => TripEdit.S.view === 'friends' && TripEdit.S.ft?.G); return p; };

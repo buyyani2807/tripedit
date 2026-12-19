@@ -57,8 +57,8 @@ export async function stripe(env, path, params, method = 'POST') {
 
 /* Plans: three Premium prices plus the Premium AI subscription. Price ids come from Stripe, set as env vars. */
 export const PLANS = {
-  month: { env: 'PRICE_PREMIUM_MONTH', mode: 'subscription', tier: 'premium' },
-  year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' },
+  month: { env: 'PRICE_PREMIUM_MONTH', mode: 'subscription', tier: 'premium' }, // Stripe price: $3.99/month (Dec 18)
+  year: { env: 'PRICE_PREMIUM_YEAR', mode: 'subscription', tier: 'premium' }, // Stripe price: $29.99/year (Dec 18)
   trip: { env: 'PRICE_PREMIUM_TRIP', mode: 'payment', tier: 'premium', days: 30 }, // one trip = 30 days of Premium (assumption)
   ai: { env: 'PRICE_PREMIUM_AI', mode: 'subscription', tier: 'ai', credits: 60 },
   // AI credit top-up packs (one-time). Bought credits never expire and work with or without a plan. usd: Stripe price in cents,
@@ -66,9 +66,9 @@ export const PLANS = {
   // Worst case every credit goes on the costliest edits ($0.05 a credit): 25 = $1.25, 60 = $3.00.
   pack25: { env: 'PRICE_PACK_25', mode: 'payment', tier: 'credits', credits: 25, usd: 249, name: '25 TripEdit AI credits' },
   pack60: { env: 'PRICE_PACK_60', mode: 'payment', tier: 'credits', credits: 60, usd: 549, name: '60 TripEdit AI credits' },
-  // Wedding pack (approved Dec 17: ₹999 / $11.99): 120 AI credits (a typical wedding uses ~60: moments in 300 photos 15, titles 1,
+  // Wedding pack (approved Dec 17 at ₹999 / $11.99; Dec 19 ₹1,499 / $24.99 with the guest wall unlock): 120 AI credits (a typical wedding uses ~60: moments in 300 photos 15, titles 1,
   // AI cover 8, 3 portraits, 2 AI clips 20, ~15 fixes) plus 30 days of Premium for the event. Worst case 120 x $0.05 = $6.
-  wedding: { env: 'PRICE_WEDDING', mode: 'payment', tier: 'credits', credits: 120, days: 30, usd: 1199, name: 'TripEdit wedding pack: 120 AI credits + 30 days of Premium' },
+  wedding: { env: 'PRICE_WEDDING', mode: 'payment', tier: 'credits', credits: 120, days: 30, usd: 2499, name: 'TripEdit wedding pack: 120 AI credits, 30 days of Premium and a full guest wall' },
 };
 export const isPack = plan => PLANS[plan]?.tier === 'credits';
 // Provider: Stability AI's image models. Since Dec 10, 2026 Stability serves them only through Comfy (stability.comfy.org,

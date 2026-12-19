@@ -14,8 +14,8 @@ GOOGLE_CLIENT_ID = "869576289370-0tp1pu68ee890h7cdpoo3ge1rji99mgv.apps.googleuse
 [assets]
 directory = "./public"
 binding = "ASSETS"
-# The page itself goes through the Worker so link-preview tags get absolute URLs (see worker/index.js).
-run_worker_first = ["/", "/index.html", "/join"]
+# The page itself goes through the Worker so link-preview tags get absolute URLs and prices show in the visitor's currency (see worker/index.js).
+run_worker_first = ["/", "/index.html", "/join", "/w/*", "/wall", "/family", "/trip-reel-maker", "/photo-dump-maker", "/wedding-album-maker", "/indian-language-captions", "/creators"]
 
 # Turn on when payments are set up: create a KV namespace, paste its id here, and uncomment.
 # It holds purchase records only (Stripe customer or Razorpay subscription/payment id -> plan, status, AI credits). No photos are ever stored.

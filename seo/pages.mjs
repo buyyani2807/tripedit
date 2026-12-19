@@ -40,7 +40,7 @@ const PAGES = [
       ['For vloggers: Reel Studio', 'p', 'Drop raw vlog clips into Reel Studio. It cuts the pauses and the “umm”s, punches in on jump cuts, puts B-roll over long lines, writes captions and syncs music to the beat. Export presets for Instagram Reels, YouTube Shorts, WhatsApp Status and 16:9 YouTube.'],
     ],
     faq: [
-      ['Is the trip reel maker free?', 'Yes. Making and exporting a highlight reel is free. Premium (₹99 a month, or ₹49 for one trip) adds pro colour, more styles, retouch, object removal and other advanced edits.'],
+      ['Is the trip reel maker free?', 'Yes. Making and exporting a highlight reel is free. Premium (₹99 a month or ₹49 for one trip) adds pro colour, more styles, retouch, object removal and other advanced edits.'],
       ['Do I need to install an app?', 'No. TripEdit runs in your browser on Android, iPhone, Windows and Mac. On Android you can tap Install app, and on iPhone you can add it to the home screen.'],
       ['Are my photos and videos uploaded?', 'No. Picking, editing and making the reel happen on your device. Location is stripped from exports.'],
       ['Can I use a trending Instagram song?', 'Instagram’s music can only be added inside Instagram. Export the reel without music (or with quiet music) and TripEdit shows you how to add the song there.'],

@@ -814,7 +814,14 @@
   "Echo": "எதிரொலி",
   "Telephone": "தொலைபேசி",
   "Megaphone": "ஒலிபெருக்கி",
-  "Frame saved as a photo": "ஃபிரேம் புகைப்படமாகச் சேமிக்கப்பட்டது"
+  "Frame saved as a photo": "ஃபிரேம் புகைப்படமாகச் சேமிக்கப்பட்டது",
+  "Get the TripEdit app": "TripEdit ஆப்பைப் பெறுங்கள்",
+  "Free. Opens full screen from your Home Screen.": "இலவசம். முகப்புத் திரையிலிருந்து முழுத் திரையில் திறக்கும்.",
+  "Free. Opens full screen and works offline.": "இலவசம். முழுத் திரையில் திறக்கும், ஆஃப்லைனிலும் இயங்கும்.",
+  "Add": "சேர்",
+  "Install": "நிறுவு",
+  "On newer iPhones, tap ··· next to the web address first, then Share.": "புதிய iPhone-களில், முதலில் இணைய முகவரிக்கு அருகில் உள்ள ··· ஐத் தட்டி, பிறகு பகிர் என்பதைத் தட்டவும்.",
+  "App": "ஆப்"
  },
  "prefixes": [
   [

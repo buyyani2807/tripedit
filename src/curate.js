@@ -1,6 +1,11 @@
 /* ---------- app state ---------- */
 const S = { project: null, thumbs: new Map(), orig: new Map(), edit: null, files: new Map(), view: 'home', running: false, out: { reel: null, photos: null }, player: null, persist: false };
 const isVideoFile = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+/* The photo-and-video pickers list image types one by one instead of "image/*". On iPhone, "image/*" makes Safari take each file
+   from the Photos sheet as it is and then re-save EVERY picked video itself, one after another, before the page gets anything:
+   the long wait after ✓. Without it the Photos sheet hands videos over as they are and only converts the ones Safari can't
+   read (and HEIC photos arrive as JPEG). The same list is in src/head.html (#picker, #repicker). */
+const MEDIA_ACCEPT = 'image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif,image/avif,video/*,.heic,.heif,.mov,.mp4,.m4v';
 const isMediaFile = f => /^(image|video)\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif|mp4|mov|m4v|webm|3gp)$/i.test(f.name);
 const itemById = id => S.project?.items.find(i => i.id === id);
 const ready = P => P.items.filter(i => i.status === 'done');
@@ -76,7 +81,7 @@ async function storeQueued(P) {
   if (S.project === P) saveProject();
 }
 // how many files are read at once: photos decode in parallel; videos are heavier, so fewer at a time (iPhones have less memory)
-const IMPORT_AT_ONCE = { photo: IOS ? 3 : 5, video: 2 };
+const IMPORT_AT_ONCE = { photo: IOS ? 3 : 5, video: IOS ? 2 : 3 };
 async function runQueue() {
   if (S.running) return; S.running = true; const P = S.project;
   try {
@@ -169,23 +174,25 @@ async function analyzePhoto(it, blob) {
   try { return await toBlob(th, 'image/jpeg', 0.82); } finally { freeCanvas(th); }
 }
 async function analyzeVideo(it, blob) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-  const url = URL.createObjectURL(blob); v.src = url;
+  const url = URL.createObjectURL(blob); let v;
   try {
-    await once(v, 'loadedmetadata', 15000);
+    v = await openVideo(url, blob.size > 150e6 ? 40000 : 15000);
     if (!v.videoWidth) throw new Error('This video can’t be decoded in this browser.');
     it.w = v.videoWidth; it.h = v.videoHeight; it.dur = Math.round(v.duration * 100) / 100;
     if (!isFinite(v.duration) || v.duration <= 0) throw new Error('This video has no readable length.');
     // each seek makes the browser decode from the nearest keyframe, the slow part, so a few well-spread samples are taken
     // and the best one's frame is kept as the thumbnail (no seeking back to it)
-    const K = clamp(Math.round(v.duration / 2), 3, 6); const samples = []; let prev = null;
+    const K = clamp(Math.round(v.duration / 2), 3, 6); const samples = []; let prev = null, miss = 0;
     for (let k = 0; k < K; k++) {
-      const t = (k + 0.5) / K * v.duration; v.currentTime = t; await once(v, 'seeked', 8000);
+      const t = (k + 0.5) / K * v.duration;
+      // a frame that doesn't come in time is skipped, not the whole video; two in a row and it is ranked on what was read
+      try { await seekFrame(v, t, samples.length ? 6000 : 12000); miss = 0; } catch (e) { if (/format/.test(e.message) || ++miss >= 2) break; continue; }
       const big = scaled(v, 720), c = scaled(big, 256); const m = analyzeCanvas(c);
       const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let diff = 0;
       if (prev) { for (let i = 0; i < g.length; i += 16) diff += Math.abs(g[i] - prev[i]); diff /= g.length / 16 * 255; }
       prev = g; freeCanvas(c); samples.push({ t, m, motion: diff, big });
     }
+    if (!samples.length) throw new Error('This video took too long to read here. Tap Retry.');
     const maxSh = Math.max(...samples.map(s => s.m.sharp), 1);
     samples.forEach(s => { const e = 1 - Math.abs(s.m.mean - 120) / 120; s.score = 0.5 * s.m.sharp / maxSh + 0.3 * e + 0.2 * Math.min(1, s.motion * 12) - (s.motion > 0.18 ? 0.3 : 0); });
     const best = samples.reduce((a, b) => b.score > a.score ? b : a);
@@ -193,7 +200,7 @@ async function analyzeVideo(it, blob) {
     const len = Math.min(3.2, v.duration); it.seg = { in: Math.round(clamp(best.t - len / 2, 0, v.duration - len) * 100) / 100, len: Math.round(len * 100) / 100 };
     samples.forEach(s => s !== best && freeCanvas(s.big));
     try { return await toBlob(best.big, 'image/jpeg', 0.82); } finally { freeCanvas(best.big); }
-  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  } finally { shutVideo(v); URL.revokeObjectURL(url); }
 }
 
 /* ---------- days and destinations ---------- */

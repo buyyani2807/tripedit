@@ -92,7 +92,8 @@ function sndMoments(pcm, sr = 16000) {
 const sndUsable = it => it.type === 'video' && it.status === 'done' && !it.excluded;
 async function sndAnalyze(it) {
   const blob = await getBlob(it); if (!blob) throw new Error('clip not available');
-  const pcm = await vDecodePcm(blob);
+  // a background check, so on an iPhone only clips up to ~120 MB (a couple of minutes of 4K) are read whole into memory
+  const pcm = await vDecodePcm(blob, IOS ? 120e6 : 0);
   const r = sndMoments(pcm, 16000); it.au = { v: AU_V, ev: r.ev, quiet: r.quiet }; // it.au.ev[i].use: undefined = suggested, true/false = the person's choice
 }
 async function runSoundCheck(P) {
@@ -100,8 +101,9 @@ async function runSoundCheck(P) {
   S.sndRun = { done: 0, total: todo.length }; paintSnd();
   for (const it of todo) {
     if (S.project !== P) break;
-    try { await sndAnalyze(it); } catch (e) { it.auErr = String(e.message || e).slice(0, 80); }
-    S.sndRun.done++; paintSnd(); await idle();
+    if (heavySkipped('snd', it.id)) it.auErr = 'skipped: too heavy for this phone';
+    else try { await heavyStep('snd', it.id, () => sndAnalyze(it)); } catch (e) { it.auErr = String(e.message || e).slice(0, 80); }
+    S.sndRun.done++; paintSnd(); if (S.project === P) saveProject(); await idle();
   }
   S.sndRun = null; if (S.project === P) { saveProject(); if (S.view === 'review' && !S.player) refreshKeep(); }
 }

@@ -25,15 +25,17 @@ A.swLater = () => $('.updbar')?.remove();
 function installButton() {
   const b = $('#instBtn'); if (!b) return;
   // Android/desktop Chrome and Edge give us a real install prompt; iPhone Safari needs the Share menu, so we show how.
-  b.hidden = PWA.standalone || !(PWA.prompt || (isIOS && /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent)));
+  b.hidden = !canInstall();
 }
+const iosSafari = () => isIOS && /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
+const canInstall = () => !PWA.standalone && !!(PWA.prompt || iosSafari());
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); PWA.prompt = e; installButton(); });
 addEventListener('appinstalled', () => { PWA.prompt = null; PWA.standalone = true; installButton(); toast('TripEdit is on your home screen'); });
 A.install = async () => {
   if (PWA.prompt) { const p = PWA.prompt; PWA.prompt = null; p.prompt(); try { await p.userChoice; } catch (e) { } installButton(); return; }
   const d = $('#langDlg'); if (!d) return;
   d.innerHTML = `<div class="ldlg-card" role="dialog" aria-modal="true" aria-labelledby="instT"><h3 id="instT">Add TripEdit to your Home Screen</h3>
-    <ol class="ios-steps"><li>Tap the Share button <span class="ios-share" aria-hidden="true">⬆︎</span> at the bottom of Safari.</li><li>Scroll down and tap “Add to Home Screen”.</li><li>Tap “Add”. TripEdit opens full screen, like an app.</li></ol>
+    <ol class="ios-steps"><li>Tap the Share button <span class="ios-share" aria-hidden="true">⬆︎</span> at the bottom of Safari.<br><span class="small muted">On newer iPhones, tap ··· next to the web address first, then Share.</span></li><li>Scroll down and tap “Add to Home Screen”.</li><li>Tap “Add”. TripEdit opens full screen, like an app.</li></ol>
     <p class="small muted">Projects you made in Safari don’t move to the Home Screen app by themselves. Back them up here first, then tap “Restore a backup” in the app.</p>
     <button class="btn primary" data-act="langClose">Got it</button></div>`;
   d.hidden = false;

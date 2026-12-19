@@ -230,7 +230,7 @@ A.ftView = async d => {
 };
 
 /* ---------- adding photos and clips: made small and private on the phone, then uploaded one by one ---------- */
-A.ftPick = () => { const p = $('#ftPicker') || Object.assign(document.body.appendChild(document.createElement('input')), { type: 'file', id: 'ftPicker', multiple: true, accept: 'image/*,video/*,.heic,.heif,.mov,.mp4', hidden: true }); p.onchange = () => { ftAdd([...p.files]); p.value = ''; }; p.click(); };
+A.ftPick = () => { const p = $('#ftPicker') || Object.assign(document.body.appendChild(document.createElement('input')), { type: 'file', id: 'ftPicker', multiple: true, accept: MEDIA_ACCEPT, hidden: true }); p.onchange = () => { ftAdd([...p.files]); p.value = ''; }; p.click(); };
 /* the upload list: what is being prepared and sent, what was skipped and why, and what failed (with Try again) */
 function ftQueueHTML() {
   const q = S.ftq, F = S.ft; if (!q.length) return ftPendingHTML();
@@ -339,7 +339,7 @@ async function ftClip(f, onP) {
   } finally { cancelAnimationFrame(raf); try { rec?.state !== 'inactive' && rec?.stop(); } catch (e) { } try { src?.disconnect(); } catch (e) { } giveVideo(v); freeCanvas(c); URL.revokeObjectURL(url); }
 }
 function ftUpload(rec, kind, p, onP) {
-  const fd = new FormData(); for (const [k, v] of Object.entries({ ...ftWho(rec), kind, w: p.w, h: p.h, dur: p.dur || '', time: p.time || '', fp: p.fp || '' })) fd.set(k, String(v));
+  const fd = new FormData(); for (const [k, v] of Object.entries({ ...ftWho(rec), kind, w: p.w, h: p.h, dur: p.dur || '', time: p.time || '', fp: p.fp || '', ...(p.flag ? { flag: p.flag } : {}) })) fd.set(k, String(v));
   fd.set('thumb', p.thumb, 'thumb.jpg'); fd.set('file', p.file, kind === 'photo' ? 'photo.jpg' : 'clip');
   return new Promise((res, rej) => {
     const r = new XMLHttpRequest(); r.open('POST', '/api/trip/upload'); r.timeout = 180000; r.ontimeout = () => rej(Object.assign(new Error('The upload stalled. Tap Try again when the connection is better.'), { status: 0 })); r.upload.onprogress = e => e.lengthComputable && onP(e.loaded / e.total);
@@ -445,10 +445,12 @@ function viewAlbum() {
     let r; try { r = await api('trip', { action: 'albumView', trip: A0.id, akey: A0.key }); } catch (e) { const el = $('#ftAlb'); if (el) el.innerHTML = `<h1>This album isn’t available</h1><p class="muted">${esc(e.status === 501 ? 'Friends trips aren’t switched on yet.' : e.message)}</p><button class="btn primary" data-act="home">Go to TripEdit</button>`; return; }
     const el = $('#ftAlb'); if (!el || S.album !== A0) return; A0.r = r;
     const T = r.trip, u = (i, p) => `/api/trip/file?t=${A0.id}&a=${A0.key}&i=${i}&p=${p}`, when = [ftRange(T), T.place].filter(Boolean);
-    el.innerHTML = `<div class="ftcover ${T.cover ? 'img' : ''}" ${T.cover ? `style="background-image:url('${u(T.cover, 'file')}')"` : ''}><div><p class="kicker"><i></i>Trip album</p><h1 data-noi18n>${esc(T.title)}</h1>${when.length ? `<p class="ftwhen" data-noi18n>${esc(when.join(' · '))}</p>` : ''}</div></div>
-      <p class="muted">${[[r.items.filter(i => i.kind === 'photo').length, 'photo'], [r.items.filter(i => i.kind === 'video').length, 'clip']].filter(x => x[0]).map(x => plural(...x)).concat('shared by the group until ' + fmtDate(T.expires)).join(' · ')}</p>
+    el.innerHTML = `<div class="ftcover ${T.cover ? 'img' : ''} ${T.wall ? 'wlcover' : ''}" ${T.cover ? `style="background-image:url('${u(T.cover, 'file')}')"` : ''}><div><p class="kicker"><i></i>${T.wall ? 'Wedding album' : 'Trip album'}</p><h1 data-noi18n>${esc(T.title)}</h1>${when.length ? `<p class="ftwhen" data-noi18n>${esc(when.join(' · '))}</p>` : ''}</div></div>
+      <p class="muted">${[[r.items.filter(i => i.kind === 'photo').length, 'photo'], [r.items.filter(i => i.kind === 'video').length, 'clip']].filter(x => x[0]).map(x => plural(...x)).concat((T.wall ? 'from the guests, until ' : 'shared by the group until ') + fmtDate(T.expires)).join(' · ')}</p>
       ${r.items.length ? `<div class="grid ftg">${r.items.map(i => `<button class="fti" data-act="albView" data-id="${i.id}" aria-label="Open"><img src="${u(i.id, 'thumb')}" alt="" loading="lazy" decoding="async">${i.kind === 'video' ? `<span class="v">${i.dur ? Math.round(i.dur) + 's' : 'clip'}</span>` : ''}${i.by ? `<span class="by" data-noi18n>${esc(i.by)}</span>` : ''}${i.caption ? '<span class="cap" aria-label="Has a note">✎</span>' : ''}</button>`).join('')}</div>` : '<p class="empty">Nothing here yet.</p>'}
-      <div class="card" style="margin-top:18px"><h2>Make your own</h2><p class="small muted">TripEdit turns a trip’s photos and clips into an album and a reel, right on your phone. Free, no account.</p><button class="btn primary" data-act="home">Try TripEdit</button></div>`;
+      ${r.wishes?.length ? `<h2 style="margin-top:22px">Wishes book · ${r.wishes.length}</h2><div class="wlwishes">${r.wishes.map(w => `<div class="wlwish"><p data-noi18n>“${esc(w.wish)}”</p><p class="small muted" data-noi18n>${esc(w.by)}</p></div>`).join('')}</div>` : ''}
+      <p class="mwtag"><a href="/" data-act="home">Made with <b>TripEdit</b></a></p>
+      <div class="card" style="margin-top:18px"><h2>Make your own</h2><p class="small muted">${T.wall ? 'TripEdit turns wedding photos into an album by ceremony, a highlight film and a printed book, with a guest QR wall for the hall. Free, no account.' : 'TripEdit turns a trip’s photos and clips into an album and a reel, right on your phone. Free, no account.'}</p><button class="btn primary" data-act="home">Try TripEdit</button></div>`;
   })();
 }
 A.albView = async d => {

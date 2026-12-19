@@ -83,9 +83,10 @@ async function runStab(P) {
   paint();
   for (const { it, a, b } of todo) {
     if (S.project !== P || P.settings.stab === false || S.stabRun !== r) break;
-    try { const blob = await getBlob(it); if (blob) it.stab = await stabAnalyze(blob, a, b); }
+    if (heavySkipped('stab', it.id)) { it.stab = { v: STAB_V, err: 1, t0: a, t1: b, shake: 0 }; r.done++; paint(); continue; }
+    try { const blob = await getBlob(it); if (blob) it.stab = await heavyStep('stab', it.id, () => stabAnalyze(blob, a, b)); }
     catch (e) { console.warn('steadying', e); it.stab = { v: STAB_V, err: 1, t0: a, t1: b, shake: 0 }; }
-    r.done++; paint();
+    r.done++; paint(); if (S.project === P) saveProject();
   }
   r.busy = false; paint(); if (S.project === P) { dropRendered(); saveProject(); }
 }
