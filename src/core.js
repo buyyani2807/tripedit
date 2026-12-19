@@ -153,6 +153,13 @@ function parseMoov(b, out) {
     const secs = ver === 1 ? Number(dv.getBigUint64(4)) : dv.getUint32(4);
     const ms = (secs - 2082844800) * 1000; if (ms > 946684800000) { out.time = utcToWall(ms); out.src = 'video'; }
   }
+  // length and picture size from the header, for when a phone won't open the video itself (see openVideo)
+  if (i > 0) { const dv = new DataView(b.buffer, b.byteOffset + i + 4), v1 = dv.getUint8(0) === 1, ts = dv.getUint32(v1 ? 20 : 12), du = v1 ? Number(dv.getBigUint64(24)) : dv.getUint32(16); if (ts > 0 && du > 0) out.dur = du / ts; }
+  for (let j = txt.indexOf('tkhd'); j > 0 && !out.w; j = txt.indexOf('tkhd', j + 4)) {
+    const dv = new DataView(b.buffer, b.byteOffset + j + 4), m = dv.getUint8(0) === 1 ? 52 : 40; if (m + 44 > dv.byteLength) break;
+    const w = dv.getUint32(m + 36) / 65536, h = dv.getUint32(m + 40) / 65536, turned = dv.getInt32(m) === 0 && dv.getInt32(m + 4) !== 0; // a 90/270 degree matrix: shown on its side
+    if (w > 0 && h > 0) { out.w = Math.round(turned ? h : w); out.h = Math.round(turned ? w : h); }
+  }
   const li = Math.max(txt.indexOf('\xa9xyz'), txt.indexOf('ISO6709'));
   if (li > 0) { const m = /([+-]\d{1,2}\.\d+)([+-]\d{1,3}\.\d+)/.exec(txt.slice(li, li + 300)); if (m) { out.lat = +m[1]; out.lon = +m[2]; } }
 }
@@ -206,8 +213,10 @@ function mediaUnlock(n = 8) {
     const ac = MEDIA.ac; ac.resume().catch(() => { });
     const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0); // a silent blip, which is what unlocks sound on older iPhones
   } catch (e) { }
-  while (MEDIA.pool.length < n) { const v = newVideo(); v.play().catch(() => { }); MEDIA.pool.push(v); }
+  blessVideos(n);
 }
+// video elements played (with nothing in them) during a tap: Safari then lets the page play them later without a tap
+function blessVideos(n = 8) { while (MEDIA.pool.length < n) { const v = newVideo(); v.play().catch(() => { }); MEDIA.pool.push(v); } }
 function newVideo() { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; return v; }
 const takeVideo = () => { const v = MEDIA.pool.pop() || newVideo(); v.muted = true; v.playbackRate = v.defaultPlaybackRate = 1; return v; };
 function giveVideo(v) { if (!v) return; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } if (!v._wired && MEDIA.pool.length < 12) MEDIA.pool.push(v); } // a video wired into an old audio context can't be reused for sound
@@ -226,6 +235,22 @@ async function seekFrame(v, t, ms) {
   v.currentTime = t;
   try { await once(v, 'seeked', ms); } finally { clearTimeout(k); if (v._nudge) { v._nudge = false; v.pause(); } }
 }
+/* opens a video for reading its frames (Reel Studio, trip import). An iPhone may not start loading a video until it is played:
+   Safari can skip preloading (Low Power or Low Data Mode, memory pressure), and only lets a page play a video it was handed
+   during a tap. So on iPhones the element comes from the pool blessed in the last tap (the Choose / Make taps bless it), it gets
+   a muted play after 1 s with nothing loaded (3 s elsewhere), and a failure says what state it was in, so a screenshot shows why.
+   Dec 19: an iPhone 13 gave "timeout loadedmetadata" for every video. Give the element back with shutVideo(). */
+async function openVideo(url, ms = 15000) {
+  const v = IOS ? takeVideo() : newVideo(); let tried = '';
+  v.src = url;
+  const k = setTimeout(() => { if (v.readyState >= 1) return; v._nudge = true; tried = 'no answer to play'; v.play().then(() => { tried = 'played'; if (v._nudge) v.pause(); }, e => { tried = e?.name || 'play refused'; }); }, IOS ? 1000 : 3000);
+  try { await once(v, 'loadedmetadata', ms); v.pause(); return v; } // a blessed element may still have its blessing play() pending: it would start playing
+  catch (e) {
+    const why = /format/.test(e.message) ? e.message : `This video didn’t open on this phone (ready ${v.readyState}, net ${v.networkState}${v.error ? ', error ' + v.error.code : ''}${tried ? ', ' + tried : ''}).`;
+    shutVideo(v); throw new Error(why);
+  } finally { clearTimeout(k); if (v._nudge) { v._nudge = false; v.pause(); } }
+}
+function shutVideo(v) { if (!v) return; if (IOS) return giveVideo(v); try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } }
 // true when a 2D canvas has lost its memory (iPhones do this under memory pressure): drawing then does nothing and reads come back see-through.
 // Only ask about canvases that were just painted with something opaque. The pixel read is for iPhones only: Chrome may move a canvas that is read often off the GPU.
 function canvasLost(ctx, read) {

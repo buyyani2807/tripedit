@@ -99,12 +99,12 @@ async function vAnalyzeOne(c) {
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
     const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time; if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
-    await vVisual(c);
+    await vVisual(c, meta);
     c.pcm = await vDecodePcm(c.file).catch(() => null);
     c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
     if (!c.role) c.role = c.speech.talk ? 'talk' : 'broll';
     c.status = 'done';
-  } catch (e) { c.status = 'error'; c.error = e.message || 'Could not read this file'; c.retry = /too long/.test(c.error); }
+  } catch (e) { c.status = 'error'; c.error = e.message || 'Could not read this file'; c.retry = /too long|didn’t open/.test(c.error); }
 }
 /* a photo's working copy (up to 2200 px) is kept as a JPEG picture, not a canvas: Safari caps the memory of all canvases
    together, and two dozen photo canvases used it up, after which iPhone videos stopped giving frames */
@@ -115,14 +115,24 @@ async function vStillOf(im) {
   finally { freeCanvas(cv); }
 }
 /* samples frames for sharpness, exposure and motion, then ranks short windows for B-roll */
-async function vVisual(c) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = c.url;
+async function vVisual(c, hdr = {}) {
+  let v;
+  try { v = await openVideo(c.url, c.file.size > 150e6 ? 40000 : 15000); } // a big video can take a while just to open on a phone
+  catch (e) {
+    // the phone wouldn't open it just to look at it. If the file's own header gives its length and size, it is kept with evenly
+    // spread moments: the reel player plays clips (which makes an iPhone load them) instead of only preloading them
+    if (/format/.test(e.message) || !(hdr.dur > 0 && hdr.w > 0)) throw e;
+    console.warn('video did not open, kept from its header', c.name, e.message);
+    c.w = hdr.w; c.h = hdr.h; c.dur = hdr.dur; c.note = 'No preview on this phone, still in your reel · ' + (e.message.match(/\(([^)]*)\)/)?.[1] || '');
+    return vBlind(c, clamp(Math.round(c.dur / 1.5), 3, 14));
+  }
   // the video is always let go of, even when reading it fails: a phone has only a few video decoders, and one held by a
   // failed clip made the next clips time out too
-  try { await vVisualRead(c, v); } finally { v.removeAttribute('src'); v.load(); }
+  try { await vVisualRead(c, v); } finally { shutVideo(v); }
 }
+// no frames read: evenly spread moments instead of ranked ones, so a slow phone never leaves a video out of the reel
+function vBlind(c, K) { c.blind = true; c.wins = Array.from({ length: K }, (_, k) => ({ t: (k + 0.5) / K * c.dur, score: 0.5 - k * 0.01 })); c.motion = 0.05; c.exposure = 1; }
 async function vVisualRead(c, v) {
-  await once(v, 'loadedmetadata', c.file.size > 150e6 ? 40000 : 15000); // a big video can take a while just to open on a phone
   // an iPhone may not load a video's pictures until it has been played: wait for the first frame (vidReady nudges it), then seek
   const woke = await vidReady(v, 10000).then(() => true, () => false);
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
@@ -146,8 +156,7 @@ async function vVisualRead(c, v) {
     // no frame came in time (big videos on iPhones): keep the clip anyway, with evenly spread moments instead of ranked ones,
     // so a slow phone never leaves a video out of the reel
     console.warn('video frames timed out', c.name, v.readyState, v.networkState);
-    c.blind = true; c.wins = Array.from({ length: K }, (_, k) => ({ t: (k + 0.5) / K * c.dur, score: 0.5 - k * 0.01 })); c.motion = 0.05; c.exposure = 1;
-    return;
+    return vBlind(c, K);
   }
   if (!c.m) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   const mx = Math.max(1, ...S2.map(s => s.sharp));
