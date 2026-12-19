@@ -8,7 +8,7 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
 (async () => {
   const b = await chromium.launch(), errs = [];
   const phone = async () => {
-    const c = await b.newContext({ ...devices['iPhone 13'] });
+    const c = await b.newContext({ ...devices['iPhone 13'] }); await c.addInitScript(() => { try { localStorage.setItem('tripedit:fmtTip', '1'); } catch { } }); // skip the one-time iPhone picker tip
     await c.addInitScript(() => { navigator.share = async d => { window.__shared = d; if (d.files) window.__files = await Promise.all(d.files.map(async f => { const bm = await createImageBitmap(f); return { name: f.name, type: f.type, size: f.size, w: bm.width, h: bm.height }; })); }; navigator.canShare = () => true; });
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p;
   };
