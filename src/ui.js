@@ -308,13 +308,18 @@ document.addEventListener('click', e => {
 const FMT_TIP = 'tripedit:fmtTip';
 let fmtPass = null; // the input the card itself is opening: let that click through
 const fmtSeen = () => { try { return !!localStorage.getItem(FMT_TIP); } catch { return true; } };
-const fmtTipDue = i => IOS && i !== fmtPass && /video/.test(i.accept || '') && !fmtSeen();
+// the Photos sheet has its Format option from iOS 17 (iOS 17: "Options" at the bottom left; later ones: a ⋯ or options button
+// at the bottom). Safari 26 freezes the OS number in its user agent at 18_x, so its own Version/ number counts too; iPads
+// say they are Macs and are taken as new.
+const IOS_VER = (() => { const u = navigator.userAgent, os = /OS (\d+)_/.exec(u), sv = /Version\/(\d+)/.exec(u); return Math.max(os ? +os[1] : 0, sv ? +sv[1] : 0) || 99; })();
+const FMT_OPT = IOS && IOS_VER >= 17;
+const fmtTipDue = i => FMT_OPT && i !== fmtPass && /video/.test(i.accept || '') && !fmtSeen();
 function fmtTip(inp) {
   const d = dialog(`<div class="fmt-tip"><h3>Add videos in seconds</h3>
-    <p class="small">Change one setting in the iPhone Photos screen <b>before you tap ✓</b>. Without it, your iPhone converts every video first, which can take a minute or more.</p>
+    <p class="small">Change one setting in the iPhone Photos screen <b>before you tap ✓ or Add</b>. Without it, your iPhone converts every video first, which can take a minute or more.</p>
     <ol class="fmt-steps">
-      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-dot on">⋯</i><i class="fv-pill"></i><i class="fv-dot">⌕</i></span><span><b>1.</b> Tap <b>⋯</b> at the bottom left</span></li>
-      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-menu on">Options <em>›</em></i></span><span><b>2.</b> Tap <b>Options</b></span></li>
+      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-dot on">⋯</i><i class="fv-pill"></i><i class="fv-dot">⌕</i></span><span><b>1.</b> Tap <b>⋯</b> or <b>Options</b> at the bottom of the screen</span></li>
+      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-menu on">Options <em>›</em></i></span><span><b>2.</b> If you see a menu, tap <b>Options</b></span></li>
       <li><span class="fmt-vis fv-list" aria-hidden="true"><i>Automatic</i><i class="on">Current ✓</i><i>Most Compatible</i></span><span><b>3.</b> Under Format, choose <b>Current</b></span></li>
     </ol>
     <p class="small muted">Then pick your photos and videos as usual. They keep their full quality. If adding gets slow again, check it’s still on Current.</p>
@@ -326,7 +331,8 @@ function fmtTip(inp) {
   $('#fmtGo').focus();
 }
 A.fmtTip = () => fmtTip(null);
-const pickTip = () => IOS ? '<p class="small muted pick-tip">iPhone tip: videos come in much faster if you set <b>⋯ › Options › Format</b> to <b>Current</b> in the Photos screen, before you tap ✓. <button class="linkish" data-act="fmtTip">Show me how</button></p>' : '';
+const pickTip = () => !IOS ? '' : FMT_OPT ? '<p class="small muted pick-tip">iPhone tip: videos come in much faster if you set <b>⋯ › Options › Format</b> to <b>Current</b> in the Photos screen, before you tap ✓ or Add. <button class="linkish" data-act="fmtTip">Show me how</button></p>'
+  : '<p class="small muted pick-tip">On iPhone, the Photos screen stays open for a moment after you tap Add or ✓ while it gets videos ready. That’s normal: just wait for it to close.</p>';
 $('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
