@@ -70,7 +70,7 @@ function qActs(state) {
   const el = $('#qkAct'); if (!el) return;
   const next = Q.list.length > 1 ? Q.list[(Q.ti + 1) % Q.list.length] : null;
   el.innerHTML = state === 'ready' ? `<button class="btn primary big qk-share" data-act="qShare">${ico('send', 20)} ${vMobile() ? 'Share' : 'Save video'}</button>
-      <div class="row">${vMobile() ? '<button class="btn sm" data-act="qSave">Save video</button>' : ''}${next ? `<button class="btn sm" data-act="qNext">${esc(next.emoji)} <span>Try another trend</span></button>` : ''}<button class="btn sm ghost" data-act="qStudio">Edit in Studio</button></div>
+      <div class="row">${vMobile() ? '<button class="btn sm" data-act="qSave">Save video</button>' : ''}${next ? `<button class="btn sm" data-act="qNext">${esc(next.emoji)} <span>Try another trend</span></button>` : ''}<button class="btn sm ghost" data-act="qStudio">Edit in Studio</button><button class="btn sm" data-act="qAgain">${ico('plus', 16)} New reel</button></div>
       <p class="small muted">${vMobile() ? 'Pick Instagram, WhatsApp or Snapchat. The caption and hashtags are copied, so just paste.' : 'Send it to your phone to post. The caption and hashtags are copied.'}</p>`
     : state === 'error' ? `<div class="row"><button class="btn primary" data-act="quick">Pick again</button><button class="btn sm ghost" data-act="qStudio">Open Studio</button></div>`
       : `<button class="btn sm ghost" data-act="qClose">Cancel</button>`;
@@ -131,6 +131,7 @@ A.qShare = () => {
   saveFile(o.blob, o.name); toast('Video saved and caption copied. Send it to your phone to post.', 4500);
 };
 A.qSave = () => { if (V.out) saveFile(V.out.blob, V.out.name); };
+A.qAgain = () => { if (Q.busy) return; A.quick(); }; // pick other photos; the new reel replaces this one only once they are picked
 A.qNext = () => { if (Q.busy || Q.list.length < 2) return; Q.ti = (Q.ti + 1) % Q.list.length; qMake(false); };
 A.qStudio = () => { const had = !!V.plan; qClose(true); A.studio(); if (had) { vPaintRight(); if (V.out) vPaintOut(); } };
 A.qClose = () => qClose();
