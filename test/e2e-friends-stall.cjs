@@ -6,7 +6,7 @@ const URL0 = process.env.URL0 || 'http://localhost:8787/', TRIP = process.env.TR
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok', m); };
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), errs = [];
-  const c = await b.newContext({ ...devices['iPhone 13'] });
+  const c = await b.newContext({ ...devices['iPhone 13'] }); await c.addInitScript(() => { try { localStorage.setItem('tripedit:fmtTip', '1'); } catch { } }); // skip the one-time iPhone picker tip
   await c.addInitScript(() => { // a sound context that stays suspended and whose resume() never answers
     const AC = window.AudioContext; window.AudioContext = class extends AC { constructor(o) { super(o); super.suspend(); } resume() { return new Promise(() => { }); } get state() { return 'suspended'; } };
   });

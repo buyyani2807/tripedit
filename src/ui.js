@@ -291,8 +291,40 @@ const pickWaitDone = e => {
 };
 document.addEventListener('change', pickWaitDone, true); document.addEventListener('cancel', pickWaitDone, true);
 function pickWaitOff() { clearTimeout(PICKW.t); if (PICKW.el) PICKW.el.hidden = true; }
-document.addEventListener('click', e => { const i = e.target; if (i instanceof HTMLInputElement && i.type === 'file' && /image|video/.test(i.accept || '')) pickWaitOn(i); }, true);
-const pickTip = () => IOS ? '<p class="small muted pick-tip">On iPhone, the Photos sheet stays open for a moment after you tap ✓ while it gets videos ready. That’s normal: just wait for it to close.</p>' : '';
+document.addEventListener('click', e => {
+  const i = e.target; if (!(i instanceof HTMLInputElement && i.type === 'file' && /image|video/.test(i.accept || ''))) return;
+  if (fmtTipDue(i)) { e.preventDefault(); e.stopImmediatePropagation(); fmtTip(i); return; }
+  pickWaitOn(i);
+}, true);
+/* ---------- iPhone: "Format: Current" before the Photos sheet ----------
+   For a page that takes videos, Safari opens the Photos sheet in its "most compatible" format, so iOS converts every video it
+   thinks the browser can't play (HEVC/HDR -> H.264), one at a time, before the page gets anything: 12 clips took 92 s on Wi-Fi
+   (Dec 19). The person can switch that off inside the sheet (⋯ > Options > Format: Current), which made the same pick near-instant;
+   a web page can't set it (asking for image/* gets "current" but then WebKit re-saves every video itself, see MEDIA_ACCEPT).
+   So the first time an iPhone user opens a picker that takes videos, a card shows how, and its button opens the sheet.
+   After that the line under the Choose buttons (pickTip) keeps the tip, with "Show me how" to see the card again. */
+const FMT_TIP = 'tripedit:fmtTip';
+let fmtPass = null; // the input the card itself is opening: let that click through
+const fmtSeen = () => { try { return !!localStorage.getItem(FMT_TIP); } catch { return true; } };
+const fmtTipDue = i => IOS && i !== fmtPass && /video/.test(i.accept || '') && !fmtSeen();
+function fmtTip(inp) {
+  const d = dialog(`<div class="fmt-tip"><h3>Add videos in seconds</h3>
+    <p class="small">Change one setting in the iPhone Photos screen <b>before you tap ✓</b>. Without it, your iPhone converts every video first, which can take a minute or more.</p>
+    <ol class="fmt-steps">
+      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-dot on">⋯</i><i class="fv-pill"></i><i class="fv-dot">⌕</i></span><span><b>1.</b> Tap <b>⋯</b> at the bottom left</span></li>
+      <li><span class="fmt-vis" aria-hidden="true"><i class="fv-menu on">Options <em>›</em></i></span><span><b>2.</b> Tap <b>Options</b></span></li>
+      <li><span class="fmt-vis fv-list" aria-hidden="true"><i>Automatic</i><i class="on">Current ✓</i><i>Most Compatible</i></span><span><b>3.</b> Under Format, choose <b>Current</b></span></li>
+    </ol>
+    <p class="small muted">Then pick your photos and videos as usual. They keep their full quality. If adding gets slow again, check it’s still on Current.</p>
+    <div class="row">${inp ? '<button class="btn primary" id="fmtGo">Open Photos</button><button class="btn ghost" id="fmtNo">Not now</button>' : '<button class="btn primary" id="fmtGo">Got it</button>'}</div></div>`);
+  try { localStorage.setItem(FMT_TIP, String(Date.now())); } catch { }
+  const shut = () => { d.hidden = true; };
+  $('#fmtGo').onclick = () => { shut(); if (!inp) return; fmtPass = inp; try { inp.click(); } finally { fmtPass = null; } };
+  const no = $('#fmtNo'); if (no) no.onclick = shut;
+  $('#fmtGo').focus();
+}
+A.fmtTip = () => fmtTip(null);
+const pickTip = () => IOS ? '<p class="small muted pick-tip">iPhone tip: videos come in much faster if you set <b>⋯ › Options › Format</b> to <b>Current</b> in the Photos screen, before you tap ✓. <button class="linkish" data-act="fmtTip">Show me how</button></p>' : '';
 $('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
