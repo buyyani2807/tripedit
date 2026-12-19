@@ -26,7 +26,7 @@ const fs = require('fs'), path = require('path');
   if (ri >= 0) { await page.click(`.tlc[data-i="${ri}"]`); await page.click('[data-act=vRev]'); }
   // trim first seg by moving start later
   await page.click(`.tlc[data-i="${ti}"]`); await page.click('[data-act=vTool][data-t=trim]');
-  await page.evaluate(() => { const i = document.querySelector('#trIa'); i.value = +i.value + 0.4; i.dispatchEvent(new Event('change', { bubbles: true })); }); await page.waitForTimeout(600);
+  await page.waitForSelector('#vTrimBar .trbh.l'); await page.focus('#vTrimBar .trbh.l'); for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700); // start 0.4 s later
   const r3 = await P(); console.log('trim+rev', r3.total, JSON.stringify(r3.segs));
   // undo
   await page.click('[data-act=vUndo]'); const r4 = await P(); console.log('undo', r4.total);

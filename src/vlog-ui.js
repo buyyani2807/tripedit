@@ -338,14 +338,23 @@ function vPaintOpts() {
     ${sel('look', Object.fromEntries(Object.entries(VLOOK).map(([k, v]) => [k, v[0]])), 'Look')}
     <label><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option>${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}<option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select>${o.music === 'own' && V.music?.lib ? `<span class="small muted">${esc(songCredit(V.music.lib))}. Free to post anywhere; this line goes in your caption.</span>` : o.music === 'own' ? '<span class="small muted">Use only songs you own or have a licence for. Film songs can get a reel muted.</span>' : o.music === 'none' ? '<span class="small muted">Trending songs are licensed inside Instagram and YouTube. Add one there after you upload.</span>' : ''}</label>
     ${o.music !== 'none' ? `<label><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
-    ${o.music === 'own' && V.music ? `<label><span>Song starts at (seconds)</span><input type="text" inputmode="decimal" value="${o.songAt}" data-chg="vOpt" data-k="songAt"></label>` : ''}
+    ${o.music === 'own' && V.music ? `<div class="wide vsongpart"><span>Part of the song to use</span><div id="vSongTrim"></div><div class="row"><span class="small muted">Drag the yellow box along the song.</span><button class="btn sm ghost" data-act="vSongHear">▶ Hear this part</button></div></div>` : ''}
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
     <label class="wide"><span>Hook text (first 2 seconds)</span><input type="text" value="${esc(o.hook)}" maxlength="70" data-chg="vOpt" data-k="hook" placeholder="e.g. 3 cafés in Bandra under ₹300"><span class="small muted">Drag the hook on the preview to place it anywhere.</span></label>
     ${sel('hookDur', { 2.6: 'First 2.5 seconds', 5: 'First 5 seconds', 999: 'Whole reel' }, 'Show the hook for')}
     ${!V.clips.some(c => c.role === 'talk') ? sel('len', { 10: '10 seconds', 12: '12 seconds', 15: '15 seconds', 20: '20 seconds', 30: '30 seconds', 45: '45 seconds', 60: '60 seconds', 90: '90 seconds' }, 'Montage length') : ''}
     ${sel('model', Object.fromEntries(Object.entries(VMODEL).map(([k, v]) => [k, `${v[0]} captions (${v[2]} download)`])), 'Caption engine')}
     </div><div class="row vchecks">${chk('fillers', 'Cut “umm”, “uh” and long pauses')}${chk('cut', 'B-roll cutaways over long lines')}${chk('punch', 'Punch-in zoom on jump cuts')}${chk('intro', 'Quick B-roll cold open')}${chk('subsEn', 'Add English subtitle line')}${chk('fit', 'Fit wide shots (no crop)')}</div>`;
+  vMountSongTrim();
 }
+// which part of your own song plays: a box the reel's length slides along the waveform
+function vSongLen() { return Math.max(3, V.plan?.total || +V.opt.len || 30); }
+function vMountSongTrim() {
+  const host = $('#vSongTrim'); if (!host || !V.music?.buf) return; const buf = V.music.buf, len = Math.min(vSongLen(), buf.duration);
+  V.songBar = trimBar(host, { total: buf.duration, a: V.opt.songAt || 0, b: (V.opt.songAt || 0) + len, min: len, max: len, fixed: true, label: 'Part of the song', draw: cv => trimWave(cv, buf),
+    onChange: a => { a = +a.toFixed(2); if (Math.abs(a - (V.opt.songAt || 0)) < 0.01) return; V.opt.songAt = a; vSaveOpt(); V.mixKey = ''; vRebuild(); vAHearPart(buf, a, Math.min(4, len)); } });
+}
+A.vSongHear = () => { const b = V.music?.buf; if (b) vAHearPart(b, V.opt.songAt || 0, Math.min(8, vSongLen(), b.duration)); };
 /* versions of this reel: tap to preview, Try another edit adds one, the selected one is exported */
 function vCutsBar() {
   vCutsSync(); const cuts = V.cuts, cur = cuts[V.cutAt]; if (!cur) return '';
@@ -364,7 +373,7 @@ function vPaintRight() {
       ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div></div>${tplCarouselCard()}
     ${V.cap?.lines.length ? `<details class="vcaps"><summary>Edit captions (${V.cap.lines.length})</summary><p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}</details>` : ''}`
     : `<div class="note small">Your reel appears here. Tip: shoot talking clips facing the camera and a few seconds of B-roll at each place. TripEdit sorts out the rest.</div>`}`;
-  vPoster(); vPaintTL();
+  vPoster(); vPaintTL(); vMountSongTrim();
 }
 /* ---------- timeline: scroll to scrub, tap a clip to trim, split, change speed, reverse, copy, move or delete ---------- */
 const PPS = 56; // pixels per second on the timeline
@@ -373,7 +382,7 @@ function vPaintTL() {
   const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${g.cv ? '<b>〰</b>' : ''}${g.frz ? '<b>❄</b>' : ''}${g.vol === 0 || (g.vol || 0) > 0 && g.kind !== 'talk' ? `<b>${g.vol ? '🔊' : '🔇'}</b>` : ''}${g.fx && g.fx !== 'none' ? '<b>✦</b>' : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
   el.innerHTML = `<div class="tlwrap"><div class="tlhead"><span id="tlT">0:00.0</span><span class="muted">${fmtDur(P.total)}</span>${V.manual ? `<button class="btn sm ghost" data-act="vAuto">Auto-edit again</button>` : ''}<button class="btn sm ghost" data-act="vSnap" title="Save the frame at the white line as a photo">📷 Save frame</button><button class="btn sm ghost" data-act="vUndo" ${V.hist?.length ? '' : 'disabled'} aria-label="Undo">↶ Undo</button></div>
-    <div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = V.abuf.get(a.id)?.duration || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
+    <div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = vALen(a) || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div></div>
     <div class="tlbar" role="toolbar" aria-label="Clip tools">
       <button data-act="vAddText">${TLI.text}Text</button>
       <button data-act="vTool" data-t="stk" aria-pressed="${V.tool === 'stk'}">${TLI.stk}Sticker</button>
@@ -415,13 +424,14 @@ function vPaintTL() {
         <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="crop">Apply to all clips</button>${s.crop ? '<button class="btn sm ghost" data-act="vCropReset">Reset</button>' : ''}</div></div>`; })()
       : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}${vSpeedExtra(s, c)}</div>`
       : V.tool === 'trim' ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
-        : `<div class="tlopt"><label class="sld"><span>Start <b id="trA">${s.in.toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in}" data-chg="vTrim" data-k="a" id="trIa"></label><label class="sld"><span>End <b id="trB">${(s.in + s.dur * sp).toFixed(1)}s</b></span><input type="range" min="0" max="${c.dur.toFixed(2)}" step="0.05" value="${s.in + s.dur * sp}" data-chg="vTrim" data-k="b" id="trIb"></label><p class="small muted">Clip is ${c.dur.toFixed(1)}s long. Trimmed part: ${(s.dur).toFixed(1)}s on the reel.</p></div>`)
+        : `<div class="tlopt"><div id="vTrimBar"></div><p class="small muted" style="margin:0">Drag the yellow ends to trim, or drag the middle to use another part. Clip is ${c.dur.toFixed(1)}s long; ${s.dur.toFixed(1)}s of it plays on the reel.</p></div>`)
       : `<p class="small muted">Clip ${sel + 1} of ${P.segs.length} · ${s.kind === 'talk' ? 'talking' : isPhoto ? 'photo' : 'B-roll'} · ${s.dur.toFixed(1)}s. Split cuts at the white line.</p>`}`;
+  vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel));
   const sc = $('#tlS'); sc.scrollLeft = (V.tlT || 0) * PPS;
   let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { V.tlT = clamp(sc.scrollLeft / PPS, 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); }); };
 }
 function vLanes() { const ends = []; for (const L of [...V.layers].sort((a, b) => a.t0 - b.t0)) { let k = ends.findIndex(e => e <= L.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = L.t1; L._lane = k; } return Math.max(1, ends.length); }
-function vALanes() { const ends = []; for (const a of [...V.audio].sort((x, y) => x.t0 - y.t0)) { const e = a.t0 + (V.abuf.get(a.id)?.duration || 1); let k = ends.findIndex(x => x <= a.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = e; a._lane = k; } return Math.max(1, ends.length); }
+function vALanes() { const ends = []; for (const a of [...V.audio].sort((x, y) => x.t0 - y.t0)) { const e = a.t0 + (vALen(a) || 1); let k = ends.findIndex(x => x <= a.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = e; a._lane = k; } return Math.max(1, ends.length); }
 function vXAt(t) { let x = 0; for (const g of V.plan.segs) { const w = Math.max(18, g.dur * PPS); if (t < g.start + g.dur) return x + (t - g.start) / g.dur * w; x += w + 2; } return x; }
 const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const TLI = Object.fromEntries(Object.entries({
@@ -480,11 +490,26 @@ A.vLSel = d => { V.asel = null; V.lsel = d.id || null; if (V.lsel) { V.sel = -1;
 A.vLBorder = (d, el) => lEdit(L => { L.border = el.checked; });
 const vAud = id => V.audio.find(a => a.id === id);
 function vAudPanel(a) {
-  const d = V.abuf.get(a.id)?.duration || 0;
-  return `<div class="tlopt"><p class="small"><b>${esc(a.name)}</b> · ${d.toFixed(1)}s at ${fmtT(a.t0)}</p><label class="sld"><span>Volume <b>${Math.round((a.vol ?? 1) * 100)}%</b></span><input type="range" min="0" max="2" step="0.05" value="${a.vol ?? 1}" data-chg="vAVol"></label>
+  const full = V.abuf.get(a.id)?.duration || 0, d = vALen(a);
+  return `<div class="tlopt"><p class="small"><b>${esc(a.name)}</b> · ${d.toFixed(1)}s${d < full - 0.05 ? ` of ${full.toFixed(1)}s` : ''} at ${fmtT(a.t0)}</p>${full >= 0.6 ? '<div id="vATrim"></div><p class="small muted" style="margin:0">Drag the yellow ends to cut the start or end of this sound, or drag the middle to use another part. It still starts at the same place in the reel.</p>' : ''}<label class="sld"><span>Volume <b>${Math.round((a.vol ?? 1) * 100)}%</b></span><input type="range" min="0" max="2" step="0.05" value="${a.vol ?? 1}" data-chg="vAVol"></label>
     <label class="sld"><span>Fade in <b id="vaFi">${(a.fi || 0).toFixed(1)}s</b></span><input type="range" min="0" max="4" step="0.1" value="${a.fi || 0}" data-inp="vAFade" data-k="fi"></label><label class="sld"><span>Fade out <b id="vaFo">${(a.fo || 0).toFixed(1)}s</b></span><input type="range" min="0" max="4" step="0.1" value="${a.fo || 0}" data-inp="vAFade" data-k="fo"></label>
     <span class="small muted">Voice effect</span><div class="chips">${Object.entries(VVFX).map(([k, l]) => `<button data-act="vAFx" data-v="${k}" aria-pressed="${(a.fx || 'none') === k}">${l}</button>`).join('')}</div>
     <div class="row"><button class="btn sm" data-act="vAHear">▶ Hear it</button><button class="btn sm" data-act="vAStart">Start at white line</button><button class="btn sm danger" data-act="vADel">Delete</button><button class="btn sm ghost" data-act="vASel" data-id="">Done</button></div></div>`;
+}
+// how long an added sound plays: its trimmed part (a.ss = start inside the sound, a.len = length), or all of it
+function vALen(a) { const full = V.abuf.get(a.id)?.duration || 0, ss = clamp(a.ss || 0, 0, full); return Math.max(0, a.len ? Math.min(a.len, full - ss) : full - ss); }
+let vAHearSrc = null;
+function vAHearPart(buf, ss, len, vol = 1) { try { vAHearSrc?.stop(); } catch (e) { } const ac = new AudioContext(), s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = vol; s.buffer = buf; s.connect(g); g.connect(ac.destination); s.start(0, ss, len); s.onended = () => { ac.close(); if (vAHearSrc === s) vAHearSrc = null; }; vAHearSrc = s; }
+function vMountATrim(a) {
+  const host = $('#vATrim'), buf = a && V.abuf.get(a.id); if (!host || !buf) return;
+  trimBar(host, {
+    total: buf.duration, a: a.ss || 0, b: (a.ss || 0) + vALen(a), min: 0.2, label: 'Trim sound', draw: cv => trimWave(cv, buf),
+    onChange: (s0, s1, edge) => {
+      if (Math.abs(s0 - (a.ss || 0)) < 0.01 && Math.abs(s1 - s0 - vALen(a)) < 0.01) return;
+      aEdit(x => { x.ss = s0 > 0.01 ? +s0.toFixed(3) : 0; x.len = s1 < buf.duration - 0.01 ? +(s1 - s0).toFixed(3) : 0; if (!x.ss) delete x.ss; if (!x.len) delete x.len; });
+      vAHearPart(buf, edge === 'b' ? Math.max(s0, s1 - 1.5) : s0, edge === 'b' ? Math.min(1.5, s1 - s0) : Math.min(1.5, s1 - s0), a.vol ?? 1); // a quick listen at the end that moved
+    },
+  });
 }
 function aEdit(fn) { vPushHist(); fn(vAud(V.asel)); V.out = null; V.mix = null; V.mixKey = ''; vPaintTL(); }
 function vNewAudio(kind, name, buf, t0 = V.tlT || 0) {
@@ -497,7 +522,7 @@ A.vAStart = () => aEdit(a => { a.t0 = Math.min(V.tlT || 0, V.plan.total - 0.2); 
 A.vADel = () => { vPushHist(); V.audio = V.audio.filter(a => a.id !== V.asel); V.asel = null; V.out = null; V.mix = null; V.mixKey = ''; vPaintTL(); };
 A.vAFx = d => aEdit(a => { if (d.v === 'none') delete a.fx; else a.fx = d.v; });
 A.vAFade = (d, el) => { const a = vAud(V.asel); if (!a) return; vLive(el, () => { V.mix = null; V.mixKey = ''; }); a[d.k] = +el.value; const l = $(d.k === 'fi' ? '#vaFi' : '#vaFo'); if (l) l.textContent = (+el.value).toFixed(1) + 's'; };
-A.vAHear = async () => { const a = vAud(V.asel); let b = a && V.abuf.get(a.id); if (!b) return; if (a.fx) b = await vVoiceFx(b, a.fx, VVFX_TAIL[a.fx] || 0); const ac = new AudioContext(), s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = a.vol ?? 1; s.buffer = b; s.connect(g); g.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
+A.vAHear = async () => { const a = vAud(V.asel); let b = a && V.abuf.get(a.id); if (!b) return; const len = vALen(a), tail = a.fx && !a.len ? VVFX_TAIL[a.fx] || 0 : 0; if (a.fx) b = await vVoiceFx(b, a.fx, VVFX_TAIL[a.fx] || 0); vAHearPart(b, a.ss || 0, len + tail, a.vol ?? 1); };
 A.vAddSfx = async d => { const b = await vSfx(d.v); vNewAudio('sfx', VSFX[d.v], b); const ac = new AudioContext(), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
 function vFilePick(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
 A.vAudFile = async () => { const f = await vFilePick('audio/*,video/*'); if (!f) return; try { const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer()); vNewAudio('file', f.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); } };
@@ -552,12 +577,22 @@ A.vDelSeg = () => vEdit(P => { P.segs.splice(V.sel, 1); V.sel = -1; V.tool = nul
 A.vUndo = () => { const h = V.hist?.pop(); if (!h) return; const o = JSON.parse(h); V.plan.segs = o.segs; V.layers = o.layers; V.audio = o.audio || []; V.mix = null; V.mixKey = ''; if (!vAud(V.asel)) V.asel = null; if (!vLayer(V.lsel)) V.lsel = null; V.sel = -1; V.tool = null; vFlatten(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
 A.vAuto = () => { V.manual = false; V.hist = []; V.sel = -1; V.tool = null; A.vMake({ quiet: 1 }); };
 let vTrimT = 0;
-A.vTrim = (d, el) => {
-  const s = V.plan.segs[V.sel], c = vClip(s.clip), sp = s.sp || 1; let a = +$('#trIa').value, b = +$('#trIb').value;
-  if (d.k === 'a') a = Math.min(a, b - 0.3); else b = Math.max(b, a + 0.3); a = clamp(a, 0, c.dur - 0.3); b = clamp(b, a + 0.3, c.dur);
-  $('#trA').textContent = a.toFixed(1) + 's'; $('#trB').textContent = b.toFixed(1) + 's';
-  clearTimeout(vTrimT); vTrimT = setTimeout(() => vEdit(() => { s.in = a; s.dur = (b - a) / sp; s.cuts = (s.cuts || []).filter(x => x.at < s.dur - 0.5); V.tlT = d.k === 'a' ? s.start : s.start + s.dur - 0.05; }), 350);
-};
+// the clip's trim bar: a filmstrip of the whole clip with two handles; the preview shows the frame under the handle while dragging
+let vPeek = null;
+function vMountTrim(s, c) {
+  vPeek?.stop(); vPeek = null;
+  const host = $('#vTrimBar'); if (!host || !s || !c || c.kind === 'photo') return;
+  const sp = s.sp || 1, pv = $('#vpv'); vPeek = trimPeeker(c.url, pv);
+  trimBar(host, {
+    total: c.dur, a: s.in, b: Math.min(c.dur, s.in + s.dur * sp), min: 0.3 * sp, label: 'Trim clip',
+    draw: cv => trimFilm(cv, 'v:' + c.id, c.url, c.dur, c.thumb),
+    onInput: (a, b, edge) => vPeek?.show(edge === 'b' ? b - 0.04 : a),
+    onChange: (a, b, edge) => {
+      if (Math.abs(a - s.in) < 0.01 && Math.abs((b - a) / sp - s.dur) < 0.01) return;
+      vEdit(() => { s.in = a; s.dur = (b - a) / sp; s.cuts = (s.cuts || []).filter(x => x.at < s.dur - 0.5); V.tlT = edge === 'b' ? s.start + s.dur - 0.05 : s.start; });
+    },
+  });
+}
 A.vTrimP = (d, el) => { const v = +el.value; $('#trD').textContent = v.toFixed(1) + 's'; clearTimeout(vTrimT); vTrimT = setTimeout(() => vEdit(P => { P.segs[V.sel].dur = v; }), 300); };
 async function vPoster() {
   const c = $('#vpv'); if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height);
