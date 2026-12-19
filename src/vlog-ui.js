@@ -316,13 +316,15 @@ function viewVlog() {
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
   const el = $('#vclips'); if (!el) return;
-  el.innerHTML = V.clips.length ? `<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
+  const nDone = V.clips.filter(c => c.status === 'done' || c.status === 'error').length, reading = V.clips.length - nDone;
+  const head = V.clips.length && reading ? `<div class="vadding" role="status"><strong>Adding ${Math.min(nDone + 1, V.clips.length)} of ${V.clips.length}…</strong><span class="small muted">Pictures fill in as each one is read. You can pick a style meanwhile.</span><div class="bar"><span style="width:${Math.round(nDone / V.clips.length * 100)}%"></span></div></div>` : '';
+  el.innerHTML = V.clips.length ? `${head}<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
       <span class="vth">${c.thumb ? `<img src="${c.thumb}" alt="">` : `<i>${c.kind === 'photo' ? 'Photo' : 'Video'}</i>`}</span>
-      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound')) : 'Not read yet'}</span></span>
+      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound')) : c._job ? 'Reading…' : 'Waiting…'}</span></span>
       ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
-    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button><p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
+    : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button>${pickTip()}<p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
 }
 function vPaintOpts() {
   const o = V.opt, el = $('#vopts'); if (!el) return;
