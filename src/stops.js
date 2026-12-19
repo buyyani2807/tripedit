@@ -92,7 +92,7 @@ const enhAmt = P => P.settings.enhance === false ? 0 : P.settings.enhAmt ?? 1;
 /* does this shot need a fix? (exposure off, a colour cast, flat contrast) */
 function needsFix(it) {
   const m = it.m; if (!m?.wb) return false; const p = enhParams(m);
-  return Math.abs(p.gamma - 1) > 0.08 || p.gain.some(g => Math.abs(g - 1) > 0.03) || p.lo > 14 || p.hi < 236;
+  return Math.abs(p.gamma - 1) > 0.08 || p.gain.some(g => Math.abs(g - 1) > 0.03) || p.lo > 8 || p.hi < 236;
 }
 function smartHTML(P) {
   const segs = P.reel?.segs || []; if (!segs.length) return '';
