@@ -45,6 +45,9 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   // 4) mouse: drag an unselected photo (spot 2) onto spot 3
   { const order = s.ids.slice(); const [x0, y0] = at(0.75, 0.25), [x1, y1] = at(0.25, 0.72); await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(500);
     s = await st(); console.log('mouse drag 2 -> 3', s.ids.map(i => ids0.indexOf(i) + 1).join(',')); if (s.ids.join() !== [order[0], order[2], order[1], order[3]].join()) fail('mouse drag should move photo 2 to spot 3'); }
+  // the zoom buttons sit under the collage, not over a photo
+  const barClear = async what => { const o = await page.evaluate(() => { const c = document.querySelector('#colc').getBoundingClientRect(), z = document.querySelector('#colZoomBar').getBoundingClientRect(); return { shown: z.height > 0, below: z.top >= c.bottom - 0.5 }; }); console.log('zoom bar', what, o); if (!o.shown || !o.below) fail('zoom bar should show under the collage (' + what + ')'); };
+  await barClear('layout');
   // 5) a plain tap still selects
   await touch('touchStart', [at(0.75, 0.25)]); await touch('touchEnd', []); await page.waitForTimeout(400);
   s = await st(); if (s.sel !== 1) fail('tap should select photo 2'); 
@@ -73,6 +76,7 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await page.click('[data-act=colFTurn][data-d="-1"]'); await page.waitForTimeout(150);
   await page.click('[data-act=colFSz][data-d="-1"]'); await page.waitForTimeout(150); s = await st(); if (!(s.fp[id3].w < r3.w)) fail('− should shrink');
   const vv = await page.evaluate(() => visualViewport.scale); if (vv !== 1) fail('page zoomed: ' + vv);
+  await barClear('freestyle');
   await page.screenshot({ path: `${OUT}/collage-free.png` });
   // the saved image is the freestyle collage
   const png = await page.evaluate(async () => { const bl = await TripEdit.collageRender(); if (!bl) return null; const u = URL.createObjectURL(bl), im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = 480; c.height = Math.round(480 * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85); }).catch(e => 'ERR ' + e.message);
