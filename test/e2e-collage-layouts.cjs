@@ -21,13 +21,13 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   // pick how many photos are in the collage
   const useN = async n => { await page.evaluate(n => { const P = TripEdit.S.project, c = P.collage; c.ids = P.items.filter(i => i.status === 'done').slice(0, n).map(i => i.id); c.layout = 0; TripEdit.S.colSel = -1; TripEdit.A.go({ v: 'collage' }); }, n); await page.waitForSelector('#colc'); await page.waitForTimeout(900); };
   for (const n of [2, 5, 9]) {
-    await useN(n); const L = await page.$$eval('.colLayouts button', bs => bs.length); console.log(n, 'photos:', L, 'layout buttons');
+    await useN(n); const L = await page.$$eval('.colLayouts button[data-k]', bs => bs.length); console.log(n, 'photos:', L, 'layout buttons');
     const shots = [];
     for (let k = 0; k < L; k++) {
       await page.evaluate(k => TripEdit.A.colLayout({ k }), k); await page.waitForSelector('#colc'); await page.waitForTimeout(k ? 250 : 900);
       shots.push(await page.$eval('#colc', c => { const t = document.createElement('canvas'); t.width = 200; t.height = Math.round(200 * c.height / c.width); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', 0.8); }));
     }
-    const names = await page.$$eval('.colLayouts button', bs => bs.map(b => b.title));
+    const names = await page.$$eval('.colLayouts button[data-k]', bs => bs.map(b => b.title));
     // a contact sheet of every layout
     const sheet = await page.evaluate(async ({ shots, names }) => { const cols = 6, cw = 210, ch = 290, cv = document.createElement('canvas'); cv.width = cols * cw; cv.height = Math.ceil(shots.length / cols) * ch; const x = cv.getContext('2d'); x.fillStyle = '#222'; x.fillRect(0, 0, cv.width, cv.height);
       for (let i = 0; i < shots.length; i++) { const im = new Image(); im.src = shots[i]; await im.decode(); x.drawImage(im, (i % cols) * cw + 5, Math.floor(i / cols) * ch + 5); x.fillStyle = '#fff'; x.font = '14px sans-serif'; x.fillText(names[i], (i % cols) * cw + 6, Math.floor(i / cols) * ch + 282); }
@@ -36,7 +36,7 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   }
   // taps: on the 2-photo diagonal, a tap near the bottom-right corner picks photo 2; on the circle layout the middle picks photo 1
   await useN(2);
-  const tapIn = async (name, fx, fy) => { const k = await page.$$eval('.colLayouts button', (bs, name) => bs.findIndex(b => b.title === name), name); if (k < 0) return fail('no layout ' + name);
+  const tapIn = async (name, fx, fy) => { const k = await page.$$eval('.colLayouts button[data-k]', (bs, name) => bs.findIndex(b => b.title === name), name); if (k < 0) return fail('no layout ' + name);
     await page.evaluate(k => { TripEdit.S.colSel = -1; TripEdit.A.colLayout({ k }); }, k); await page.waitForSelector('#colc'); await page.waitForTimeout(500);
     const r = await page.$eval('#colc', c => { const b = c.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }); await page.touchscreen.tap(r[0] + r[2] * fx, r[1] + r[3] * fy); await page.waitForTimeout(500); return page.evaluate(() => TripEdit.S.colSel); };
   let s = await tapIn('Diagonal', 0.85, 0.85); console.log('Diagonal, tap bottom right ->', s); if (s !== 1) fail('diagonal tap should pick photo 2');
