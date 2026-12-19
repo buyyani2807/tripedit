@@ -23,7 +23,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   await ev(() => TripEdit.A.colLayout({ k: 3 }));
   await open('1-collage-ask');
   await page.tap('[data-act=dscNo]'); ok(!(await page.$('.dscq')) && await view() === 'collage', 'collage: ✕ closes the question and keeps the collage');
-  await open(); await page.tap('.edit strong'); await page.waitForTimeout(200);
+  await open(); await page.tap('.edit p.small.muted'); await page.waitForTimeout(200);
   ok(!(await page.$('.dscq')), 'collage: a tap elsewhere closes the question');
   const n0 = await projects(); await open(); await yes();
   ok(await view() === 'home' && await projects() === n0 - 1, 'collage: ✓ removes the collage and goes Home');
