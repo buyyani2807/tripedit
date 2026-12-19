@@ -285,7 +285,7 @@ function viewBest() {
   const P = S.project; curate(P);
   const groups = P._groups || [], extra = groups.reduce((s, g) => s + g.items.length - 1 - g.keep.length, 0), busy = S.bestRun?.P === P;
   const kindLbl = { dup: 'exact copies', burst: 'burst', similar: 'repeated takes' };
-  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">
+  main.innerHTML = `<section class="band"><div class="wrap" style="max-width:900px">${dscBar('trip')}
     <h1>Best shots</h1>
     <p class="muted">${groups.length ? `TripEdit found ${plural(groups.length, 'group')} of duplicate or near-identical photos and kept the best take of each: eyes open, natural smiles, faces in view, sharp and well lit. ${extra ? `The other ${plural(extra, 'take')} stay out of the album and reel.` : ''} Tap another take to use it instead, or Keep to include it too. Nothing is deleted.` : busy ? 'Looking for duplicates and repeated takes…' : 'No duplicates or repeated takes found: every photo is its own moment.'}</p>
     <div id="bestprog">${bestProgHTML()}${S.running ? bgProgress() : ''}</div>

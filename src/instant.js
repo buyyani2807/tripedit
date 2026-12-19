@@ -277,7 +277,7 @@ function insMoreHTML() {
 // before any photos: the photo button first; after: the film choices, then the prints
 const insFormHTML = () => { const pr = `<div id="insPrints">${insPrintsHTML()}</div><p class="avtwait small" id="insWait" role="status" hidden><i class="aivspin" aria-hidden="true"></i><span></span></p>`, op = `<div id="insOpts">${insOptsHTML()}</div>`; return INS.photos.length ? op + pr : pr + op; };
 function viewInstant() {
-  main.innerHTML = `<section class="band aihub aivideo instant"><div class="wrap">
+  main.innerHTML = `<section class="band aihub aivideo instant"><div class="wrap">${dscBar('instant')}
     <p class="kicker"><i></i>Instant photos · free</p>
     <h1 class="lh">Your photos as <span class="grad-t">instant film prints.</span></h1>
     <p class="muted">The retro instant-camera look, without buying film: a white or coloured frame, soft faded colour, and your place and date written by hand. Then make a photo dump or a video of them developing.</p>
