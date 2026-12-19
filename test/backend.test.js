@@ -1356,3 +1356,31 @@ test('guest wall: a photo the guest’s phone flags (blurry, dark, burst copy) s
   const l = (await tPost(env, { action: 'list', trip: c.id, key: c.key, member: c.member, token: c.token })).j, by = id => l.items.find(i => i.id === id);
   assert.deepEqual([by(good).wall, by(blur).wall, by(blur).flag, by(odd).wall, by(odd).flag], ['show', 'hide', 'blur', 'show', null]);
 });
+
+// --- one price list per visitor: rupees in India, US dollars elsewhere, never both (Dec 19) ---
+import { PRICE_USD as WORKER_USD, localPrices, isAbroad, visitorCountry, countryMeta } from '../worker/prices.js';
+test('prices: the app and the Worker use the same dollar prices', () => {
+  const src = readFileSync(new URL('../src/edit-ui.js', import.meta.url), 'utf8');
+  const app = Function('return ' + src.match(/const PRICE_USD = (\{[^}]*\})/)[1])();
+  assert.deepEqual(app, WORKER_USD);
+});
+test('prices: guide pages show only the visitor\'s currency', async () => {
+  for (const f of ['trip-reel-maker', 'creators']) {
+    const html = readFileSync(new URL(`../public/${f}.html`, import.meta.url), 'utf8');
+    assert.ok(!/\$\d/.test(html) && !/elsewhere|outside India|in India;/.test(html), f + ' as written has rupees only');
+    const us = localPrices(html, 'US'); assert.ok(!us.includes('₹'), f + ' abroad has no rupees'); assert.match(us, /\$3\.99 a month/);
+    assert.equal(localPrices(html, 'IN'), html); assert.equal(localPrices(html, 'XX'), html); assert.equal(localPrices(html, ''), html);
+  }
+  assert.equal(localPrices('₹1,499 · ₹49 · ₹99 · ₹799 · ₹4,900', 'GB'), '$24.99 · $4.99 · $3.99 · $29.99 · ₹4,900');
+  assert.ok(isAbroad('US') && !isAbroad('IN') && !isAbroad('T1') && !isAbroad(''));
+  assert.equal(visitorCountry(new Request('https://x.example/', { headers: { 'cf-ipcountry': 'de' } })), 'DE');
+  assert.equal(countryMeta('US'), '<meta name="tripedit-country" content="US">'); assert.equal(countryMeta('<x'), '');
+  const page = '<html><head></head><body><p>Premium (₹99 a month or ₹49 for one trip)</p></body></html>';
+  const env = { ASSETS: { fetch: async () => new Response(page, { headers: { 'content-type': 'text/html', 'content-length': '99' } }) } };
+  const us = await worker.fetch(new Request('https://x.example/creators', { headers: { 'cf-ipcountry': 'US' } }), env, {});
+  assert.match(await us.text(), /\$3\.99 a month or \$4\.99 for one trip/); assert.equal(us.headers.get('cache-control'), 'private, no-cache');
+  const ind = await worker.fetch(new Request('https://x.example/creators', { headers: { 'cf-ipcountry': 'IN' } }), env, {});
+  assert.match(await ind.text(), /₹99 a month or ₹49 for one trip/);
+  const bot = await worker.fetch(new Request('https://x.example/trip-reel-maker', { headers: { 'cf-ipcountry': 'US', 'user-agent': 'WhatsApp/2.23' } }), env, {});
+  assert.ok(!(await bot.text()).includes('₹'));
+});

@@ -12,7 +12,7 @@ async function initPayments() {
   if (!/^https?:$/.test(location.protocol)) return;
   try { const c = await Promise.race([api('config'), sleep(4000).then(() => null)]); if (c) S.cfg = c; if (c?.payments) S.pay = c; } catch (e) { }
   growInit();
-  if (!S.pay) { await acctSync(); if (S.cfg?.ai || S.cfg?.accounts || (S.cfg && abroad() !== !tzIndia())) refresh(); return; } // the country can change the currency shown
+  if (!S.pay) { await acctSync(); if (S.cfg?.ai || S.cfg?.accounts || (S.cfg && abroad() !== guessAbroad())) refresh(); return; } // the country can change the currency shown
   const sid = new URLSearchParams(location.search).get('session_id');
   if (sid) {
     history.replaceState(null, '', location.pathname + location.hash);

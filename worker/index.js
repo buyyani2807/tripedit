@@ -34,6 +34,7 @@ import * as tripUpload from '../functions/api/trip/upload.js';
 import * as tripFile from '../functions/api/trip/file.js';
 import { ADMIN_HTML } from './admin-page.js';
 import { homeLang, localizeHome, localizeTags } from './seo.js';
+import { visitorCountry, localPrices, countryMeta } from './prices.js';
 export { UsageMeter } from '../functions/_lib/usage.js'; // Durable Object: AI spending cap + usage log
 export { Referrals } from '../functions/_lib/referrals.js'; // Durable Object: invite codes and free AI credits
 export { Trips } from '../functions/_lib/trips.js'; // Durable Object: Friends trips (shared albums), members and items
@@ -69,6 +70,8 @@ export function previewPage(html, origin) {
   const tags = (head.match(/<(meta|title|link)\b[^>]*>(?:[^<]*<\/title>)?/gi) || []).filter(t => !/rel="(preload|manifest)"/i.test(t)).map(t => t.split(HOME).join(origin).split(OLD_HOME).join(origin));
   return `<!DOCTYPE html>\n<html lang="en"><head>\n${tags.join('\n')}\n</head><body><h1>TripEdit</h1><p>Turn your trip's photos and videos into a curated album and a ready-to-post reel in one tap.</p></body></html>\n`;
 }
+// The search-engine guide pages (seo/pages.mjs). They mention prices, so they go through the Worker to show the visitor's own (worker/prices.js).
+export const GUIDES = new Set(['/trip-reel-maker', '/photo-dump-maker', '/wedding-album-maker', '/indian-language-captions', '/creators']);
 const SHARED = {
   '/join': ['Join our trip on TripEdit', 'Add your photos and clips to our shared trip album. TripEdit makes one reel from everyone’s videos.'],
   '/album': ['Our trip album on TripEdit', 'The photos and clips our group picked from the trip, in one album.'],
@@ -107,6 +110,13 @@ export default {
     const join = sharedPath(path);
     let res = await env.ASSETS.fetch(join ? new Request(new URL('/', url), request) : request);
     if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
+    const cc = visitorCountry(request);
+    // Guide pages (link previews too): prices in the visitor's own currency only.
+    if (GUIDES.has(path)) {
+      const body = localPrices(await res.text(), cc), headers = new Headers(res.headers);
+      headers.delete('content-length'); headers.delete('etag'); headers.set('cache-control', 'private, no-cache');
+      return new Response(request.method === 'HEAD' ? null : body, { status: res.status, headers });
+    }
     const lang = !join && (path === '' || path === '/index.html') ? homeLang(url) : null; // the home page in another language (/?lang=hi...)
     // Link-preview crawlers (WhatsApp, Facebook, X, Telegram...) get a tiny page with just the tags: a full, fixed-length
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
@@ -127,7 +137,10 @@ export default {
       .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + (join === '/w' ? path : join)); } });
     // Search engines: the localized home page gets its own title, description and canonical (worker/seo.js).
     if (lang) rw = localizeHome(rw, lang);
+    // The app picks rupees or US dollars from where it's opened; tell it now so the first prices it paints are already right.
+    const meta = countryMeta(cc); if (meta) rw = rw.on('head', { element(el) { el.prepend(meta, { html: true }); } });
     res = rw.transform(res);
+    if (meta) { res = new Response(res.body, res); res.headers.set('cache-control', 'private, no-cache'); }
     // Invite links are private to a trip: keep them out of search results.
     if (join) { res = new Response(res.body, res); res.headers.set('x-robots-tag', 'noindex'); }
     return res;
