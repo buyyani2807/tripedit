@@ -1,4 +1,22 @@
 'use strict';
+/* ---------- older iPhones (iOS 13 to 14.4): Web Audio only under webkit names, decodeAudioData only with callbacks,
+   no Blob.arrayBuffer. Fill those in once so every song, sound and video-audio path works there too. Newer browsers skip this. */
+(() => {
+  const w = typeof window !== 'undefined' ? window : null; if (!w) return;
+  const prom = C => {
+    const p = C && C.prototype, orig = p && p.decodeAudioData; if (!orig || orig._te) return;
+    p.decodeAudioData = function (buf, ok, bad) {
+      return new Promise((res, rej) => {
+        let done = false; const yes = b => { if (done) return; done = true; ok && ok(b); res(b); }, no = e => { if (done) return; done = true; bad && bad(e); rej(e || new Error('Audio could not be decoded')); };
+        try { const r = orig.call(this, buf, yes, no); if (r && typeof r.then === 'function') r.then(yes, no); } catch (e) { no(e); }
+      });
+    };
+    p.decodeAudioData._te = true;
+  };
+  if (!w.OfflineAudioContext && w.webkitOfflineAudioContext) { w.OfflineAudioContext = w.webkitOfflineAudioContext; prom(w.OfflineAudioContext); }
+  if (!w.AudioContext && w.webkitAudioContext) { const W = w.webkitAudioContext; w.AudioContext = function () { return new W(); }; w.AudioContext.prototype = W.prototype; prom(W); }
+  if (w.Blob && !Blob.prototype.arrayBuffer) Blob.prototype.arrayBuffer = function () { return new Response(this).arrayBuffer(); };
+})();
 const APP_BUILD = '__BUILD__'; // filled in by build.sh: shows which version a phone is running
 /* ---------- type: Plus Jakarta Sans for display, Inter for UI, Noto Sans for Indian scripts (all self-hosted in /fonts) ---------- */
 const FONT_UI = '"Inter","Indic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';

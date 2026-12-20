@@ -449,7 +449,7 @@ A.style = (d, el) => {
 async function useSong(f, lib) {
   if (!f) return; const P = S.project; toast('Reading the song…');
   try {
-    const ab = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer()), bt = vDetectBeat(ab);
+    const ab = await mySongDecode(f), bt = vDetectBeat(ab);
     await DB.put('blobs', P.id + ':song', f); S.song = { id: P.id, buf: ab };
     Object.assign(P.settings, { style: 'own', songName: lib ? lib.t : f.name, songLib: lib || null, songBpm: bt.bpm, songPhase: bt.phase, songStart: 0 }); saveProject(); refresh();
     toast(`Song ready · about ${Math.round(bt.bpm)} BPM`);
@@ -479,7 +479,7 @@ A.songHear = async () => { const P = S.project, buf = await songBuffer(P).catch(
 async function songBuffer(P) {
   if (S.song?.id === P.id) return S.song.buf;
   const b = await DB.get('blobs', P.id + ':song'); if (!b) return null;
-  const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await b.arrayBuffer()); S.song = { id: P.id, buf }; return buf;
+  const buf = await mySongDecode(b); S.song = { id: P.id, buf }; return buf;
 }
 A.titles = (d, el) => { S.project.settings.titles = el.checked; saveProject(); };
 A.title = (d, el) => { S.project.title = el.value; S.project.titleEdited = true; saveProject(); };
