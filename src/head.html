@@ -556,6 +556,45 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .tlbar button{flex:none;display:grid;justify-items:center;gap:3px;min-width:58px;padding:8px 4px;border:0;border-radius:14px;background:transparent;color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer}
 .tlbar button:hover:not(:disabled){background:var(--card)}.tlbar button[aria-pressed=true]{background:var(--card2);color:var(--coral)}.tlbar button:disabled{opacity:.35;cursor:default}
 .tlopt{display:grid;gap:8px;padding:6px 0}
+/* Reel Studio full-screen editor (src/vedit.js): preview on top, play bar, timeline, one row of tools; panels replace the tool row */
+body.ved{overflow:hidden}
+body.ved main .band{animation:none!important;transform:none!important;filter:none!important}body.ved .top,body.ved .tabbar,body.ved .updbar{display:none}
+body.ved .vright{position:fixed;inset:0;align-self:stretch;justify-self:stretch;z-index:45;max-height:none;margin:0;background:#07080d;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body.ved .vright>*+*{margin-top:0}
+body.ved #vtl{display:contents}
+.vedtop{display:flex;align-items:center;gap:10px;padding:8px 12px;flex:none}
+.vedx{width:40px;height:40px;border-radius:999px;border:0;background:rgba(255,255,255,.07);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.vedfmt{margin:0 auto;border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--ink);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.vedexp.btn{min-height:38px;padding:6px 18px;border-radius:999px}
+.vedpv{flex:1 1 0;min-height:120px;position:relative}
+body.ved .vedpv .player{position:absolute;top:4px;bottom:4px;left:50%;transform:translateX(-50%);height:auto;width:auto;max-width:calc(100% - 24px);margin:0;border-radius:14px}
+body.ved .vedpv .player.wide{top:50%;bottom:auto;left:12px;right:12px;width:auto;max-width:none;transform:translateY(-50%)}
+.vedctl{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 12px 4px;font-variant-numeric:tabular-nums}
+.vedt{font-size:13px;color:var(--mute)}.vedt b{color:var(--ink);font-weight:700}
+.vedplay{width:46px;height:46px;border-radius:999px;border:0;background:var(--ink);color:#07080d;display:grid;place-items:center;cursor:pointer}
+.vedplay:disabled{opacity:.6}
+.vedr{display:flex;justify-content:flex-end;gap:2px}
+.vedr button{width:40px;height:40px;border:0;border-radius:12px;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.vedr button:disabled{opacity:.3;cursor:default}
+.tlwrap.ved{flex:none;margin:0;border:0;border-radius:0;background:transparent;padding:6px 0 8px}
+.tlwrap.ved .tlin{height:64px}
+.vedaddsnd{display:block;margin:6px auto 0;border:1px dashed rgba(255,255,255,.2);background:transparent;color:var(--mute);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer}
+.vedtrim{flex:none;padding:0 12px}.vedtrim .tlopt{padding:2px 0}.vedtrim .tlopt p{display:none}
+.tlbar.vedbar{flex:none;-webkit-mask-image:linear-gradient(90deg,#000 93%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding:6px 8px 8px;border-top:1px solid rgba(255,255,255,.07);background:#0d0f16;align-items:center}
+.vedbar .vedback{min-width:40px;width:40px;height:52px;align-self:center;background:rgba(255,255,255,.06)}
+.vedlbl{flex:none;align-self:center;font-size:12px;font-weight:700;color:var(--mute);padding:0 6px 0 2px;white-space:nowrap}
+.vsheet{flex:none;max-height:min(46vh,420px);display:flex;flex-direction:column;background:var(--bg2);border-top:1px solid rgba(255,255,255,.09);border-radius:18px 18px 0 0;box-shadow:0 -12px 30px -12px rgba(0,0,0,.8);animation:up .25s var(--ease)}
+.vshd{display:flex;align-items:center;gap:8px;padding:10px 10px 6px 16px}.vshd b{flex:1;font-size:15px}
+.vsok{width:40px;height:40px;border-radius:999px;border:0;background:var(--ink);color:#07080d;display:grid;place-items:center;cursor:pointer}
+.vsbd{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px 14px}
+.vsbd .vexp h3{margin:0 0 4px}.vsbd .card{margin-top:12px}
+.vedsel{display:grid;gap:4px}.vedsel span{font-size:13px;color:var(--mute)}
+@media(min-width:900px){
+  body.ved .vright{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;grid-template-areas:"top top" "pv pv" "ctl ctl" "tl tl" "trim trim" "bar bar"}
+  body.ved .vright.hasSheet{grid-template-areas:"top top" "pv side" "ctl side" "tl tl" "trim trim" "bar bar"}
+  .vedtop{grid-area:top}.vedpv{grid-area:pv}.vedctl{grid-area:ctl}.tlwrap.ved{grid-area:tl}.vedtrim{grid-area:trim;width:min(100%,720px);justify-self:center}.vedbar{grid-area:bar;justify-content:center}
+  .vsheet{grid-area:side;max-height:none;margin:0 12px 8px 0;border-radius:18px;border:1px solid rgba(255,255,255,.09);min-height:0}
+}
 .trb{position:relative;height:52px;margin:6px 24px 0;border-radius:10px;background:#222634;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 .trb .trbs{position:absolute;inset:2px 0;width:100%;height:48px;border-radius:8px;display:block}
 .trb .trbo{position:absolute;top:0;bottom:0;background:rgba(8,9,14,.68);pointer-events:none;border-radius:8px}.trb .trbo.l{left:0}

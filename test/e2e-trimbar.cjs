@@ -11,7 +11,7 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   await page.goto('http://localhost:8091/index.html#studio'); await page.waitForSelector('#vpick', { state: 'attached' });
   await page.evaluate(() => { localStorage.removeItem('tripedit:studio'); TripEdit.V.asr = async () => ({ chunks: [] }); TripEdit.V.opt.cap = 'off'; TripEdit.V.opt.music = 'sunny'; });
   await page.setInputFiles('#vpick', ['broll1.webm', 'broll2.webm'].map(f => path.join(DIR, f)));
-  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
+  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
   const seg = i => page.evaluate(i => { const s = TripEdit.V.plan.segs[i]; return { in: +s.in.toFixed(2), dur: +s.dur.toFixed(2), total: +TripEdit.V.plan.total.toFixed(2) }; }, i);
   const drag = async (sel, dx) => { const r = await page.locator(sel).first().boundingBox(); const x = r.x + r.width / 2, y = r.y + r.height / 2; await page.mouse.move(x, y); await page.mouse.down(); for (let k = 1; k <= 8; k++) await page.mouse.move(x + dx * k / 8, y); await page.mouse.up(); await page.waitForTimeout(400); };
   // 1. clip trim: pick a video seg, open Trim, drag the end handle left, then slide the middle right

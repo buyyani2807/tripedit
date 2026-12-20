@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
   await page.goto('http://localhost:8091/index.html#studio'); await page.waitForSelector('#vpick', { state: 'attached' });
   await page.evaluate(() => { TripEdit.V.asr = async (pcm) => ({ chunks: [{ text: ' namaste', timestamp: [0.5, 1] }, { text: ' doston', timestamp: [1, 1.6] }, { text: ' aaj', timestamp: [6.3, 6.8] }, { text: ' mumbai', timestamp: [6.8, 7.6] }] }); TripEdit.V.opt.cap = 'pop'; });
   const DIR = '/home/user/vtest'; await page.setInputFiles('#vpick', ['talk1.webm', 'broll1.webm', 'broll2.webm'].map(f => path.join(DIR, f)));
-  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
+  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
   const P = () => page.evaluate(() => ({ n: TripEdit.V.plan.segs.length, total: +TripEdit.V.plan.total.toFixed(2), segs: TripEdit.V.plan.segs.map(s => [s.kind[0], +s.in.toFixed(2), +s.dur.toFixed(2), s.sp, !!s.rev]), lines: TripEdit.V.cap.lines.map(l => [l.text, +l.t0.toFixed(2)]) }));
   const r0 = await P(); console.log('auto', JSON.stringify(r0));
   // select first talk seg, scrub into it, split

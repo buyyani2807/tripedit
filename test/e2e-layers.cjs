@@ -9,7 +9,7 @@ const path = require('path'), OUT = process.env.OUT || '/tmp';
   await page.goto('http://localhost:8091/index.html#studio'); await page.waitForSelector('#vpick', { state: 'attached' });
   await page.evaluate(() => { TripEdit.V.asr = async () => ({ chunks: [] }); TripEdit.V.opt.cap = 'off'; TripEdit.V.opt.preset = 'reels'; TripEdit.V.opt.bg = ''; });
   await page.setInputFiles('#vpick', ['broll1.webm', 'broll2.webm', 'photo1.jpg'].map(f => path.join('/home/user/vtest', f)));
-  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
+  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
   await page.evaluate(() => { TripEdit.V.tlT = 1; });
   await page.click('[data-act=vAddText]'); await page.fill('#dlgIn', 'Goa in 30 seconds'); await page.click('#dlgOk'); await page.waitForTimeout(300);
   await page.click('[data-act=vLSet][data-k=anim][data-v=wave]'); await page.click('[data-act=vLSet][data-k=style][data-v=neon]'); await page.click('[data-act=vLSet][data-k=color][data-v="#2fe0c2"]');
