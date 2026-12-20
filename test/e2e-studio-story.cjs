@@ -19,7 +19,7 @@ const OUT = process.env.OUT || '/tmp/story-out', URL = 'http://localhost:8091/in
     await page.evaluate(() => { TripEdit.V.opt.cap = 'off'; TripEdit.V.opt.tpl = ''; TripEdit.V.opt.len = 30; TripEdit.V.opt.style = 'vlog'; TripEdit.V.opt.music = 'sunny'; });
     await page.setInputFiles('#vpick', fs.readdirSync(dir).filter(f => /\.(webm|mp4|jpg)$/.test(f)).map(f => path.join(dir, f)));
     await page.click('#vMakeBtn');
-    await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 180000 });
+    await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 180000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
     const a = await info(page); first[set] = a;
     console.log(`\n${set}: ${a.name} · ${a.shots} shots, ${a.total}s, avg ${a.avg}s · tr ${a.trs} · zoom ${a.kfs} · captions ${a.layers || '-'}\n  ${a.summary}`);
     // the button must be on screen on a phone without hunting for it

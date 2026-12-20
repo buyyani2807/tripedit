@@ -14,7 +14,8 @@ const OUT = process.env.OUT || '/tmp/again-out', URL = 'http://localhost:8091/in
   await page.evaluate(() => { const o = TripEdit.V.opt; o.cap = 'off'; o.tpl = ''; o.len = 10; o.style = 'vlog'; o.music = 'sunny'; });
   const files = fs.readdirSync(DIR).filter(f => /\.(webm|mp4|jpg)$/.test(f)).map(f => path.join(DIR, f));
   await page.setInputFiles('#vpick', files);
-  const make = async () => { await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 180000 }); };
+  const make = async () => { await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 180000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
+  };
   const st = () => page.evaluate(() => { const V = TripEdit.V; return { plan: !!V.plan, clips: V.clips.length, out: !!V.out, layers: V.layers.length, cuts: (V.cuts || []).length, seed: V.opt.seed }; });
   await make(); const n0 = (await st()).clips; console.log('made', await st());
 

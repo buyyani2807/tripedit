@@ -58,7 +58,7 @@ function refresh(partial) {
   document.body.classList.toggle('guestmode', S.view === 'wguest'); document.body.classList.toggle('tvmode', S.view === 'wtv'); // a guest's upload page and the hall screen hide the app's menus
   steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, instant: viewInstant, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap, wall: viewWall, wguest: viewWGuest, wtv: viewWTv, wfam: viewWFam })[S.view]();
 }
-function go(v) { if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
+function go(v) { document.body.classList.remove('ved'); if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
 /* browser and phone Back move between screens: each screen change adds a history entry */
 let navPop = false, navInit = false;

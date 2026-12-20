@@ -14,7 +14,7 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   await page.goto('http://localhost:8091/index.html?nosw#studio'); await page.waitForSelector('#vpick', { state: 'attached' });
   await ev(() => { localStorage.removeItem('tripedit:studio'); TripEdit.V.asr = async () => ({ chunks: [] }); TripEdit.V.opt.cap = 'off'; TripEdit.V.opt.preset = 'reels'; TripEdit.V.opt.bg = ''; });
   await page.setInputFiles('#vpick', ['talk1.webm', 'broll1.webm', 'broll2.webm', 'photo1.jpg'].map(f => path.join(DIR, f)));
-  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
+  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
   const segs = () => ev(() => TripEdit.V.plan.segs.map(s => ({ kind: s.kind, clip: TripEdit.V.clips.find(c => c.id === s.clip)?.name, dur: +s.dur.toFixed(2), start: +s.start.toFixed(2), cv: s.cv, frz: s.frz, vol: s.vol, vfx: s.vfx, ain: s.ain, adj: s.adj })));
   let S = await segs(); console.log('segs', JSON.stringify(S.map(s => [s.kind, s.clip, s.dur])));
   const sel = async i => { await ev(i => { TripEdit.V.sel = -1; TripEdit.A.vSel({ i }); }, i); await page.waitForTimeout(150); };

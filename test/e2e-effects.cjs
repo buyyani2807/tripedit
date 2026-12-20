@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await page.goto('http://localhost:8091/index.html#studio'); await page.waitForSelector('#vpick', { state: 'attached' });
   await page.evaluate(() => { TripEdit.V.asr = async () => ({ chunks: [] }); TripEdit.V.opt.cap = 'off'; });
   await page.setInputFiles('#vpick', ['broll1.webm', 'broll2.webm', 'photo1.jpg'].map(f => path.join('/home/user/vtest', f)));
-  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
+  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
   // use the UI for one of each, then set a mix on the rest
   await page.click('.tlc[data-i="1"]'); await page.click('[data-act=vTool][data-t=tr]'); await page.click('[data-act=vSet][data-k=tr][data-v=zoom]');
   await page.click('[data-act=vTool][data-t=fx]'); await page.click('[data-act=vSet][data-k=fx][data-v=vhs]');
