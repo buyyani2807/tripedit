@@ -8,7 +8,11 @@ const VSTYLE = {
   travel: { name: 'Travel reel', desc: 'Beat-synced montage, voice if any', pace: 'normal', cap: 'clean', music: 'adventure', look: 'vivid', cut: true, punch: false, intro: true, hook: 'Travel diary ✈️', montage: [2, 2, 1, 1, 2, 4] },
   food: { name: 'Food / review', desc: 'Warm look, close-up cutaways', pace: 'normal', cap: 'pop', music: 'desi', look: 'warm', cut: true, punch: true, intro: true, hook: 'Is it worth the hype? 😋' },
   cine: { name: 'Cinematic montage', desc: 'Slow 4-beat cuts, no captions', pace: 'relaxed', cap: 'off', music: 'gentle', look: 'cine', cut: true, punch: false, intro: false, hook: '', montage: [4, 4, 2, 4, 8] },
+  plain: { name: 'Plain edit · full video', desc: 'Keeps every second and the original sound. No auto cuts, music or captions', pace: 'normal', cap: 'off', music: 'none', look: 'none', cut: false, punch: false, intro: false, hook: '', plain: true },
 };
+/* plain edit: the clips as they are, whole and in order, for trimming, splitting and adding things by hand (not a reel) */
+const vIsPlain = () => !!VSTYLE[V.opt.style]?.plain;
+const VPLAIN_PHOTO = 3; // seconds a photo stays on screen in a plain edit
 const VPACE = { relaxed: { gap: 0.6, pre: 0.18, post: 0.25, name: 'Relaxed' }, normal: { gap: 0.38, pre: 0.1, post: 0.16, name: 'Natural' }, fast: { gap: 0.22, pre: 0.06, post: 0.1, name: 'Fast' } };
 /* per-clip filters, transitions, effects and zoom moves (Reel Studio timeline) */
 const VFILT = { auto: ['Reel look', ''], natural: ['Natural', 'contrast(1.05) saturate(1.08)'], vivid: ['Vivid', 'saturate(1.4) contrast(1.12)'], warm: ['Warm desi', 'sepia(.12) saturate(1.22) contrast(1.06) brightness(1.03)'], golden: ['Golden hour', 'sepia(.28) saturate(1.3) brightness(1.05) hue-rotate(-8deg)'], cool: ['Cool', 'saturate(1.1) hue-rotate(12deg) brightness(1.02)'], teal: ['Teal & orange', 'contrast(1.15) saturate(1.25) hue-rotate(-6deg) sepia(.08)'], pastel: ['Pastel', 'saturate(.75) brightness(1.1) contrast(.9)'], fade: ['Faded film', 'contrast(.85) brightness(1.08) saturate(.8) sepia(.1)'], retro: ['Retro 90s', 'sepia(.35) contrast(1.1) saturate(1.3) hue-rotate(-12deg)'], dreamy: ['Dreamy', 'brightness(1.08) saturate(1.15) contrast(.92) blur(.4px)'], cine: ['Cinematic', 'contrast(1.12) saturate(.82) brightness(.96)'], noir: ['Noir', 'grayscale(1) contrast(1.45) brightness(.92)'], mono: ['Black & white', 'grayscale(1) contrast(1.15)'],
@@ -309,6 +313,7 @@ async function vLoadSong(file, buf) {
 /* ---------- the auto-edit: talk ranges + fillers out, punch-ins, smart B-roll, beat-snapped cuts ---------- */
 function vPlan() {
   const o = V.opt, st = VSTYLE[o.style] || VSTYLE.vlog, ok = V.clips.filter(c => c.status === 'done');
+  if (st.plain) return vPlainPlan(ok);
   const talk = ok.filter(c => c.role === 'talk' && c.kind === 'video'), roll = ok.filter(c => c.role !== 'talk');
   const { beat, off } = vBeatGrid(), rnd = mulberry32(o.seed * 7919 + 17), pre = VPRESET[o.preset];
   const used = new Map(); // clip id -> [[a,b]] windows already shown
@@ -391,6 +396,20 @@ function vPlan() {
   const tpt = !montage && vTpl(); if (tpt?.look) for (const s of segs) s.look = s.look || tpt.look; // talking reels keep their cuts and take the template's look
   const raw = talk.reduce((a, c) => a + c.dur, 0);
   return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0, story, tpl: montage && tp ? tp.id : '' });
+}
+function vPlainPlan(ok) {
+  const { beat, off } = vBeatGrid(), segs = []; let t = 0;
+  if (!ok.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
+  for (const c of ok) { // V.clips is already in the order they were shot
+    const photo = c.kind === 'photo', d = photo ? VPLAIN_PHOTO : c.dur; if (!(d > 0.05)) continue;
+    segs.push({ kind: 'roll', clip: c.id, in: 0, dur: d, still: photo, sp: 1, start: t, vol: photo ? 0 : 1 }); t += d; // the video's own sound, as recorded
+  }
+  return vFlatten({ segs, notes: [], raw: ok.reduce((a, c) => a + (c.kind === 'video' ? c.dur : 0), 0), montage: false, plain: true, beat, off, max: 0, story: null, tpl: '' });
+}
+/* the shape of a plain edit follows the first video: upright, sideways or square */
+function vPlainShape() {
+  const c = V.clips.find(c => c.status === 'done' && c.kind === 'video' && c.w) || V.clips.find(c => c.status === 'done' && c.w); if (!c) return;
+  const r = c.w / c.h; V.opt.preset = r > 1.15 ? 'youtube' : r < 0.87 ? 'reels' : 'square';
 }
 /* lay the segments end to end and flatten them into visual shots. Each segment: dur = time on the reel, in = source start,
    sp = speed (source seconds per reel second), rev = played backwards; cutaways sit at an offset (at) inside their segment */
@@ -505,7 +524,8 @@ function vReverseBuf(ab, from, len) {
 async function vMixAudio(plan, onProg, level = 1) {
   const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo, a.ss, a.len]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
-  const sr = 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
+  // a long plain edit is mixed at 32 kHz: ten minutes of 48 kHz stereo is about 230 MB, too much for a phone
+  const sr = plan.total > 240 ? 32000 : 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
   const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
   const pres = oc.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.gain.value = 2.5; pres.Q.value = 0.8;
   const comp = oc.createDynamicsCompressor(); comp.threshold.value = -26; comp.ratio.value = 4; comp.knee.value = 8; comp.attack.value = 0.004; comp.release.value = 0.18;
@@ -556,7 +576,7 @@ async function vMixAudio(plan, onProg, level = 1) {
   const buf = await oc.startRendering();
   let peak = 0; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } }
   // a quiet-music export with no voice stays quiet instead of being turned back up
-  const g = (peak > 0 ? Math.min(4, 0.93 / peak) : 1) * (level < 1 && !ducks.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
+  const g = (peak > 0 ? Math.min(plan.plain ? 1 : 4, 0.93 / peak) : 1) * (level < 1 && !ducks.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
   V.mix = buf; V.mixKey = key; return buf;
 }
 

@@ -183,6 +183,7 @@ const CT_TILES = [
   // [colour class, action, icon, label, new?, premium?, title, text, wide-art, filter tags]
   ['t1', 'studio', 'studio', 'Reel Studio', 0, 0, 'Vlog to reel', 'Talking clips + B-roll → captioned, cut, on-beat reel.', 'reel', 'video'],
   ['t2', 'newTrip', 'trip', 'Trips', 0, 0, 'Trip highlights', 'Hundreds of photos → a day-by-day album and a 30–60s reel.', 'map', 'video photos'],
+  ['t13', 'vPlainOpen', 'cut', 'Video editor', 1, 0, 'Edit a video', 'Keep the whole video. Trim, split, add text, music or a filter, then save it.', '', 'video'],
   ['t4', 'photoEdit', 'wand', 'AI photo editor', 0, 0, 'Edit photos', 'Open one or a few photos and edit with AI: enhance, remove, background, expand.', 'ba', 'photos ai'],
   ['t8', 'aiVideo', 'ai', '', 1, 1, 'AI video clips', 'Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.', '', 'ai video'],
   ['t12', 'instant', 'instant', 'Instant photos', 1, 0, 'Instant film prints', 'The retro instant-camera look: white frame, faded colour, a handwritten caption. Then a photo dump or a developing video.', 'instant', 'photos'],

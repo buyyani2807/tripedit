@@ -322,6 +322,10 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .seg2{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg2 button{border:0;background:none;padding:6px 10px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}.seg2 button[aria-pressed=true]{background:var(--teal);color:var(--bg)}
 @media(max-width:560px){.vclip{flex-wrap:wrap}.vmeta{flex-basis:calc(100% - 120px)}.seg2{margin-left:66px}}
 .drop{border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center}
+.vmode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px;max-width:640px}
+.vmode button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;cursor:pointer;display:grid;gap:2px;color:inherit;font:inherit}
+.vmode button span{font-size:13px;color:var(--mute)}.vmode button[aria-checked=true]{border:2px solid var(--coral);padding:9px 11px}
+.sgrid.plain .vreelonly{display:none}
 .vstylegrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .vstylegrid button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;cursor:pointer;display:grid;gap:2px;min-height:64px}
 .vstylegrid button span{font-size:13px;color:var(--mute)}.vstylegrid button[aria-pressed=true]{border:2px solid var(--coral);padding:9px 11px}
@@ -992,6 +996,7 @@ html.qk-on,html.qk-on body{overflow:hidden}
 .ctile.t10{--c1:#3a8bff;--c2:#2a1a6b;--c3:#ff9ec7}
 .ctile.t11{--c1:#c04bff;--c2:#5b1a8a;--c3:#ff7ad9}
 .ctile.t12{--c1:#ff9a5a;--c2:#7a2bd6;--c3:#ffe29a}
+.ctile.t13{--c1:#2fc6ff;--c2:#1a3f8a;--c3:#ff6ad5}
 /* collage and sample trip */
 .cta-col{position:absolute;inset:4px 6% 18px;display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:1fr 1fr;gap:5px;padding:6px;background:#fbf6ee;border-radius:12px;transform:rotate(-4deg);box-shadow:0 18px 34px -14px rgba(0,0,0,.85);transition:transform .5s var(--ease)}
 .cta-col i{background:var(--g);border-radius:6px}.cta-col i:first-child{grid-row:span 2}.cta-col i:nth-child(4){display:none}

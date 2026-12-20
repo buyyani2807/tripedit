@@ -69,7 +69,7 @@ class VlogPlayer {
     const sw = srcW(src), shh = srcH(src), sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
     let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && !r.frz && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
-    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
+    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = !vIsPlain() && r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none';
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
@@ -295,13 +295,14 @@ function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.rou
 /* ---------- Reel Studio screen ---------- */
 function viewVlog() {
   main.innerHTML = `<section class="band studio"><div class="wrap">
-    ${dscBar('studio')}<div class="shead"><p class="kicker">Reel Studio · for creators</p><h1>Raw clips in. Post-ready reel out.</h1>
-    <p class="muted">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
-    <div class="sgrid">
+    ${dscBar('studio')}<div class="shead"><p class="kicker">Reel Studio · for creators</p><h1 id="vh1">Raw clips in. Post-ready reel out.</h1>
+    <p class="muted" id="vlede">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
+    <div class="vmode" role="radiogroup" aria-label="What to make" id="vmode"></div>
+    <div class="sgrid" id="vsgrid">
       <div>
         <h2>1 · Your clips</h2><div id="vclips"></div>
-        <h2>2 · Template or style</h2><div id="vstyles" class="vstyles"></div>
-        <h2>3 · Fine-tune</h2><div id="vopts"></div>
+        <h2 class="vreelonly">2 · Template or style</h2><div id="vstyles" class="vstyles vreelonly"></div>
+        <h2 class="vreelonly">3 · Fine-tune</h2><div id="vopts" class="vreelonly"></div>
         <div class="cta"><button class="btn primary big" data-act="vMake" id="vMakeBtn">Make my reel</button><span class="muted small" id="vnote" role="status" aria-live="polite"></span></div>
         <p class="privacy">${LOCK.replace(/18/g, '20')}<span>Runs on this device. Your clips and voice are never uploaded. Captions use a speech model that is downloaded once and then works offline.</span></p>
       </div>
@@ -310,8 +311,22 @@ function viewVlog() {
     <input type="file" id="vpick" accept="${MEDIA_ACCEPT}" multiple hidden>
 `;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote('Adding your clips… you can tap “Make my reel” any time.'); vReadAhead().then(() => { if (!V.busy) vNote(`${plural(V.clips.filter(c => c.status === 'done').length, 'clip')} ready. Tap “Make my reel”.`); }); };
-  vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
+  vPaintMode(); vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
 }
+/* Reel (auto-edited, short) or plain edit (the whole video, edited by hand) */
+function vPaintMode() {
+  const el = $('#vmode'); if (!el) return; const plain = vIsPlain();
+  el.innerHTML = [['reel', 'Make a reel', 'Auto-cut to a short reel with music and captions'], ['plain', 'Edit full video', 'Keep the whole video. Trim, split, add text or music yourself']]
+    .map(([k, h, p]) => `<button role="radio" data-act="vMode" data-m="${k}" aria-checked="${(k === 'plain') === plain}"><b>${h}</b><span>${p}</span></button>`).join('');
+  $('#vsgrid')?.classList.toggle('plain', plain);
+  const h = $('#vh1'), l = $('#vlede'); if (h) { if (!V.lede) V.lede = l.textContent; h.textContent = plain ? 'Your whole video. Edited your way.' : 'Raw clips in. Post-ready reel out.'; l.textContent = plain ? 'Nothing is cut for you. Trim the ends, split and delete parts, add text, stickers, music or a filter, then save it at full length.' : V.lede; }
+  const b = $('#vMakeBtn'); if (b) b.textContent = plain ? 'Open in editor' : 'Make my reel';
+}
+A.vMode = d => {
+  const plain = d.m === 'plain'; if (!vModeSet(plain, true)) return;
+  V.manual = false; V.sel = -1; vPaintMode(); vPaintClips(); vPaintStyles(); vPaintOpts();
+  if (V.plan) { clearTimeout(vRebuildT); A.vMake(); } else if (V.clips.length) vNote(plain ? 'Tap “Open in editor”.' : 'Tap “Make my reel”.');
+};
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
   const el = $('#vclips'); if (!el) return;
@@ -323,6 +338,7 @@ function vPaintClips() {
       ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
+    : vIsPlain() ? `<div class="drop"><button class="btn primary big" data-act="vPick">Choose a video</button><p class="small muted">One video or a few: they are joined in the order you shot them, at full length. Nothing is cut until you cut it.</p>${pickTip()}</div>`
     : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button>${pickTip()}<p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
 }
 function vPaintOpts() {
@@ -356,6 +372,7 @@ function vMountSongTrim() {
 A.vSongHear = () => { const b = V.music?.buf; if (b) vAHearPart(b, V.opt.songAt || 0, Math.min(8, vSongLen(), b.duration)); };
 /* versions of this reel: tap to preview, Try another edit adds one, the selected one is exported */
 function vCutsBar() {
+  if (V.plan?.plain) return '';
   vCutsSync(); const cuts = V.cuts, cur = cuts[V.cutAt]; if (!cur) return '';
   const ch = cur.changes ? ` Changed from the other edit${cuts.length > 2 ? 's' : ''}: ${cur.changes.map(c => CHANGE_TEXT[c]).join(', ')}.` : '';
   return `<div class="cuts" role="tablist" aria-label="Edits of this reel">${cuts.map((c, i) => `<button role="tab" class="chip" data-act="vCutPick" data-i="${i}" aria-selected="${i === V.cutAt}">${cuts.length > 1 ? `${i + 1} · ` : ''}${esc(c.name)}</button>`).join('')}<button class="btn sm teal" data-act="vTryEdit" id="vTryEdit">↻ Try another edit</button></div>
@@ -364,9 +381,9 @@ function vCutsBar() {
 function vPaintRight() {
   const el = $('#vright'); if (!el) return; const P = V.plan, pre = VPRESET[V.opt.preset], wide = pre.w > pre.h;
   const k = 640 / Math.max(pre.w, pre.h), cw = Math.round(pre.w * k), ch = Math.round(pre.h * k);
-  const stats = P ? (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
+  const stats = P ? P.plain ? `<p class="small"><b>${fmtDur(P.total)}</b> video · ${plural(P.segs.length, 'part')} · full length, nothing cut</p>` : (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
   vEdBody(P && V.ed); V.stats = stats;
-  if (P && V.ed) { el.innerHTML = vEdHtml(pre, cw, ch); vPoster(); vPaintTL(); vMountSongTrim(); return; }
+  if (P && V.ed) { el.innerHTML = vEdHtml(pre, cw, ch); vEdFit(); vPoster(); vPaintTL(); vMountSongTrim(); return; }
   el.innerHTML = `<div class="player ${wide ? 'wide' : ''}" style="aspect-ratio:${pre.w}/${pre.h};width:min(100%,calc(62vh * ${(pre.w / pre.h).toFixed(4)}))"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas>${P ? `<button class="btn sm pp" data-act="vPlay" id="vPlayBtn">Play</button>` : ''}</div>
     ${P ? `<div class="row vreelact"><button class="btn sm primary" data-act="vEdOpen" id="vEdOpen">${ico('studio', 16)} Open the editor</button><button class="btn sm ghost" data-act="vDelReel" id="vDelReel">${ico('trash', 16)} Delete this reel</button><button class="btn sm ghost" data-act="vAgainNew">${ico('plus', 16)} New reel, other clips</button></div>${vCutsBar()}${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp">${vExpBody(pre)}</div>${tplCarouselCard()}
@@ -375,15 +392,17 @@ function vPaintRight() {
   vPoster(); vPaintTL(); vMountSongTrim();
 }
 function vExpBody(pre) {
-  return `<h3>Export for ${esc(pre.name)}</h3><p class="small muted">${pre.w}×${pre.h}${pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the reel plays; keep this tab open.</p>
+  const plain = V.plan?.plain, long = plain && pre.max && V.plan.total > pre.max;
+  return `<h3>${plain ? 'Export video' : `Export for ${esc(pre.name)}`}</h3><p class="small muted">${pre.w}×${pre.h}${plain ? ` · full length, ${fmtDur(V.plan.total)}` : pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the ${plain ? 'video' : 'reel'} plays; keep this tab open.</p>${long ? `<p class="small muted">Longer than ${fmtDur(pre.max)}, so ${esc(pre.name)} may not take it as a reel. WhatsApp, YouTube and Google Photos take any length.</p>` : ''}
       ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
-      ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">Export reel</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div>`;
+      ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">${plain ? 'Export video' : 'Export reel'}</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div>`;
 }
 const vCapLines = () => `<p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}`;
 /* ---------- timeline: scroll to scrub, tap a clip to trim, split, change speed, reverse, copy, move or delete ---------- */
-const PPS = 56; // pixels per second on the timeline
+let PPS = 56; // pixels per second on the timeline; fewer for a long video (a plain edit), so a 10-minute clip isn't 30,000 px wide
 function vPaintTL() {
   const el = $('#vtl'); if (!el || !V.plan) return; const P = V.plan, sel = V.sel ?? -1, s = P.segs[sel];
+  PPS = P.total > 120 ? Math.max(8, Math.round(56 * 120 / P.total)) : 56;
   const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${g.cv ? '<b>〰</b>' : ''}${g.frz ? '<b>❄</b>' : ''}${g.vol === 0 || (g.vol || 0) > 0 && g.kind !== 'talk' ? `<b>${g.vol ? '🔊' : '🔇'}</b>` : ''}${g.fx && g.fx !== 'none' ? '<b>✦</b>' : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
   const tlBox = `<div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = vALen(a) || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div>`;
@@ -639,7 +658,16 @@ function vBindHookDrag(c) {
   const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.kf) vPaintTL(); if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
-A.studio = () => { closeSheet(); S.project = null; go('vlog'); };
+A.studio = () => { closeSheet(); S.project = null; vModeSet(false); go('vlog'); };
+/* Home's "Edit a video": the Studio in plain-edit mode, straight to picking the video */
+A.vPlainOpen = () => { closeSheet(); S.project = null; vModeSet(true); go('vlog'); if (!V.clips.length) A.vPick(); };
+// switch mode before the Studio opens; a Studio that already has clips keeps what it was doing
+function vModeSet(plain, force) {
+  if ((V.clips.length && !force) || plain === vIsPlain()) return false;
+  if (plain) { V.opt.reelStyle = V.opt.style; V.opt.reelPreset = V.opt.preset; Object.assign(V.opt, { style: 'plain', tpl: '' }, pickStyle('plain'), { fit: true }); }
+  else { const st = VSTYLE[V.opt.reelStyle] && !VSTYLE[V.opt.reelStyle].plain ? V.opt.reelStyle : 'vlog'; Object.assign(V.opt, { style: st }, pickStyle(st), { preset: VPRESET[V.opt.reelPreset] ? V.opt.reelPreset : 'reels', fit: false }); }
+  V.layers = V.layers.filter(L => !L.tpl); vSaveOpt(); return true;
+}
 A.vPick = () => $('#vpick').click();
 A.vClear = () => { vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
@@ -721,12 +749,12 @@ A.vMake = async (d = {}) => {
         }
       }
     }
-    if (!d.quiet && !V.manual) { V.opt.edit = null; V.opt.avoid = null; V.cuts = []; } // a fresh reel: the edit is chosen from the footage again
+    if (!d.quiet && !V.manual) { V.opt.edit = null; V.opt.avoid = null; V.cuts = []; if (vIsPlain()) { vPlainShape(); vSaveOpt(); } } // a fresh reel: the edit is chosen from the footage again
     V.plan = V.manual && V.plan ? vFlatten(V.plan) : (V.hist = [], V.sel = -1, vPlan()); if (!V.manual) { vTplLayers(V.plan); vStoryLayers(V.plan); } V.cap = vCaptionTrack(V.plan); V.out = null; vCutsSync();
     if (!V.opt.hook && V.cap.lines.length) V.opt.hook = '';
     if (!d.quiet && V.plan.shots.length) { V.ed = true; V.bar = null; V.tool = null; V.tlT = 0; } // a new reel opens in the full-screen editor
     vPaintRight(); if (!d.quiet && !V.ed && innerWidth < 900) $('#vright')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    vNote(V.plan.shots.length ? 'Ready. Play it, tweak anything above, then export.' : 'Nothing usable yet: add a clip with picture.');
+    vNote(V.plan.shots.length ? (vIsPlain() ? 'Ready. Trim, split or add anything, then export.' : 'Ready. Play it, tweak anything above, then export.') : 'Nothing usable yet: add a clip with picture.');
   } catch (e) { vNote('Something went wrong: ' + e.message); console.error(e); }
   finally { V.busy = false; if (btn) btn.disabled = false; if (V.again) { V.again = false; vRebuild(); } }
 };
@@ -756,7 +784,7 @@ async function vRecordReel({ mirror, onTick, note = vNote } = {}) {
     catch (e) { if (!e.lost) throw e; if (n === ks.length - 1) throw new Error('your phone ran out of memory. Close other apps and tabs, then try again'); note(`Your phone ran short of memory. Exporting again at ${Math.round(Math.min(pre.w, pre.h) * ks[n + 1])}p…`); await sleep(400); }
     finally { if (V.player === p) V.player = null; freeCanvas(cv); }
   } if (!blob || !blob.size) throw new Error('The recorder produced no video');
-  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = `${slug(V.opt.hook || vTpl()?.name || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
+  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = V.plan.plain ? `${slug(V.opt.hook || 'my-video')}-edited.${ext}` : `${slug(V.opt.hook || vTpl()?.name || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
   return V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
 }
 A.vExport = async () => {
