@@ -446,10 +446,10 @@ A.style = (d, el) => {
   P.settings.style = v; P.settings.styleUser = true; saveProject(); refresh();
 };
 /* the creator's own song for the trip reel: kept on this device with the trip, beat found so cuts land on it */
-async function useSong(f, lib) {
+async function useSong(f, lib, buf) {
   if (!f) return; const P = S.project; toast('Reading the song…');
   try {
-    const ab = await mySongDecode(f), bt = vDetectBeat(ab);
+    const ab = buf || await mySongDecode(f), bt = vDetectBeat(ab);
     await DB.put('blobs', P.id + ':song', f); S.song = { id: P.id, buf: ab };
     Object.assign(P.settings, { style: 'own', songName: lib ? lib.t : f.name, songLib: lib || null, songBpm: bt.bpm, songPhase: bt.phase, songStart: 0 }); saveProject(); refresh();
     toast(`Song ready · about ${Math.round(bt.bpm)} BPM`);
@@ -457,7 +457,7 @@ async function useSong(f, lib) {
 }
 /* a free song from the library (src/songs.js) */
 /* a song already on the phone (src/mysongs.js) */
-A.mySongs = async () => { const P = S.project, r = await mySongsOpen(); if (r && S.project === P) await useSong(r.file, null); };
+A.mySongs = async () => { const P = S.project, r = await mySongsOpen(); if (r && S.project === P) await useSong(r.file, null, r.buf); };
 A.songLib = async () => { const P = S.project, r = await songLibOpen(); if (r && S.project === P) await useSong(r.file, r.lib); };
 // which part of your own song the trip reel uses: a reel-long box slid along the song's waveform (settings.songStart).
 // Playback starts on the beat nearest that point so cuts still land on the beat.

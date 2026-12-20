@@ -3,6 +3,7 @@
 // "Songs you added" for one-tap reuse, and can be removed. Serves public/ itself.
 // Needs: npm run build; python3 test/make_story.py /tmp/story; fixtures in /tmp/msfx:
 //   ffmpeg -f lavfi -i "aevalsrc='sin(2*PI*440*t)*exp(-8*mod(t,0.5))':s=44100:d=20" -ac 2 /tmp/msfx/song.wav
+//   ffmpeg -f lavfi -i "sine=f=330:d=300" -ac 2 -c:a libmp3lame -b:a 96k /tmp/msfx/long.mp3
 //   ffmpeg -f lavfi -i testsrc=s=320x240:d=8:r=24 -f lavfi -i "sine=f=660:d=8" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest /tmp/msfx/IMG_0042.mp4
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp/mysongs-out';
@@ -70,7 +71,7 @@ const srv = http.createServer((q, r) => {
     await page.waitForFunction(() => /locked by a music app/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => fail('no clear message for an unreadable song'));
     if (errs.length) fail('page errors: ' + errs.join(' | '));
     // --- an older iPhone (iOS 13 to 14.4): Web Audio only as webkit*, decodeAudioData with callbacks only, no Blob.arrayBuffer
-    const old = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }), op = await old.newPage(), oerrs = [];
+    const old = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0.3 Mobile/15E148 Safari/604.1' }), op = await old.newPage(), oerrs = [];
     op.on('pageerror', e => oerrs.push(e.message));
     await op.addInitScript(() => {
       const mk = C => { const W = function (...a) { return new C(...a); }; W.prototype = C.prototype; return W; };
@@ -78,6 +79,9 @@ const srv = http.createServer((q, r) => {
         const orig = C.prototype.decodeAudioData;
         C.prototype.decodeAudioData = function (buf, ok, bad) { orig.call(this, buf).then(x => ok && ok(x), e => bad && bad(e)); return undefined; };
       }
+      const sr0 = OfflineAudioContext.prototype.startRendering; // result only through a "complete" event
+      OfflineAudioContext.prototype.startRendering = function () { sr0.call(this).then(b => { const e = new Event('complete'); e.renderedBuffer = b; this.dispatchEvent(e); }); return undefined; };
+      const AB = window.AudioBuffer, NoAB = function () { throw new TypeError('Illegal constructor'); }; NoAB.prototype = AB.prototype; window.AudioBuffer = NoAB;
       window.webkitOfflineAudioContext = mk(window.OfflineAudioContext); window.webkitAudioContext = mk(window.AudioContext);
       delete window.OfflineAudioContext; delete window.AudioContext; delete Blob.prototype.arrayBuffer;
     });
@@ -90,6 +94,20 @@ const srv = http.createServer((q, r) => {
     await op.locator('select[data-k=music]').selectOption('newsong'); await op.waitForSelector('#msVid', { state: 'attached' });
     await op.setInputFiles('#msVid', '/tmp/msfx/IMG_0042.mp4');
     await op.waitForFunction(() => /IMG 0042/.test(TripEdit.V.music?.name || ''), null, { timeout: 20000 }).catch(() => fail('older iPhone: video sound not used'));
+    // a 5-minute song: on iPhone only the first 4 minutes are kept in memory
+    await op.locator('select[data-k=music]').selectOption('newsong'); await op.waitForSelector('#msPick', { state: 'attached' });
+    await op.setInputFiles('#msPick', '/tmp/msfx/long.mp3');
+    await op.waitForFunction(() => /long/.test(TripEdit.V.music?.name || ''), null, { timeout: 30000 }).catch(() => fail('older iPhone: long song not used'));
+    const ld = await op.evaluate(() => TripEdit.V.music?.buf.duration); console.log('older iPhone long song kept:', ld && ld.toFixed(1) + 's');
+    if (!(ld > 239 && ld < 241)) fail('long song not cut to 4 minutes on iPhone');
+    // make a reel with the song and mix its sound: the mix must finish (it never did with event-only rendering)
+    const clips = ['broll1.webm', 'broll2.webm', 'photo1.jpg'].map(f => path.join(process.env.CLIPS || '/home/user/vtest', f)).filter(f => fs.existsSync(f));
+    if (clips.length) {
+      await op.setInputFiles('#vpick', clips); await op.waitForFunction(n => TripEdit.V.clips.filter(c => c.status === 'done').length === n, clips.length, { timeout: 60000 });
+      await op.click('#vMakeBtn'); await op.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 60000 });
+      const mix = await op.evaluate(async () => { const b = await Promise.race([TripEdit.vMixAudio(TripEdit.V.plan), new Promise(r => setTimeout(() => r(null), 20000))]); return b ? { dur: +b.duration.toFixed(1), music: TripEdit.V.opt.music } : null; });
+      console.log('older iPhone mix:', JSON.stringify(mix)); if (!mix || !(mix.dur > 3) || mix.music !== 'own') fail('older iPhone: reel sound mix did not finish');
+    } else console.log('skip: older iPhone reel (no clips; run test/make_clips.sh)');
     if (oerrs.length) fail('older iPhone page errors: ' + oerrs.join(' | '));
     await old.close();
   } catch (e) { fail(e.stack); await page.screenshot({ path: OUT + '/fail.png' }); }

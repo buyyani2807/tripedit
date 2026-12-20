@@ -636,7 +636,7 @@ A.vSongLib = async () => {
 /* a song already on the phone (src/mysongs.js) */
 A.vMySongs = async () => {
   const r = await mySongsOpen(); if (!r) return; vNote('Reading your song…');
-  try { await vLoadSong(r.file); V.music.name = r.file.name.replace(/\.[^.]+$/, ''); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); }
+  try { await vLoadSong(r.file, r.buf); V.music.name = r.file.name.replace(/\.[^.]+$/, ''); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); }
   catch (x) { toast('That song couldn’t be read here.'); }
   vPaintOpts(); vRebuild();
 };
