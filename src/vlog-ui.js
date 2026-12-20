@@ -390,7 +390,7 @@ function vPaintTL() {
       <button data-act="vTool" data-t="sfx" aria-pressed="${V.tool === 'sfx'}">${TLI.sfx}Sound FX</button>
       <button data-act="vAddPip">${TLI.pip}PiP</button>
       <button data-act="vSplit" ${s ? '' : 'disabled'}>${ico('cut')}Split</button>
-      <button data-act="vTool" data-t="trim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'trim'}">${TLI.trim}Trim</button>
+      <button data-act="vTool" data-t="trim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'trim' || !V.tool && !!s}">${TLI.trim}Trim</button>
       <button data-act="vTool" data-t="speed" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'speed'}">${TLI.speed}Speed</button>
       <button data-act="vTool" data-t="vol" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'vol'}">${TLI.vol}Volume</button>
       <button data-act="vRev" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${!!s?.rev}">${TLI.rev}Reverse</button>
@@ -422,7 +422,7 @@ function vPaintTL() {
         <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="vCropTurn" data-d="-90">⟲ Rotate left</button><button class="btn sm" data-act="vCropTurn" data-d="90">⟳ Rotate right</button><button class="btn sm" data-act="vCropFlip" data-k="fh">⇋ Flip</button><button class="btn sm" data-act="vCropFlip" data-k="fv">⇵ Flip vertical</button></div>
         <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="crop">Apply to all clips</button>${s.crop ? '<button class="btn sm ghost" data-act="vCropReset">Reset</button>' : ''}</div></div>`; })()
       : V.tool === 'speed' ? `<div class="tlopt"><span class="small muted">Speed</span><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}${vSpeedExtra(s, c)}</div>`
-      : V.tool === 'trim' ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
+      : V.tool === 'trim' || !V.tool ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
         : `<div class="tlopt"><div id="vTrimBar"></div><p class="small muted" style="margin:0">Drag the yellow ends to trim, or drag the middle to use another part. Clip is ${c.dur.toFixed(1)}s long; ${s.dur.toFixed(1)}s of it plays on the reel.</p></div>`)
       : `<p class="small muted">Clip ${sel + 1} of ${P.segs.length} · ${s.kind === 'talk' ? 'talking' : isPhoto ? 'photo' : 'B-roll'} · ${s.dur.toFixed(1)}s. Split cuts at the white line.</p>`}`;
   vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel));
