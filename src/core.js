@@ -13,7 +13,16 @@
     };
     p.decodeAudioData._te = true;
   };
-  if (!w.OfflineAudioContext && w.webkitOfflineAudioContext) { w.OfflineAudioContext = w.webkitOfflineAudioContext; prom(w.OfflineAudioContext); }
+  if (!w.OfflineAudioContext && w.webkitOfflineAudioContext) {
+    w.OfflineAudioContext = w.webkitOfflineAudioContext; prom(w.OfflineAudioContext);
+    // there startRendering() returns nothing and hands the result to a "complete" event: without this a reel's sound mix never finishes
+    const p = w.OfflineAudioContext.prototype, sr = p.startRendering;
+    if (sr && !sr._te) { p.startRendering = function () { return new Promise((res, rej) => { this.addEventListener('complete', e => res(e.renderedBuffer), { once: true }); try { const r = sr.call(this); if (r && typeof r.then === 'function') r.then(res, rej); } catch (e) { rej(e); } }); }; p.startRendering._te = true; }
+  }
+  // new AudioBuffer({...}) is refused there ("Illegal constructor"): make one through a small offline context instead
+  try { new w.AudioBuffer({ length: 1, sampleRate: 44100 }); } catch (e) {
+    if (w.OfflineAudioContext && w.AudioBuffer) { const AB = w.AudioBuffer; let mk = null; const F = function (o) { mk = mk || new w.OfflineAudioContext(1, 1, 44100); return mk.createBuffer(o.numberOfChannels || 1, o.length, o.sampleRate); }; F.prototype = AB.prototype; w.AudioBuffer = F; }
+  }
   if (!w.AudioContext && w.webkitAudioContext) { const W = w.webkitAudioContext; w.AudioContext = function () { return new W(); }; w.AudioContext.prototype = W.prototype; prom(W); }
   if (w.Blob && !Blob.prototype.arrayBuffer) Blob.prototype.arrayBuffer = function () { return new Response(this).arrayBuffer(); };
 })();

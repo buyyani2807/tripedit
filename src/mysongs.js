@@ -23,20 +23,29 @@ function mySongWav(ab) {
   return new Blob([dv], { type: 'audio/wav' });
 }
 /* reads a picked file: a song as it is, a video as the WAV of its sound. Throws a message the person can act on */
-// decodes with an offline context, and if that fails (some older iPhones) with a normal one
+// iPhones (older ones above all) reload the page when a tab uses too much memory: a decoded song takes about
+// 21 MB a minute, so there only the first MYSONG_IOS_SECS are kept. That is longer than any reel.
+const MYSONG_IOS_SECS = 240;
+function mySongCrop(ab) {
+  if (!IOS || ab.duration <= MYSONG_IOS_SECS + 1) return ab;
+  const n = Math.round(MYSONG_IOS_SECS * ab.sampleRate), out = new AudioBuffer({ length: n, numberOfChannels: ab.numberOfChannels, sampleRate: ab.sampleRate });
+  for (let c = 0; c < ab.numberOfChannels; c++) out.getChannelData(c).set(ab.getChannelData(c).subarray(0, n));
+  return out;
+}
+// decodes with an offline context, and if that fails (some older iPhones) with a normal one. The file is read again
+// for the second try rather than kept twice in memory.
 async function mySongDecode(f, sr = 44100) {
-  const data = await f.arrayBuffer();
-  try { const ab = await new OfflineAudioContext(2, sr, sr).decodeAudioData(data.slice(0)); if (ab && ab.duration) return ab; } catch (e) { /* try the other way */ }
-  const ac = new AudioContext(); try { const ab = await ac.decodeAudioData(data); if (ab && ab.duration) return ab; } finally { try { ac.close(); } catch (e) { } }
+  try { const ab = await new OfflineAudioContext(2, sr, sr).decodeAudioData(await f.arrayBuffer()); if (ab && ab.duration) return mySongCrop(ab); } catch (e) { /* try the other way */ }
+  const ac = new AudioContext(); try { const ab = await ac.decodeAudioData(await f.arrayBuffer()); if (ab && ab.duration) return mySongCrop(ab); } finally { try { ac.close(); } catch (e) { } }
   throw new Error('decode');
 }
 async function mySongRead(f, fromVideo) {
-  if (f.size > (IOS ? (fromVideo ? 150e6 : 250e6) : 700e6)) throw new Error(fromVideo ? 'That video is too big to read on this phone. Try a shorter video.' : 'That file is too big to read on this phone. Try a shorter one.');
+  if (f.size > (IOS ? (fromVideo ? 120e6 : 200e6) : 700e6)) throw new Error(fromVideo ? 'That video is too big to read on this phone. Try a shorter video.' : 'That file is too big to read on this phone. Try a shorter one.');
   let ab; try { ab = await mySongDecode(f); }
   catch (e) { throw new Error(fromVideo ? 'That video’s sound couldn’t be read here.' : 'That song couldn’t be read. It may be locked by a music app, or in a format this browser can’t play (try MP3 or M4A).'); }
   if (ab.duration < 3) throw new Error(fromVideo ? 'That video has no sound to use.' : 'That song is too short to use.');
   const name = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 60) || 'My song', blob = fromVideo ? mySongWav(ab) : f;
-  return { name: fromVideo && /^(IMG|VID|RPReplay|trim)/i.test(name) ? 'Sound of ' + name : name, blob, dur: Math.min(ab.duration, fromVideo ? MYSONG_SECS : ab.duration) };
+  return { name: fromVideo && /^(IMG|VID|RPReplay|trim)/i.test(name) ? 'Sound of ' + name : name, blob, buf: ab, dur: Math.min(ab.duration, fromVideo ? MYSONG_SECS : ab.duration) };
 }
 /* remembers a song in "Songs you added" (newest first, oldest dropped past MYSONG_MAX) */
 async function mySongKeep(s) {
@@ -48,7 +57,7 @@ async function mySongKeep(s) {
   mySongSave(l); return e;
 }
 const mySongFile = (blob, e) => new File([blob], e.name + (/wav/.test(e.type) ? '.wav' : /mp4|m4a|aac/.test(e.type) ? '.m4a' : '.mp3'), { type: e.type });
-/* opens the sheet; resolves to { file, lib: null } once a song is chosen, or null */
+/* opens the sheet; resolves to { file, lib: null, buf? } (buf: the song already decoded) once a song is chosen, or null */
 function mySongsOpen() {
   return new Promise(res => {
     let au = null, playing = '', busy = false;
@@ -69,7 +78,7 @@ function mySongsOpen() {
     };
     const take = async (f, fromVideo, btn) => {
       if (!f) return; busy = true; const was = btn.textContent; btn.textContent = fromVideo ? 'Reading the sound…' : 'Reading the song…';
-      try { const s = await mySongRead(f, fromVideo), e = await mySongKeep(s); end({ file: e ? mySongFile(s.blob, e) : new File([s.blob], s.name + (fromVideo ? '.wav' : ''), { type: s.blob.type }), lib: null }); }
+      try { const s = await mySongRead(f, fromVideo), e = await mySongKeep(s); end({ file: e ? mySongFile(s.blob, e) : new File([s.blob], s.name + (fromVideo ? '.wav' : ''), { type: s.blob.type }), lib: null, buf: s.buf }); }
       catch (x) { busy = false; btn.textContent = was; toast(x && /^(That|This)/.test(x.message) ? x.message : 'That song couldn’t be read on this phone. Try an MP3 or M4A file.'); }
     };
     const pick = $('#msPick'), vid = $('#msVid');

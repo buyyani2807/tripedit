@@ -301,8 +301,8 @@ function vDetectBeat(ab) {
   for (let P = lag - 1; P <= lag + 1; P += 0.05) for (let o = 0; o < P; o++) { let s = 0; for (let x = o; x < N; x += P) s += env[Math.round(x)] || 0; if (s > pb) { pb = s; ph = o; per = P; } }
   return { bpm: 6000 / per, phase: ph / 100 };
 }
-async function vLoadSong(file) {
-  const ab = await mySongDecode(file, 48000);
+async function vLoadSong(file, buf) {
+  const ab = buf || await mySongDecode(file, 48000);
   V.music = { name: file.name, buf: ab, ...vDetectBeat(ab) }; V.mixKey = '';
 }
 
