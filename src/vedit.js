@@ -28,6 +28,17 @@ function vEdHtml(pre, cw, ch) {
       <span class="vedr"><button data-act="vUndo" id="vUndoBtn" aria-label="Undo">${VEI.undo}</button><button data-act="vRedo" id="vRedoBtn" aria-label="Redo">${VEI.redo}</button><button data-act="vSnap" aria-label="Save the frame at the white line as a photo">${VEI.cam}</button></span></div>
     <div id="vtl"></div>`;
 }
+/* the preview keeps its shape inside the space left over (a wide 16:9 video on a desktop was taller than that space and
+   covered the top bar); sized again whenever that space changes (panels, timeline, window) */
+let vEdRO = null;
+function vEdFit() {
+  const box = $('.vedpv'); if (!box) return;
+  const fit = () => {
+    const pl = box.querySelector('.player'); if (!pl || !box.isConnected) return; const pre = VPRESET[V.opt.preset], ar = pre.w / pre.h, W = box.clientWidth - 24, H = box.clientHeight - 8; if (W < 40 || H < 40) return;
+    const w = Math.floor(Math.min(W, H * ar)); Object.assign(pl.style, { top: '50%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translate(-50%,-50%)', width: w + 'px', height: Math.floor(w / ar) + 'px', maxWidth: 'none' });
+  };
+  vEdRO?.disconnect(); fit(); if (window.ResizeObserver) { vEdRO = new ResizeObserver(fit); vEdRO.observe(box); }
+}
 function vEdCtl() { const u = $('#vUndoBtn'), r = $('#vRedoBtn'), tot = $('#vEdTot'); if (tot && V.plan) tot.textContent = fmtT(V.plan.total); if (u) u.disabled = !V.hist?.length; if (r) r.disabled = !V.fut?.length; }
 const vEdBtn = (act, icon, label, extra = '') => `<button data-act="${act}" ${extra}>${icon}${label}</button>`;
 function vEdBar(s, sel, P, isPhoto) {
@@ -40,7 +51,7 @@ function vEdBar(s, sel, P, isPhoto) {
   if (V.bar === 'audio') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Audio</span>${T('music', VEI.audio, 'Music')}${T('voice', TLI.mic, 'Record')}${T('sfx', TLI.sfx, 'Sound FX')}${vEdBtn('vAudFile', VEI.file, 'Sound file')}`;
   if (V.bar === 'text') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Text</span>${vEdBtn('vAddText', VEI.addtext, 'Add text')}${T('hook', VEI.hook, 'Hook text')}${T('caps', VEI.cc, 'Captions')}${T('stk', TLI.stk, 'Stickers')}`;
   return `${vEdBtn('vEdPick', VEI.edit, 'Edit')}${vEdBtn('vEdBar', VEI.audio, 'Audio', 'data-b="audio"')}${vEdBtn('vEdBar', TLI.text, 'Text', 'data-b="text"')}${T('stk', TLI.stk, 'Stickers')}${vEdBtn('vAddPip', TLI.pip, 'Overlay')}
-    ${vEdBtn('vToolAt', TLI.fx, 'Effects', 'data-t="fx"')}${vEdBtn('vToolAt', TLI.look, 'Filters', 'data-t="look"')}${vEdBtn('vToolAt', TLI.adj, 'Adjust', 'data-t="adj"')}${T('caps', VEI.cc, 'Captions')}${T('canvas', TLI.canvas, 'Format')}${T('edits', VEI.auto, 'Auto edit')}`;
+    ${vEdBtn('vToolAt', TLI.fx, 'Effects', 'data-t="fx"')}${vEdBtn('vToolAt', TLI.look, 'Filters', 'data-t="look"')}${vEdBtn('vToolAt', TLI.adj, 'Adjust', 'data-t="adj"')}${T('caps', VEI.cc, 'Captions')}${T('canvas', TLI.canvas, 'Format')}${T('edits', VEI.auto, V.plan?.plain ? 'More' : 'Auto edit')}`;
 }
 /* the timeline area of the editor: timeline, then either a tool panel (sheet) or the clip's trim bar + tool row */
 function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
@@ -49,7 +60,7 @@ function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
   const addSound = !V.audio.length && !sheet ? `<button class="vedaddsnd" data-act="vEdBar" data-b="audio">♪ Add music, voice or sound</button>` : '';
   const tl = `<div class="tlwrap ved">${tlBox}${addSound}</div>`;
   if (sheet) {
-    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? 'Overlay' : L.kind === 'sticker' ? 'Sticker' : 'Text') : VED_TITLE[sheet] || 'Edit';
+    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? 'Overlay' : L.kind === 'sticker' ? 'Sticker' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
     const body = ['music', 'hook', 'caps', 'edits', 'exp'].includes(sheet) && !V.asel && !V.lsel ? vEdPanel(sheet) : panel;
     return `${tl}<section class="vsheet" aria-label="${esc(title)}"><div class="vshd"><b>${esc(title)}${s && !VED_GLOBAL.includes(sheet) && !V.asel && !V.lsel ? ` <span class="muted">· clip ${sel + 1}</span>` : ''}</b><button class="vsok" data-act="vSheetDone" aria-label="Done">${ico('check', 20)}</button></div><div class="vsbd">${body}</div></section>`;
   }
@@ -71,7 +82,7 @@ function vEdPanel(k) {
   if (k === 'caps') return `<div class="tlopt">${vEdSel('cap', VCAP, 'Caption style')}${vEdSel('lang', Object.fromEntries(Object.entries(VLANG).map(([k, v]) => [k, v[0]])), 'Spoken language')}
       ${V.cap?.lines.length ? `<div class="vcaps">${vCapLines()}</div>` : `<p class="small muted" style="margin:0">${o.cap === 'off' ? 'Pick a style to write captions from what you say. It runs on this phone.' : 'No speech found in the talking clips yet.'}</p>`}</div>`;
   if (k === 'edits') return `<div class="tlopt">${vCutsBar()}${V.stats || ''}
-      <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="vRemix">New B-roll picks</button>${V.manual ? '<button class="btn sm" data-act="vAuto">Undo my changes: auto-edit again</button>' : ''}</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${V.plan?.plain ? (V.manual ? '<button class="btn sm" data-act="vAuto">Undo my changes: full clips again</button>' : '') : `<button class="btn sm" data-act="vRemix">New B-roll picks</button>${V.manual ? '<button class="btn sm" data-act="vAuto">Undo my changes: auto-edit again</button>' : ''}`}</div>
       <label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label>
       <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm ghost" data-act="vDelReel" id="vDelReel">${ico('trash', 16)} Delete this reel</button><button class="btn sm ghost" data-act="vAgainNew">${ico('plus', 16)} New reel, other clips</button></div></div>`;
   return '';

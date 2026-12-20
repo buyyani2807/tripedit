@@ -133,7 +133,7 @@ async function viewHome() {
   ${tplHomeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
     <h2 style="margin:0 0 10px;font-size:18px">Tools</h2>
-    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['instant', 'Instant photo', 'instant']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cut', 'Edit video', 'vPlainOpen'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['instant', 'Instant photo', 'instant']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
   ${ftHomeHTML()}${wallHomeHTML()}
   ${spotHTML()}
