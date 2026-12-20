@@ -16,7 +16,8 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   const drag = async (sel, dx) => { const r = await page.locator(sel).first().boundingBox(); const x = r.x + r.width / 2, y = r.y + r.height / 2; await page.mouse.move(x, y); await page.mouse.down(); for (let k = 1; k <= 8; k++) await page.mouse.move(x + dx * k / 8, y); await page.mouse.up(); await page.waitForTimeout(400); };
   // 1. clip trim: pick a video seg, open Trim, drag the end handle left, then slide the middle right
   const i = await page.evaluate(() => TripEdit.V.plan.segs.findIndex(s => TripEdit.V.clips.find(c => c.id === s.clip)?.kind === 'video'));
-  await page.click(`.tlc[data-i="${i}"]`); await page.click('[data-act=vTool][data-t=trim]'); await page.waitForSelector('#vTrimBar .trbh.r');
+  await page.click(`.tlc[data-i="${i}"]`); // the trim bar shows as soon as a clip is tapped
+  if (await page.waitForSelector('#vTrimBar .trbh.r', { timeout: 3000 }).catch(() => null)) ok('trim shows on tap'); else fail('trim bar not shown on tap');
   await page.waitForTimeout(1500); // filmstrip
   await page.locator('#vtl').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + '/trim-clip.png' });
   const s0 = await seg(i); await drag('#vTrimBar .trbh.r', -40); const s1 = await seg(i);
