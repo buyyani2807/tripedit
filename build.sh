@@ -18,9 +18,12 @@ awk '/<style>/{exit} {print}' src/head.html > "$TMP/pre.html"
 awk '/<style>/{f=1;next} /<\/style>/{f=0} f' src/head.html > "$TMP/app.css"
 awk '/<\/style>/{f=1;next} f' src/head.html > "$TMP/post.html"
 ESBUILD=node_modules/.bin/esbuild
+# older phones: iPhones from iOS 14 (iPhone 6s and up) and Android Chrome 80+. esbuild rewrites newer syntax for them
+# and adds the -webkit- CSS prefixes old Safari needs (backdrop blur, masks).
+TARGETS=es2020,safari14,ios14,chrome80,edge88,firefox78
 if [ -x "$ESBUILD" ] && "$ESBUILD" --version >/dev/null 2>&1; then
-  "$ESBUILD" "$TMP/app.js" --minify --target=es2020 --charset=utf8 --legal-comments=none --log-level=warning --outfile="$TMP/app.min.js"
-  "$ESBUILD" "$TMP/app.css" --minify --charset=utf8 --log-level=warning --outfile="$TMP/app.min.css"
+  "$ESBUILD" "$TMP/app.js" --minify --target=$TARGETS --charset=utf8 --legal-comments=none --log-level=warning --outfile="$TMP/app.min.js"
+  "$ESBUILD" "$TMP/app.css" --minify --target=$TARGETS --charset=utf8 --log-level=warning --outfile="$TMP/app.min.css"
   mv "$TMP/app.min.js" "$TMP/app.js"; mv "$TMP/app.min.css" "$TMP/app.css"
 else
   echo "build: esbuild not installed, writing an unminified build (run npm install to minify)" >&2
