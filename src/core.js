@@ -315,7 +315,10 @@ async function wcRec(canvas, ac, node, opt = {}) {
   }
   if (!vcfg) throw new Error('no H.264 encoder');
   let acfg = null;
-  if (node && window.AudioEncoder && window.AudioData) {
+  // iPhones on iOS 16.4–18 have the video encoder but no AudioEncoder (iOS 26+): a WebCodecs reel would come out
+  // silent, so a reel with sound is recorded with MediaRecorder there instead
+  if (node && !(window.AudioEncoder && window.AudioData)) throw new Error('no audio encoder');
+  if (node) {
     for (const [codec, mc] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
       const c = { codec, sampleRate: ac.sampleRate, numberOfChannels: 2, bitrate: opt.abr || 160e3 };
       try { if ((await AudioEncoder.isConfigSupported(c)).supported) { acfg = c; acfg.mc = mc; break; } } catch (e) { }

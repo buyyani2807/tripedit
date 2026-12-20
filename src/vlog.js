@@ -601,7 +601,7 @@ function vTags(platform, cap) {
 function vPostCopy(plan, cap, platform = VPLAT[V.opt.preset] || 'instagram') {
   const st = VSTYLE[V.opt.style], hook = (V.opt.hook || st.hook || '').trim();
   const text = (cap?.lines || []).map(l => l.text).join(' ').replace(/\s+/g, ' ').trim();
-  let first = text.split(/(?<=[.!?।])\s/)[0] || ''; if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
+  let first = (text.match(/^[\s\S]*?[.!?।](?=\s)/) || [text])[0] || ''; // no lookbehind: iOS 16.3 and older can't even load a script that has one if (first.length > 140) first = first.slice(0, 140).replace(/\s+\S*$/, '') + '…';
   const { tags } = vTags(platform, cap);
   const credit = V.opt.music === 'own' ? songCredit(V.music?.lib) : '';
   return [hook, first && first !== hook ? first : '', credit, tags.join(' ')].filter(Boolean).join('\n\n');
