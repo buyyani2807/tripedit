@@ -302,7 +302,7 @@ function vDetectBeat(ab) {
   return { bpm: 6000 / per, phase: ph / 100 };
 }
 async function vLoadSong(file) {
-  const oc = new OfflineAudioContext(2, 48000, 48000), ab = await oc.decodeAudioData(await file.arrayBuffer());
+  const ab = await mySongDecode(file, 48000);
   V.music = { name: file.name, buf: ab, ...vDetectBeat(ab) }; V.mixKey = '';
 }
 

@@ -69,6 +69,29 @@ const srv = http.createServer((q, r) => {
     await page.setInputFiles('#msPick', '/tmp/msfx/locked.m4a');
     await page.waitForFunction(() => /locked by a music app/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => fail('no clear message for an unreadable song'));
     if (errs.length) fail('page errors: ' + errs.join(' | '));
+    // --- an older iPhone (iOS 13 to 14.4): Web Audio only as webkit*, decodeAudioData with callbacks only, no Blob.arrayBuffer
+    const old = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }), op = await old.newPage(), oerrs = [];
+    op.on('pageerror', e => oerrs.push(e.message));
+    await op.addInitScript(() => {
+      const mk = C => { const W = function (...a) { return new C(...a); }; W.prototype = C.prototype; return W; };
+      for (const C of [window.OfflineAudioContext, window.AudioContext]) {
+        const orig = C.prototype.decodeAudioData;
+        C.prototype.decodeAudioData = function (buf, ok, bad) { orig.call(this, buf).then(x => ok && ok(x), e => bad && bad(e)); return undefined; };
+      }
+      window.webkitOfflineAudioContext = mk(window.OfflineAudioContext); window.webkitAudioContext = mk(window.AudioContext);
+      delete window.OfflineAudioContext; delete window.AudioContext; delete Blob.prototype.arrayBuffer;
+    });
+    await op.goto('http://localhost:8098/index.html'); await op.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
+    if (await op.evaluate(() => typeof Blob.prototype.arrayBuffer !== 'function' || typeof OfflineAudioContext !== 'function')) fail('older-iPhone fill-ins missing');
+    await op.evaluate(() => TripEdit.A.studio()); await op.waitForSelector('[data-act=vMySongs]'); await op.click('[data-act=vMySongs]'); await op.waitForSelector('#msPick', { state: 'attached' });
+    await op.setInputFiles('#msPick', '/tmp/msfx/song.wav');
+    await op.waitForFunction(() => TripEdit.V.music && TripEdit.V.opt.music === 'own', null, { timeout: 20000 }).catch(() => fail('older iPhone: song not used'));
+    console.log('older iPhone song:', await op.evaluate(() => TripEdit.V.music && Math.round(TripEdit.V.music.bpm) + ' BPM'));
+    await op.locator('select[data-k=music]').selectOption('newsong'); await op.waitForSelector('#msVid', { state: 'attached' });
+    await op.setInputFiles('#msVid', '/tmp/msfx/IMG_0042.mp4');
+    await op.waitForFunction(() => /IMG 0042/.test(TripEdit.V.music?.name || ''), null, { timeout: 20000 }).catch(() => fail('older iPhone: video sound not used'));
+    if (oerrs.length) fail('older iPhone page errors: ' + oerrs.join(' | '));
+    await old.close();
   } catch (e) { fail(e.stack); await page.screenshot({ path: OUT + '/fail.png' }); }
   await b.close(); srv.close(); if (!process.exitCode) console.log('PASS mysongs');
 })();
