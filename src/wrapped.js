@@ -127,11 +127,36 @@ const wrBar = f => { const b = $('#wrBar'); if (b) b.style.width = Math.round(cl
 function wrActs(state) {
   const el = $('#wrAct'); if (!el) return; const mob = vMobile();
   el.innerHTML = state === 'ready' ? `<button class="btn primary big qk-share" data-act="wrShare">${ico('send', 20)} ${mob ? 'Share to Story' : 'Save video'}</button>
+      ${wrMusicHTML()}
       <div class="row">${mob ? '<button class="btn sm" data-act="wrSave">Save video</button>' : ''}<button class="btn sm" data-act="remixShare" data-id="wrapped">🔁 <span>Send friends the Wrapped link</span></button><button class="btn sm ghost" data-act="wrapped">Pick other photos</button></div>
       <p class="small muted">${mob ? 'Post it to your Instagram or WhatsApp Story. The link lets friends make their own in a minute.' : 'Send it to your phone to post. The link lets friends make their own.'}</p>`
     : state === 'error' ? `<div class="row"><button class="btn primary" data-act="wrapped">Pick again</button><button class="btn sm ghost" data-act="wrClose">Close</button></div>`
       : `<button class="btn sm ghost" data-act="wrClose">Cancel</button>`;
 }
+
+function wrMusicHTML() {
+  const M = WR.music;
+  return `<div class="wrmus"><span class="small muted">🎵 Music</span><div class="chips" role="group" aria-label="Music">${WR_TRACKS.map(k => `<button data-act="wrMusic" data-k="${k}" aria-pressed="${!M.buf && M.style === k}">${esc(STYLES[k].name)}</button>`).join('')}
+    <button data-act="wrSong" aria-pressed="${!!M.lib}">${M.lib ? '🎵 ' + esc(M.name) : 'Free songs…'}</button><button data-act="wrMySong" aria-pressed="${!!M.buf && !M.lib}">${M.buf && !M.lib ? '🎵 ' + esc(M.name) : 'My song…'}</button></div>
+    <span class="small muted">Tap one to remake the video with it. Cuts land on its beat.</span></div>`;
+}
+async function wrUseMusic(m) {
+  if (WR.busy || !WR.list) return;
+  WR.music = m; const run = ++WR.run; await wrFilm(run, null);
+}
+A.wrMusic = d => { if (STYLES[d.k]) wrUseMusic({ style: d.k }); };
+/* a song from the free library or the phone: decoded, its beat found (vlog.js), then the film is made again */
+async function wrSongFrom(r, lib) {
+  if (!r || WR.busy || !WR.list) return;
+  wrNote('Reading the song…');
+  try {
+    const ab = r.buf || await mySongDecode(r.file), b = vDetectBeat(ab);
+    if (ab.duration < 8) throw new Error('That song is too short for a Wrapped. Pick a longer one.');
+    wrUseMusic({ buf: ab, bpm: b.bpm, phase: b.phase, name: (lib?.t || r.file?.name || 'My song').replace(/\.[^.]+$/, '').slice(0, 40), lib: lib || null });
+  } catch (e) { wrNote(e.message && !/decode/.test(e.message) ? e.message : 'That song couldn’t be read here. Try an MP3 or M4A.'); }
+}
+A.wrSong = async () => { const r = await songLibOpen().catch(e => { toast(e.message); return null; }); if (r) wrSongFrom(r, r.lib); };
+A.wrMySong = async () => { const r = await mySongsOpen(); if (r) wrSongFrom(r, null); };
 
 /* --- reading the photos --- */
 async function wrRead(f) {
@@ -340,28 +365,58 @@ async function wrMake(files) {
   const run = ++WR.run; WR.busy = true; wrActs('busy'); wrUrl('');
   const wait = $('#wrWait'); if (wait) wait.hidden = false;
   let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
-  const imgs = {}; let ac = null;
+  WR.list = null; WR.counted = false;
   try {
     const list = await wrReadAll(files, k => { if (run !== WR.run) return; wrNote(`Reading ${k} of ${files.length}…`); wrBar(0.3 * k / files.length); }, run);
     if (run !== WR.run) return;
     if (list.length < WR_MIN) throw new Error(list.length ? `only ${list.length} of these could be read here. Pick at least ${WR_MIN}` : 'none of these photos could be read here');
-    list.forEach((it, i) => it.id = 'w' + i);
+    list.forEach((it, i) => it.id = 'w' + i); WR.list = list;
+  } catch (e) { wrFail(e, run); try { lock?.release(); } catch (x) { } if (run === WR.run) WR.busy = false; return; }
+  await wrFilm(run, lock);
+}
+function wrFail(e, run) {
+  if (run !== WR.run) return; console.error(e);
+  const m = String(e.message || e); wrNote('That didn’t work: ' + m.charAt(0).toLowerCase() + m.slice(1) + '. Try other photos.'); wrActs(WR.list ? 'ready' : 'error'); const w = $('#wrWait'); if (w) w.hidden = true;
+}
+/* the music: one of the app's own tracks, or a song (free library or the person's own) cut on its beat */
+const WR_TRACKS = ['dropit', 'bollypop', 'sunset', 'bhangra', 'lofi'];
+WR.music = { style: WR_STYLE };
+/* where a song is liveliest for the film's length, on a beat: the loudest stretch (most songs open quietly) */
+function wrSongStart(ab, len, bpm, phase) {
+  const beat = 60 / bpm, sr = ab.sampleRate, a = ab.getChannelData(0), hop = Math.round(sr / 10), n = Math.floor(a.length / hop), e = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = i * hop; k < (i + 1) * hop; k += 8) s += a[k] * a[k]; e[i] = s; }
+  const win = Math.round(len * 10); let best = phase, bs = -1;
+  for (let t = phase; t + len <= ab.duration - 0.5; t += beat * 4) { const i0 = Math.round(t * 10); let s = 0; for (let i = i0; i < Math.min(n, i0 + win); i++) s += e[i]; if (s > bs) { bs = s; best = t; } }
+  return Math.max(0, best);
+}
+async function wrFilm(run, lock) {
+  const imgs = {}; let ac = null; const list = WR.list;
+  WR.busy = true; wrActs('busy'); wrUrl(''); const wait0 = $('#wrWait'); if (wait0) wait0.hidden = false;
+  try {
+    const M = WR.music, bpm = M.buf ? M.bpm : STYLES[M.style]?.bpm || 120;
     const st = wrStats(list), year = wrYear(); WR.st = st;
     // only the photos the film shows are opened at full thumbnail size (memory on phones)
     for (const it of st.best.slice(0, 10)) { try { imgs[it.id] = await decodeImage(it.thumb); } catch (e) { } }
     st.best = st.best.filter(it => imgs[it.id]); if (!st.best.length) throw new Error('these photos couldn’t be opened');
-    const slides = wrSlides(st, imgs, year), beat = 60 / (STYLES[WR_STYLE]?.bpm || 120), slen = beat * 6, dur = slides.length * slen + 0.4;
+    // a new slide every 6 beats (4 on a slow song, 8 on a fast one), so a slide lasts about 2-3.3 s
+    const slides = wrSlides(st, imgs, year), beat = 60 / bpm, slen = beat * (beat * 6 < 2.1 ? 8 : beat * 6 > 3.3 ? 4 : 6), dur = slides.length * slen + 0.4;
     wrNote('Making your Wrapped…'); wrBar(0.32);
     const cv = $('#wrcv'); if (!cv) return; const x = cv.getContext('2d');
     const draw = slides.map(f => f(x));
     const frame = t => { const i = clamp(Math.floor(t / slen), 0, slides.length - 1), u = clamp((t - i * slen) / slen, 0, 1); x.save(); draw[i](u); x.restore(); if (u > 0.92 && i < slides.length - 1) { x.fillStyle = `rgba(255,255,255,${(u - 0.92) / 0.08 * 0.5})`; x.fillRect(0, 0, WR_W, WR_H); } if (markOn()) drawMark(x, WR_W, WR_H, 'tl'); if (WR.snap && u > 0.85 && !WR.snap[i]) WR.snap[i] = cv.toDataURL('image/jpeg', 0.75); }; // WR.snap: tests keep one picture per slide
     frame(0); const w = $('#wrWait'); if (w) w.hidden = true;
-    const music = await renderMusic(WR_STYLE, dur).catch(() => null);
+    const music = M.buf || await renderMusic(M.style, dur).catch(() => null);
     if (run !== WR.run) return;
     ac = takeAC(); ac.resume().catch(() => { }); const outN = ac.createGain(); let src = null;
     if (music) { src = ac.createBufferSource(); src.buffer = music; src.connect(outN); outN.connect(ac.destination); }
     const rec = await startRec(cv, ac, music ? outN : null, { vbr: 8e6, abr: 160e3 });
-    if (src) src.start(ac.currentTime + 0.02);
+    if (src) {
+      const t0 = ac.currentTime + 0.02;
+      if (M.buf) { // a song: from its liveliest part, faded in and out
+        const g = outN.gain; g.setValueAtTime(0.0001, t0); g.linearRampToValueAtTime(1, t0 + 0.25); g.setValueAtTime(1, t0 + dur - 1.4); g.linearRampToValueAtTime(0.0001, t0 + dur);
+        src.start(t0, wrSongStart(M.buf, dur, M.bpm, M.phase || 0), dur + 0.2);
+      } else src.start(t0);
+    }
     let t = 0, last = performance.now();
     await new Promise(res => {
       const step = now => {
@@ -376,12 +431,10 @@ async function wrMake(files) {
     let blob; try { blob = await rec.stop(); } finally { try { src?.stop(); } catch (e) { } }
     if (run !== WR.run) return;
     WR.blob = blob; WR.name = `TripEdit-${year}-Wrapped.${/mp4/.test(blob.type) ? 'mp4' : 'webm'}`;
-    wrBar(1); wrNote(`Ready · ${Math.round(dur)} seconds · ${st.n} photos`); wrUrl(URL.createObjectURL(blob)); wrActs('ready');
+    wrBar(1); wrNote(`Ready · ${Math.round(dur)} seconds · ${st.n} photos · 🎵 ${M.name || STYLES[M.style]?.name || ''}`); wrUrl(URL.createObjectURL(blob)); wrActs('ready');
     try { localStorage.setItem('tripedit:wrapped', String(year)); } catch (e) { }
-    buzz('wrapped:made'); growAfterExport(); remixWarm();
-  } catch (e) {
-    if (run !== WR.run) return; console.error(e);
-    const m = String(e.message || e); wrNote('That didn’t work: ' + m.charAt(0).toLowerCase() + m.slice(1) + '. Try other photos.'); wrActs('error'); const w = $('#wrWait'); if (w) w.hidden = true;
+    if (!WR.counted) { WR.counted = true; buzz('wrapped:made'); } growAfterExport(); remixWarm(); // a new song for the same photos isn't a new Wrapped
+  } catch (e) { wrFail(e, run);
   } finally {
     for (const k in imgs) try { imgs[k].close?.(); } catch (e) { }
     if (ac) ac.close().catch(() => { });

@@ -1,10 +1,10 @@
 // 2026 Wrapped and remix links end to end on a phone-sized screen.
 // Wrapped: Home card -> pick photos -> stats (months, places, aesthetic, colours, best shots) -> a ~20 s video -> share row.
 // Remix: /r/beat-drop opens Home with the remix card -> pick photos -> the 1-tap reel uses that template first.
-// /admin counts (via /api/admin/buzz). Needs: node test/mock-server.js (port 8090) and `python3 test/make_story.py /tmp/story`.
+// /admin counts (via /api/admin/buzz). Own-song step: SONG (default /tmp/wrsong/song.wav, a 100 BPM click track, see e2e-wrapped header). Needs: node test/mock-server.js (port 8090) and `python3 test/make_story.py /tmp/story`.
 const { chromium } = require(process.env.PW || '/opt/node-tools/node_modules/playwright');
 const fs = require('fs'), path = require('path');
-const BASE = process.env.BASE || 'http://localhost:8090', STORY = process.env.STORY || '/tmp/story', OUT = process.env.OUT || '/tmp/wrapped-out';
+const SONG = process.env.SONG || '/tmp/wrsong/song.wav', BASE = process.env.BASE || 'http://localhost:8090', STORY = process.env.STORY || '/tmp/story', OUT = process.env.OUT || '/tmp/wrapped-out';
 const fail = m => { console.log('FAIL', m); process.exitCode = 1; }, ok = m => console.log('ok:', m);
 const pics = (dir, n) => fs.readdirSync(path.join(STORY, dir)).filter(f => /\.jpe?g$/i.test(f)).sort().slice(0, n).map(f => path.join(STORY, dir, f));
 const buzz = async () => (await fetch(BASE + '/api/admin/buzz', { headers: { authorization: 'Bearer owner-secret-123' } })).json();
@@ -46,6 +46,20 @@ const buzz = async () => (await fetch(BASE + '/api/admin/buzz', { headers: { aut
   fs.writeFileSync(OUT + '/wrapped.mp4', Buffer.from(b64, 'base64'));
   const btns = await page.$$eval('#wrAct button', b => b.map(x => x.textContent.trim()));
   btns.some(b => /Wrapped link/.test(b)) ? ok('share row: ' + btns.join(' | ')) : fail('buttons ' + btns);
+  // music: another of the app's tracks, then the person's own song, each remakes the video on its beat
+  const before = r.size;
+  await page.click('#wrAct [data-act="wrMusic"][data-k="bollypop"]');
+  await page.waitForFunction(() => /Bolly pop/.test(document.querySelector('#wrNote')?.textContent) && document.querySelector('.qk-share'), null, { timeout: 120000 });
+  const r2 = await page.evaluate(() => ({ size: TripEdit.WR.blob?.size, on: document.querySelector('[data-k="bollypop"]').getAttribute('aria-pressed') }));
+  r2.size > 100e3 && r2.size !== before && r2.on === 'true' ? ok('remade with Bolly pop') : fail('track change ' + JSON.stringify(r2));
+  if (fs.existsSync(SONG)) {
+    await page.click('#wrAct [data-act="wrMySong"]'); await page.waitForSelector('[data-ms="pick"]');
+    const [sc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-ms="pick"]')]); await sc.setFiles(SONG);
+    await page.waitForFunction(() => /🎵 song/.test(document.querySelector('#wrNote')?.textContent) && document.querySelector('.qk-share'), null, { timeout: 120000 });
+    const r3 = await page.evaluate(() => ({ bpm: Math.round(TripEdit.WR.music.bpm), name: TripEdit.WR.music.name, note: document.querySelector('#wrNote').textContent, size: TripEdit.WR.blob?.size }));
+    Math.abs(r3.bpm - 100) <= 2 && r3.size > 100e3 ? ok(`own song "${r3.name}" at ${r3.bpm} BPM: ${r3.note}`) : fail('own song ' + JSON.stringify(r3));
+    await page.screenshot({ path: OUT + '/music.png' });
+  } else console.log('skip: no test song at', SONG);
   await page.click('[data-act="remixShare"][data-id="wrapped"]'); await page.waitForTimeout(400);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   /\/r\/wrapped/.test(clip) ? ok('Wrapped link copied: ' + clip) : fail('clipboard ' + clip);
