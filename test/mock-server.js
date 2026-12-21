@@ -1,7 +1,7 @@
 // Local stand-in for Cloudflare Pages: serves public/ and runs functions/ with an in-memory KV and a fake Stripe.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const routes = { 'config': await import('../functions/api/config.js'), 'checkout': await import('../functions/api/checkout.js'), 'verify': await import('../functions/api/verify.js'), 'entitlement': await import('../functions/api/entitlement.js'), 'portal': await import('../functions/api/portal.js'), 'ai/edit': await import('../functions/api/ai/edit.js'), 'ai/video': await import('../functions/api/ai/video.js'), 'ai/moments': await import('../functions/api/ai/moments.js'), 'trends': await import('../functions/api/trends.js'), 'ref': await import('../functions/api/ref.js'), 'account': await import('../functions/api/account.js'),
-  'admin/usage': await import('../functions/api/admin/usage.js'), 'admin/accounts': await import('../functions/api/admin/accounts.js'), 'admin/invites': await import('../functions/api/admin/invites.js'), 'feedback': await import('../functions/api/feedback.js'), 'admin/feedback': await import('../functions/api/admin/feedback.js') };
+  'admin/usage': await import('../functions/api/admin/usage.js'), 'admin/accounts': await import('../functions/api/admin/accounts.js'), 'admin/invites': await import('../functions/api/admin/invites.js'), 'admin/buzz': await import('../functions/api/admin/buzz.js'), 'buzz': await import('../functions/api/buzz.js'), 'feedback': await import('../functions/api/feedback.js'), 'admin/feedback': await import('../functions/api/admin/feedback.js') };
 import { ADMIN_HTML } from '../worker/admin-page.js';
 // invite rewards: the Referrals Durable Object on node:sqlite
 import { DatabaseSync } from 'node:sqlite'; import { Referrals } from '../functions/_lib/referrals.js';
@@ -72,7 +72,7 @@ http.createServer(async (req, res) => {
     const r = await (req.method === 'GET' ? mod.onRequestGet : mod.onRequestPost)({ request, env, ctx: { waitUntil: () => { } } });
     res.writeHead(r.status, Object.fromEntries(r.headers)); if (r.body) { for await (const c of r.body) res.write(c); } return res.end(); // streamed, like the Worker
   }
-  const f = path.join('public', u.pathname === '/' ? 'index.html' : u.pathname);
+  const f = path.join('public', u.pathname === '/' || /^\/(r|w)\/[a-z0-9-]+\/?$/.test(u.pathname) ? 'index.html' : u.pathname); // /r/<template> and /w/<couple>: the app itself, as on the Worker
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 }).listen(PORT, () => console.log('mock on', PORT));

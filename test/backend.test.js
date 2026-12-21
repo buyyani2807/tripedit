@@ -1384,3 +1384,29 @@ test('prices: guide pages show only the visitor\'s currency', async () => {
   const bot = await worker.fetch(new Request('https://x.example/trip-reel-maker', { headers: { 'cf-ipcountry': 'US', 'user-agent': 'WhatsApp/2.23' } }), env, {});
   assert.ok(!(await bot.text()).includes('₹'));
 });
+
+// --- 2026 Wrapped + remix links: counts on /admin, link previews for /r/<template> ---
+import * as buzzApi from '../functions/api/buzz.js';
+import * as adminBuzz from '../functions/api/admin/buzz.js';
+import { sharedPath, remixMeta, joinPreview } from '../worker/index.js';
+test('buzz: counts Wrapped and remix-link events, rejects unknown ones, owner sees totals and top templates', async () => {
+  const env = { USAGE: fakeUsageNS(), ADMIN_TOKEN: 'owner-secret-123' };
+  const send = b => buzzApi.onRequestPost({ request: new Request('https://x.example/api/buzz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }), env });
+  assert.equal((await send({ ev: 'hack', id: 'x' })).status, 400);
+  for (const b of [{ ev: 'wrapped:made' }, { ev: 'wrapped:made' }, { ev: 'wrapped:shared' }, { ev: 'remix:link', id: 'beat-drop' }, { ev: 'remix:open', id: 'beat-drop' }, { ev: 'remix:open', id: 'beat-drop' },
+    { ev: 'remix:done', id: 'beat-drop' }, { ev: 'remix:open', id: 'wrapped' }, { ev: 'remix:open', id: 'BAD id<script>' }]) assert.equal((await send(b)).status, 200);
+  assert.equal((await adminBuzz.onRequestGet({ request: admin('buzz', 'wrong-token-xyz'), env })).status, 401);
+  const s = await (await adminBuzz.onRequestGet({ request: admin('buzz', 'owner-secret-123'), env })).json();
+  assert.equal(s.totals['wrapped:made'].all, 2); assert.equal(s.totals['wrapped:shared'].today, 1); assert.equal(s.totals['remix:open'].week, 4);
+  assert.deepEqual(s.top[0], { id: 'beat-drop', opens: 2, done: 1, links: 1 });
+  assert.ok(!s.top.some(t => /script/i.test(t.id)), 'a bad template id is not stored');
+  assert.equal((await buzzApi.onRequestPost({ request: new Request('https://x.example/api/buzz', { method: 'POST', body: '{"ev":"wrapped:made"}' }), env: {} })).status, 200); // no USAGE: quiet
+});
+test('remix links: /r/<template> is a shared page with the template in its preview', () => {
+  assert.equal(sharedPath('/r/beat-drop'), '/r'); assert.equal(sharedPath('/r/wrapped'), '/r'); assert.equal(sharedPath('/r'), null); assert.equal(sharedPath('/r/Bad_Id'), null); assert.equal(sharedPath('/r/a/b'), null);
+  assert.match(remixMeta('/r/beat-drop')[0], /Wait for the drop: make this reel with your photos/);
+  assert.match(remixMeta('/r/wrapped')[0], /Wrapped/);
+  assert.match(remixMeta('/r/nope-not-a-template')[0], /Make this reel with your photos/);
+  const html = '<html><head><title>TripEdit</title><meta property="og:title" content="TripEdit"><meta property="og:description" content="d"><meta property="og:url" content="https://mytripedit.com/"></head>';
+  assert.match(joinPreview(html, 'https://mytripedit.com', '/r', '/r/beat-drop'), /og:title" content="💥 Wait for the drop/);
+});

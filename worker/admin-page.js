@@ -94,6 +94,19 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     <p class="note">A friend counts once they open an invite link and make their first album, collage or reel. Codes are anonymous (no names, emails or phone numbers). To thank a top creator, ask them to tell you their code from the Share screen.</p>
   </div>
 
+  <div class="card" style="margin-top:14px" id="bzCard"><h2>2026 Wrapped and remix links</h2>
+    <div class="grid tiles">
+      <div><div class="k">Wrapped videos made</div><div class="v" id="bzMade">–</div><div class="s" id="bzMadeS"></div></div>
+      <div><div class="k">Wrapped shared</div><div class="v" id="bzShared">–</div><div class="s" id="bzSharedS"></div></div>
+      <div><div class="k">Remix links opened</div><div class="v" id="bzOpen">–</div><div class="s" id="bzOpenS"></div></div>
+      <div><div class="k">Reels made from a remix link</div><div class="v" id="bzDone">–</div><div class="s" id="bzDoneS"></div></div>
+    </div>
+    <div id="bzMsg" class="small muted" style="margin-top:10px" role="status"></div>
+    <h2 style="margin-top:16px">Most remixed</h2>
+    <div class="scroll"><table><thead><tr><th>Template</th><th class="n">Links sent</th><th class="n">Opened</th><th class="n">Reels made</th></tr></thead><tbody id="bzRows"></tbody></table></div>
+    <p class="note">Counts only: no photos, names or devices. "Opened" counts each visit to a mytripedit.com/r/… link; "wrapped" is the Wrapped link. A good remix link turns about 1 in 5 opens into a reel.</p>
+  </div>
+
   <div class="card" style="margin-top:14px" id="fbCard"><h2>Feedback</h2>
     <div class="grid tiles">
       <div><div class="k">Messages</div><div class="v" id="fAll">–</div><div class="s" id="fToday"></div></div>
@@ -221,7 +234,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
   }
 
   function render(s) {
-    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts(); loadInvites(); loadFeedback();
+    $('login').hidden = true; $('app').hidden = false; $('warn').hidden = true; if (!tplOnce) { tplOnce = true; loadTpl(); loadMusic(); } loadAccounts(); loadInvites(); loadBuzz(); loadFeedback();
     var byDay = {}; s.daily.forEach(function (d) { byDay[d.day] = d; });
     var t = byDay[s.today] || { calls: 0, ok: 0, failed: 0, blocked: 0, credits: 0, cost: 0 };
     var v = s.video || { cap: 0, spentToday: 0, clipsToday: 0 }, p = s.photo || { cap: s.cap, spentToday: 0 };
@@ -322,6 +335,16 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
       $('iMsg').textContent = 'Rewards: ' + int(r.inviterReward) + ' credits to the inviter per friend (up to ' + int(r.maxRewardsPerMonth) + ' friends a month), ' + int(r.friendWelcome) + ' to the friend. Daily limit for free credits: REF_DAILY_CREDITS.';
       $('iRows').innerHTML = v.top && v.top.length ? v.top.map(function (t) { return '<tr><td><b>' + esc(t.code) + '</b></td><td class="n">' + int(t.invited) + '</td><td class="n">' + int(t.earned) + '</td><td class="n hm">' + int(t.credits) + '</td><td class="hm">' + esc(when(t.created)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="muted">Nobody has invited a friend yet.</td></tr>';
     }, function (e) { $('iMsg').textContent = e.message; });
+  }
+  function loadBuzz() {
+    return api('buzz').then(function (v) {
+      var t = v.totals || {}, g = function (k) { return t[k] || { today: 0, week: 0, all: 0 }; };
+      var tile = function (id, k) { var x = g(k); $(id).textContent = int(x.all); $(id + 'S').textContent = int(x.today) + ' today · ' + int(x.week) + ' in 7 days'; };
+      tile('bzMade', 'wrapped:made'); tile('bzShared', 'wrapped:shared'); tile('bzOpen', 'remix:open'); tile('bzDone', 'remix:done');
+      var o = g('remix:open').all, d = g('remix:done').all;
+      $('bzMsg').textContent = int(g('remix:link').all) + ' remix links sent · ' + int(g('remix:start').all) + ' people picked photos from one' + (o ? ' · ' + Math.round(100 * d / o) + '% of opens became a reel' : '');
+      $('bzRows').innerHTML = v.top && v.top.length ? v.top.map(function (r) { return '<tr><td><b>' + esc(r.id) + '</b></td><td class="n">' + int(r.links) + '</td><td class="n">' + int(r.opens) + '</td><td class="n">' + int(r.done) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="muted">No remix links opened yet.</td></tr>';
+    }, function (e) { $('bzMsg').textContent = e.message; });
   }
   var KIND = { idea: 'Idea', bug: 'Something broke', love: 'Love it', other: 'Other / partnership', contact: 'Question' };
   function stars(n) { return n ? '<span style="color:#ffb03a;letter-spacing:1px">' + '★★★★★'.slice(0, n) + '</span><span class="muted">' + '★★★★★'.slice(n) + '</span>' : '<span class="muted">–</span>'; }

@@ -2,7 +2,7 @@
    It drives the Reel Studio engine (V state, vAnalyze, vPlan, vRecordReel) with the week's top template, every clip as
    B-roll (so the beat pattern applies) and no captions (nothing to download). "Edit in Studio" opens the same reel
    with every control. Everything runs on the device. ---------- */
-const Q = { open: false, busy: false, list: [], ti: 0, url: '', run: 0, prev: null };
+const Q = { open: false, busy: false, list: [], ti: 0, url: '', run: 0, prev: null, force: null, fromLink: null }; // force/fromLink: a remix link (wrapped.js)
 const QMAX = 60; // more than this many picks only slows the first reel down; a 15-second reel uses far fewer
 
 /* this week's templates that suit what was picked, best first: picks featured from /admin, then this week's trend formats
@@ -46,6 +46,7 @@ async function qStart(files) {
   if (files.length > QMAX) { toast(`Using your first ${QMAX} picks. A 15-second reel only needs a few.`, 4000); files = files.slice(0, QMAX); }
   A.vClear(); await vAddFiles(files); V.clips.forEach(c => c.role = 'broll'); // talking clips keep their picture and lose the speech cuts: the beat pattern is the point here
   vLoadTrends(); vLoadTemplates(); Q.ti = 0; Q.list = [];
+  if (Q.fromLink) buzz('remix:start', Q.fromLink); // picked photos from a friend's remix link (wrapped.js)
   qOpen(); qMake(true);
 }
 
@@ -71,6 +72,7 @@ function qActs(state) {
   const next = Q.list.length > 1 ? Q.list[(Q.ti + 1) % Q.list.length] : null;
   el.innerHTML = state === 'ready' ? `<button class="btn primary big qk-share" data-act="qShare">${ico('send', 20)} ${vMobile() ? 'Share' : 'Save video'}</button>
       <div class="row">${vMobile() ? '<button class="btn sm" data-act="qSave">Save video</button>' : ''}${next ? `<button class="btn sm" data-act="qNext">${esc(next.emoji)} <span>Try another trend</span></button>` : ''}<button class="btn sm ghost" data-act="qStudio">Edit in Studio</button><button class="btn sm" data-act="qAgain">${ico('plus', 16)} New reel</button></div>
+      ${remixRowHTML(Q.list[Q.ti], 'qk-rmx')}
       <p class="small muted">${vMobile() ? 'Pick Instagram, WhatsApp or Snapchat. The caption and hashtags are copied, so just paste.' : 'Send it to your phone to post. The caption and hashtags are copied.'}</p>`
     : state === 'error' ? `<div class="row"><button class="btn primary" data-act="quick">Pick again</button><button class="btn sm ghost" data-act="qStudio">Open Studio</button></div>`
       : `<button class="btn sm ghost" data-act="qClose">Cancel</button>`;
@@ -88,7 +90,7 @@ async function qMake(first) {
       if (run !== Q.run) return;
       if (!V.clips.some(c => c.status === 'done')) throw new Error(V.clips[0]?.error || 'None of these could be read here');
       await Promise.race([vLoadTemplates(), sleep(2500)]);
-      Q.list = qTemplates(); Q.ti = 0; if (!Q.list.length) throw new Error('No trend templates are available right now');
+      Q.list = remixFirst(qTemplates(), V.clips.filter(c => c.status === 'done').length); Q.ti = 0; // a remix link's template first (wrapped.js) if (!Q.list.length) throw new Error('No trend templates are available right now');
     }
     const t = Q.list[Q.ti]; qName(t);
     vUseTpl(t.id); // also remembered in Studio
@@ -103,7 +105,8 @@ async function qMake(first) {
     const o = await vRecordReel({ mirror: cv, note: m => run === Q.run && qNote(m.startsWith('Exporting') ? 'Making your reel… it plays here while it’s saved.' : m), onTick: f => { if (run !== Q.run) return; if (!shown.on) { shown.on = true; const w = $('#qkWait'); if (w) w.hidden = true; } qBar(0.3 + 0.7 * f); } });
     if (run !== Q.run) return;
     qBar(1); qNote(`Ready · ${Math.round(V.plan.total)} seconds · ${(o.blob.size / 1e6).toFixed(1)} MB`);
-    qUrl(URL.createObjectURL(o.blob)); qActs('ready'); growAfterExport();
+    qUrl(URL.createObjectURL(o.blob)); qActs('ready'); growAfterExport(); remixWarm();
+    if (Q.fromLink) { buzz('remix:done', Q.fromLink); Q.fromLink = null; }
   } catch (e) {
     if (run !== Q.run) return; console.error(e);
     qNote('That didn’t work: ' + (e.message || e) + '. Try fewer or different photos.'); qActs('error'); const w = $('#qkWait'); if (w) w.hidden = true;
@@ -136,7 +139,7 @@ A.qNext = () => { if (Q.busy || Q.list.length < 2) return; Q.ti = (Q.ti + 1) % Q
 A.qStudio = () => { const had = !!V.plan; qClose(true); A.studio(); if (had) { vPaintRight(); if (V.out) vPaintOut(); } };
 A.qClose = () => qClose();
 function qClose(fromBack) {
-  if (!Q.open) return; Q.open = false; Q.run++;
+  if (!Q.open) return; Q.open = false; Q.run++; Q.fromLink = null; Q.force = null;
   if (V.player) { V.player.stop(); V.player = null; }
   Q.busy = false; V.busy = false; qUrl('');
   if (Q.prev) { V.opt.cap = Q.prev.cap; V.opt.preset = Q.prev.preset; Q.prev = null; }

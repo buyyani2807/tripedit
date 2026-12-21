@@ -25,6 +25,8 @@ import * as adminSubs from '../functions/api/admin/subs.js';
 import * as adminAccounts from '../functions/api/admin/accounts.js';
 import * as adminMusic from '../functions/api/admin/music.js';
 import * as adminInvites from '../functions/api/admin/invites.js';
+import * as adminBuzz from '../functions/api/admin/buzz.js';
+import * as buzz from '../functions/api/buzz.js';
 import * as adminFeedback from '../functions/api/admin/feedback.js';
 import * as feedback from '../functions/api/feedback.js';
 import * as songs from '../functions/api/songs.js';
@@ -40,12 +42,13 @@ export { Referrals } from '../functions/_lib/referrals.js'; // Durable Object: i
 export { Trips } from '../functions/_lib/trips.js'; // Durable Object: Friends trips (shared albums), members and items
 export { Accounts } from '../functions/_lib/accounts.js'; // Durable Object: sign-in accounts, their purchases and credit history
 import { json } from '../functions/_lib/util.js';
+import { TEMPLATES } from '../functions/_lib/templates.js';
 
 const ROUTES = {
   '/api/config': config, '/api/checkout': checkout, '/api/verify': verify, '/api/entitlement': entitlement,
   '/api/portal': portal, '/api/webhook': webhook, '/api/ai/edit': aiEdit, '/api/ai/video': aiVideo, '/api/ai/moments': aiMoments, '/api/trends': trends, '/api/templates': templates, '/api/ref': ref, '/api/account': account,
   '/api/rzp/checkout': rzpCheckout, '/api/rzp/verify': rzpVerify, '/api/rzp/webhook': rzpWebhook, '/api/rzp/cancel': rzpCancel,
-  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/print': adminPrint, '/api/admin/subs': adminSubs, '/api/admin/accounts': adminAccounts, '/api/admin/templates': adminTemplates, '/api/admin/music': adminMusic, '/api/admin/invites': adminInvites, '/api/admin/feedback': adminFeedback, '/api/feedback': feedback,
+  '/api/admin/usage': adminUsage, '/api/admin/cap': adminCap, '/api/admin/print': adminPrint, '/api/admin/subs': adminSubs, '/api/admin/accounts': adminAccounts, '/api/admin/templates': adminTemplates, '/api/admin/music': adminMusic, '/api/admin/invites': adminInvites, '/api/admin/buzz': adminBuzz, '/api/buzz': buzz, '/api/admin/feedback': adminFeedback, '/api/feedback': feedback,
   '/api/songs': songs, '/api/song': song,
   '/api/trip': trip, '/api/trip/upload': tripUpload, '/api/trip/file': tripFile,
 };
@@ -78,12 +81,21 @@ const SHARED = {
   '/recap': ['Our trip recap just dropped 🎁', 'The numbers, the awards and the best moments of our trip. Made with TripEdit.'],
   '/w': ['Share your wedding photos with the couple 📸', 'Scan, type your name and send your photos and a wish. No app, no sign-up. They show on the big screen in the hall.'],
   '/family': ['Help approve our wedding guest photos', 'You’ve been asked to help the family approve guests’ photos for the hall screen and the album.'],
+  '/r': ['Make this reel with your photos', 'A friend made this with TripEdit. Pick your photos and get the same reel in seconds. Free, on your phone.'],
   '/wall': ['Wedding guest wall', 'The live slideshow of guests’ photos and wishes for the hall screen.'],
 };
-/* the shared-link page a path belongs to: /join, /album, /recap, /wall, or /w/<couple> (a wedding guest wall's short link) */
-export const sharedPath = path => SHARED[path] && path !== '/w' ? path : /^\/w\/[a-z0-9-]{3,40}$/i.test(path) ? '/w' : null;
-export function joinPreview(html, origin, path = '/join') {
-  const [T, D] = SHARED[path];
+/* the shared-link page a path belongs to: /join, /album, /recap, /wall, /w/<couple> (a wedding guest wall's short link)
+   or /r/<template> (a remix link: make the same reel with your own photos; /r/wrapped is the 2026 Wrapped) */
+export const sharedPath = path => SHARED[path] && path !== '/w' && path !== '/r' ? path : /^\/w\/[a-z0-9-]{3,40}$/i.test(path) ? '/w' : /^\/r\/[a-z0-9][a-z0-9-]{0,39}$/.test(path) ? '/r' : null;
+/* a remix link's preview: the template's own name when it is a known one */
+export function remixMeta(path) {
+  const id = path.slice(3);
+  if (id === 'wrapped') return ['My 2026 Wrapped just dropped 🎁 Make yours', 'Your year in photos: the places, the months, your aesthetic and your shot of the year. Free, and your photos stay on your phone.'];
+  const t = TEMPLATES.list.find(x => x.id === id), name = t ? String(t.name).replace(/\s*\{[a-z]+\}/g, '').trim() : '';
+  return t ? [`${t.emoji} ${name}: make this reel with your photos`, `${t.desc}. Pick your photos and TripEdit makes the same reel in seconds. Free, on your phone.`] : SHARED['/r'];
+}
+export function joinPreview(html, origin, path = '/join', full = path) {
+  const [T, D] = path === '/r' ? remixMeta(full) : SHARED[path];
   return html.replace(/(<meta[^>]+property="og:title"[^>]+content=")[^"]*/i, '$1' + T).replace(/<title>[^<]*<\/title>/i, `<title>${T}</title>`).replace(/(<meta[^>]+name="twitter:title"[^>]+content=")[^"]*/i, '$1' + T)
     .replace(/(<meta[^>]+property="og:description"[^>]+content=")[^"]*/i, '$1' + D).replace(/(<meta[^>]+name="(?:twitter:)?description"[^>]+content=")[^"]*/gi, '$1' + D)
     .replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + origin + path);
@@ -122,7 +134,7 @@ export default {
     // response that ends right after <head>, instead of the 400 KB app streamed in chunks.
     if (PREVIEW_BOT.test(request.headers.get('user-agent') || '')) {
       let body = previewPage(await res.text(), url.origin);
-      if (join) body = joinPreview(body, url.origin, join).replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + url.origin + (join === '/w' ? path : join));
+      if (join) body = joinPreview(body, url.origin, join, path).replace(/(<meta[^>]+property="og:url"[^>]+content=")[^"]*/i, '$1' + url.origin + (join === '/w' || join === '/r' ? path : join));
       if (lang) body = localizeTags(body, lang);
       const headers = { 'content-type': 'text/html; charset=utf-8', 'content-length': String(new TextEncoder().encode(body).length), 'cache-control': 'public, max-age=300' };
       if (join) headers['x-robots-tag'] = 'noindex';
@@ -132,9 +144,9 @@ export default {
     const abs = { element(el) { let v = el.getAttribute('content') || ''; if (v.startsWith(HOME)) v = v.slice(HOME.length); if (v.startsWith('/')) el.setAttribute('content', url.origin + v); } };
     let rw = new HTMLRewriter()
       .on('meta[property="og:url"]', abs).on('meta[property="og:image"]', abs).on('meta[property="og:image:secure_url"]', abs).on('meta[name="twitter:image"]', abs).on('meta[itemprop="image"]', abs).on('link[rel="image_src"]', { element(el) { const v = el.getAttribute('href') || ''; if (v.startsWith(HOME)) el.setAttribute('href', url.origin + v.slice(HOME.length)); } })
-      .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', SHARED[join][0]); } })
-      .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', SHARED[join][1]); } })
-      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + (join === '/w' ? path : join)); } });
+      .on('meta[property="og:title"]', { element(el) { if (join) el.setAttribute('content', (join === '/r' ? remixMeta(path) : SHARED[join])[0]); } })
+      .on('meta[property="og:description"]', { element(el) { if (join) el.setAttribute('content', (join === '/r' ? remixMeta(path) : SHARED[join])[1]); } })
+      .on('meta[property="og:url"]', { element(el) { if (join) el.setAttribute('content', url.origin + (join === '/w' || join === '/r' ? path : join)); } });
     // Search engines: the localized home page gets its own title, description and canonical (worker/seo.js).
     if (lang) rw = localizeHome(rw, lang);
     // The app picks rupees or US dollars from where it's opened; tell it now so the first prices it paints are already right.
