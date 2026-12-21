@@ -162,7 +162,7 @@ async function aivFile(id) {
 A.aivDl = async d => { const f = await aivFile(d.id); if (f) saveFile(f, f.name); };
 A.aivStudio = async d => {
   const f = await aivFile(d.id); if (!f) return;
-  await vAddFiles([f]); S.project = null; go('vlog'); vPaintClips(); vNote(`AI clip added (${plural(V.clips.length, 'clip')} in all). Add your own clips too, then tap “Make my reel”.`);
+  await vAddFiles([f]); S.project = null; vSwitch(false); go('vlog'); vPaintClips(); vNote(`AI clip added (${plural(V.clips.length, 'clip')} in all). Add your own clips too, then tap “Make my reel”.`);
 };
 A.aivTrip = async d => {
   const f = await aivFile(d.id); if (!f) return;

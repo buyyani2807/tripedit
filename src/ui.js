@@ -37,7 +37,7 @@ const ICON = {
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function tabbar() {
   const el = $('#tabbar'); if (!el) return; const v = S.view, P = S.project;
-  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.event ? 'Event' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage', 'print'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog'], ['ai', 'AI', 'ai', v === 'ai' || v === 'aivideo' || v === 'avatar'], ['plans', 'Premium', 'star', v === 'plans']];
+  const tabs = [['home', 'Home', 'home', v === 'home' && !P], ['trip', P ? (P.kind === 'photos' ? 'Photos' : P.event ? 'Event' : P.outing ? 'Outing' : 'Trip') : 'New trip', 'trip', ['upload', 'best', 'review', 'share', 'edit', 'photos', 'collage', 'print'].includes(v)], ['studio', 'Studio', 'studio', v === 'vlog' && !vIsPlain()], ['ai', 'AI', 'ai', v === 'ai' || v === 'aivideo' || v === 'avatar'], ['plans', 'Premium', 'star', v === 'plans']];
   el.innerHTML = tabs.map(([a, l, i, on]) => `<button data-act="tab" data-v="${a}" ${on ? 'aria-current="page"' : ''} ${a === 'studio' ? 'class="mid"' : ''}>${a === 'studio' ? `<span>${ico(i, 18)}</span>` : ico(i)}${l}</button>`).join('');
 }
 A.tab = d => { if (d.v === 'home') return A.home(); if (d.v === 'studio') return A.studio(); if (d.v === 'plans') return A.plans(); if (d.v === 'ai') return A.aiHub(); if (S.project) return go(S.project.lastView && S.project.lastView !== 'edit' ? S.project.lastView : S.project.kind === 'photos' ? 'photos' : S.project.highlights ? 'review' : 'upload'); A.newTrip(); };
@@ -64,9 +64,9 @@ A.go = d => go(d.v);
 let navPop = false, navInit = false;
 function navRecord(v, prev) {
   if (navPop) return;
-  const st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? '#studio' : '#' + v;
+  const pl = v === 'vlog' && vIsPlain(), st = { v, p: S.project?.id || null, g: v === 'friends' || v === 'ftpick' ? S.ft?.rec.id : null, pl }, url = v === 'home' ? location.pathname + location.search : v === 'vlog' ? (pl ? '#video' : '#studio') : '#' + v;
   if (v === 'join' || v === 'album' || v === 'recap' || v === 'wguest' || v === 'wtv' || v === 'wfam') return;
-  const same = history.state && history.state.v === v && history.state.p === st.p;
+  const same = history.state && history.state.v === v && history.state.p === st.p && !!history.state.pl === pl;
   if (!navInit || same) history.replaceState(st, '', url); else history.pushState(st, '', url);
   navInit = true;
 }
@@ -75,7 +75,7 @@ addEventListener('popstate', async e => {
   try {
     closeSheet(); $('#dlg').hidden = true;
     if (!st || st.v === 'home') { S.project = null; go('home'); }
-    else if (st.v === 'vlog') { S.project = null; go('vlog'); }
+    else if (st.v === 'vlog') { S.project = null; vSwitch(!!st.pl); go('vlog'); }
     else if (st.v === 'plans') go('plans');
     else if (st.v === 'account') go('account');
     else if (st.v === 'ai') { S.project = null; go('ai'); }
@@ -798,7 +798,7 @@ window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle,
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot() || wallBoot()) { } else if (/studio/.test(location.hash)) go('vlog'); else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last) && (!CRASH.crashed || CRASH.culprit)) openProject(last); else go('home');
+  if (ftBoot() || wallBoot()) { } else if (/studio/.test(location.hash)) A.studio(); else if (location.hash === '#video') { vSwitch(true); go('vlog'); } else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last) && (!CRASH.crashed || CRASH.culprit)) openProject(last); else go('home');
   // the phone closed TripEdit last time (out of memory): say what was done about it, so the reload isn't a mystery
   if (CRASH.culprit) toast('Your phone closed TripEdit while it checked a big clip. That check is now skipped for that clip, and your trip is safe.', 8000);
   else if (CRASH.crashed && last) toast('Your phone closed TripEdit last time. Your trip is saved: open it from Home.', 8000);

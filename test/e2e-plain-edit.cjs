@@ -1,6 +1,6 @@
 // Plain edit (full video, not a reel): Home's "Edit a video" opens the Studio in plain mode; the whole video goes into the
 // editor at full length with its own sound and its own shape; split + delete work; the export is the edited length;
-// switching to "Make a reel" makes a short reel again, and the Studio tab opens in reel mode.
+// Reel Studio (a separate tool) makes a short reel from the same clips, and the Studio tab opens in reel mode.
 // Needs the 8091 server (python3 -m http.server 8091 -d public), clips from test/make_clips.sh in CLIPS (default /home/user/vtest),
 // plus long.webm there: ffmpeg -f lavfi -i "testsrc2=s=360x640:d=70" -f lavfi -i "sine=f=330:d=70:sample_rate=48000" -c:v libvpx-vp9 -deadline realtime -b:v 300k -c:a libopus -shortest long.webm; touch -d '2026-12-01 09:00' long.webm
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
@@ -44,9 +44,9 @@ async function run(b, W, H, tag) {
     const f = `${OUT}/plain-export.${out.name.split('.').pop()}`; fs.writeFileSync(f, Buffer.from(out.b64, 'base64')); ok(`exported ${out.name} -> ${f}`);
     await page.click('[data-act=vSheetDone]').catch(() => { });
   }
-  // 5. back to settings, switch to "Make a reel": a short auto-edited reel again
+  // 5. the Studio tab (Reel Studio, a separate tool): same clips, Make my reel gives a short auto-edited reel again
   await page.evaluate(() => { TripEdit.V.asr = async () => ({ chunks: [] }); }); // no captions model download in the test
-  await page.click('[data-act=vEdClose]'); await page.click('[data-act=vMode][data-m=reel]');
+  await page.click('[data-act=vEdClose]'); if (await page.$('#vmode')) fail(`${tag} the reel/full-video switch is still on the page`); await page.evaluate(() => TripEdit.A.studio()); if (await page.evaluate(() => !!TripEdit.V.plan)) fail(`${tag} plain edit carried into Reel Studio`); await page.click('#vMakeBtn');
   await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy && !TripEdit.V.plan.plain, null, { timeout: 60000 }).catch(() => { });
   const r = await page.evaluate(() => ({ plain: !!TripEdit.V.plan?.plain, total: TripEdit.V.plan?.total, style: TripEdit.V.opt.style, preset: TripEdit.V.opt.preset, vis: getComputedStyle(document.querySelector('#vstyles')).display }));
   if (r.plain || r.style === 'plain' || r.total > 61 || r.vis === 'none') fail(`${tag} back to reel ${JSON.stringify(r)}`); else ok(`${tag} Make a reel again: ${r.total.toFixed(1)}s ${r.style}`);
