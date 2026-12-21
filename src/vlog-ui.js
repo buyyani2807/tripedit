@@ -295,9 +295,8 @@ function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.rou
 /* ---------- Reel Studio screen ---------- */
 function viewVlog() {
   main.innerHTML = `<section class="band studio"><div class="wrap">
-    ${dscBar('studio')}<div class="shead"><p class="kicker">Reel Studio · for creators</p><h1 id="vh1">Raw clips in. Post-ready reel out.</h1>
+    ${dscBar('studio')}<div class="shead"><p class="kicker" id="vkick">Reel Studio · for creators</p><h1 id="vh1">Raw clips in. Post-ready reel out.</h1>
     <p class="muted" id="vlede">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
-    <div class="vmode" role="radiogroup" aria-label="What to make" id="vmode"></div>
     <div class="sgrid" id="vsgrid">
       <div>
         <h2>1 · Your clips</h2><div id="vclips"></div>
@@ -313,20 +312,12 @@ function viewVlog() {
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote('Adding your clips… you can tap “Make my reel” any time.'); vReadAhead().then(() => { if (!V.busy) vNote(`${plural(V.clips.filter(c => c.status === 'done').length, 'clip')} ready. Tap “Make my reel”.`); }); };
   vPaintMode(); vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
 }
-/* Reel (auto-edited, short) or plain edit (the whole video, edited by hand) */
+/* Reel Studio (auto-edited, short reel) or the Video editor (the whole video, edited by hand): two separate tools on one screen */
 function vPaintMode() {
-  const el = $('#vmode'); if (!el) return; const plain = vIsPlain();
-  el.innerHTML = [['reel', 'Make a reel', 'Auto-cut to a short reel with music and captions'], ['plain', 'Edit full video', 'Keep the whole video. Trim, split, add text or music yourself']]
-    .map(([k, h, p]) => `<button role="radio" data-act="vMode" data-m="${k}" aria-checked="${(k === 'plain') === plain}"><b>${h}</b><span>${p}</span></button>`).join('');
-  $('#vsgrid')?.classList.toggle('plain', plain);
-  const h = $('#vh1'), l = $('#vlede'); if (h) { if (!V.lede) V.lede = l.textContent; h.textContent = plain ? 'Your whole video. Edited your way.' : 'Raw clips in. Post-ready reel out.'; l.textContent = plain ? 'Nothing is cut for you. Trim the ends, split and delete parts, add text, stickers, music or a filter, then save it at full length.' : V.lede; }
+  const plain = vIsPlain(); $('#vsgrid')?.classList.toggle('plain', plain);
+  const k = $('#vkick'), h = $('#vh1'), l = $('#vlede'); if (h) { if (!V.lede) V.lede = l.textContent; k.textContent = plain ? 'Video editor' : 'Reel Studio · for creators'; h.textContent = plain ? 'Your whole video. Edited your way.' : 'Raw clips in. Post-ready reel out.'; l.textContent = plain ? 'Nothing is cut for you. Trim the ends, split and delete parts, add text, stickers, music or a filter, then save it at full length.' : V.lede; }
   const b = $('#vMakeBtn'); if (b) b.textContent = plain ? 'Open in editor' : 'Make my reel';
 }
-A.vMode = d => {
-  const plain = d.m === 'plain'; if (!vModeSet(plain, true)) return;
-  V.manual = false; V.sel = -1; vPaintMode(); vPaintClips(); vPaintStyles(); vPaintOpts();
-  if (V.plan) { clearTimeout(vRebuildT); A.vMake(); } else if (V.clips.length) vNote(plain ? 'Tap “Open in editor”.' : 'Tap “Make my reel”.');
-};
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 function vPaintClips() {
   const el = $('#vclips'); if (!el) return;
@@ -658,9 +649,11 @@ function vBindHookDrag(c) {
   const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.kf) vPaintTL(); if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 }
-A.studio = () => { closeSheet(); S.project = null; vModeSet(false); go('vlog'); };
-/* Home's "Edit a video": the Studio in plain-edit mode, straight to picking the video */
-A.vPlainOpen = () => { closeSheet(); S.project = null; vModeSet(true); go('vlog'); if (!V.clips.length) A.vPick(); };
+A.studio = () => { closeSheet(); S.project = null; vSwitch(false); go('vlog'); };
+/* Home's "Edit a video": the separate Video editor (plain edit), straight to picking the video */
+A.vPlainOpen = () => { closeSheet(); S.project = null; vSwitch(true); go('vlog'); if (!V.clips.length) A.vPick(); };
+// moving between Reel Studio and the Video editor keeps the clips; a reel or edit made in the other tool starts over
+function vSwitch(plain) { if (!vModeSet(plain, true)) return; if (V.plan) vDropReel(); V.manual = false; V.sel = -1; }
 // switch mode before the Studio opens; a Studio that already has clips keeps what it was doing
 function vModeSet(plain, force) {
   if ((V.clips.length && !force) || plain === vIsPlain()) return false;

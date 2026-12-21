@@ -174,7 +174,7 @@ const CT_ART = {
   ba: `<span class="cta-ba"><svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ctsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".6" stop-color="#ff4f7b"/><stop offset="1" stop-color="#6b2bd6"/></linearGradient></defs><rect width="200" height="130" fill="url(#ctsky)"/><circle cx="140" cy="58" r="20" fill="#ffd27a"/><path d="M0 100l40-38 30 26 38-46 50 52 42-24v60H0z" fill="#2a1450"/><path d="M0 116l52-22 46 16 50-18 52 14v24H0z" fill="#140a2a"/></svg><i class="cta-dull"><svg viewBox="0 0 200 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ctsky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".6" stop-color="#ff4f7b"/><stop offset="1" stop-color="#6b2bd6"/></linearGradient></defs><rect width="200" height="130" fill="url(#ctsky2)"/><circle cx="140" cy="58" r="20" fill="#ffd27a"/><path d="M0 100l40-38 30 26 38-46 50 52 42-24v60H0z" fill="#2a1450"/><path d="M0 116l52-22 46 16 50-18 52 14v24H0z" fill="#140a2a"/></svg></i><i class="cta-line"></i></span><span class="cta-chip">${CT_SPK} AI enhance</span>`,
   album: `<span class="cta-pg g1"><i></i><b>Haldi</b></span><span class="cta-pg g2"><i></i><b>Sangeet</b></span><span class="cta-pg g3"><i></i><b>Reception</b></span>`,
   collage: `<span class="cta-col"><i style="--g:linear-gradient(160deg,#ffd23a,#ff8a2a)"></i><i style="--g:linear-gradient(160deg,#5bb8ff,#2fe0c2)"></i><i style="--g:linear-gradient(160deg,#ff7ad9,#7a2bd6)"></i><i style="--g:linear-gradient(160deg,#7bd389,#17b3a3)"></i><b>Goa ’26</b></span>`,
-  demo: `<span class="cta-demo"><i class="cta-play">${'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>'}</i><span class="cta-tl"><i style="--w:30%;--c:#ffb03a"></i><i style="--w:22%;--c:#ff4f7b"></i><i style="--w:26%;--c:#2fe0c2"></i><i style="--w:18%;--c:#a35bff"></i></span><span class="cta-dur">20 sec</span></span>`,
+  vedit: `<span class="cta-demo"><i class="cta-play">${'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>'}</i><span class="cta-tl"><i style="--w:30%;--c:#ffb03a"></i><i style="--w:22%;--c:#ff4f7b"></i><i style="--w:26%;--c:#2fe0c2"></i><i style="--w:18%;--c:#a35bff"></i></span><span class="cta-dur">Full length</span></span>`,
   instant: `<span class="cta-ip i1"><i></i><b>chai ’26</b></span><span class="cta-ip i2"><i></i><b>besties</b></span><span class="cta-ip i3"><i></i><b>goa ’26</b></span>`,
   faces: `<span class="cta-faces"><i style="--c:#ffb03a">R</i><i style="--c:#2fe0c2">A</i><i style="--c:#ff7ad9">K</i><i style="--c:#7bd389">S</i><i class="more">+3</i></span>
     <span class="cta-merge"><i></i><i></i><i></i></span><span class="cta-one">${CT_SPK} 1 reel</span>`,
@@ -183,7 +183,7 @@ const CT_TILES = [
   // [colour class, action, icon, label, new?, premium?, title, text, wide-art, filter tags]
   ['t1', 'studio', 'studio', 'Reel Studio', 0, 0, 'Vlog to reel', 'Talking clips + B-roll → captioned, cut, on-beat reel.', 'reel', 'video'],
   ['t2', 'newTrip', 'trip', 'Trips', 0, 0, 'Trip highlights', 'Hundreds of photos → a day-by-day album and a 30–60s reel.', 'map', 'video photos'],
-  ['t13', 'vPlainOpen', 'cut', 'Video editor', 1, 0, 'Edit a video', 'Keep the whole video. Trim, split, add text, music or a filter, then save it.', '', 'video'],
+  ['t13', 'vPlainOpen', 'cut', 'Video editor', 1, 0, 'Edit a video', 'Keep the whole video. Trim, split, add text, music or a filter, then save it.', 'vedit', 'video'],
   ['t4', 'photoEdit', 'wand', 'AI photo editor', 0, 0, 'Edit photos', 'Open one or a few photos and edit with AI: enhance, remove, background, expand.', 'ba', 'photos ai'],
   ['t8', 'aiVideo', 'ai', '', 1, 1, 'AI video clips', 'Type a moment or bring a trip photo to life: a 5-second moving clip for your reel.', '', 'ai video'],
   ['t12', 'instant', 'instant', 'Instant photos', 1, 0, 'Instant film prints', 'The retro instant-camera look: white frame, faded colour, a handwritten caption. Then a photo dump or a developing video.', 'instant', 'photos'],
@@ -193,7 +193,6 @@ const CT_TILES = [
   ['t7', 'newOuting', 'cheers', 'Outings', 1, 0, 'Dinners & nights out', 'Pub night, family lunch, dinner with friends → the best group and food shots and a 20s reel.', '', 'video photos people'],
   ['t10', 'printHome', 'book', 'Print', 1, 0, 'Photo book or calendar', 'Turn a trip’s album into a hardcover photo book or a 12-month wall calendar, as a print-ready PDF.', '', 'photos'],
   ['t5', 'collageNew', 'grid', 'Collage', 1, 0, 'Collage', 'Modern layouts, borders, backgrounds and a title, saved as one image.', 'collage', 'photos'],
-  ['t3', 'demo', 'wand', 'Try it', 0, 0, 'Sample trip', 'See what it does in 20 seconds, no upload needed.', 'demo', 'video'],
 ];
 const CT_FILTERS = [['', 'All'], ['video', 'Videos'], ['photos', 'Photos'], ['ai', 'AI'], ['people', 'With people']];
 function createHTML() {
