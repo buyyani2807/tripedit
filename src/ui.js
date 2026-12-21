@@ -115,8 +115,9 @@ async function viewHome() {
   const keep = await keepNoteHTML(list); if (S.view !== 'home') return;
   const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
   const memo = memoHTML(list);
-  main.innerHTML = `${memo}
+  main.innerHTML = `${remixHTML()}${memo}
   ${inviteWelcomeHTML()}
+  ${wrappedHTML()}
   ${qBannerHTML()}
   <section class="band hero"><div class="wrap" style="max-width:620px;margin:0">
     <p class="kicker"><i></i>On-device AI editor · made in India</p>
@@ -798,7 +799,7 @@ window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle,
      sessionStorage lives only as long as the tab, so closing it forgets the screen but keeps every saved project. */
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
-  if (ftBoot() || wallBoot()) { } else if (/studio/.test(location.hash)) A.studio(); else if (location.hash === '#video') { vSwitch(true); go('vlog'); } else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last) && (!CRASH.crashed || CRASH.culprit)) openProject(last); else go('home');
+  if (remixBoot() || ftBoot() || wallBoot()) { } else if (/studio/.test(location.hash)) A.studio(); else if (location.hash === '#video') { vSwitch(true); go('vlog'); } else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last) && (!CRASH.crashed || CRASH.culprit)) openProject(last); else go('home');
   // the phone closed TripEdit last time (out of memory): say what was done about it, so the reload isn't a mystery
   if (CRASH.culprit) toast('Your phone closed TripEdit while it checked a big clip. That check is now skipped for that clip, and your trip is safe.', 8000);
   else if (CRASH.crashed && last) toast('Your phone closed TripEdit last time. Your trip is saved: open it from Home.', 8000);
