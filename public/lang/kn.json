@@ -1249,5 +1249,11 @@
    "^Best group photo from Day (\\d+)$",
    "ದಿನ $1 ರ ಅತ್ಯುತ್ತಮ ಗ್ರೂಪ್ ಫೋಟೋ"
   ]
- ]
+ ],
+"Shown with sample photos. Add yours and the previews use them.": "ಇವು ಮಾದರಿ ಫೋಟೋಗಳು. ನಿಮ್ಮ ಫೋಟೋ ಸೇರಿಸಿದರೆ ಮುನ್ನೋಟ ಅವುಗಳಿಂದಲೇ ಬರುತ್ತದೆ.",
+"Film serif": "ಫಿಲ್ಮ್",
+"Script": "ಕೈಬರಹ",
+"Poster": "ಪೋಸ್ಟರ್",
+"Camcorder": "ಕ್ಯಾಮ್‌ಕಾರ್ಡರ್",
+"Label": "ಲೇಬಲ್"
 }

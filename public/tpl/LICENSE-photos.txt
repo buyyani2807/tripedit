@@ -1,0 +1,4 @@
+The sample photos in this folder (shown in the template gallery until you add your own) come from budgie-backgrounds 3.0
+(https://github.com/buddiesofbudgie/budgie-backgrounds), released under CC0 1.0 (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+They were cropped and made smaller for TripEdit.

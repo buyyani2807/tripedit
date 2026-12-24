@@ -1249,5 +1249,11 @@
    "^Best group photo from Day (\\d+)$",
    "நாள் $1-இன் சிறந்த குழுப் புகைப்படம்"
   ]
- ]
+ ],
+"Shown with sample photos. Add yours and the previews use them.": "இவை மாதிரிப் படங்கள். உங்கள் படங்களைச் சேர்த்தால் முன்னோட்டம் அவற்றைக் காட்டும்.",
+"Film serif": "ஃபிலிம்",
+"Script": "கையெழுத்து",
+"Poster": "போஸ்டர்",
+"Camcorder": "கேம்கார்டர்",
+"Label": "லேபிள்"
 }

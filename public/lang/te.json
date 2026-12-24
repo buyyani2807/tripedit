@@ -1249,5 +1249,11 @@
    "^Best group photo from Day (\\d+)$",
    "$1వ రోజు బెస్ట్ గ్రూప్ ఫోటో"
   ]
- ]
+ ],
+"Shown with sample photos. Add yours and the previews use them.": "ఇవి నమూనా ఫోటోలు. మీ ఫోటోలు జోడిస్తే ప్రివ్యూలు వాటితోనే కనిపిస్తాయి.",
+"Film serif": "ఫిల్మ్",
+"Script": "చేతిరాత",
+"Poster": "పోస్టర్",
+"Camcorder": "క్యామ్‌కార్డర్",
+"Label": "లేబుల్"
 }

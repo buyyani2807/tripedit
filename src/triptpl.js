@@ -13,8 +13,7 @@ function tripTplFill(P, s) {
   const rg = new Set((P._dests || []).map(d => d.place?.region)), wide = (P._dests || []).length >= 3 && rg.size === 1 && [...rg][0]; // three or more stops in one state: name the state, as the trip's title does
   const place = wide ? STATE_SHORT[wide] || wide : [...(P._dests || [])].sort((a, b) => (b.n || 0) - (a.n || 0)).map(x => P._destName?.get(x.id) || x.name).find(n => n && !/^Place \d/.test(n)) || '';
   let out = s.replace(/\{year\}/g, d.getUTCFullYear()).replace(/\{n\}/g, items.filter(i => !i.excluded).length || '').replace(/\{days\}/g, () => tvDaysText(tripShotInfo(P, null).ts)).replace(/\{month\}/g, () => { try { return d.toLocaleString(I18N.lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
-  out = place ? out.replace(/\{place\}/g, place) : out.replace(/\s*\b(from|to|in|at|the)?\s*\{place\}/gi, '');
-  return out.replace(/\s{2,}/g, ' ').trim();
+  out = tplPlace(out, place); return out.replace(/\s{2,}/g, ' ').trim();
 }
 /* a new cut of the trip in this template's pattern. base: the edit whose story order is kept */
 function tplTripCut(P, id, seed = 1, edit) {
@@ -58,6 +57,7 @@ function tplTripCut(P, id, seed = 1, edit) {
     if (it.type === 'video') { const len = it.trim?.len ?? it.dur ?? dur; g.in = g0.in ?? it.trim?.in ?? it.seg?.in ?? 0; g.in = Math.round(clamp(g.in, 0, Math.max(0, (it.dur || len) - dur)) * 100) / 100; }
     if (x.fx && x.fx !== 'none') g.fx = x.fx;
     if (x.look) g.look = x.look;
+    if (x.lay) g.lay = x.lay;
     const info = x.t || stamps ? tripShotInfo(P, it) : null;
     if (x.t) { const tt = tripTplFill(P, tvFill(x.t, info)), own = tt !== x.t && /\{(day|clock|date|spot)\}/.test(x.t); if (tt && !(own && tt === said)) g.cap = { k: 'text', t: tt }; said = tt; } // a day or place is named when it changes
     if (stamps) { const nm = info.spot || tvFill('{day}', info); if (nm && nm !== stamped && ns < 8) { g.stamp = { text: nm, date: info.t ? tvDate(info.t) : '', x: ns % 2 ? 0.3 : 0.7, y: 0.3, rot: ns % 2 ? -11 : 9, ink: ns % 3 }; ns++; } stamped = nm || stamped; }
@@ -71,7 +71,8 @@ function tplTripCut(P, id, seed = 1, edit) {
   // the opening scene, over the first shot. The trip reel has its own route map, so that one is not drawn twice
   let scene = null;
   if (t.open && t.open.k !== 'map') { const { ts } = tripShotInfo(P, null), d = Math.min(t.open.b * B, total * 0.5), dest = tripTplFill(P, '{place}'); if (d > 0.8) scene = { k: t.open.k, d, text: t.open.k === 'pass' ? dest || 'Somewhere new' : tripTplFill(P, t.open.t || '') || 'Here we go', date: tvRange(ts), days: tvDays(ts), n: ready(P).filter(i => !i.excluded).length }; }
-  return { ...base, segs, tpl: t.id, name, story: 'tpl:' + t.id, pace: 'tpl', music, look: t.look || '', hook: tripTplFill(P, t.hook) || '', bars: t.bars ? 1 : 0, scene, stamps, titleAt: 0, titleDelay: 0, open: segs[0]?.id, close: segs[segs.length - 1]?.id,
+  const ttl = t.ttl ? { ttl: t.ttl.k, text: tripTplFill(P, t.ttl.t), sub: tripTplFill(P, t.ttl.s || ''), foot: tripTplFill(P, t.ttl.f || '').replace(/^\s*\|\s*|\s*\|\s*$/g, ''), d: t.ttl.b ? Math.min(total, t.ttl.b * B) : total } : null;
+  return { ...base, ttl, cam: t.cam ? 1 : 0, segs, tpl: t.id, name, story: 'tpl:' + t.id, pace: 'tpl', music, look: t.look || '', hook: tripTplFill(P, t.hook) || '', bars: t.bars ? 1 : 0, scene, stamps, titleAt: 0, titleDelay: 0, open: segs[0]?.id, close: segs[segs.length - 1]?.id,
     avg: Math.round(total / (segs.length || 1) * 100) / 100, summary: `Template: ${tplDesc(t) || tplName(t)} · ${segs.length} shots cut on the beat · your trip’s story order` };
 }
 
@@ -82,7 +83,7 @@ function tripTplHTML(P) {
   return `<details class="dirmore" id="ttmore"><summary class="small"><b>Trending templates</b> <span class="muted">· the same beat patterns and looks as Reel Studio</span></summary>
     <div class="ftdir"><p class="small muted">Each template makes a new version with your trip’s shots, cut on the beat. Your other versions stay.</p>
     <div class="ttabs" role="tablist">${Object.entries(TT_TABS).map(([k, l]) => `<button role="tab" data-act="ttTab" data-t="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
-    <div class="tgrid">${list.map(t => { const b = tplBadge(t); return `<button class="tcard" data-act="tripTpl" data-id="${esc(t.id)}" aria-pressed="${cur === t.id}"><i aria-hidden="true">${esc(t.emoji)}</i><b data-noi18n>${esc(tplName(t))}</b><span data-noi18n>${esc(tplDesc(t))}</span>${b ? `<em>${b}</em>` : ''}</button>`; }).join('') || '<p class="small muted">Nothing here right now.</p>'}</div></div></details>`;
+    <div class="tgrid tgal">${list.map(t => tplCard(t, 'tripTpl', cur === t.id)).join('') || '<p class="small muted">Nothing here right now.</p>'}</div></div></details>`;
 }
 A.ttTab = d => { S.ttTab = d.t; refreshKeep(); };
 A.tripTpl = d => {

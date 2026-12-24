@@ -389,6 +389,9 @@ test('templates: the travel pack keeps its drawn scenes, order and shot words th
   assert.ok(tr.length >= 15 && tr.every(t => t.order === 'time' && t.hi?.name && c.get(t.id).order === 'time'));
   for (const t of tr) { assert.deepEqual(c.get(t.id).open, t.open); for (const m of JSON.stringify(t).matchAll(/\{(\w+)\}/g)) assert.ok(['place', 'year', 'month', 'n', 'days', 'day', 'clock', 'date', 'spot'].includes(m[1]), t.id + ' ' + m[0]); }
   assert.equal(c.get('passport-stamps').mark, 'stamp'); assert.equal(c.get('nature-film').bars, true); assert.equal(c.get('every-shot').all, true);
+  for (const t of tr) { const k = c.get(t.id); assert.deepEqual([k.ttl, k.cam, k.seq.map(x => x.lay), k.text?.map(x => x.rot)], [t.ttl, t.cam, t.seq.map(x => x.lay), t.text?.map(x => x.rot)], t.id + ' title, camcorder and layout'); }
+  assert.ok(tr.filter(t => t.ttl).length >= 13);
+  const badT = cleanTemplate({ id: 'x2', pack: 'travel', name: 'x', seq: [{ b: 1, lay: 'cube' }], ttl: { k: 'evil', t: 'x' }, cam: 'yes' }); assert.ok(badT && !badT.ttl && !badT.seq[0].lay && badT.cam === true);
   const bad = cleanTemplate({ id: 'x1', pack: 'travel', name: 'x', seq: [{ b: 1 }], open: { k: 'rocket', b: 4 }, mark: 'x', order: 'up' }); assert.ok(bad && !bad.open && !bad.mark && !bad.order);
   const a = arrangeTemplates({ list: TEMPLATES.list }, Date.parse('2026-12-24T06:00:00Z')); assert.equal(a.packs.travel.length, tr.length); assert.ok(a.week.filter(t => t.pack === 'travel').length === 3 && a.week.some(t => t.dump));
 });

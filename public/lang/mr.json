@@ -1249,5 +1249,11 @@
    "^Best group photo from Day (\\d+)$",
    "दिवस $1 चा सर्वोत्तम ग्रुप फोटो"
   ]
- ]
+ ],
+"Shown with sample photos. Add yours and the previews use them.": "हे नमुना फोटो आहेत. तुमचे फोटो जोडा, झलक त्यांच्यापासून बनेल.",
+"Film serif": "फिल्मी",
+"Script": "हस्ताक्षर",
+"Poster": "पोस्टर",
+"Camcorder": "कॅमकॉर्डर",
+"Label": "लेबल"
 }
