@@ -61,6 +61,7 @@ const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean
 const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full', bg: '' });
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
+if (V.opt.music === 'own') V.opt.music = pickStyle(VSTYLE[V.opt.style] ? V.opt.style : 'vlog').music; // your own song isn't kept across a reload, and Music would be stuck on it
 if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
 const vSaveOpt = () => { try { const { hook, seed, edit, avoid, ...keep } = V.opt; localStorage.setItem('tripedit:studio', JSON.stringify(keep)); } catch (e) { } };
 

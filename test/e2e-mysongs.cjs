@@ -44,8 +44,18 @@ const srv = http.createServer((q, r) => {
     if (Math.abs(st.songBpm - 120) > 3) fail('beat not found on own song: ' + st.songBpm);
     if (await page.evaluate(() => TripEdit.mySongList().length) !== 1) fail('song not kept in Songs you added');
     // --- Reel Studio: the video's sound, then the kept song with one tap
-    await page.evaluate(() => TripEdit.A.studio()); await page.waitForSelector('[data-act=vMySongs]');
-    await page.click('[data-act=vMySongs]'); await page.waitForSelector('.slrow');
+    await page.evaluate(() => TripEdit.A.studio()); await page.waitForSelector('select[data-k=music]');
+    // the Music list is the one way in here (no second link), with no stray text, and the options leave no holes
+    const opts = await page.evaluate(() => ({ link: document.querySelectorAll('#vopts [data-act=vMySongs]').length, stray: [...document.querySelectorAll('.vopts label')].flatMap(l => [...l.childNodes]).filter(n => n.nodeType === 3 && n.data.trim()).map(n => n.data) }));
+    if (opts.link || opts.stray.length) fail('fine-tune: extra song link or stray text ' + JSON.stringify(opts));
+    for (const w of [390, 740, 1280]) {
+      await page.setViewportSize({ width: w, height: 844 });
+      const bad = await page.evaluate(() => { const g = document.querySelector('.vopts').getBoundingClientRect(), rows = {}; for (const l of document.querySelectorAll('.vopts > *')) { const r = l.getBoundingClientRect(); (rows[Math.round(r.top)] ||= []).push(r.right); } return Object.values(rows).filter(r => Math.abs(Math.max(...r) - g.right) > 2).length + [...document.querySelectorAll('.vopts select')].filter(s => s.offsetHeight > 60).length; });
+      if (bad) fail(`fine-tune at ${w}px: gaps or stretched boxes`);
+      await page.locator('#vopts').screenshot({ path: `${OUT}/finetune-${w}.png` });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('select[data-k=music]').selectOption('own'); await page.waitForSelector('.slrow');
     if ((await page.locator('#msList .slrow').count()) !== 1) fail('Songs you added list should show 1 song');
     await page.screenshot({ path: OUT + '/sheet-kept.png' });
     await page.setInputFiles('#msVid', '/tmp/msfx/IMG_0042.mp4');
@@ -54,6 +64,8 @@ const srv = http.createServer((q, r) => {
     console.log('studio video sound:', vm.name, vm.dur.toFixed(1) + 's', vm.list.map(x => x.name + ' ' + x.type));
     if (vm.name !== 'Sound of IMG 0042' || Math.abs(vm.dur - 8) > 0.3) fail('video sound not used: ' + JSON.stringify(vm.name) + ' ' + vm.dur);
     if (vm.list.length !== 2 || vm.list[0].type !== 'audio/wav') fail('video sound not kept as WAV first in the list');
+    const again = await ctx.newPage(); await again.goto('http://localhost:8098/index.html'); await again.waitForFunction(() => window.TripEdit && TripEdit.V, null, { timeout: 30000 });
+    if (await again.evaluate(() => TripEdit.V.opt.music) === 'own') fail('Music stuck on a song that is gone after a reload'); await again.close();
     // choose a different song from the track list: the sheet opens; "Use" the first-added song
     await page.locator('select[data-k=music]').selectOption('newsong'); await page.waitForSelector('#msList .slrow');
     await page.locator('#msList .slrow', { hasText: 'song' }).locator('[data-ms=use]').click();
@@ -83,7 +95,7 @@ const srv = http.createServer((q, r) => {
       Blob.prototype.arrayBuffer = function () { if (this instanceof File && window.failReads > 0) { window.failReads--; return Promise.reject(new DOMException('The I/O read operation failed.', 'NotReadableError')); } return ab.call(this); };
     });
     await np.goto('http://localhost:8098/index.html'); await np.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
-    await np.evaluate(() => TripEdit.A.studio()); await np.waitForSelector('[data-act=vMySongs]');
+    await np.evaluate(() => TripEdit.A.studio()); await np.waitForSelector('select[data-k=music]');
     const sheet = async () => { await np.evaluate(() => { TripEdit.A.vMySongs(); }); await np.waitForSelector('#msPick', { state: 'attached' }); };
     const used = (re, what) => np.waitForFunction(s => new RegExp(s).test(TripEdit.V.music?.name || ''), re, { timeout: 20000 }).catch(() => fail('iPhone: ' + what));
     await sheet(); if (/audio\/\*/.test(await np.getAttribute('#msPick', 'accept'))) fail('iPhone: audio/* greys out songs in Files');
@@ -116,7 +128,7 @@ const srv = http.createServer((q, r) => {
     });
     await op.goto('http://localhost:8098/index.html'); await op.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
     if (await op.evaluate(() => typeof Blob.prototype.arrayBuffer !== 'function' || typeof OfflineAudioContext !== 'function')) fail('older-iPhone fill-ins missing');
-    await op.evaluate(() => TripEdit.A.studio()); await op.waitForSelector('[data-act=vMySongs]'); await op.click('[data-act=vMySongs]'); await op.waitForSelector('#msPick', { state: 'attached' });
+    await op.evaluate(() => TripEdit.A.studio()); await op.waitForSelector('select[data-k=music]'); await op.locator('select[data-k=music]').selectOption('own'); await op.waitForSelector('#msPick', { state: 'attached' });
     await op.setInputFiles('#msPick', '/tmp/msfx/song.wav');
     await op.waitForFunction(() => TripEdit.V.music && TripEdit.V.opt.music === 'own', null, { timeout: 20000 }).catch(() => fail('older iPhone: song not used'));
     console.log('older iPhone song:', await op.evaluate(() => TripEdit.V.music && Math.round(TripEdit.V.music.bpm) + ' BPM'));

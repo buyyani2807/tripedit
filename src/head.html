@@ -329,10 +329,10 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .drop{border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center}
 .sgrid.plain .vreelonly{display:none}
 .tsub{margin:14px 0 8px;font-size:15px}
-.vopts{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
-.vopts .vsongpart{grid-column:1/-1;display:grid;gap:4px;font-size:14px;font-weight:600}.vopts .vsongpart .row{justify-content:space-between;font-weight:400}
-.vopts label{display:grid;gap:4px;font-size:14px;font-weight:600}.vopts label.wide{grid-column:1/-1}.vopts label .small{font-weight:400}
-.vopts input[type=range]{width:100%;min-height:44px}
+.vopts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 10px}
+.vopts .vsongpart{flex:1 1 100%;min-width:0;display:grid;gap:4px;font-size:14px;font-weight:600}.vopts .vsongpart .row{justify-content:space-between;font-weight:400}
+.vopts label{display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 210px;min-width:0;gap:4px;font-size:14px;font-weight:600}.vopts label.wide{flex-basis:100%}.vopts select{text-overflow:ellipsis}.vopts label .small{font-weight:400}
+.vopts input[type=range]{width:100%;margin:0;min-height:44px}
 .vchecks{margin-top:10px}.ck{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:14px;margin-right:10px}.ck input{width:20px;height:20px}
 .player.wide{aspect-ratio:16/9;width:100%}
 .vexp .bar{margin-top:10px}
