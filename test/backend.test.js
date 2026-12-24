@@ -395,10 +395,16 @@ test('templates: the travel pack keeps its drawn scenes, order and shot words th
   const bad = cleanTemplate({ id: 'x1', pack: 'travel', name: 'x', seq: [{ b: 1 }], open: { k: 'rocket', b: 4 }, mark: 'x', order: 'up' }); assert.ok(bad && !bad.open && !bad.mark && !bad.order);
   const a = arrangeTemplates({ list: TEMPLATES.list }, Date.parse('2026-12-24T06:00:00Z')); assert.equal(a.packs.travel.length, tr.length); assert.ok(a.week.filter(t => t.pack === 'travel').length === 3 && a.week.some(t => t.dump));
 });
+test('templates: every tab is well stocked, words and layouts survive the server, and one-subject templates stay out of the automatic picks', () => {
+  const L = TEMPLATES.list, n = p => L.filter(t => t.pack === p).length; assert.ok(n('trend') >= 30 && n('fest') >= 45 && n('genz') >= 20 && n('college') >= 17 && n('dump') >= 11, ['trend', 'fest', 'genz', 'college', 'dump'].map(n).join());
+  for (const t of L.filter(t => t.pack !== 'travel')) { const k = cleanTemplate(t); assert.deepEqual([k.ttl, k.topic, k.order, k.when, k.tx, k.text?.map(x => x.t), k.seq.map(x => [x.lay, x.t])], [t.ttl, t.topic, t.order, t.when, t.tx, t.text?.map(x => x.t), t.seq.map(x => [x.lay, x.t])], t.id); assert.ok(t.hi?.name && t.hi?.desc, t.id + ' has no Hindi name'); for (const m of JSON.stringify([t.name, t.hook, t.ttl, t.text, t.seq]).matchAll(/\{(\w+)(\|[^}]*)?\}/g)) assert.ok(['place', 'year', 'next', 'month', 'n', 'days', 'day', 'clock', 'date', 'spot'].includes(m[1]), t.id + ' ' + m[0]); if (t.when) assert.ok(tplWindow(t, Date.parse('2026-12-24T06:00:00Z')), t.id + ' is already over'); }
+  for (let w = 0; w < 52; w++) { const a = arrangeTemplates({ list: L }, Date.parse('2026-12-24T06:00:00Z') + w * 7 * 864e5); assert.ok(a.week.every(t => !t.topic) && a.week.length >= 8 && a.week.some(t => t.dump), 'week ' + w); }
+  const x = arrangeTemplates({ list: L }, Date.parse('2026-12-24T06:00:00Z')).packs.fest; assert.ok(['merry-lights', 'christmas'].includes(x[0].id), 'the festival about to end comes first: ' + x[0].id);
+});
 test('templates: "This week" has festivals that are on or coming up and changes every Monday', () => {
   const d = { list: TEMPLATES.list }, at = s => Date.parse(s);
   const dec = arrangeTemplates(d, at('2026-12-11T06:00:00Z'));
-  assert.ok(dec.week.some(t => t.id === 'year-recap') && dec.week.some(t => t.id === 'christmas') && dec.week.some(t => t.id === 'shaadi'));
+  assert.ok(dec.week.some(t => t.id === 'year-recap') && dec.week.some(t => /christmas|merry/.test(t.id)) && dec.week.some(t => /shaadi|haldi|baraat/.test(t.id)));
   assert.ok(!dec.week.some(t => t.id === 'diwali')); assert.equal(dec.packs.fest[0].when != null, true);
   const oct = arrangeTemplates(d, at('2027-10-20T06:00:00Z')); assert.ok(oct.week.some(t => t.id === 'diwali'));
   assert.equal(tplWindow({ when: { from: '2027-01-06', to: '2027-01-14' } }, at('2027-02-01T00:00:00Z')), null); // a one-year festival that is over is dropped

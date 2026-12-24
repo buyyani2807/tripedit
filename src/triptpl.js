@@ -12,7 +12,7 @@ function tripTplFill(P, s) {
   const items = ready(P), t = items.length ? Math.min(...items.map(i => i.time || Date.now())) : Date.now(), d = new Date(t);
   const rg = new Set((P._dests || []).map(d => d.place?.region)), wide = (P._dests || []).length >= 3 && rg.size === 1 && [...rg][0]; // three or more stops in one state: name the state, as the trip's title does
   const place = wide ? STATE_SHORT[wide] || wide : [...(P._dests || [])].sort((a, b) => (b.n || 0) - (a.n || 0)).map(x => P._destName?.get(x.id) || x.name).find(n => n && !/^Place \d/.test(n)) || '';
-  let out = s.replace(/\{year\}/g, d.getUTCFullYear()).replace(/\{n\}/g, items.filter(i => !i.excluded).length || '').replace(/\{days\}/g, () => tvDaysText(tripShotInfo(P, null).ts)).replace(/\{month\}/g, () => { try { return d.toLocaleString(I18N.lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
+  let out = s.replace(/\{year\}/g, d.getUTCFullYear()).replace(/\{next\}/g, d.getUTCFullYear() + 1).replace(/\{n\}/g, items.filter(i => !i.excluded).length || '').replace(/\{days\}/g, () => tvDaysText(tripShotInfo(P, null).ts)).replace(/\{month\}/g, () => { try { return d.toLocaleString(I18N.lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
   out = tplPlace(out, place); return out.replace(/\s{2,}/g, ' ').trim();
 }
 /* a new cut of the trip in this template's pattern. base: the edit whose story order is kept */
@@ -79,7 +79,7 @@ function tplTripCut(P, id, seed = 1, edit) {
 /* ---------- the picker on the review screen ---------- */
 const TT_TABS = { week: 'This week', travel: 'Travel', trend: 'Trends', fest: 'Festivals', college: 'College', dump: 'Photo dump' };
 function tripTplHTML(P) {
-  const a = tplArr(), tab = S.ttTab || 'week', list = (tab === 'week' ? a.week : a.packs[tab] || []).slice(0, 24), cur = P.reel?.tpl;
+  const a = tplArr(), tab = S.ttTab || 'week', list = (tab === 'week' ? a.week : a.packs[tab] || []), cur = P.reel?.tpl;
   return `<details class="dirmore" id="ttmore"><summary class="small"><b>Trending templates</b> <span class="muted">· the same beat patterns and looks as Reel Studio</span></summary>
     <div class="ftdir"><p class="small muted">Each template makes a new version with your trip’s shots, cut on the beat. Your other versions stay.</p>
     <div class="ttabs" role="tablist">${Object.entries(TT_TABS).map(([k, l]) => `<button role="tab" data-act="ttTab" data-t="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>

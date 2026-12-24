@@ -2,3 +2,10 @@ The sample photos in this folder (shown in the template gallery until you add yo
 (https://github.com/buddiesofbudgie/budgie-backgrounds), released under CC0 1.0 (public domain dedication):
 https://creativecommons.org/publicdomain/zero/1.0/
 They were cropped and made smaller for TripEdit.
+
+More sample photos, also CC0 1.0:
+- from the CC0 entries of budgie-wallpapers 24.04 (Ubuntu package, see its copyright file for each photographer): beach, bokeh, bulbs, camera,
+  cat, coconut, cup, gift, koala, nap, phone, puppy, rose, selfie, track, window.
+- from dsh-design-photos 1.0.0 (npm). These are AI-generated pictures, not photographs of real people or places: books, breakfast, boba, burger,
+  cake, campus, chef, class, coat, coolers, desk, drawing, gym, knits, lab, laces, latte, library, makeup, runner, shoes, spread, write.
+Drawn for TripEdit: diyas, fireworks, gulal, kites, moon, rangoli, tiranga.
