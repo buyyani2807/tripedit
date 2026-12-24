@@ -37,7 +37,8 @@ function vUseTpl(id) {
   V.opt.tpl = t.id; V.manual = false; V.sel = -1;
   if (t.music && STYLES[t.music] && V.opt.music !== 'own') V.opt.music = t.music;
   if (t.len) V.opt.len = t.len;
-  V.opt.pace = 'normal'; V.opt.hook = tplFill(t.hook); V.tplHook = V.opt.hook; V.opt.hookDur = 2.6;
+  const st = VSTYLE[t.base]; if (st) Object.assign(V.opt, { style: t.base, cap: st.cap, cut: st.cut, punch: st.punch, intro: st.intro }); // how talking clips are cut and captioned
+  V.opt.pace = st?.pace || 'normal'; V.opt.hook = tplFill(t.hook); V.tplHook = V.opt.hook; V.opt.hookDur = 2.6;
   vSaveOpt(); return true;
 }
 A.vTpl = d => { if (!vUseTpl(d.id)) return; vPaintStyles(); vPaintOpts(); if (V.plan) vRebuild(); else if (V.clips.length) vNote('Template set. Tap “Make my reel”.'); };
@@ -51,7 +52,7 @@ function vTplLayers(plan) {
   V.layers = V.layers.filter(L => !L.tpl); const t = vTpl(); if (!t || !plan?.total) return;
   if (V.tplHook != null && V.opt.hook === V.tplHook) V.opt.hook = V.tplHook = tplFill(t.hook); // place and date are known now
   const id = () => 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  tplLayers(t, plan, { fill: tplFill, info: s => vShotInfo(vClip(s.clip)), ts: vDated(), n: V.clips.filter(c => c.status === 'done').length, route: vSpotRoute, push: L => V.layers.push({ id: id(), tpl: 1, ...L }) });
+  tplLayers(t, plan, { fill: tplFill, info: s => vShotInfo(vClip(s.clip)), ts: vDated(), n: V.clips.filter(c => c.status === 'done').length, route: vSpotRoute, push: L => V.layers.push({ id: id(), tpl: 1, ...L, ...(L.ttl && !plan.montage && TTL_TALK[L.ttl] ? { dy: TTL_TALK[L.ttl] } : {}) }) });
 }
 /* the layers themselves, for a reel or a gallery preview. env: fill(words), info(shot), ts: shot times, n: how many photos, route(), push(layer) */
 function tplLayers(t, plan, env) {
@@ -79,7 +80,7 @@ function vPaintStyles() {
   const card = t => tplCard(t, 'vTpl', V.opt.tpl === t.id);
   el.innerHTML = `<div class="ttabs" role="tablist">${Object.entries(TPL_TABS).map(([k, n]) => `<button role="tab" data-act="vTplTab" data-t="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}</div>
     ${tab !== 'styles' && tplUsesPlace(cur) ? `<label class="tplace small"><span>Where was this trip?</span><input type="text" maxlength="40" data-chg="vTripPlace" value="${esc(V.tripPlace || '')}" placeholder="${esc(tplFill('{place}') || 'Goa, Manali, Dubai…')}"></label>` : ''}
-    ${tab === 'styles' ? `<div class="vstylegrid">${Object.entries(VSTYLE).filter(([, s]) => !s.plain).map(([k, s]) => `<button data-act="vStyle" data-s="${k}" aria-pressed="${!cur && V.opt.style === k}"><b>${s.name}</b><span>${s.desc}</span></button>`).join('')}</div>`
+    ${tab === 'styles' ? `<h4 class="tsub">Auto-edit styles</h4><div class="tgrid tgal">${Object.entries(VSTYLE).filter(([, s]) => !s.plain).map(([k, s]) => `<button class="tcard vt" data-act="vStyle" data-s="${k}" aria-pressed="${!cur && V.opt.style === k}">${tpHTML(TP_STYLES['style-' + k])}<b>${s.name}</b><span class="vtd">${s.desc}</span></button>`).join('')}</div><h4 class="tsub">Templates for creators</h4><div class="tgrid tgal">${a.packs.creator.map(card).join('')}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}`
       : `<div class="tgrid tgal">${list.map(card).join('') || '<p class="small muted">Nothing here right now.</p>'}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}${tab === 'week' ? `<p class="small muted">New picks every Monday, plus festival packs as they come up.</p>` : ''}`}
     ${cur ? `<div class="tnow small"><span><span>Template:</span> <b data-noi18n>${esc(tplName(cur))}</b><br><span class="muted">${cur.dump ? 'Every photo once, cut on the beat. ' : 'Cuts land on the beat. '}</span><span class="muted">Change anything under Fine-tune.</span></span><button class="btn sm ghost" data-act="vTplOff">No template</button></div>
       ${tplUsesShots(cur) ? '<p class="small muted">Days, times and places come from your photos. If a photo has no date or location saved, that part is left out.</p>' : ''}

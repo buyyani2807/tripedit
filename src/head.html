@@ -328,9 +328,7 @@ video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 @media(max-width:560px){.vclip{flex-wrap:wrap}.vmeta{flex-basis:calc(100% - 120px)}.seg2{margin-left:66px}}
 .drop{border:2px dashed var(--line);border-radius:18px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center}
 .sgrid.plain .vreelonly{display:none}
-.vstylegrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
-.vstylegrid button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;cursor:pointer;display:grid;gap:2px;min-height:64px}
-.vstylegrid button span{font-size:13px;color:var(--mute)}.vstylegrid button[aria-pressed=true]{border:2px solid var(--coral);padding:9px 11px}
+.tsub{margin:14px 0 8px;font-size:15px}
 .vopts{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .vopts .vsongpart{grid-column:1/-1;display:grid;gap:4px;font-size:14px;font-weight:600}.vopts .vsongpart .row{justify-content:space-between;font-weight:400}
 .vopts label{display:grid;gap:4px;font-size:14px;font-weight:600}.vopts label.wide{grid-column:1/-1}.vopts label .small{font-weight:400}
@@ -382,9 +380,9 @@ input[type=range]{accent-color:var(--coral)}
 .steps button[aria-current=step]{background:var(--card2)}
 .steps button.done i{background:var(--grad);border-color:transparent;color:#fff}
 .tools button[aria-selected=true]{border-bottom-color:var(--coral)}
-.vstylegrid button,.tcard,.styles button{transition:transform .15s var(--ease),border-color .2s}
-.vstylegrid button:hover,.tcard:hover,.styles button:hover{transform:translateY(-2px)}
-.vstylegrid button[aria-pressed=true],.tcard[aria-pressed=true]{border:1.5px solid transparent;background:linear-gradient(var(--card2),var(--card2)) padding-box,var(--grad) border-box}
+.tcard,.styles button{transition:transform .15s var(--ease),border-color .2s}
+.tcard:hover,.styles button:hover{transform:translateY(-2px)}
+.tcard[aria-pressed=true]{border:1.5px solid transparent;background:linear-gradient(var(--card2),var(--card2)) padding-box,var(--grad) border-box}
 .vclip,.day,.how li{background:var(--card);border-color:rgba(255,255,255,.07);border-radius:18px}
 .how li::before{background:var(--grad);color:#fff}
 .player,.stage,.cmp,video.out{border-radius:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)}

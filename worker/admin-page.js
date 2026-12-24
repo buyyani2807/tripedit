@@ -406,7 +406,7 @@ th{color:var(--mute);font-weight:600;font-size:12px}td.n,th.n{text-align:right}t
     var hide = [], show = []; document.querySelectorAll('[data-mu]').forEach(function (x) { (x.checked ? show : hide).push(x.getAttribute('data-mu')); });
     api('music', { hide: hide, show: show }).then(function (m) { renderMusic(m); $('mmsg').textContent = 'Saved. The app picks it up within about 10 minutes.'; }, function (e) { $('mmsg').textContent = e.message; });
   });
-  var TPACK = { travel: 'Travel', trend: 'Trend', genz: 'Memes & Hinglish', fest: 'Festival', college: 'College', dump: 'Photo dump' }, tplOnce = false;
+  var TPACK = { travel: 'Travel', trend: 'Trend', genz: 'Memes & Hinglish', fest: 'Festival', creator: 'Creators', college: 'College', dump: 'Photo dump' }, tplOnce = false;
   function loadTpl() { return api('templates').then(renderTpl, function (e) { $('tmsg').textContent = e.message; }); }
   function renderTpl(t) {
     var byId = {}; t.list.forEach(function (x) { byId[x.id] = x; });

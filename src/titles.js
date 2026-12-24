@@ -24,11 +24,13 @@ function ttlText(ctx, text, font, fs, w, { sx = 1, ls = 0, fill = true } = {}) {
   return { fs, w: m };
 }
 const ttlSoft = (ctx, u, a = 0.45) => { ctx.shadowColor = `rgba(0,0,0,${a})`; ctx.shadowBlur = u * 0.03; ctx.shadowOffsetY = u * 0.005; };
+/* on talking reels a title moves (share of the height) to stay off the speaker's face and the captions */
+const TTL_TALK = { ask: -0.18, stars: -0.24, notebook: -0.2, wave: -0.44, news: -0.23, strap: -0.15, labels: -0.15, player: -0.5 };
 /* one frame of a title, lt seconds into dur. o: {ttl, text, sub, foot}. behind(): redraws what stands in front of the sky */
 function ttlDraw(ctx, W, H, o, lt, dur, behind) {
   const u = Math.min(W, H * 0.62), k = o.ttl, T = o.text || '', S2 = o.sub || '', cx = W / 2, vert = H > W, out = clamp((dur - lt) / 0.35, 0, 1), up = (d, l = 0.55) => tvOut(clamp((lt - d) / l, 0, 1));
   const at = (x, y, a, f) => { if (a <= 0.01) return; ctx.save(); ctx.translate(x, y); ctx.globalAlpha = a * out; f(); ctx.restore(); }, wide = vert ? W : W * 0.7;
-  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+  ctx.save(); if (o.dy) ctx.translate(0, H * o.dy); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
   if (k === 'grand') { // small serif line over a huge, tall, squeezed serif word that runs edge to edge
     const y = H * 0.5, z = 1 + 0.05 * lt / dur, a = up(0.25, 0.7), F = `800 $px ${TF_SERIF}`, name = T.toUpperCase(); ttlSoft(ctx, u);
     ctx.translate(cx, y); ctx.scale(z, z); ctx.translate(-cx, -y); const m = ttlText(ctx, name, F, u * 0.42, wide * 1.04, { sx: 0.6, fill: false });
@@ -46,7 +48,7 @@ function ttlDraw(ctx, W, H, o, lt, dur, behind) {
   } else if (k === 'vlog') { // a vlog cover: greeting, huge word, and the place and date at the bottom
     const F = `800 $px ${TF_SERIF}`, y = H * 0.54, name = T.toUpperCase(), a = up(0.2); ttlSoft(ctx, u);
     at(cx, H * 0.27 - (1 - up(0)) * u * 0.05, up(0), () => { ctx.fillStyle = '#fff'; ttlText(ctx, S2, `800 $px ${FONT_DISPLAY}`, u * 0.09, wide * 0.84); });
-    at(cx, y, a, () => { const z = 1.3 - 0.3 * a; ctx.scale(z, z); ctx.fillStyle = '#fbe58a'; ttlText(ctx, name, F, u * 0.3, wide * 1.04, { sx: 0.66 }); });
+    at(cx, y, a, () => { const z = 1.3 - 0.3 * a; ctx.scale(z, z); ctx.fillStyle = '#fbe58a'; ttlText(ctx, name, F, u * 0.3, wide * 0.95, { sx: 0.66 }); });
     const f = (o.foot || '').split('|'); f.forEach((s, i) => at(cx, H * 0.885 + i * u * 0.065, up(0.6 + i * 0.15), () => { ctx.fillStyle = i ? '#fbe58a' : '#fff'; ttlText(ctx, s.trim(), `700 $px ${FONT_DISPLAY}`, u * 0.055, wide * 0.8); }));
   } else if (k === 'stagger') { // film subtitles in yellow serif, one line after another
     const ls = T.split('|').map(s => s.trim()).filter(Boolean), n = ls.length, big = n >> 1; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = u * 0.03; let y = H * 0.49;
@@ -198,12 +200,14 @@ const TP_SETS = {
   trend: 'coat camera latte sunset shoes selfie breakfast lights', week: 'latte selfie coconut beach runner lights', mine: 'camera makeup breakfast coat phone rose', split: 'desk shoes selfie coconut knits latte', soft: 'cup beach sunset rose knits breakfast', party: 'bulbs cake gift lights coolers fireworks', food: 'spread burger chef cake boba breakfast', cook: 'spread chef breakfast cake', cafe: 'latte cup boba breakfast bulbs cake', gym: 'runner laces gym track shoes', style: 'coat shoes makeup knits camera', baby: 'gift drawing knits rose', craft: 'drawing knits write gift', pets: 'puppy cat koala nap',
   genz: 'selfie burger latte coconut nap shoes', bed: 'nap koala cat cup desk', moods: 'nap coconut desk selfie cup beach', film: 'sunset window coat rose beach lights', study: 'desk books cup nap library',
   fest: 'rangoli bulbs diyas flowers cake gift', year: 'fireworks lights bulbs selfie cake sunset', lists: 'cup desk sunset breakfast books', xmas: 'bulbs gift bokeh cake knits', shaadi: 'rangoli diyas rose bulbs flowers gift', haldi: 'flowers rangoli diyas bulbs rose', lamps: 'diyas rangoli bokeh rose bulbs', kites: 'kites sunset fireworks bulbs', holi: 'gulal rose coolers selfie rangoli', eid: 'moon bokeh gift bulbs cake', flag: 'tiranga kites hills tea', love: 'sunset bulbs rose cup gift', folks: 'drawing camera breakfast knits rose', pals: 'selfie boba beach burger lights', rakhi: 'gift rangoli cake diyas rose', night: 'bokeh moon rose diyas bulbs', rain: 'tea hills cup window', water: 'sunset diyas lake bokeh', clean: 'knits diyas desk rangoli gift bulbs',
+  look: 'makeup coat shoes knits rose', home: 'breakfast cup sunset books knits', talk: 'phone desk camera write cup', tips: 'write cup desk books', read: 'books library cup window', focus: 'desk cup books write', shop: 'knits coat makeup shoes rose', pod: 'lights desk camera phone', bts: 'camera lights phone coat', hands: 'chef drawing write cake', box: 'gift knits shoes camera', work: 'desk laces cup write camera books', plates: 'burger breakfast latte spread boba cake', hello: 'selfie beach latte camera', stage: 'lights fireworks bokeh bulbs', calm: 'sunset lake window beach rose', film2: 'lake sunset roofs beach rose', party2: 'cake bulbs gift fireworks beach', hi: 'latte selfie beach camera', myth: 'cup write desk books',
   green: 'hills rangoli tea bulbs flowers', dusk: 'sunset rangoli bulbs diyas', fire: 'fireworks bokeh diyas bulbs sunset', bench: 'class campus library books desk lab',
   college: 'campus library class books desk lab', night2: 'bokeh coolers bulbs fireworks lights', canteen: 'coolers cup burger boba breakfast', match: 'track runner laces shoes', dump: 'latte selfie coconut puppy burger sunset shoes rose', year2: 'camera fireworks beach cake puppy lights',
 };
 const TP_USE = { week: 'loading-weekend lock-screen colour-walk dump-weekend', mine: 'cover-star', split: 'vision-reality three-panels', soft: 'us-lately yellow-note not-much', party: 'birthday-lights', food: 'foodie-diaries dump-food', cook: 'made-at-home', cafe: 'cafe-hopping chai-poll', gym: 'no-excuses', style: 'outfit-check salary-day', baby: 'little-one', craft: 'made-by-hand', pets: 'house-boss pet-mood',
   bed: 'motivation-load kal-se desi-news', moods: 'monday-friday', film: 'thoda-filmy', study: 'why-am-i syllabus-load pass-tomorrow todays-plan', pals: 'group-chat yaari dump-friends gang-trip',
   year: 'new-year-roll year-recap', lists: 'leaving-behind new-year-plans', xmas: 'merry-lights christmas', shaadi: 'shaadi baraat-news aunty-asks', haldi: 'haldi-mehendi basant onam', lamps: 'pooja shivratri ram-navami janmashtami shubh-deepawali diwali gurpurab ganpati bappa-toran pujo', kites: 'sankranti pongal baisakhi', holi: 'holi holi-powder nine-colours garba', eid: 'eid eid-night', green: 'bihu vishu', dusk: 'gudi-padwa', fire: 'dussehra lohri', bench: 'first-last-bench group-project', flag: 'republic independence', love: 'valentine', folks: 'for-maa for-papa', rakhi: 'rakhi rakhi-chat', night: 'karwa-chauth', rain: 'monsoon', water: 'chhath', clean: 'diwali-safai',
+  look: 'grwm', shop: 'shop-with-me before-after', home: 'morning-routine', talk: 'ask-me style-talk', tips: 'three-tips', read: 'quick-gyaan reading-now', focus: 'study-with-me', myth: 'myth-fact', pod: 'podcast-clip', bts: 'behind-scenes', hands: 'step-by-step', box: 'unboxing', work: 'desk-tour', plates: 'what-i-eat honest-review style-food', hello: 'daily-vlog style-vlog', hi: 'new-here', party2: 'one-k', stage: 'one-more-take', calm: 'small-story', film2: 'style-cine',
   night2: 'ghar-kab freshers fest-aftermovie', canteen: 'canteen', match: 'match-day', year2: 'dump-year' };
 const TP_OF = {}; for (const [k, ids] of Object.entries(TP_USE)) for (const id of ids.split(' ')) TP_OF[id] = k;
 const tpSet = t => (TP_SETS[TP_OF[t.id] || t.pack] || '').split(' ').filter(Boolean);
@@ -235,6 +239,14 @@ async function tpMake(t, cv) {
   await Promise.all([ttlFonts(layers), fontsFor(layers.map(L => L.text).join(' '))]);
   const pl = new TplTile(cv, { segs, shots, total: at, beat, off: 0 }, null, null, {}); pl.layers = layers; pl.hookText = fill(t.hook); segs.forEach((s, i) => pl.ready.set(i, { kind: 'photo', img: s.p.img, c: s.p.c })); return pl;
 }
+/* the auto-edit styles of the Creator styles tab, as patterns a preview can play. The words stand in for the captions */
+const TP_STYLES = Object.fromEntries([
+  ['vlog', { seq: [{ b: 4, kf: 'in' }, { b: 2, tr: 'whip', t: 'so today' }, { b: 2, t: 'we are going', kf: 'punch' }, { b: 2, tr: 'slide', t: 'somewhere new' }], loop: 1, tx: { style: 'tag', color: '#ffe14d', y: 0.76, size: 1.1, anim: 'pop' } }],
+  ['talk', { seq: ['LISTEN', 'TO', 'THIS', 'ONE', 'THING'].map((t, i) => ({ b: i % 2 ? 1 : 2, kf: i % 2 ? 'punch' : 'in', t })), tx: { style: 'outline', color: '#ffe14d', y: 0.62, size: 1.9, anim: 'pop' } }],
+  ['travel', { pack: 'travel', seq: [{ b: 2, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'slide' }, { b: 4, tr: 'zoom', kf: 'out' }] }],
+  ['food', { seq: [{ b: 4, kf: 'in' }, { b: 2, tr: 'slide', kf: 'punch', t: 'first bite' }, { b: 2, tr: 'whip', t: 'okay wow' }, { b: 2, tr: 'flash', kf: 'in', t: '10 on 10' }], loop: 1, tx: { style: 'tag', color: '#ffe14d', y: 0.76, size: 1.1, anim: 'pop' } }],
+  ['cine', { bars: true, seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right' }, { b: 2, tr: 'fade' }, { b: 4, tr: 'dip', kf: 'out' }] }],
+].map(([k, t]) => ['style-' + k, { id: 'style-' + k, pack: 'creator', emoji: '🎬', music: VSTYLE[k].music, look: VSTYLE[k].look, hook: VSTYLE[k].hook, ...t }]));
 const tpHTML = t => `<span class="vtp" data-tp="${esc(t.id)}" aria-hidden="true"><i>${esc(t.emoji)}</i></span>`;
 /* one gallery card: moving picture, name, and a badge */
 function tplCard(t, act, pressed) { const b = tplBadge(t); return `<button class="tcard vt" data-act="${act}" data-id="${esc(t.id)}"${pressed == null ? '' : ` aria-pressed="${pressed}"`} title="${esc(tplDesc(t))}">${tpHTML(t)}<b data-noi18n>${esc(tplName(t))}</b><span class="vtd" data-noi18n>${esc(tplDesc(t))}</span>${b ? `<em>${b}</em>` : ''}</button>`; }
@@ -261,7 +273,7 @@ function tpTick(now) {
     TP.last = now; const first = on.filter(x => !x.drawn), play = (first.length ? first : on).slice(0, still ? 2 : TP_MAX);
     for (const x of on) if (!play.includes(x) && x.pl) tpFree(x);
     for (const x of play) {
-      if (!x.pl) { if (!x.wait) { const t = V.tplData.list.find(t => t.id === x.id); if (!t) { x.on = false; continue; } x.wait = tpMake(t, x.cv).then(pl => { if (TP.tiles.get(x.id) === x && x.on) x.pl = pl; else pl.cleanup(); }, () => { x.on = false; }).finally(() => { x.wait = null; }); } continue; }
+      if (!x.pl) { if (!x.wait) { const t = TP_STYLES[x.id] || V.tplData.list.find(t => t.id === x.id); if (!t) { x.on = false; continue; } x.wait = tpMake(t, x.cv).then(pl => { if (TP.tiles.get(x.id) === x && x.on) x.pl = pl; else pl.cleanup(); }, () => { x.on = false; }).finally(() => { x.wait = null; }); } continue; }
       if (x.drawn && still) continue;
       if (!x.drawn) x.t = Math.min(1.6, x.pl.plan.total * 0.4); else x.t = (x.t + dt / 1000) % x.pl.plan.total; // starts where the title can be read
       try { x.pl.frame(x.t, false); x.drawn = true; x.el.classList.add('on'); } catch (e) { x.on = false; tpFree(x); console.error(e); }

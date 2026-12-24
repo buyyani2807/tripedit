@@ -9,7 +9,7 @@
 // structure, never a copyrighted song.
 //
 // Template fields:
-//   id, pack ('travel' | 'trend' | 'genz' | 'fest' | 'college' | 'dump'), name, desc, emoji, tags (hashtags), hi: {name, desc} (Hindi menus)
+//   id, pack ('travel' | 'trend' | 'genz' | 'fest' | 'creator' | 'college' | 'dump'), name, desc, emoji, tags (hashtags), hi: {name, desc} (Hindi menus)
 //   music: a track key from STYLES in src/core.js; look: a filter key from VFILT in src/vlog.js; len: default length in seconds
 //   seq: the cut pattern, one entry per shot, in beats of the music: {b, tr, fx, kf, sp, look, t}
 //        tr = transition into the shot, fx = effect, kf = zoom move, sp = speed (0.5 = slow motion), t = text shown on that shot
@@ -22,10 +22,11 @@
 //   bars: true = film bars (all drawn by src/travel.js)
 //   ttl: {k, t, s, f, b} = a big title: k = look ('grand' | 'script' | 'sky' | 'serif' | 'vlog' | 'stagger' | 'quiet' | 'poster' | 'diary' |
 //   'postcard' | 'search' | 'news' | 'chapter' | 'player' | 'neon' | 'echo', and from src/looks.js 'toran' | 'diya' | 'splash' | 'lights' |
-//   'roll' | 'chat' | 'notif' | 'load' | 'poll' | 'labels' | 'mag' | 'notebook' | 'idcard'; there a | in t or s starts a new line), t = main word,
+//   'roll' | 'chat' | 'notif' | 'load' | 'poll' | 'labels' | 'mag' | 'notebook' | 'idcard' | 'ask' | 'wave' | 'stars' | 'strap'; there a | in t or s starts a new line), t = main word,
 //   s = second line, f = small print, b = beats it stays (none = the whole reel); cam: true = camcorder overlay; on a seq entry,
 //   lay: 'cam' = the shot in a box on black, 'strips' = three wide strips, 'duo' / 'grid' = two / four pictures,
 //   'polaroid' = an instant print, 'film' = a film strip, 'nest' = the next shot grows out of this one (all drawn by src/titles.js)
+//   base: a creator style (VSTYLE in src/vlog.js) whose captions, jump cuts and pace are used when there are talking clips
 //   topic: true = made for one subject (food, gym, pets, a birthday): in its tab, but never picked by itself for "This week" or the 1-tap reel
 //   dump: true = every photo once, in the order taken, and a "Save as carousel" export
 // Text can use {place} (or {place|word}: the word is used when the place isn't known), {year}, {next} (the year after it), {month}, {days} (how long the trip was) and {n} (number of photos and clips). Shot text (seq t) can also use {day}, {clock}, {date} and {spot},
@@ -599,6 +600,96 @@ export const TEMPLATES = {
       hook: 'Happy Diwali 🪔', stk: [{ t: '🪔', at: 0.3, dur: 0, x: 0.8, y: 0.3 }, { t: '✨', at: -4, dur: 0, x: 0.22, y: 0.72 }], hi: { name: 'दिवाली की रोशनी', desc: 'सुनहरी रोशनी, दीये और चमकते कट' },
       seq: [{ b: 4, tr: 'fade', kf: 'in', fx: 'glow' }, { b: 2, tr: 'zoom', fx: 'leak' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash', fx: 'pulse' }], tags: ['#diwali', '#happydiwali'] },
 
+    /* ---- for creators: shown in the Creator styles tab, under the auto-edit styles ---- */
+    { id: 'grwm', pack: 'creator', emoji: '💄', name: 'Get ready with me', desc: 'Close-ups first, then the full look on the beat', music: 'bollypop', look: 'natural', len: 18, base: 'vlog',
+      hook: '', ttl: { k: 'script', t: 'Get ready', s: 'with me', b: 8 }, hi: { name: 'मेरे साथ तैयार हो', desc: 'पहले क्लोज़-अप, फिर बीट पर पूरा लुक' },
+      seq: [{ b: 8, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'slide', kf: 'right' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'out' }], loop: 1,
+      tags: ['#grwm', '#getreadywithme'] },
+    { id: 'daily-vlog', pack: 'creator', emoji: '🎥', name: 'Daily vlog', desc: 'A vlog cover, then your day in order with real times', music: 'sunny', look: 'natural', len: 30, base: 'vlog', order: 'time', tx: { style: 'shadow', font: 'film', y: 0.86, size: 0.75, anim: 'fade' },
+      hook: '', ttl: { k: 'vlog', t: 'Daily vlog', s: 'Come along…', f: '{month} {year}', b: 8 }, hi: { name: 'डेली व्लॉग', desc: 'व्लॉग कवर, फिर असली समय के साथ पूरा दिन' },
+      seq: [{ b: 8, kf: 'in' }, { b: 4, tr: 'whip', kf: 'right', t: '{clock}' }, { b: 2, tr: 'slide', t: '{clock}' }, { b: 2, tr: 'slide', t: '{clock}' }, { b: 4, tr: 'fade', kf: 'out', t: '{clock}' }], loop: 1,
+      tags: ['#dailyvlog', '#vlogger'] },
+    { id: 'morning-routine', pack: 'creator', emoji: '🌅', name: 'Morning routine', desc: 'Slow, soft shots with the time on each one', music: 'gentle', look: 'warm', len: 24, base: 'vlog', order: 'time', tx: { style: 'shadow', font: 'film', y: 0.86, size: 0.75, anim: 'fade' },
+      hook: '', ttl: { k: 'chapter', t: 'Slow mornings', s: 'My routine', b: 8 }, hi: { name: 'सुबह की दिनचर्या', desc: 'धीमे शॉट, हर एक पर समय' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right', t: '{clock}' }, { b: 4, tr: 'fade', t: '{clock}' }, { b: 4, tr: 'dip', kf: 'out', t: '{clock}' }], loop: 1,
+      tags: ['#morningroutine', '#slowliving'] },
+    { id: 'ask-me', pack: 'creator', emoji: '❓', name: 'You asked, I answered', desc: 'A question card opens the reel, then your answer', music: 'gentle', look: 'natural', len: 30, base: 'talk',
+      hook: '', ttl: { k: 'ask', t: 'How did you start?', s: 'You asked', b: 8 }, hi: { name: 'आपने पूछा, मैंने बताया', desc: 'सवाल का कार्ड, फिर आपका जवाब' },
+      seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 2, tr: 'slide' }, { b: 2, tr: 'fade', kf: 'in' }], loop: 1,
+      tags: ['#askmeanything', '#qna'] },
+    { id: 'podcast-clip', pack: 'creator', emoji: '🎙️', name: 'Podcast clip', desc: 'A moving sound wave with your best line on top', music: 'lofi', look: 'cine', len: 30, base: 'talk',
+      hook: '', ttl: { k: 'wave', t: 'The part everyone skips', s: 'Podcast clip', b: 12 }, hi: { name: 'पॉडकास्ट क्लिप', desc: 'चलती साउंड वेव और आपकी सबसे अच्छी लाइन' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 4, tr: 'dip', kf: 'out' }], loop: 1,
+      tags: ['#podcastclips', '#podcast'] },
+    { id: 'three-tips', pack: 'creator', emoji: '✅', name: '3 things I wish I knew', desc: 'A notebook list to open, then you explain each one', music: 'gentle', look: 'natural', len: 30, base: 'talk',
+      hook: '', ttl: { k: 'notebook', t: 'I wish I knew', s: 'start before you feel ready | done beats perfect | ask for help early', f: 'save this', b: 12 }, hi: { name: '3 बातें जो पहले पता होतीं', desc: 'कॉपी में लिस्ट, फिर एक-एक करके समझाओ' },
+      seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 2, tr: 'slide' }, { b: 2, tr: 'fade', kf: 'in' }], loop: 1,
+      tags: ['#tips', '#learnonreels'] },
+    { id: 'quick-gyaan', pack: 'creator', emoji: '🧠', name: 'Gyaan in 30 seconds', desc: 'Your topic as a news flash, then straight to the point', music: 'epic', look: 'vivid', len: 30, base: 'talk',
+      hook: '', ttl: { k: 'news', t: 'Explained in 30 seconds', s: 'Today’s gyaan', f: 'No jargon • No long intro • Notes in the caption', b: 10 }, hi: { name: '30 सेकंड में ज्ञान', desc: 'टॉपिक न्यूज़ फ़्लैश में, फिर सीधी बात' },
+      seq: [{ b: 4, kf: 'in' }, { b: 4, tr: 'fade', kf: 'out' }, { b: 1, tr: 'flash', fx: 'pulse' }, { b: 1, tr: 'whip' }, { b: 1, tr: 'whip' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'punch' }], loop: 2,
+      tags: ['#gyaan', '#explained'] },
+    { id: 'myth-fact', pack: 'creator', emoji: '⚖️', name: 'Myth or fact', desc: 'Two labels, two halves, one clear answer', music: 'bollypop', look: 'natural', len: 16, base: 'talk',
+      hook: '', ttl: { k: 'labels', t: 'Myth | Fact', b: 12 }, hi: { name: 'मिथक या सच', desc: 'दो लेबल, दो हिस्से, एक साफ़ जवाब' },
+      seq: [{ b: 4, lay: 'duo' }, { b: 2, lay: 'duo', tr: 'flash' }, { b: 2, lay: 'duo', tr: 'flash' }], loop: 1,
+      tags: ['#mythvsfact', '#learnonreels'] },
+    { id: 'honest-review', pack: 'creator', emoji: '⭐', name: 'Honest review', desc: 'The rating fills up star by star, then the proof', music: 'desi', look: 'warm', len: 20, base: 'food',
+      hook: '', ttl: { k: 'stars', t: 'Worth it?', s: '4.5', f: 'would go again', b: 9 }, hi: { name: 'सच्चा रिव्यू', desc: 'एक-एक करके भरते सितारे, फिर सबूत' },
+      seq: [{ b: 8, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'slide', kf: 'right' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'out' }], loop: 1,
+      tags: ['#honestreview', '#foodreview'] },
+    { id: 'what-i-eat', pack: 'creator', emoji: '🍱', name: 'What I eat in a day', desc: 'Four meals, four labels, no diet talk', music: 'lofi', look: 'warm', once: true, base: 'food', tx: { style: 'tag', color: '#ffe14d', y: 0.82, size: 0.9, anim: 'pop' },
+      hook: '', hi: { name: 'दिन भर में क्या खाया', desc: 'चार बार खाना, चार लेबल' },
+      seq: [{ b: 4, kf: 'in', t: 'what I eat in a day' }, { b: 4, tr: 'slide', t: 'breakfast' }, { b: 4, tr: 'slide', kf: 'right', t: 'lunch' }, { b: 4, tr: 'slide', t: 'chai break' }, { b: 4, tr: 'slide', kf: 'in', t: 'dinner' }, { b: 4, tr: 'flash', kf: 'out', t: 'okay, and dessert' }],
+      tags: ['#whatieatinaday', '#foodvlog'] },
+    { id: 'step-by-step', pack: 'creator', emoji: '🛠️', name: 'Step by step', desc: 'A how-to in four clear steps and a finished result', music: 'sunny', look: 'natural', once: true, base: 'vlog', tx: { style: 'tag', color: '#ffe14d', y: 0.82, size: 0.9, anim: 'pop' },
+      hook: '', hi: { name: 'स्टेप बाय स्टेप', desc: 'चार आसान स्टेप और तैयार नतीजा' },
+      seq: [{ b: 4, kf: 'in', t: 'how I made this' }, { b: 4, tr: 'slide', t: 'step 1' }, { b: 4, tr: 'slide', kf: 'right', t: 'step 2' }, { b: 4, tr: 'slide', t: 'step 3' }, { b: 4, tr: 'slide', kf: 'in', t: 'step 4' }, { b: 8, tr: 'flash', kf: 'out', t: 'done!' }],
+      tags: ['#howto', '#diy'] },
+    { id: 'before-after', pack: 'creator', emoji: '🔁', name: 'Before and after', desc: 'Two halves on screen, for rooms, hair, art or skin', music: 'dropit', look: 'vivid', len: 14, base: 'vlog',
+      hook: '', ttl: { k: 'labels', t: 'Before | After' }, hi: { name: 'पहले और बाद में', desc: 'स्क्रीन के दो हिस्से: कमरा, बाल, आर्ट या स्किन' },
+      seq: [{ b: 4, lay: 'duo' }, { b: 2, lay: 'duo', tr: 'flash' }, { b: 2, lay: 'duo', tr: 'flash' }], loop: 1,
+      tags: ['#beforeandafter', '#transformation'] },
+    { id: 'unboxing', pack: 'creator', emoji: '📦', name: 'Unboxing', desc: 'A loading bar while you cut the tape, then the reveal', music: 'dropit', look: 'vivid', len: 16, base: 'vlog',
+      hook: '', ttl: { k: 'load', t: 'Opening the box', s: 'It’s here!', b: 10 }, hi: { name: 'अनबॉक्सिंग', desc: 'टेप कटने तक लोडिंग बार, फिर सरप्राइज़' },
+      seq: [{ b: 5, kf: 'in' }, { b: 5, tr: 'slide', kf: 'in' }, { b: 1, tr: 'flash', fx: 'pulse' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'punch' }, { b: 2, tr: 'whip' }], loop: 2,
+      tags: ['#unboxing', '#haul'] },
+    { id: 'shop-with-me', pack: 'creator', emoji: '🛍️', name: 'Shop with me', desc: 'Quick racks, quick hauls, four picks at a time', music: 'bollypop', look: 'vivid', len: 16, base: 'vlog',
+      hook: '', ttl: { k: 'script', t: 'Shop', s: 'with me', b: 6 }, hi: { name: 'मेरे साथ शॉपिंग', desc: 'तेज़ कट, एक साथ चार चीज़ें' },
+      seq: [{ b: 6, kf: 'in' }, { b: 2, lay: 'grid', tr: 'flash' }, { b: 2, tr: 'whip' }, { b: 2, lay: 'grid', tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'in' }], loop: 1,
+      tags: ['#shopwithme', '#haul'] },
+    { id: 'study-with-me', pack: 'creator', emoji: '🎧', name: 'Study with me', desc: 'A calm player card runs while you work', music: 'lofi', look: 'instant', len: 30, base: 'vlog',
+      hook: '', ttl: { k: 'player', t: 'Focus session', s: 'phone away, kettle on' }, hi: { name: 'मेरे साथ पढ़ो', desc: 'काम करते हुए चलता शांत म्यूज़िक प्लेयर' },
+      seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 2, tr: 'slide' }, { b: 2, tr: 'fade', kf: 'in' }], loop: 1,
+      tags: ['#studywithme', '#studygram'] },
+    { id: 'desk-tour', pack: 'creator', emoji: '🖥️', name: 'Desk tour', desc: 'Three strips sliding across your setup', music: 'adventure', look: 'cool', len: 16, base: 'vlog',
+      hook: '', ttl: { k: 'labels', t: 'The desk | The gear | The mess' }, hi: { name: 'डेस्क टूर', desc: 'आपके सेटअप पर चलती तीन पट्टियाँ' },
+      seq: [{ b: 4, lay: 'strips' }, { b: 2, lay: 'strips', tr: 'flash' }, { b: 2, lay: 'strips' }], loop: 1,
+      tags: ['#desksetup', '#desktour'] },
+    { id: 'behind-scenes', pack: 'creator', emoji: '📹', name: 'Behind the scenes', desc: 'Camcorder look for the bits that never get posted', music: 'nostalgia', look: 'retro', len: 18, base: 'vlog', cam: true,
+      hook: '', ttl: { k: 'quiet', t: 'what you don’t see', f: 'serif', b: 8 }, hi: { name: 'पर्दे के पीछे', desc: 'कैमकॉर्डर लुक, वो हिस्से जो कभी पोस्ट नहीं होते' },
+      seq: [{ b: 4, lay: 'cam' }, { b: 2, lay: 'cam', tr: 'glitch' }, { b: 2, lay: 'cam' }, { b: 2, lay: 'cam', tr: 'glitch' }], loop: 1,
+      tags: ['#behindthescenes', '#bts'] },
+    { id: 'new-here', pack: 'creator', emoji: '👋', name: 'New here?', desc: 'A name strap slides in while you say hello', music: 'sunny', look: 'natural', len: 20, base: 'vlog',
+      hook: '', ttl: { k: 'strap', t: 'Hi, it’s me', s: 'New here? Stay a while', b: 10 }, hi: { name: 'यहाँ नए हो?', desc: 'नमस्ते कहते हुए नीचे नाम की पट्टी' },
+      seq: [{ b: 8, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'slide', kf: 'right' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'out' }], loop: 1,
+      tags: ['#introduction', '#newhere'] },
+    { id: 'one-k', pack: 'creator', emoji: '🎉', name: 'Thank you for 1,000', desc: 'The counter rolls to 1000, then the journey so far', music: 'festive', look: 'vivid', len: 20, base: 'vlog',
+      hook: '', ttl: { k: 'roll', t: '1000', s: '0999', f: 'Thank you, all of you', b: 10 }, hi: { name: '1,000 के लिए शुक्रिया', desc: 'काउंटर 1000 पर पहुँचता है, फिर अब तक का सफ़र' },
+      seq: [{ b: 8, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'slide', kf: 'right' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'out' }], loop: 1,
+      tags: ['#milestone', '#thankyou'] },
+    { id: 'small-story', pack: 'creator', emoji: '🎞️', name: 'A small story', desc: 'Film bars, long shots and one quiet line', music: 'sufi', look: 'cine', len: 30, base: 'cine', bars: true,
+      hook: '', ttl: { k: 'quiet', t: 'a small story about today', f: 'spaced', b: 8 }, hi: { name: 'एक छोटी कहानी', desc: 'फ़िल्मी पट्टियाँ, लंबे शॉट और एक शांत लाइन' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 4, tr: 'dip', kf: 'out' }], loop: 1,
+      tags: ['#shortfilm', '#storytelling'] },
+    { id: 'one-more-take', pack: 'creator', emoji: '🎤', name: 'One more take', desc: 'Practice clips stacked on the beat, for dance and music', music: 'dropit', look: 'neon', len: 15, base: 'travel',
+      hook: '', ttl: { k: 'echo', t: 'ONE MORE TAKE', b: 8 }, hi: { name: 'एक और टेक', desc: 'डांस और म्यूज़िक की प्रैक्टिस, बीट पर' },
+      seq: [{ b: 2, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'whip' }, { b: 1, tr: 'flash', fx: 'strobe' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'punch' }], loop: 4,
+      tags: ['#dancereels', '#practice'] },
+    { id: 'reading-now', pack: 'creator', emoji: '📖', name: 'What I’m reading', desc: 'A slow chapter opening for books and notes', music: 'nostalgia', look: 'warm', len: 20, base: 'cine',
+      hook: '', ttl: { k: 'chapter', t: 'What I’m reading', s: 'This month', f: '{month} {year}', b: 8 }, hi: { name: 'आजकल क्या पढ़ रहे हैं', desc: 'किताबों के लिए अध्याय जैसी शुरुआत' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 4, tr: 'dip', kf: 'out' }], loop: 1,
+      tags: ['#bookstagram', '#currentlyreading'] },
+
     /* ---- college ---- */
     { id: 'campus-id', pack: 'college', emoji: '🪪', name: 'Campus ID', desc: 'Your reel plays inside a student ID card, then takes over', music: 'bollypop', look: 'vivid', len: 16,
       hook: '', ttl: { k: 'idcard', t: 'Student ID', s: 'Professional Backbencher | Branch: Canteen Engineering | Attendance: 74.9%', b: 9 }, hi: { name: 'कैंपस आईडी', desc: 'रील चलती है स्टूडेंट आई-कार्ड के अंदर' },
@@ -713,8 +804,8 @@ export const TEMPLATES = {
 };
 
 const TTL_KINDS = ['grand', 'script', 'sky', 'serif', 'vlog', 'stagger', 'quiet', 'poster', 'diary', 'postcard', 'search', 'news', 'chapter', 'player', 'neon', 'echo',
-  'toran', 'diya', 'splash', 'lights', 'roll', 'chat', 'notif', 'load', 'poll', 'labels', 'mag', 'notebook', 'idcard']; // title looks, drawn by src/titles.js and (this line) src/looks.js
-export const TPL_PACKS = ['travel', 'trend', 'genz', 'fest', 'college', 'dump'];
+  'toran', 'diya', 'splash', 'lights', 'roll', 'chat', 'notif', 'load', 'poll', 'labels', 'mag', 'notebook', 'idcard', 'ask', 'wave', 'stars', 'strap']; // title looks, drawn by src/titles.js and (this line) src/looks.js
+export const TPL_PACKS = ['travel', 'trend', 'genz', 'fest', 'creator', 'college', 'dump'];
 const TPL_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const tStr = (v, n) => typeof v === 'string' ? v.slice(0, n) : undefined;
 const tWord = v => typeof v === 'string' && /^[a-z0-9]{1,16}$/i.test(v) ? v : undefined;
@@ -739,7 +830,7 @@ export function cleanTemplate(t) {
     text: Array.isArray(t.text) ? t.text.slice(0, 12).map(tLayer).filter(Boolean) : undefined, stk: Array.isArray(t.stk) ? t.stk.slice(0, 12).map(tLayer).filter(Boolean) : undefined,
     tags: Array.isArray(t.tags) ? t.tags.filter(x => typeof x === 'string').slice(0, 5).map(x => x.slice(0, 40)) : undefined,
     when: t.when && tDate(t.when.from) && tDate(t.when.to) ? { from: t.when.from, to: t.when.to } : undefined,
-    dump: t.dump ? true : undefined, once: t.once ? true : undefined, order: t.order === 'time' ? 'time' : undefined, all: t.all ? true : undefined, topic: t.topic ? true : undefined, bars: t.bars ? true : undefined, mark: t.mark === 'stamp' ? 'stamp' : undefined, cam: t.cam ? true : undefined, ttl, open, hi: t.hi && typeof t.hi === 'object' ? tClean({ name: tStr(t.hi.name, 40), desc: tStr(t.hi.desc, 90) }) : undefined,
+    dump: t.dump ? true : undefined, once: t.once ? true : undefined, order: t.order === 'time' ? 'time' : undefined, all: t.all ? true : undefined, topic: t.topic ? true : undefined, base: ['vlog', 'talk', 'travel', 'food', 'cine'].includes(t.base) ? t.base : undefined, bars: t.bars ? true : undefined, mark: t.mark === 'stamp' ? 'stamp' : undefined, cam: t.cam ? true : undefined, ttl, open, hi: t.hi && typeof t.hi === 'object' ? tClean({ name: tStr(t.hi.name, 40), desc: tStr(t.hi.desc, 90) }) : undefined,
   });
 }
 /* applies one change set ({featured, hidden, add}) on top of a template list */
@@ -774,7 +865,7 @@ function tRotate(list, n, seed) {
   for (let i = a.length - 1; i > 0; i--) { s = (s * 1664525 + 1013904223) >>> 0; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a.slice(0, n);
 }
-/* -> { week: [templates for "This week"], packs: {travel, trend, genz, fest, college, dump}: templates in display order } */
+/* -> { week: [templates for "This week"], packs: {travel, trend, genz, fest, creator, college, dump}: templates in display order } */
 export function arrangeTemplates(data, now = Date.now()) {
   const hidden = new Set(data.hidden || []), all = (data.list || []).filter(t => !hidden.has(t.id));
   const fest = all.filter(t => t.pack === 'fest').map(t => ({ t, w: tplWindow(t, now) })).filter(x => x.w)
@@ -790,5 +881,5 @@ export function arrangeTemplates(data, now = Date.now()) {
   tRotate(any('genz'), 2, wk + 5).forEach(add);
   tRotate(any('college'), 1, wk + 7).forEach(add);
   tRotate(any('dump'), 1, wk + 3).forEach(add);
-  return { week: week.slice(0, 13), packs: { travel: by('travel'), trend: by('trend'), genz: by('genz'), fest: fest.map(x => x.t), college: by('college'), dump: by('dump') }, soon: soon.map(t => t.id), wk };
+  return { week: week.slice(0, 13), packs: { travel: by('travel'), trend: by('trend'), genz: by('genz'), fest: fest.map(x => x.t), creator: by('creator'), college: by('college'), dump: by('dump') }, soon: soon.map(t => t.id), wk };
 }
