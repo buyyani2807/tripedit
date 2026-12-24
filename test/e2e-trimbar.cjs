@@ -33,7 +33,7 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   await page.click('[data-act=vUndo]'); const s5 = await seg(i); if (Math.abs(s5.dur - s3.dur) > 0.02) fail('undo after trim'); else ok('undo');
   // 2. sound trim: add the song as an audio file, cut its start
   await page.evaluate(() => { TripEdit.V.sel = -1; TripEdit.V.tlT = 0.5; }); await page.click('[data-act=vTool][data-t=voice]');
-  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=vAudFile]')]); await fc.setFiles(path.join(DIR, 'song.wav'));
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=vAudFile]').then(() => page.click('[data-ms=pick]'))]); await fc.setFiles(path.join(DIR, 'song.wav'));
   await page.waitForSelector('#vATrim .trbh.l'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/trim-sound.png' });
   await drag('#vATrim .trbh.l', 60); await drag('#vATrim .trbh.r', -40);
   const a = await page.evaluate(() => { const a = TripEdit.V.audio[0]; return { ss: a.ss, len: a.len, full: +TripEdit.V.abuf.get(a.id).duration.toFixed(2), w: document.querySelector('.tly.aud').offsetWidth }; });

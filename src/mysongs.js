@@ -48,14 +48,14 @@ async function mySongDecode(f, sr = 44100) {
   const ac = new AudioContext(); try { const ab = await ac.decodeAudioData(await mySongBytes(f)); if (ab && ab.duration) return mySongCrop(ab); } finally { try { ac.close(); } catch (e) { } }
   throw new Error('decode');
 }
-async function mySongRead(f, fromVideo) {
+async function mySongRead(f, fromVideo, min = 3) {
   if (f.size > (IOS ? (fromVideo ? 120e6 : 200e6) : 700e6)) throw new Error(fromVideo ? 'That video is too big to read on this phone. Try a shorter video.' : 'That file is too big to read on this phone. Try a shorter one.');
   let ab; try { ab = await mySongDecode(f); }
   catch (e) {
     if (e.read) throw new Error('That file couldn’t be opened. If it’s in iCloud Drive or Google Drive, open it once in the Files app so it downloads, then pick it again.');
     throw new Error(fromVideo ? 'That video’s sound couldn’t be read here.' : 'That song couldn’t be read. It may be locked by a music app, or in a format this browser can’t play (try MP3 or M4A).');
   }
-  if (ab.duration < 3) throw new Error(fromVideo ? 'That video has no sound to use.' : 'That song is too short to use.');
+  if (ab.duration < min) throw new Error(fromVideo ? 'That video has no sound to use.' : 'That song is too short to use.');
   const name = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 60) || 'My song', blob = fromVideo ? mySongWav(ab) : await mySongCopy(f);
   return { name: fromVideo && /^(IMG|VID|RPReplay|trim)/i.test(name) ? 'Sound of ' + name : name, blob, buf: ab, dur: Math.min(ab.duration, fromVideo ? MYSONG_SECS : ab.duration) };
 }
@@ -73,13 +73,14 @@ async function mySongKeep(s) {
   mySongSave(l); return e;
 }
 const mySongFile = (blob, e) => new File([blob], e.name + (/wav/.test(e.type) ? '.wav' : /mp4|m4a|aac/.test(e.type) ? '.m4a' : '.mp3'), { type: e.type });
-/* opens the sheet; resolves to { file, lib: null, buf? } (buf: the song already decoded) once a song is chosen, or null */
-function mySongsOpen() {
+/* opens the sheet; resolves to { file, lib: null, buf? } (buf: the song already decoded) once a song is chosen, or null.
+   sound: picking a sound to lay on the timeline, so short ones are fine too (those aren't kept in "Songs you added") */
+function mySongsOpen({ sound = false } = {}) {
   return new Promise(res => {
     let au = null, playing = '', busy = false, closed = false;
-    const d = dialog(`<h3>My songs</h3>
-      <p class="small muted">Use a song that’s already on this phone. It stays on this device and is never uploaded.</p>
-      <div class="msbtns"><button class="btn primary" data-ms="pick">🎵 Pick a song file</button><button class="btn" data-ms="video">🎬 Use the sound of a video</button></div>
+    const d = dialog(`<h3>${sound ? 'Add a sound' : 'My songs'}</h3>
+      <p class="small muted">${sound ? 'Use a song or sound that’s already on this phone. It starts at the white line. It' : 'Use a song that’s already on this phone. It'} stays on this device and is never uploaded.</p>
+      <div class="msbtns"><button class="btn primary" data-ms="pick">🎵 ${sound ? 'Pick a sound file' : 'Pick a song file'}</button><button class="btn" data-ms="video">🎬 Use the sound of a video</button></div>
       <p class="small muted mstip">${mySongTip()}</p>
       <p class="note warn" id="msErr" role="alert" hidden></p>
       <div id="msList"></div>
@@ -99,7 +100,7 @@ function mySongsOpen() {
     };
     const take = async (f, fromVideo, btn) => {
       if (!f || closed) return; stop(); paint(); say(''); busy = true; const was = btn.textContent; btn.textContent = fromVideo ? 'Reading the sound…' : 'Reading the song…';
-      try { const s = await mySongRead(f, fromVideo), e = closed ? null : await mySongKeep(s); end({ file: e ? mySongFile(s.blob, e) : new File([s.blob], s.name + (fromVideo ? '.wav' : ''), { type: s.blob.type }), lib: null, buf: s.buf }); }
+      try { const s = await mySongRead(f, fromVideo, sound ? 0.05 : 3), e = closed || s.dur < 3 ? null : await mySongKeep(s); end({ file: e ? mySongFile(s.blob, e) : new File([s.blob], s.name + (fromVideo ? '.wav' : ''), { type: s.blob.type }), lib: null, buf: s.buf }); }
       catch (x) { busy = false; btn.textContent = was; if (!closed) say(x && /^(That|This)/.test(x.message) ? x.message : 'That song couldn’t be read on this phone. Try an MP3 or M4A file.'); }
     };
     const pick = $('#msPick'), vid = $('#msVid');

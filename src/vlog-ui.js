@@ -402,7 +402,7 @@ function vPaintTL() {
   PPS = P.total > 120 ? Math.max(8, Math.round(56 * 120 / P.total)) : 56;
   const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${(g.sp || 1) !== 1 ? `<b>${g.sp}×</b>` : ''}${g.rev ? '<b>⟲</b>' : ''}${g.cv ? '<b>〰</b>' : ''}${g.frz ? '<b>❄</b>' : ''}${g.vol === 0 || (g.vol || 0) > 0 && g.kind !== 'talk' ? `<b>${g.vol ? '🔊' : '🔇'}</b>` : ''}${g.fx && g.fx !== 'none' ? '<b>✦</b>' : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
-  const tlBox = `<div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = vALen(a) || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}</div></div><div class="tlph" aria-hidden="true"></div></div>`;
+  const tlBox = `<div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%"><div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = vALen(a) || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}${V.ed ? vMusLane() : ''}</div></div><div class="tlph" aria-hidden="true"></div></div>`;
   const panel = V.asel && vAud(V.asel) ? vAudPanel(vAud(V.asel))
       : V.tool === 'voice' ? `<div class="tlopt"><div class="row"><button class="btn ${V.recording ? 'danger' : 'primary'}" data-act="vRec">${V.recording ? '■ Stop recording' : '● Record from white line'}</button><button class="btn" data-act="vAudFile">Add audio file</button></div><p class="small muted">The reel plays silently while you talk. Your voice is cleaned up like the rest, and the music dips under it.</p></div>`
       : V.tool === 'sfx' ? `<div class="tlopt"><div class="chips">${Object.entries(VSFX).map(([k, l]) => `<button data-act="vAddSfx" data-v="${k}">${l}</button>`).join('')}</div><p class="small muted">Tap to add at the white line. Made on your phone, free to use anywhere.</p></div>`
@@ -454,6 +454,15 @@ function vPaintTL() {
   const sc = $('#tlS'); sc.scrollLeft = vXAt(V.tlT || 0); vEdCtl();
   let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { V.tlT = clamp(vTAt(sc.scrollLeft), 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); clearTimeout(vSeekT); vSeekT = setTimeout(() => vSeekPv(V.tlT), 160); }); };
 }
+/* the reel's music on the editor's timeline: without it an added song looked like it hadn't been added. Tap it for the Music panel */
+const vMusOn = () => V.opt.music === 'own' ? !!V.music : !!STYLES[V.opt.music];
+function vMusLane() {
+  if (!vMusOn()) return ''; const T = V.plan.total, own = V.opt.music === 'own';
+  const d = own ? Math.min(T, Math.max(1, V.music.buf.duration - (V.opt.songAt || 0))) : T, name = own ? V.music.name : STYLES[V.opt.music].name;
+  return `<div class="tll" style="width:${vXAt(T)}px;height:28px"><button class="tly aud mus ${V.tool === 'music' ? 'on' : ''}" data-act="vMusSel" aria-label="Music: ${esc(name)}" style="left:0;width:${Math.max(24, vXAt(d))}px">♪ ${esc(name)}</button></div>`;
+}
+A.vMusSel = () => { V.sel = -1; V.lsel = null; V.asel = null; V.tool = 'music'; vPaintTL(); };
+A.vMusOff = () => { V.opt.music = 'none'; vSaveOpt(); vPaintOpts(); vRebuild(); };
 function vLanes() { const ends = []; for (const L of [...V.layers].sort((a, b) => a.t0 - b.t0)) { let k = ends.findIndex(e => e <= L.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = L.t1; L._lane = k; } return Math.max(1, ends.length); }
 function vALanes() { const ends = []; for (const a of [...V.audio].sort((x, y) => x.t0 - y.t0)) { const e = a.t0 + (vALen(a) || 1); let k = ends.findIndex(x => x <= a.t0 + 0.01); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = e; a._lane = k; } return Math.max(1, ends.length); }
 // the time under the white line when the timeline is scrolled x pixels (the inverse of vXAt)
@@ -551,8 +560,15 @@ A.vAFx = d => aEdit(a => { if (d.v === 'none') delete a.fx; else a.fx = d.v; });
 A.vAFade = (d, el) => { const a = vAud(V.asel); if (!a) return; vLive(el, () => { V.mix = null; V.mixKey = ''; }); a[d.k] = +el.value; const l = $(d.k === 'fi' ? '#vaFi' : '#vaFo'); if (l) l.textContent = (+el.value).toFixed(1) + 's'; };
 A.vAHear = async () => { const a = vAud(V.asel); let b = a && V.abuf.get(a.id); if (!b) return; const len = vALen(a), tail = a.fx && !a.len ? VVFX_TAIL[a.fx] || 0 : 0; if (a.fx) b = await vVoiceFx(b, a.fx, VVFX_TAIL[a.fx] || 0); vAHearPart(b, a.ss || 0, len + tail, a.vol ?? 1); };
 A.vAddSfx = async d => { const b = await vSfx(d.v); vNewAudio('sfx', VSFX[d.v], b); const ac = new AudioContext(), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); s.onended = () => ac.close(); };
-function vFilePick(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
-A.vAudFile = async () => { const f = await vFilePick('audio/*,video/*'); if (!f) return; try { const b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer()); vNewAudio('file', f.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); } };
+function vFilePick(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.hidden = true;
+  // on the page while the picker is open: Safari can drop a loose input, and then the picked file never arrives
+  const end = f => { i.remove(); res(f); }; i.onchange = () => end(i.files[0] || null); i.addEventListener('cancel', () => end(null)); document.body.append(i); i.click();
+}); }
+/* a sound file at the white line, picked in the My songs sheet (src/mysongs.js): it knows the iPhone's picker limits and says what went wrong */
+A.vAudFile = async () => {
+  const r = await mySongsOpen({ sound: true }); if (!r || !V.plan) return;
+  try { const b = r.buf || await mySongDecode(r.file, 48000); vNewAudio('file', r.file.name.replace(/\.[^.]+$/, '').slice(0, 30), b); } catch (e) { toast('Couldn’t read that audio file'); }
+};
 A.vRec = async () => {
   if (V.recording) { V.recording.stop(); return; }
   if (!navigator.mediaDevices?.getUserMedia) return toast('This browser can’t record audio');
@@ -675,14 +691,14 @@ A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(
 /* a free song from the library (src/songs.js), used like the creator's own song */
 A.vSongLib = async () => {
   const r = await songLibOpen(); if (!r) return; vNote('Reading the song…');
-  try { await vLoadSong(r.file); V.music.lib = r.lib; V.music.name = r.lib.t; V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); }
+  try { await vLoadSong(r.file); V.music.lib = r.lib; V.music.name = r.lib.t; V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM.${vIsPlain() ? '' : ' Cuts will land on its beat.'}`); if (V.ed) toast('Song added'); }
   catch (x) { toast('That song couldn’t be read here.'); }
   vPaintOpts(); vRebuild();
 };
 /* a song already on the phone (src/mysongs.js) */
 A.vMySongs = async () => {
   const r = await mySongsOpen(); if (!r) return; vNote('Reading your song…');
-  try { await vLoadSong(r.file, r.buf); V.music.name = r.file.name.replace(/\.[^.]+$/, ''); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM. Cuts will land on its beat.`); }
+  try { await vLoadSong(r.file, r.buf); V.music.name = r.file.name.replace(/\.[^.]+$/, ''); V.opt.music = 'own'; vNote(`Song ready · about ${Math.round(V.music.bpm)} BPM.${vIsPlain() ? '' : ' Cuts will land on its beat.'}`); if (V.ed) toast('Song added'); }
   catch (x) { toast('That song couldn’t be read here.'); }
   vPaintOpts(); vRebuild();
 };
