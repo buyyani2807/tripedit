@@ -57,7 +57,7 @@ function vEdBar(s, sel, P, isPhoto) {
 function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
   const sheet = V.asel && vAud(V.asel) ? 'sound' : V.lsel && vLayer(V.lsel) ? 'layer' : V.tool && V.tool !== 'trim' && (s || VED_GLOBAL.includes(V.tool)) ? V.tool : null;
   $('#vright')?.classList.toggle('hasSheet', !!sheet);
-  const addSound = !V.audio.length && !sheet ? `<button class="vedaddsnd" data-act="vEdBar" data-b="audio">♪ Add music, voice or sound</button>` : '';
+  const addSound = !V.audio.length && !vMusOn() && !sheet ? `<button class="vedaddsnd" data-act="vEdBar" data-b="audio">♪ Add music, voice or sound</button>` : '';
   const tl = `<div class="tlwrap ved">${tlBox}${addSound}</div>`;
   if (sheet) {
     const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
@@ -75,7 +75,7 @@ function vEdPanel(k) {
     return `<div class="tlopt"><label class="vedsel"><span>Music</span><select data-chg="vOpt" data-k="music">${trackOptions(o.music, `<optgroup label="Other"><option value="own" ${o.music === 'own' ? 'selected' : ''}>${own}</option>${V.music ? '<option value="newsong">Choose a different song…</option>' : ''}${songLibOn() ? '<option value="lib">Free song library…</option>' : ''}<option value="none" ${o.music === 'none' ? 'selected' : ''}>No music (add a trending sound in the app)</option></optgroup>`)}</select></label>
       ${o.music !== 'none' ? `<label class="sld"><span>Music volume <b>${Math.round((+o.mvol || 0) * 100)}%</b></span><input type="range" min="0" max="1" step="0.05" value="${o.mvol}" data-chg="vOpt" data-k="mvol"></label>` : ''}
       ${o.music === 'own' && V.music ? `<div class="vsongpart"><span class="small muted">Part of the song to use</span><div id="vSongTrim"></div><div class="row"><button class="btn sm ghost" data-act="vSongHear">▶ Hear this part</button></div></div>` : ''}
-      <div class="row"><button class="btn sm" data-act="vSongLib">Free song library</button><button class="btn sm" data-act="vMySongs">Song from my phone</button></div></div>`;
+      <div class="row"><button class="btn sm" data-act="vSongLib">Free song library</button><button class="btn sm" data-act="vMySongs">Song from my phone</button>${vMusOn() ? '<button class="btn sm ghost" data-act="vMusOff">Remove music</button>' : ''}</div></div>`;
   }
   if (k === 'hook') return `<div class="tlopt"><label class="vedsel"><span>Big line at the start</span><input type="text" value="${esc(o.hook)}" maxlength="70" data-chg="vOpt" data-k="hook" placeholder="e.g. 3 cafés in Bandra under ₹300"></label>
       ${vEdSel('hookDur', { 2.6: 'First 2.5 seconds', 5: 'First 5 seconds', 999: 'Whole reel' }, 'Show it for')}<p class="small muted" style="margin:0">Drag it on the preview to place it anywhere.</p></div>`;

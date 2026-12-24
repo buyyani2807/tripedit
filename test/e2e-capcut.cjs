@@ -99,7 +99,7 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   await page.click('[data-act=vLSel][data-id=""]');
 
   // 8. audio file with echo and fades
-  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=vTool][data-t=voice]').then(() => page.click('[data-act=vAudFile]'))]); await fc2.setFiles(path.join(DIR, 'tone.wav')); await page.waitForTimeout(600);
+  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=vTool][data-t=voice]').then(() => page.click('[data-act=vAudFile]')).then(() => page.click('[data-ms=pick]'))]); await fc2.setFiles(path.join(DIR, 'tone.wav')); await page.waitForTimeout(600);
   await page.click('[data-act=vAFx][data-v=echo]');
   await ev(() => { const el = document.querySelector('[data-inp=vAFade][data-k=fo]'); el.value = 1.5; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   const au = await ev(async () => { const a = TripEdit.V.audio[0], b = await TripEdit.vVoiceFx(TripEdit.V.abuf.get(a.id), 'echo', 1.5); return { fx: a.fx, fo: a.fo, d: +b.duration.toFixed(2) }; });
