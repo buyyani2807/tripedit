@@ -52,7 +52,7 @@ function ttlDraw(ctx, W, H, o, lt, dur, behind) {
     const ls = T.split('|').map(s => s.trim()).filter(Boolean), n = ls.length, big = n >> 1; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = u * 0.03; let y = H * 0.49;
     ls.forEach((s, i) => { const fs = u * (i === big ? 0.125 : 0.066), a = up(0.2 + i * 0.45, 0.6); if (i) y += fs * 0.98; ctx.textAlign = i < big ? 'left' : i > big ? 'right' : 'center'; at(cx + (i < big ? -1 : i > big ? 1 : 0) * wide * 0.33, y, a, () => { ctx.fillStyle = '#ecc53c'; ttlText(ctx, i === big ? s.toUpperCase() : s, `500 $px ${TF_SERIF}`, fs, wide * 0.72); }); });
   } else if (k === 'quiet') { // one small line, a lot of picture
-    const f = o.foot || 'sans', y = H * (f === 'sans' ? 0.33 : f === 'serif' ? 0.38 : 0.505); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = u * 0.025;
+    const f = o.foot || 'sans', y = H * (f === 'sans' ? 0.33 : f === 'serif' ? 0.38 : 0.505); ctx.globalAlpha = out * up(0.3, 1); ttlShade(ctx, W, H, y, u * 0.42, 0.4); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = u * 0.025;
     at(cx, y, up(0.3, 1), () => { ctx.fillStyle = '#fff'; if (f === 'sans') ttlText(ctx, T, `600 $px ${FONT_DISPLAY}`, u * 0.052, wide * 0.84); else ttlText(ctx, T, `500 $px ${TF_SERIF}`, u * (f === 'spaced' ? 0.052 : 0.066), wide * 0.84, { ls: f === 'spaced' ? 0.16 : 0 }); });
   } else if (k === 'poster') { // a travel poster: thin frame, date on top, tall name at the bottom
     const g = ctx.createLinearGradient(0, H * 0.5, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); ctx.globalAlpha = out * up(0); ctx.fillStyle = g; ctx.fillRect(0, H * 0.5, W, H * 0.5);
@@ -80,7 +80,7 @@ function ttlDraw(ctx, W, H, o, lt, dur, behind) {
     ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fillRect(0, y + u * 0.1, W, u * 0.17); ctx.fillStyle = '#12131a'; ctx.save(); ctx.translate(pad, y + u * 0.192); ttlText(ctx, T.toUpperCase(), `400 $px ${TF_POSTER}`, u * 0.105, W - pad * 2); ctx.restore();
     ctx.fillStyle = '#12131a'; ctx.fillRect(0, y + u * 0.27, W, u * 0.075); if (o.foot) { ctx.font = `600 ${u * 0.038}px ${FONT_DISPLAY}`; ctx.fillStyle = '#ffd23e'; const line = o.foot + '   •   ', w = ctx.measureText(line).width; if (w > 1) for (let x = -(lt * u * 0.16) % w; x < W; x += w) ctx.fillText(line, x, y + u * 0.309); }
   } else if (k === 'chapter') { // a book chapter: small caps, a thin line that draws itself, and the title
-    const y = H * 0.48, p = up(0.35, 0.8); ttlSoft(ctx, u, 0.55); ctx.fillStyle = ctx.strokeStyle = '#fff';
+    const y = H * 0.48, p = up(0.35, 0.8); ctx.globalAlpha = out * up(0); ttlShade(ctx, W, H, y, u * 0.55, 0.42); ttlSoft(ctx, u, 0.55); ctx.fillStyle = ctx.strokeStyle = '#fff';
     at(cx, y - u * 0.13, up(0), () => ttlText(ctx, S2.toUpperCase(), `600 $px ${FONT_DISPLAY}`, u * 0.036, wide * 0.8, { ls: 0.34 }));
     ctx.globalAlpha = out; ctx.lineWidth = u * 0.004; if (p > 0) { ctx.beginPath(); ctx.moveTo(cx - wide * 0.2 * p, y - u * 0.1); ctx.lineTo(cx + wide * 0.2 * p, y - u * 0.1); ctx.stroke(); }
     at(cx, y + u * 0.03 + (1 - up(0.6)) * u * 0.03, up(0.6, 0.8), () => ttlText(ctx, T, `500 $px ${TF_SERIF}`, u * 0.13, wide * 0.86)); if (o.foot) at(cx, y + u * 0.11, up(1), () => ttlText(ctx, o.foot, `600 $px ${FONT_DISPLAY}`, u * 0.04, wide * 0.8));
@@ -96,9 +96,11 @@ function ttlDraw(ctx, W, H, o, lt, dur, behind) {
   } else if (k === 'echo') { // the word stacked down the screen in outlines, one of them filled
     const F = `400 $px ${TF_POSTER}`, name = T.toUpperCase(), m = ttlText(ctx, name, F, H * 0.17, W * 0.94, { fill: false }), lh = m.fs * 1.06, n = Math.min(7, Math.floor(H * 0.84 / lh) | 1), hot = Math.floor(lt * 2.2) % n; ctx.font = F.replace('$', m.fs); ctx.lineWidth = Math.max(1, m.fs * 0.016); ctx.globalAlpha = 0.28 * out * up(0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < n; i++) { const a = up(i * 0.09, 0.3), y = H / 2 + (i - (n - 1) / 2) * lh + m.fs * 0.4; at(cx + (1 - a) * (i % 2 ? 1 : -1) * W * 0.3, y, a, () => { if (i === hot) { ctx.fillStyle = TTL_YEL; ctx.fillText(name, 0, 0); } else { ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(name, 0, 0); } }); }
-  }
+  } else if (TTL_MORE[k]) { ctx.globalAlpha = out; TTL_MORE[k]({ ctx, W, H, u, cx, wide, o, T, S2, lt, dur, up, at }); } // looks.js
   ctx.restore();
 }
+/* a soft dark band behind thin words, so they can be read on a bright photo */
+const ttlShade = (ctx, W, H, y, h, a) => { const g = ctx.createLinearGradient(0, y - h, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = g; ctx.fillRect(0, y - h, W, h * 2); ctx.restore(); };
 const ctlEdge = (ctx, u) => { ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = u * 0.045; ctx.shadowOffsetY = u * 0.012; };
 
 /* ---------- camcorder look: the picture in a box on black (layBase) and the words of the viewfinder ---------- */
@@ -121,9 +123,10 @@ function camDraw(ctx, W, H, o, t) {
 /* ---------- picture layouts ----------
    cam: the shot in a box on black. strips: three wide strips, this shot in the middle and the next two above and below, so
    each cut slides the trip along. duo and grid: two or four pictures at once. polaroid: an instant print on a soft copy of the
-   photo. film: a film strip that rolls on at each cut. srcs: [this shot, next, the one after, one more] (missing ones fall back to this shot) */
+   photo. film: a film strip that rolls on at each cut. nest: the next shot sits inside this one and grows until it fills the
+   screen (dur: how long this shot lasts). srcs: [this shot, next, the one after, one more] (missing ones fall back to this shot) */
 let LAY_TINY = null;
-function layBase(ctx, W, H, lay, srcs, lt, filt) {
+function layBase(ctx, W, H, lay, srcs, lt, filt, dur) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); if ('filter' in ctx) ctx.filter = filt || 'none';
   if (lay === 'cam') { const s = srcs[0], b = camBox(W, H), q = cropRect(srcW(s), srcH(s), b.w / b.h, { z: 1.07 + 0.02 * Math.sin(lt * 0.9), fx: 0.5 + Math.sin(lt * 1.7) * 0.008, fy: 0.45 + Math.cos(lt * 1.3) * 0.008 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, b.x, b.y, b.w, b.h); }
   else if (lay === 'polaroid') {
@@ -135,6 +138,11 @@ function layBase(ctx, W, H, lay, srcs, lt, filt) {
   else if (lay === 'duo' || lay === 'grid') {
     const two = lay === 'duo', g = Math.max(2, Math.round(W * 0.012)), w = two ? W : (W - g) / 2, h = (H - g) / 2; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < (two ? 2 : 4); i++) { const s = srcs[i] || srcs[0], q = cropRect(srcW(s), srcH(s), w / h, { z: (i && s === srcs[0] ? 1.6 : 1.04) + 0.014 * lt, fx: 0.5 + (i % 2 ? 1 : -1) * 0.012 * lt, fy: i && s === srcs[0] ? 0.7 : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, two ? 0 : (i % 2) * (w + g), (two ? i : i >> 1) * (h + g), w, h); }
+  }
+  else if (lay === 'nest') {
+    const s = srcs[0], n = srcs[1], p = clamp(lt / Math.max(0.2, dur || 1), 0, 1), k0 = 0.24, k = k0 ** (1 - p * p * (3 - 2 * p)), z = k / k0, fit = x => cropRect(srcW(x), srcH(x), W / H, { fy: 0.45 }), q = fit(s); // k: the inner picture's share of the screen
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.drawImage(s, q.x, q.y, q.w, q.h, -W / 2, -H / 2, W, H); ctx.restore();
+    if (n && n !== s) { const w = W * k, h = H * k, b = Math.min(W, H) * 0.012 * z * (1 - p), r = fit(n); ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - w / 2 - b, H / 2 - h / 2 - b, w + b * 2, h + b * 2); ctx.drawImage(n, r.x, r.y, r.w, r.h, W / 2 - w / 2, H / 2 - h / 2, w, h); }
   }
   else if (lay === 'film') {
     const fw = Math.min(W * 0.78, H * 0.5), fh = fw * 0.72, gap = fw * 0.045, st = fh + gap, x = (W - fw) / 2, off = (1 - tvOut(clamp(lt / 0.32, 0, 1))) * st - lt * W * 0.006, side = fw * 0.11, hh = fw * 0.055, hs = st / 6; ctx.fillStyle = '#17120e'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#080605'; ctx.fillRect(x - side, 0, fw + side * 2, H);
@@ -185,6 +193,20 @@ A.vLSub = (d, el) => lEdit(L => { L[d.k] = el.value.trim(); });
    Drawn live by the same renderer as the reel, with the creator's own photos once some are added and with sample photos
    (public/tpl, CC0) before that. Only tiles on screen play, a few at a time, and none while a reel plays, renders or is edited. */
 const TP_PHOTOS = { tea: 'Munnar', rome: 'Rome', city: 'Singapore', dunes: 'Sahara', lake: 'Montana', sunset: 'Boston', bridge: 'Iowa', court: 'Barcelona', tower: 'Milan', hikers: 'Sahara', peak: 'Montana', arch: 'Rome', lights: 'Singapore', hills: 'Munnar', flowers: 'Munnar', roofs: 'Boston', otter: 'Oakland', bird: 'Montana' }, TP_ORDER = Object.keys(TP_PHOTOS);
+/* sample photos for the other tabs: one set per tab or subject, first photo first. A template not named here uses its tab's set */
+const TP_SETS = {
+  trend: 'coat camera latte sunset shoes selfie breakfast lights', week: 'latte selfie coconut beach runner lights', mine: 'camera makeup breakfast coat phone rose', split: 'desk shoes selfie coconut knits latte', soft: 'cup beach sunset rose knits breakfast', party: 'bulbs cake gift lights coolers fireworks', food: 'spread burger chef cake boba breakfast', cook: 'spread chef breakfast cake', cafe: 'latte cup boba breakfast bulbs cake', gym: 'runner laces gym track shoes', style: 'coat shoes makeup knits camera', baby: 'gift drawing knits rose', craft: 'drawing knits write gift', pets: 'puppy cat koala nap',
+  genz: 'selfie burger latte coconut nap shoes', bed: 'nap koala cat cup desk', moods: 'nap coconut desk selfie cup beach', film: 'sunset window coat rose beach lights', study: 'desk books cup nap library',
+  fest: 'rangoli bulbs diyas flowers cake gift', year: 'fireworks lights bulbs selfie cake sunset', lists: 'cup desk sunset breakfast books', xmas: 'bulbs gift bokeh cake knits', shaadi: 'rangoli diyas rose bulbs flowers gift', haldi: 'flowers rangoli diyas bulbs rose', lamps: 'diyas rangoli bokeh rose bulbs', kites: 'kites sunset fireworks bulbs', holi: 'gulal rose coolers selfie rangoli', eid: 'moon bokeh gift bulbs cake', flag: 'tiranga kites hills tea', love: 'sunset bulbs rose cup gift', folks: 'drawing camera breakfast knits rose', pals: 'selfie boba beach burger lights', rakhi: 'gift rangoli cake diyas rose', night: 'bokeh moon rose diyas bulbs', rain: 'tea hills cup window', water: 'sunset diyas lake bokeh', clean: 'knits diyas desk rangoli gift bulbs',
+  green: 'hills rangoli tea bulbs flowers', dusk: 'sunset rangoli bulbs diyas', fire: 'fireworks bokeh diyas bulbs sunset', bench: 'class campus library books desk lab',
+  college: 'campus library class books desk lab', night2: 'bokeh coolers bulbs fireworks lights', canteen: 'coolers cup burger boba breakfast', match: 'track runner laces shoes', dump: 'latte selfie coconut puppy burger sunset shoes rose', year2: 'camera fireworks beach cake puppy lights',
+};
+const TP_USE = { week: 'loading-weekend lock-screen colour-walk dump-weekend', mine: 'cover-star', split: 'vision-reality three-panels', soft: 'us-lately yellow-note not-much', party: 'birthday-lights', food: 'foodie-diaries dump-food', cook: 'made-at-home', cafe: 'cafe-hopping chai-poll', gym: 'no-excuses', style: 'outfit-check salary-day', baby: 'little-one', craft: 'made-by-hand', pets: 'house-boss pet-mood',
+  bed: 'motivation-load kal-se desi-news', moods: 'monday-friday', film: 'thoda-filmy', study: 'why-am-i syllabus-load pass-tomorrow todays-plan', pals: 'group-chat yaari dump-friends gang-trip',
+  year: 'new-year-roll year-recap', lists: 'leaving-behind new-year-plans', xmas: 'merry-lights christmas', shaadi: 'shaadi baraat-news aunty-asks', haldi: 'haldi-mehendi basant onam', lamps: 'pooja shivratri ram-navami janmashtami shubh-deepawali diwali gurpurab ganpati bappa-toran pujo', kites: 'sankranti pongal baisakhi', holi: 'holi holi-powder nine-colours garba', eid: 'eid eid-night', green: 'bihu vishu', dusk: 'gudi-padwa', fire: 'dussehra lohri', bench: 'first-last-bench group-project', flag: 'republic independence', love: 'valentine', folks: 'for-maa for-papa', rakhi: 'rakhi rakhi-chat', night: 'karwa-chauth', rain: 'monsoon', water: 'chhath', clean: 'diwali-safai',
+  night2: 'ghar-kab freshers fest-aftermovie', canteen: 'canteen', match: 'match-day', year2: 'dump-year' };
+const TP_OF = {}; for (const [k, ids] of Object.entries(TP_USE)) for (const id of ids.split(' ')) TP_OF[id] = k;
+const tpSet = t => (TP_SETS[TP_OF[t.id] || t.pack] || '').split(' ').filter(Boolean);
 const TP_FIRST = { 'old-tape': 'city', 'welcome-to': 'lake', 'weekend-log': 'rome', 'behind-peaks': 'lake', 'city-moments': 'city', 'vlog-cover': 'sunset', 'arre-ruko': 'dunes', 'slow-cinema': 'bridge', 'small-question': 'tea', 'three-at-once': 'city', 'no-signal': 'dunes', 'little-things': 'court', 'city-poster': 'rome', 'pocket-diary': 'tea', 'nature-film': 'tea', 'window-seat': 'lake', 'boarding-pass': 'dunes', 'postcard-from': 'hills', 'search-bar': 'peak', 'breaking-news': 'hikers', 'chapter-one': 'roofs', 'now-playing': 'sunset', 'neon-nights': 'lights', 'on-repeat': 'arch', 'instant-prints': 'otter', 'film-strip': 'arch', 'four-square': 'flowers', 'pahaad-calling': 'lake', 'road-mode': 'bridge', 'two-windows': 'hills', 'chai-break': 'hills', 'whole-family': 'hikers', 'just-me': 'dunes', 'last-trip': 'lights', 'wild-side': 'bird' };
 const TP = { tiles: new Map(), img: new Map(), src: null, key: '', raf: 0, io: null, last: 0 }, TP_W = 198, TP_H = 352, TP_MAX = 6;
 const tpImg = k => { if (!TP.img.has(k)) TP.img.set(k, new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { TP.img.delete(k); rej(new Error('photo')); }; i.src = `/tpl/${k}.webp`; })); return TP.img.get(k); };
@@ -200,9 +222,9 @@ class TplTile extends VlogPlayer { // the reel renderer, on stills that are alre
 /* a few seconds of a template: its own pattern, looks, title and words */
 async function tpMake(t, cv) {
   const own = tpOwn(), h = [...t.id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7), i0 = Math.max(0, TP_ORDER.indexOf(TP_FIRST[t.id] || TP_ORDER[h % TP_ORDER.length]));
-  const beat = 60 / (STYLES[t.music] || STYLES.sunny).bpm, segs = [], n = own ? own.list.length : 6, day0 = Date.UTC(2026, 10, 20); let at = 0;
-  const pics = own ? own.list.map(x => ({ img: x.img, info: vShotInfo(x.c), c: x.c })) : await Promise.all(Array.from({ length: n }, (_, k) => TP_ORDER[(i0 + k * [1, 2, 4, 5, 7][h % 5]) % TP_ORDER.length]).map(async (k, j) => ({ img: await tpImg(k), info: { t: day0 + j * 15.4 * 36e5 + 6.2 * 36e5, day0, spot: TP_PHOTOS[k] }, c: {} })));
-  const place = own ? tplFill('{place}') : pics[0].info.spot, fill = own ? s => tplFill(s) : s => tplPlace(s, place).replace(/\{year\}/g, 2026).replace(/\{month\}/g, 'November').replace(/\{days\}/g, '4 days').replace(/\{n\}/g, 48).trim();
+  const beat = 60 / (STYLES[t.music] || STYLES.sunny).bpm, segs = [], set = own ? [] : tpSet(t), n = own ? own.list.length : set.length || 6, day0 = Date.UTC(2026, 10, 20); let at = 0;
+  const pics = own ? own.list.map(x => ({ img: x.img, info: vShotInfo(x.c), c: x.c })) : await Promise.all(Array.from({ length: n }, (_, k) => set[k] || TP_ORDER[(i0 + k * [1, 2, 4, 5, 7][h % 5]) % TP_ORDER.length]).map(async (k, j) => ({ img: await tpImg(k), info: { t: day0 + j * (t.pack === 'travel' ? 15.4 : 2.7) * 36e5 + 6.2 * 36e5, day0, spot: TP_PHOTOS[k] || '' }, c: {} })));
+  const place = own ? tplFill('{place}') : pics[0].info.spot, fill = own ? s => tplFill(s) : s => tplPlace(s, place).replace(/\{year\}/g, 2026).replace(/\{next\}/g, 2027).replace(/\{month\}/g, 'November').replace(/\{days\}/g, '4 days').replace(/\{n\}/g, 48).trim();
   const long = t.ttl?.b ? Math.min(8, t.ttl.b * beat * 1.2) : 8; // the title is on for most of the preview
   for (let k = 0; at < long && k < 24; k++) {
     const x = k < t.seq.length ? t.seq[k] : t.once ? null : t.seq[(t.loop || 0) + (k - t.seq.length) % (t.seq.length - (t.loop || 0))]; if (!x) break; const p = pics[k % pics.length];

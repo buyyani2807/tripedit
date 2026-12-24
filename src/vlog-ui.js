@@ -74,7 +74,7 @@ class VlogPlayer {
     this.cut = null;
     if (seg.lay && own) { // a template's camcorder box or three strips (titles.js)
       const near = k => { const n = this.ready.get(sh.si == null ? -1 : this.i + k); return n && !n.err ? n.frames?.[0] || n.v || n.img : null; }, fit = x => x && srcW(x) > 0 && (x.readyState === undefined || x.readyState >= 2) ? x : null;
-      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1)), fit(near(3)) || fit(near(-1))], sp0 + lt, f);
+      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1)), fit(near(3)) || fit(near(-1))], sp0 + lt, f, seg.dur);
     } else {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
@@ -510,7 +510,7 @@ A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.
 const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
   const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, full = L.kind === 'scene' && L.scn !== 'stamp', chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
-  return `<div class="tlopt lpanel">${L.kind === 'text' || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="80" aria-label="Second line">` : ''}` : ''}
+  return `<div class="tlopt lpanel">${L.kind === 'text' || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="160" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="120" aria-label="Second line">` : ''}` : ''}
     ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
     ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}`}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}

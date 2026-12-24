@@ -380,6 +380,7 @@ function vPlan() {
         const e = at(k), sp = e.sp || 1, want = Math.min(e.b * beat, target - t); let r = null;
         for (const f of [1, 0.5, 0.25]) { if (want * f < 0.2) break; r = takeRoll(want * f * sp, null, segs[segs.length - 1]?.clip); if (r) break; }
         if (!r) { used.clear(); fails++; continue; } fails = 0;
+        if (r.still && sp !== 1) r = { ...r, dur: r.dur / sp }; // a photo has no slow motion: it just stays for its beats
         push(r, e, k++, sp);
       }
     }

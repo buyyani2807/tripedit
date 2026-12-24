@@ -109,7 +109,7 @@ class ReelPlayer {
     this.cut = null;
     if (r.kind !== 'map' && seg.lay) { // a template's camcorder box or three strips (titles.js)
       const near = k => { const n = this.done.get(idx + k), s = this.tl[idx + k]; return n && !n.err && !s?.map ? n.fg || (n.v?.readyState >= 2 ? n.v : null) : null; }, me = r.fg || r.v, f = r.kind === 'photo' ? ctx.filter : (lookOf(seg.look) || this.look)?.[1] || r.filter;
-      return layBase(ctx, W, H, seg.lay, [me, near(1) || near(-2), near(2) || near(-1), near(3) || near(-1)], lt, f);
+      return layBase(ctx, W, H, seg.lay, [me, near(1) || near(-2), near(2) || near(-1), near(3) || near(-1)], lt, f, seg.dur);
     }
     if (r.kind === 'map') return seg.hop ? mapHopFrame(ctx, W, H, r, lt, seg.dur, seg.hop[0], seg.hop[1]) : mapFrame(ctx, W, H, r, lt, seg.dur);
     const z = mv === 'in' ? 1 + a * e : mv === 'out' ? 1 + a - a * e : mv === 'reveal' ? 1 + 0.45 * (1 - p) ** 2.2 : mv === 'punch' ? (lt < 0.22 ? 1.16 - 0.1 * lt / 0.22 : 1.06 + 0.03 * p) : mv === 'drift' ? 1.06 : 1;

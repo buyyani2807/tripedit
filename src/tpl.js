@@ -12,15 +12,15 @@ async function vLoadTemplates() {
 function vTpl(id = V.opt.tpl) { return id ? V.tplData.list.find(t => t.id === id && !(V.tplData.hidden || []).includes(t.id)) || null : null; }
 const tplArr = () => arrangeTemplates(V.tplData, Date.now());
 /* {place}, or {place|word} with a word to use when the place isn't known; without one, "to {place}" is left out */
-const tplPlace = (s, place) => { s = s.replace(/\{place\|([^}]*)\}/g, (_, w) => place || w); return place ? s.replace(/\{place\}/g, place) : s.replace(/\s*\b(from|to|in|at|the)?\s*\{place\}/gi, ''); };
-/* {place}, {year}, {month} and {n} in template text */
+const tplPlace = (s, place) => { s = s.replace(/\{place\|([^}]*)\}/g, (_, w) => place || w); return place ? s.replace(/\{place\}/g, place) : s.replace(/\s*(?:\b(?:from|to|in|at|the)\s*)?\{place\}/gi, ''); };
+/* {place}, {year}, {next}, {month} and {n} in template text */
 function tplFill(s, lang = 'en') {
   if (!s || !s.includes('{')) return s || '';
   const done = V.clips.filter(c => c.status === 'done'), d = new Date(done.length ? vWhen() : utcToWall(Date.now())); // wall clock kept as UTC (core.js)
   const year = d.getUTCMonth() === 0 && d.getUTCDate() <= 10 ? d.getUTCFullYear() - 1 : d.getUTCFullYear(); // early January is still last year's recap
   const names = V.clips.map(c => c.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ')).join(' ').toLowerCase();
   const place = s.includes('{place') ? V.tripPlace || vPlace(V.trends, [V.opt.hook || '', names].join(' ').toLowerCase())?.n || vMainSpot() : '';
-  let out = s.replace(/\{year\}/g, year).replace(/\{n\}/g, V.clips.length || '').replace(/\{days\}/g, () => tvDaysText(vDated())).replace(/\{month\}/g, () => { try { return d.toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
+  let out = s.replace(/\{year\}/g, year).replace(/\{next\}/g, year + 1).replace(/\{n\}/g, V.clips.length || '').replace(/\{days\}/g, () => tvDaysText(vDated())).replace(/\{month\}/g, () => { try { return d.toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
   return tplPlace(out, place).replace(/\s{2,}/g, ' ').trim();
 }
 const tplName = t => tplFill(I18N.lang !== 'en' && t[I18N.lang]?.name || t.name, I18N.lang);
