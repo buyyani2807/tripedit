@@ -69,7 +69,7 @@ async function vAddFiles(files) {
   for (const f of files) {
     if (!isMediaFile(f)) continue;
     const kind = isVideoFile(f) ? 'video' : 'photo';
-    const c = { id: uid(), file: f, name: f.name, kind, url: URL.createObjectURL(f), time: f.lastModified || Date.now(), status: 'new', role: kind === 'photo' ? 'broll' : null };
+    const c = { id: uid(), file: f, name: f.name, kind, url: URL.createObjectURL(f), time: dateFromName(f.name) || utcToWall(f.lastModified || Date.now()), dated: !!dateFromName(f.name), status: 'new', role: kind === 'photo' ? 'broll' : null };
     V.clips.push(c);
   }
   V.clips.sort((a, b) => a.time - b.time);
@@ -98,11 +98,12 @@ function vAnalyze(c) {
 async function vAnalyzeOne(c) {
   try {
     if (c.kind === 'photo') {
+      const meta = await readJpegMeta(c.file).catch(() => ({})); if (meta.time) { c.time = meta.time; c.dated = true; } if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; } // when and where it was taken (an iPhone gives picked files today's date)
       const im = await decodeImage(c.file); c.w = srcW(im); c.h = srcH(im); c.dur = 0;
       const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); { const sm = scaled(t, 256); c.m = analyzeCanvas(sm); freeCanvas(sm); } c.still = await vStillOf(im); if (im.close) im.close(); // c.m: the scene, for edits around the footage
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
-    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) c.time = meta.time; if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
+    const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) { c.time = meta.time; c.dated = true; } if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
     await vVisual(c, meta);
     c.pcm = await vDecodePcm(c.file).catch(() => null);
     c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
@@ -360,16 +361,19 @@ function vPlan() {
     if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
     const seq = tp.seq, loop = tp.loop || 0, len = tp.once ? seq.reduce((a, e) => a + e.b, 0) * beat + (off > 0.05 ? off : 0) : o.len, target = pre.max ? Math.min(len, pre.max) : len; // once: the pattern plays one time (countdowns)
     const at = k => seq[k < seq.length ? k : loop + (k - seq.length) % (seq.length - loop)];
-    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k || e.tr === 'fade' || e.tr === 'dip' ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, txt: e.t }); t += d; };
+    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k || e.tr === 'fade' || e.tr === 'dip' ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, txt: tvFill(e.t, vShotInfo(vClip(r.clip))) }); t += d; };
     let k = 0; t = off > 0.05 ? off : 0;
     if (t) { const r = takeRoll(t, null); if (r) segs.push({ kind: 'roll', ...r, dur: t, start: 0, look: tp.look }); }
-    if (tp.dump) { // a photo dump: every photo and clip once, in the order they were taken
+    if (tp.dump || tp.all) { // a photo dump: every photo and clip once, in the order they were taken
       const avg = seq.reduce((a, e) => a + e.b, 0) / seq.length, slow = clamp(2 ** Math.ceil(Math.log2(7 / (roll.length * avg * beat))), 1, 4); // a few photos: hold each for 2 or 4 beats so the reel lasts 7+ s
       for (const c of [...roll].sort((a, b) => a.time - b.time)) {
         if (pre.max && t >= pre.max) break;
         const e = at(k), d = e.b * beat * slow, w = c.kind === 'photo' ? 0 : clamp((c.wins?.[0]?.t ?? 0) - d / 2, 0, Math.max(0, c.dur - d));
         push({ clip: c.id, in: w, dur: c.kind === 'photo' ? d : Math.min(d, c.dur - w), still: c.kind === 'photo' }, e, k++, 1);
       }
+    } else if (tp.order === 'time') { // travel templates: the trip in the order it happened (travel.js)
+      const slots = []; for (let q = 0, tot = t; tot < target - beat * 0.5 && !(tp.once && q >= seq.length); q++) { slots.push(at(q)); tot += at(q).b * beat; }
+      for (const x of vTimeShots(roll, slots, beat)) { if (t >= target - 0.2) break; push(x.r, x.e, k++, x.sp); }
     } else {
       let fails = 0;
       while (t < target - beat * 0.5 && fails < 3 && !(tp.once && k >= seq.length)) {

@@ -40,27 +40,30 @@ const fail = m => { console.log('FAIL', m); process.exitCode = 1; }, ok = m => c
   drop.drop > drop.build * 1.4 ? ok(`music drops at bar 4 (rms ${drop.build.toFixed(3)} -> ${drop.drop.toFixed(3)})`) : fail('no audible drop ' + JSON.stringify(drop));
   await page.screenshot({ path: OUT + '/tpl-studio.png' });
 
+  // the full-screen editor covers the picker once a reel is made (capcut editor layout), so press the buttons underneath directly
+  const tap = q => page.$eval(q, e => e.click());
   // 2) Top 5 countdown: one text layer per shot, kept as normal layers the creator can edit
-  await page.click('.ttabs [data-t="trend"]'); await page.click('#vstyles .tcard[data-id="top-5"]');
+  await tap('.ttabs [data-t="trend"]'); await tap('#vstyles .tcard[data-id="top-5"]');
   await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy && TripEdit.V.opt.tpl === 'top-5' && TripEdit.V.layers.some(L => L.tpl), null, { timeout: 60000 });
   const t5 = await page.evaluate(() => TripEdit.V.layers.filter(L => L.tpl).map(L => [L.text, +L.t0.toFixed(2), +L.t1.toFixed(2)]));
   t5.map(x => x[0]).join('') === '54321' ? ok('countdown text ' + JSON.stringify(t5)) : fail('countdown ' + JSON.stringify(t5));
   // switching to a creator style removes the template's layers
-  await page.click('.ttabs [data-t="styles"]'); await page.click('#vstyles [data-s="travel"]');
+  await tap('.ttabs [data-t="styles"]'); await tap('#vstyles [data-s="travel"]');
   (await page.evaluate(() => !TripEdit.V.opt.tpl && !TripEdit.V.layers.some(L => L.tpl))) ? ok('creator style clears the template') : fail('template layers left');
 
   // 3) photo dump: every photo once in the order taken, then a carousel
-  await page.click('[data-act="vClear"]');
-  await page.click('.ttabs [data-t="dump"]'); await page.click('#vstyles .tcard[data-id="dump-month"]');
+  await tap('[data-act="vClear"]');
+  await tap('.ttabs [data-t="dump"]'); await tap('#vstyles .tcard[data-id="dump-month"]');
   const photos = fs.readdirSync(DUMP).filter(f => /\.jpe?g$/i.test(f)).map(f => path.join(DUMP, f));
   await page.setInputFiles('#vpick', photos);
-  await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
+  await tap('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
   const dp = await page.evaluate(() => ({ order: TripEdit.V.plan.segs.filter(s => s.clip).map(s => TripEdit.V.clips.find(c => c.id === s.clip).name), hook: TripEdit.V.opt.hook, car: TripEdit.tplCarouselItems().length }));
   const want = photos.map(p => path.basename(p)).sort();
   JSON.stringify(dp.order) === JSON.stringify(want) ? ok('dump uses each photo once, in date order') : fail('dump order ' + dp.order);
   /^December dump/.test(dp.hook) ? ok('hook filled: ' + dp.hook) : fail('hook ' + dp.hook);
   dp.car === photos.length ? ok(dp.car + ' carousel slides') : fail('carousel items ' + dp.car);
-  const dl = page.waitForEvent('download', { timeout: 60000 }); await page.click('#vCarBtn');
+  await page.evaluate(() => TripEdit.A.vTool({ t: 'exp' })); await page.waitForSelector('#vCarBtn', { timeout: 5000 });
+  const dl = page.waitForEvent('download', { timeout: 60000 }); await tap('#vCarBtn');
   const zip = await dl; const zp = OUT + '/' + zip.suggestedFilename(); await zip.saveAs(zp);
   const zb = fs.readFileSync(zp), names = []; for (let i = 0; i + 30 < zb.length; i++) if (zb.readUInt32LE(i) === 0x04034b50) { const n = zb.readUInt16LE(i + 26); names.push(zb.slice(i + 30, i + 30 + n).toString()); }
   names.length === photos.length && names.every(n => /\.jpg$/.test(n)) ? ok('carousel zip: ' + names.join(', ')) : fail('zip ' + names);

@@ -11,7 +11,7 @@ const QMAX = 60; // more than this many picks only slows the first reel down; a 
 function qTemplates(n = V.clips.filter(c => c.status !== 'error').length) {
   const a = tplArr(), feat = new Set(V.tplData.featured || []);
   const ok = t => t && !t.dump && !(t.once && n < (t.seq?.length || 0));
-  const rank = t => feat.has(t.id) ? 0 : t.pack === 'trend' ? 1 : 2;
+  const rank = t => feat.has(t.id) ? 0 : t.pack === 'trend' ? 1 : t.pack === 'travel' ? 2 : 3;
   const week = a.week.filter(ok).map((t, i) => ({ t, i })).sort((x, y) => rank(x.t) - rank(y.t) || x.i - y.i).map(x => x.t);
   return week.length ? week : a.packs.trend.filter(ok);
 }
@@ -90,7 +90,8 @@ async function qMake(first) {
       if (run !== Q.run) return;
       if (!V.clips.some(c => c.status === 'done')) throw new Error(V.clips[0]?.error || 'None of these could be read here');
       await Promise.race([vLoadTemplates(), sleep(2500)]);
-      Q.list = remixFirst(qTemplates(), V.clips.filter(c => c.status === 'done').length); Q.ti = 0; // a remix link's template first (wrapped.js) if (!Q.list.length) throw new Error('No trend templates are available right now');
+      Q.list = remixFirst(qTemplates(), V.clips.filter(c => c.status === 'done').length); Q.ti = 0; // a remix link's template first (wrapped.js)
+      if (!Q.list.length) throw new Error('No trend templates are available right now');
     }
     const t = Q.list[Q.ti]; qName(t);
     vUseTpl(t.id); // also remembered in Studio
