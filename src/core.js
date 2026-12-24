@@ -63,26 +63,34 @@ function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.c
 /* ---------- storage: IndexedDB with an in-memory fallback ---------- */
 const DB = (() => {
   const mem = { projects: new Map(), blobs: new Map(), thumbs: new Map() };
-  let dbp = null, ok = true;
+  let dbp = null, ok = true, opened = false;
+  /* iPhones can shut Safari's storage process while the page is in the background (behind the Files or Photos picker, say).
+     The open database is then dead for good: every read and save fails with "Connection to Indexed Database server lost"
+     (WebKit bugs 277615, 309386). So a lost connection is dropped and the work is done once more on a fresh one. */
+  const lost = e => !!e && (/^(InvalidStateError|UnknownError)$/.test(e.name) || /connection|server lost|clos(ed|ing)/i.test(e.message || ''));
   function open() {
     if (!dbp) dbp = new Promise((res, rej) => {
       try {
         const r = indexedDB.open('tripedit', 1);
         r.onupgradeneeded = () => { const d = r.result; for (const s of ['projects', 'blobs', 'thumbs']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); };
-        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+        r.onsuccess = () => { const d = r.result; opened = true; d.onclose = () => { dbp = null; }; res(d); }; r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
-    }).catch(e => { ok = false; return null; });
+    }).catch(e => { if (opened) { dbp = null; throw e; } ok = false; return null; }); // worked before: report it, never fall back to memory and lose saves quietly
     return dbp;
   }
-  async function run(store, mode, fn) {
-    const d = await open();
+  async function retry(job) { // job(db): db is null when this browser has no storage
+    const p = open();
+    try { return await job(await p); }
+    catch (e) { if (!lost(e)) throw e; if (dbp === p) dbp = null; return job(await open()); }
+  }
+  const run = (store, mode, fn) => retry(d => {
     if (!d) return fn(null, mem[store]);
     return new Promise((res, rej) => {
       const t = d.transaction(store, mode); const s = t.objectStore(store); let out;
       const r = fn(s); if (r && 'onsuccess' in r) r.onsuccess = () => { out = r.result; };
       t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
     });
-  }
+  });
   const range = p => IDBKeyRange.bound(p, p + '￿');
   return {
     get ok() { return ok; },
@@ -93,15 +101,14 @@ const DB = (() => {
     del: (st, k) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(k); m.delete(k); }),
     delPrefix: (st, p) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(range(p)); for (const k of [...m.keys()]) if (k.startsWith(p)) m.delete(k); }),
     all: st => run(st, 'readonly', (s, m) => s ? s.getAll() : [...m.values()]),
-    entries: async (st, p) => {
-      const d = await open();
+    entries: (st, p) => retry(d => {
       if (!d) return [...mem[st]].filter(([k]) => k.startsWith(p));
       return new Promise((res, rej) => {
         const out = []; const t = d.transaction(st, 'readonly'); const c = t.objectStore(st).openCursor(range(p));
         c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } };
-        t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+        t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
       });
-    },
+    }),
   };
 })();
 
