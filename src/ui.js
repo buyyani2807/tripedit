@@ -210,15 +210,21 @@ A.delCopies = async () => {
   if (!drop.length) return go('home');
   if (!await confirmDlg(`Remove ${plural(drop.length, 'copy', 'copies')}?`, `These projects use exactly the same photos as another one. For each, the one you worked on last stays on Home; the ${plural(drop.length, 'copy', 'copies')} and ${drop.length > 1 ? 'their' : 'its'} edits are removed from this device. Files in your photo library aren’t affected.`, 'Remove copies')) return;
   for (const p of drop) { await dropProject(p.id); if (S.project?.id === p.id) { S.project = null; S.files.clear(); } }
-  toast(`Removed ${plural(drop.length, 'copy', 'copies')}`); go('home');
+  toast(`Removed ${plural(drop.length, 'copy', 'copies')}`); homeStay();
 };
 A.delProject = async d => {
   const P = await DB.get('projects', d.id); if (!P) return;
   if (!await confirmDlg('Delete this trip?', `“${P.title}” and its ${P.items.length} imported files, edits and exports will be removed from this device. Files in your photo library aren’t affected.`, 'Delete trip')) return;
   await dropProject(d.id);
   if (S.project?.id === d.id) { S.project = null; S.files.clear(); }
-  toast('Trip deleted from this device'); go('home');
+  toast('Trip deleted from this device'); homeStay();
 };
+// after a delete on Home, redraw the list but stay where the person was scrolled (go('home') jumps to the top);
+// from a trip's own screen it still goes to Home at the top
+async function homeStay() {
+  if (S.view !== 'home') return go('home');
+  const y = scrollY; await viewHome(); if (S.view === 'home') scrollTo(0, Math.min(y, document.documentElement.scrollHeight - innerHeight));
+}
 async function dropProject(id) { await DB.delPrefix('blobs', id + ':').catch(() => { }); await DB.delPrefix('thumbs', id + ':').catch(() => { }); await DB.del('projects', id).catch(() => { }); }
 async function requestPersist() { try { if (navigator.storage?.persist) S.persist = await navigator.storage.persist(); } catch (e) { } }
 
