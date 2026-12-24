@@ -71,6 +71,11 @@ class VlogPlayer {
     if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
     const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = !vIsPlain() && r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
     const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none';
+    this.cut = null;
+    if (seg.lay && own) { // a template's camcorder box or three strips (titles.js)
+      const near = k => { const n = this.ready.get(sh.si == null ? -1 : this.i + k); return n && !n.err ? n.frames?.[0] || n.v || n.img : null; }, fit = x => x && srcW(x) > 0 && (x.readyState === undefined || x.readyState >= 2) ? x : null;
+      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1))], sp0 + lt, f);
+    } else {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
     if (bg !== 'fill' && diff) {
@@ -79,7 +84,8 @@ class VlogPlayer {
       else { ctx.fillStyle = bg === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
       if ('filter' in ctx) ctx.filter = f; const k = Math.min(W / sw, H / shh) * z, w = sw * k, h = shh * k; ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
     } else {
-      if ('filter' in ctx) ctx.filter = f; const q = cropRect(sw, shh, W / H, { z, fx, fy }); ctx.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H);
+      if ('filter' in ctx) ctx.filter = f; const q = cropRect(sw, shh, W / H, { z, fx, fy }); ctx.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H); if (r.kind === 'photo' && src === r.img) this.cut = { src, q, f };
+    }
     }
     if ('filter' in ctx) ctx.filter = 'none';
     if (tint) { ctx.save(); ctx.globalCompositeOperation = tint[1]; ctx.globalAlpha = tint[2]; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); ctx.restore(); }
@@ -110,7 +116,7 @@ class VlogPlayer {
   }
   /* a drawn travel scene or stamp (travel.js) */
   scene(L, t) {
-    const { ctx, W, H } = this, lt = t - L.t0; if (L.scn !== 'stamp') return tvScene(ctx, W, H, L.scn, L, lt, L.t1 - L.t0, this.tv = this.tv || {});
+    const { ctx, W, H } = this, lt = t - L.t0; if (L.scn === 'cam') return camDraw(ctx, W, H, L, t); if (L.scn === 'title') return ttlDraw(ctx, W, H, L, lt, L.t1 - L.t0, () => { const c = this.cut; if (c) drawCut(ctx, W, H, c.src, c.q, c.f); }); if (L.scn !== 'stamp') return tvScene(ctx, W, H, L.scn, L, lt, L.t1 - L.t0, this.tv = this.tv || {});
     const b = tvStamp(ctx, W, H, L, lt, L.t1 - t); this.lboxes.push({ id: L.id, x: L.x - b.w / W / 2, y: L.y - b.h / H / 2, w: b.w / W, h: b.h / H });
   }
   layer(L, t) {
@@ -133,7 +139,7 @@ class VlogPlayer {
     if (a <= 0.01 || !txt) return;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(L.x * W + dx, L.y * H + dy); ctx.rotate(rot); ctx.scale(sc, sc);
     const meme = L.kind === 'text' && L.style === 'meme'; if (meme) txt = txt.toUpperCase(); // meme captions: big white capitals with a black edge
-    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' ? 700 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' ? 700 : TTL_FONTS[L.font] ? L.font === 'film' ? 800 : 400 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const lines = L.kind === 'sticker' ? [txt] : wrapText(ctx, txt, W * 0.8 / (L.size || 1)).slice(0, 4), lh = fs * 1.22, wMax = Math.max(...lines.map(l => ctx.measureText(l).width)), hh = lines.length * lh;
     const col = L.color || '#fff', st = L.kind === 'sticker' ? 'sticker' : L.style || 'shadow';
     if (st === 'chat') { // a chat-app message bubble (white, or WhatsApp green for "me"), with a small tail
@@ -141,6 +147,7 @@ class VlogPlayer {
       ctx.fillStyle = col; rrect(ctx, -bw / 2, -bh / 2, bw, bh, fs * 0.45); ctx.fill();
       const tx0 = left ? -bw / 2 + fs * 0.3 : bw / 2 - fs * 0.3; ctx.beginPath(); ctx.moveTo(tx0 - fs * 0.25, bh / 2 - fs * 0.3); ctx.lineTo(left ? -bw / 2 - fs * 0.25 : bw / 2 + fs * 0.25, bh / 2 + fs * 0.12); ctx.lineTo(tx0 + fs * 0.35, bh / 2 - fs * 0.05); ctx.closePath(); ctx.fill(); ctx.restore(); }
     if (st === 'box' || st === 'tag') { const pad = fs * (st === 'tag' ? 0.45 : 0.35); ctx.fillStyle = st === 'tag' ? col : col === '#111111' ? '#fff' : 'rgba(0,0,0,.72)'; rrect(ctx, -wMax / 2 - pad, -hh / 2 - pad * 0.6, wMax + pad * 2, hh + pad * 1.2, st === 'tag' ? (hh + pad * 1.2) / 2 : fs * 0.22); ctx.fill(); }
+    if (st === 'label') { const p = fs * 0.32, k = fs * 0.09; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = fs * 0.2; ctx.fillStyle = col === '#ffffff' ? '#ffd23e' : col; rrect(ctx, -wMax / 2 - p - k, -hh / 2 - p * 0.35 - k, wMax + (p + k) * 2, hh + p * 0.7 + k * 2, fs * 0.36); ctx.fill(); ctx.restore(); ctx.fillStyle = '#0c0c0c'; rrect(ctx, -wMax / 2 - p, -hh / 2 - p * 0.35, wMax + p * 2, hh + p * 0.7, fs * 0.3); ctx.fill(); } // a black sticker label with a coloured edge
     lines.forEach((l, k) => {
       const y = (k - (lines.length - 1) / 2) * lh;
       const draw = (x, yy, s) => {
@@ -148,7 +155,7 @@ class VlogPlayer {
         if (st === 'neon') { ctx.shadowColor = col; ctx.shadowBlur = fs * 0.5; }
         if (st === 'shadow' || st === 'sticker') { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fs * 0.18; ctx.shadowOffsetY = fs * 0.04; }
         if (st === 'grad') { const g = ctx.createLinearGradient(-wMax / 2, 0, wMax / 2, 0); g.addColorStop(0, '#ffb03a'); g.addColorStop(0.5, '#ff4f7b'); g.addColorStop(1, '#a35bff'); ctx.fillStyle = g; ctx.lineWidth = fs * 0.1; ctx.strokeStyle = '#fff'; ctx.strokeText(s, x, yy); }
-        else ctx.fillStyle = st === 'tag' ? (col === '#ffffff' || col === '#ffe14d' ? '#111' : '#fff') : st === 'chat' ? '#111' : st === 'neon' ? '#fff' : col;
+        else ctx.fillStyle = st === 'tag' ? (col === '#ffffff' || col === '#ffe14d' ? '#111' : '#fff') : st === 'chat' ? '#111' : st === 'neon' || st === 'label' ? '#fff' : col;
         ctx.fillText(s, x, yy); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       };
       if (L.anim === 'wave' && L.kind === 'text') { const ch = [...l]; let x = -ctx.measureText(l).width / 2; ch.forEach((c, j) => { const w = ctx.measureText(c).width; draw(x + w / 2, y + Math.sin(lt * 6 - j * 0.5) * fs * 0.12, c); x += w; }); }
@@ -193,8 +200,8 @@ class VlogPlayer {
   overlays(t) {
     const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
     // hook: the first 2.4 seconds decide whether people keep watching
-    const hook = (V.opt.hook || '').trim();
-    const hd = +V.opt.hookDur || 2.6, hEnd = hd >= 999 ? this.plan.total + 1 : hd;
+    const hook = (this.hookText ?? V.opt.hook ?? '').trim();
+    const hd = this.hookText != null ? 2.6 : +V.opt.hookDur || 2.6, hEnd = hd >= 999 ? this.plan.total + 1 : hd;
     if (hook && t < hEnd) {
       const a = clamp(Math.min(t / 0.15, (hEnd - t) / 0.25), 0, 1), sc = 0.85 + 0.15 * clamp(t / 0.18, 0, 1);
       ctx.save(); ctx.globalAlpha = a; const fs = u * (vert ? 0.082 : 0.07); ctx.font = `900 ${fs}px ${VFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -205,7 +212,7 @@ class VlogPlayer {
       lines.forEach((l, k) => { const y = (k - (lines.length - 1) / 2) * fs * 1.28, w = ctx.measureText(l).width + fs * 0.7; ctx.fillStyle = '#ff6a4d'; rrect(ctx, -w / 2, y - fs * 0.66, w, fs * 1.28, fs * 0.25); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(l, 0, y + fs * 0.04); });
       ctx.restore();
     }
-    this.lboxes = []; for (const L of V.layers) if (t >= L.t0 && t < L.t1) this.layer(L, t);
+    this.lboxes = []; for (const L of this.layers || V.layers) if (t >= L.t0 && t < L.t1) this.layer(L, t);
     const cap = this.cap; if (!cap || V.opt.cap === 'off') return this.guides();
     const line = cap.lines.find(l => t >= l.t0 && t < l.t1);
     const sub = V.opt.subsEn ? cap.subs.find(s => t >= s.t0 && t < s.t1) : null;
@@ -245,9 +252,9 @@ class VlogPlayer {
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 ${W * 0.03}px ${VFONT}`; ctx.fillText('App buttons cover this area', W * 0.04, H * 0.83); ctx.restore();
   }
   textAll() { return [V.opt.hook || '', ...(this.cap?.lines || []).map(l => l.text), ...(this.cap?.subs || []).map(l => l.text), ...V.layers.map(L => L.text || '')].join(' '); }
-  async poster() { await fontsFor(this.textAll()); if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
+  async poster() { await Promise.all([fontsFor(this.textAll()), ttlFonts(V.layers)]); if (!this.shots.length) return this.frame(0); const t = Math.min(0.7, this.shots[0].dur * 0.5), r = await this.load(0); if (r?.v) { r.v.currentTime = this.shots[0].in + t; await once(r.v, 'seeked', 5000).catch(() => { }); } this.frame(t, false); }
   async play({ record = false, onTick, mirror, from = 0, mute = false } = {}) {
-    await fontsFor(this.textAll());
+    await Promise.all([fontsFor(this.textAll()), ttlFonts(V.layers)]);
     // the audio context comes from the tap on Play/Export (iPhones only allow sound that starts from a tap)
     const ac = this.ac = takeAC({ sampleRate: this.mix.sampleRate }); ac.resume().catch(() => { });
     let out = null, dest = null;
@@ -503,7 +510,7 @@ A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.
 const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
   const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, full = L.kind === 'scene' && L.scn !== 'stamp', chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
-  return `<div class="tlopt lpanel">${L.kind === 'text' || L.kind === 'scene' && L.scn !== 'bars' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">` : ''}
+  return `<div class="tlopt lpanel">${L.kind === 'text' || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="80" aria-label="Second line">` : ''}` : ''}
     ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
     ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}`}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}

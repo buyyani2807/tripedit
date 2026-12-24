@@ -1,7 +1,7 @@
 /* TripEdit service worker: makes the app open instantly and offline, and spares mobile data on repeat visits.
    build.sh copies this file to public/sw.js and fills in VERSION, so every deploy installs a fresh copy of the app shell.
    Never touches /api/* (payments, AI) or other sites (the caption model has its own cache). Photos are never cached here. */
-const VERSION = '21476034d574';
+const VERSION = '46de34b64f0d';
 const SHELL = 'shell-' + VERSION;         // the page itself, replaced on each deploy
 const STATIC = 'static-v1';                // fonts, icons, on-device AI models: kept across deploys (give a changed file a new name, or bump this)
 const PRECACHE = ['/', '/icons/icon-192.png', '/fonts/inter-latin-wght-normal.woff2', '/fonts/plus-jakarta-sans-latin-wght-normal.woff2'];
@@ -27,7 +27,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-const isStatic = p => /^\/(fonts|icons|vendor|og)\//.test(p) || p === '/favicon.ico';
+const isStatic = p => /^\/(fonts|icons|vendor|og|tpl)\//.test(p) || p === '/favicon.ico';
 
 self.addEventListener('fetch', e => {
   const req = e.request; if (RETIRED || req.method !== 'GET') return;

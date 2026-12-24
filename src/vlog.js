@@ -361,7 +361,7 @@ function vPlan() {
     if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
     const seq = tp.seq, loop = tp.loop || 0, len = tp.once ? seq.reduce((a, e) => a + e.b, 0) * beat + (off > 0.05 ? off : 0) : o.len, target = pre.max ? Math.min(len, pre.max) : len; // once: the pattern plays one time (countdowns)
     const at = k => seq[k < seq.length ? k : loop + (k - seq.length) % (seq.length - loop)];
-    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k || e.tr === 'fade' || e.tr === 'dip' ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, txt: tvFill(e.t, vShotInfo(vClip(r.clip))) }); t += d; };
+    const push = (r, e, k, sp) => { const d = r.still ? r.dur : r.dur / sp; segs.push({ kind: 'roll', clip: r.clip, in: r.in, dur: d, still: r.still, sp: r.still ? 1 : sp, start: t, tr: k || e.tr === 'fade' || e.tr === 'dip' ? e.tr : undefined, fx: e.fx, kf: e.kf, look: e.look || tp.look, lay: e.lay, txt: tvFill(e.t, vShotInfo(vClip(r.clip))) }); t += d; };
     let k = 0; t = off > 0.05 ? off : 0;
     if (t) { const r = takeRoll(t, null); if (r) segs.push({ kind: 'roll', ...r, dur: t, start: 0, look: tp.look }); }
     if (tp.dump || tp.all) { // a photo dump: every photo and clip once, in the order they were taken

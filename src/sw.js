@@ -27,7 +27,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-const isStatic = p => /^\/(fonts|icons|vendor|og)\//.test(p) || p === '/favicon.ico';
+const isStatic = p => /^\/(fonts|icons|vendor|og|tpl)\//.test(p) || p === '/favicon.ico';
 
 self.addEventListener('fetch', e => {
   const req = e.request; if (RETIRED || req.method !== 'GET') return;

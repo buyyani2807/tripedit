@@ -106,13 +106,18 @@ class ReelPlayer {
   _drawSeg(r, seg, lt, idx) {
     const { ctx, W, H } = this, p = clamp(lt / seg.dur, 0, 1), e = p * p * (3 - 2 * p);
     const mv = seg.mv || (idx % 2 === 0 ? 'in' : 'out'), a = seg.zm ?? 0.1; // camera move chosen by the edit; old reels alternate in and out
+    this.cut = null;
+    if (r.kind !== 'map' && seg.lay) { // a template's camcorder box or three strips (titles.js)
+      const near = k => { const n = this.done.get(idx + k), s = this.tl[idx + k]; return n && !n.err && !s?.map ? n.fg || (n.v?.readyState >= 2 ? n.v : null) : null; }, me = r.fg || r.v, f = r.kind === 'photo' ? ctx.filter : (lookOf(seg.look) || this.look)?.[1] || r.filter;
+      return layBase(ctx, W, H, seg.lay, [me, near(1) || near(-2), near(2) || near(-1)], lt, f);
+    }
     if (r.kind === 'map') return seg.hop ? mapHopFrame(ctx, W, H, r, lt, seg.dur, seg.hop[0], seg.hop[1]) : mapFrame(ctx, W, H, r, lt, seg.dur);
     const z = mv === 'in' ? 1 + a * e : mv === 'out' ? 1 + a - a * e : mv === 'reveal' ? 1 + 0.45 * (1 - p) ** 2.2 : mv === 'punch' ? (lt < 0.22 ? 1.16 - 0.1 * lt / 0.22 : 1.06 + 0.03 * p) : mv === 'drift' ? 1.06 : 1;
     if (r.kind === 'photo') {
       if (r.pan) {
         const fw = r.fg.width, fh = r.fg.height, ww = Math.min(fw, fh * W / H), q = 0.1 + 0.8 * p; let lo = 0, hi = fw - ww;
         if (r.fb) { const a = Math.max(lo, r.fb.x1 - ww), b = Math.min(hi, r.fb.x0); if (a <= b) { lo = a; hi = b; } } // the pan runs only where the faces stay in view
-        const x = lo + (hi - lo) * (mv === 'panL' ? 1 - q : q); ctx.drawImage(r.fg, x, 0, ww, fh, 0, 0, W, H);
+        const x = lo + (hi - lo) * (mv === 'panL' ? 1 - q : q); ctx.drawImage(r.fg, x, 0, ww, fh, 0, 0, W, H); this.cut = { src: r.fg, q: { x, y: 0, w: ww, h: fh }, f: ctx.filter };
       }
       else if (r.fit) { ctx.drawImage(r.bg, 0, 0); const zz = mv === 'punch' ? z : 1 + 0.05 * e, w = r.fg.width / 1.08 * zz, h = r.fg.height / 1.08 * zz; ctx.drawImage(r.fg, (W - w) / 2, H * (this.asp < 1 ? 0.46 : 0.5) - h / 2, w, h); }
       else {
@@ -120,7 +125,7 @@ class ReelPlayer {
         let cx = fw / 2 + (r.fx - 0.5) * fw * 0.1 + dx, cy = fh / 2 + (r.fy - 0.5) * fh * 0.1;
         if (b) { if (b.x1 - b.x0 <= ww) cx = clamp(cx, b.x1 - ww / 2, b.x0 + ww / 2); if (b.y1 - b.y0 <= wh) cy = clamp(cy, b.y1 - wh / 2, b.y0 + wh / 2); } // no zoom or drift cuts into a face
         cx = clamp(cx, ww / 2, fw - ww / 2); cy = clamp(cy, wh / 2, fh - wh / 2);
-        ctx.drawImage(r.fg, cx - ww / 2, cy - wh / 2, ww, wh, 0, 0, W, H);
+        ctx.drawImage(r.fg, cx - ww / 2, cy - wh / 2, ww, wh, 0, 0, W, H); this.cut = { src: r.fg, q: { x: cx - ww / 2, y: cy - wh / 2, w: ww, h: wh }, f: ctx.filter };
       }
     } else {
       const v = r.v, vw = v.videoWidth, vh = v.videoHeight;
@@ -181,7 +186,7 @@ class ReelPlayer {
       ctx.globalAlpha = 1;
     }
     if (this.R?.bars && !seg.map) { ctx.fillStyle = '#000'; const bh = Math.round(H * 0.075); ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
-    const inScene = (this.R?.scene || this.R?.stamps) && tripScene(this, t); // a travel template's opening scene and stamps (travel.js)
+    const inScene = (this.R?.scene || this.R?.stamps || this.R?.ttl || this.R?.cam) && tripScene(this, t); // a travel template's opening scene and stamps (travel.js)
     if (this.P.settings.titles && !inScene) {
       const P = this.P, hook = this.R?.hook;
       if (seg.hop) { /* the map card names the stop */ }
@@ -195,7 +200,7 @@ class ReelPlayer {
     return true;
   }
   async play({ record = false, onTick, onSeg } = {}) {
-    await fontsFor(this.P.title || '');
+    await Promise.all([fontsFor((this.P.title || '') + (this.R?.ttl ? this.R.ttl.text + this.R.ttl.sub : '')), this.R?.ttl || this.R?.cam ? ttlFonts([{ scn: 'title', ttl: this.R.ttl?.ttl }, ...(this.R.cam ? [{ scn: 'cam' }] : [])]) : 0]);
     // musicLevel: 1 = as chosen, 0.3 = quiet under the clip sound, 0 = no music (the creator adds a song in Instagram)
     // sound moments: with music only, kept moments still play their own sound (with no music, only they do)
     const P = this.P, lvl = this.opt.musicLevel ?? 1; let mode = this.opt.silent ? 'none' : P.settings.sound; this.cur = null;

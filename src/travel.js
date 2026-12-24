@@ -62,18 +62,18 @@ function vTimeShots(roll, slots, beat) {
   });
 }
 /* the drawn layers of a travel template: opening scene, film bars and place stamps. add(layer) puts one on the timeline */
-function vTravelLayers(t, plan, add) {
-  const T = plan.total, ts = vDated();
+function vTravelLayers(t, plan, env, add) {
+  const T = plan.total, ts = env.ts;
   if (t.bars) add({ scn: 'bars', text: 'Film bars', t0: 0, t1: T + 0.01 });
   if (t.open) {
-    const t1 = Math.min((plan.off > 0.05 ? plan.off : 0) + t.open.b * plan.beat, T * 0.5), route = t.open.k === 'map' ? vSpotRoute() : null, dest = tplFill('{place}');
+    const t1 = Math.min((plan.off > 0.05 ? plan.off : 0) + t.open.b * plan.beat, T * 0.5), route = t.open.k === 'map' ? env.route() : null, dest = env.fill('{place}');
     const k = t.open.k === 'map' && !route.length ? 'pass' : t.open.k; // no locations in these photos: a boarding pass instead of an empty map
-    if (t1 > 0.8) add({ scn: k, text: k === 'map' ? tplFill(t.open.t || '') || 'Our route' : k === 'pass' ? dest || 'Somewhere new' : tplFill(t.open.t || '') || 'Here we go', t0: 0, t1, date: tvRange(ts), days: tvDays(ts), n: V.clips.filter(c => c.status === 'done').length, ...(k === 'map' ? { route } : {}) });
+    if (t1 > 0.8) add({ scn: k, text: k === 'map' ? env.fill(t.open.t || '') || 'Our route' : k === 'pass' ? dest || 'Somewhere new' : env.fill(t.open.t || '') || 'Here we go', t0: 0, t1, date: tvRange(ts), days: tvDays(ts), n: env.n, ...(k === 'map' ? { route } : {}) });
   }
   if (t.mark === 'stamp') {
     let last = null, n = 0;
     for (const s of plan.segs) {
-      const c = vClip(s.clip), i = vShotInfo(c), name = i.spot || tvFill('{day}', i); if (!name || name === last || n >= 8) continue; last = name;
+      const i = env.info(s), name = i.spot || tvFill('{day}', i); if (!name || name === last || n >= 8) continue; last = name;
       add({ scn: 'stamp', text: name, date: i.t ? tvDate(i.t) : '', t0: s.start, t1: Math.min(T, s.start + Math.max(1.8, Math.min(s.dur, 2.6))), x: n % 2 ? 0.3 : 0.7, y: 0.3, rot: n % 2 ? -11 : 9, ink: n % 3 }); n++;
     }
   }
@@ -180,11 +180,13 @@ function tripShotInfo(P, it) {
 }
 function tripScene(player, t) {
   const R = player.R, first = player.tl.find(s => s.k === 0); if (!first) return false; const lt = t - first.start;
+  if (R.cam) camDraw(player.ctx, player.W, player.H, { at: player._camAt = player._camAt || player.tl.filter(s => !s.map).map(s => [s.start, tripShotInfo(player.P, itemById(s.id)).t || 0]) }, t);
+  if (R.ttl && lt >= 0 && lt < R.ttl.d) { ttlDraw(player.ctx, player.W, player.H, R.ttl, lt, R.ttl.d, () => { const c = player.cut; if (c) drawCut(player.ctx, player.W, player.H, c.src, c.q, c.f); }); return true; }
   if (R.scene && lt >= 0 && lt < R.scene.d) { tvScene(player.ctx, player.W, player.H, R.scene.k, R.scene, lt, R.scene.d, player._tv = player._tv || {}); return true; }
   if (player.R.stamps) for (const s of player.tl) if (s.stamp && t >= s.start && t < s.start + 2.2) { tvStamp(player.ctx, player.W, player.H, s.stamp, t - s.start, s.start + 2.2 - t); break; }
   return false;
 }
 /* where the trip was, typed by the creator when the photos carry no location */
 A.vTripPlace = (d, el) => { V.tripPlace = el.value.trim().slice(0, 40); const t = vTpl(); if (t && V.opt.hook === V.tplHook) V.opt.hook = V.tplHook = tplFill(t.hook); vPaintStyles(); vPaintOpts(); if (V.plan) vRebuild(); };
-const tplUsesPlace = t => !!t && (/\{place\}/.test(JSON.stringify([t.hook, t.text, t.seq, t.open])) || t.open?.k === 'pass' || t.open?.k === 'map');
-const tplUsesShots = t => !!t && (!!t.mark || /\{(day|clock|date|spot)\}/.test(JSON.stringify(t.seq)));
+const tplUsesPlace = t => !!t && (/\{place/.test(JSON.stringify([t.hook, t.text, t.seq, t.open, t.ttl])) || t.open?.k === 'pass' || t.open?.k === 'map');
+const tplUsesShots = t => !!t && (!!t.mark || !!t.cam || /\{(day|clock|date|spot)\}/.test(JSON.stringify(t.seq)));
