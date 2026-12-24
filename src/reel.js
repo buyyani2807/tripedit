@@ -181,7 +181,8 @@ class ReelPlayer {
       ctx.globalAlpha = 1;
     }
     if (this.R?.bars && !seg.map) { ctx.fillStyle = '#000'; const bh = Math.round(H * 0.075); ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh); }
-    if (this.P.settings.titles) {
+    const inScene = (this.R?.scene || this.R?.stamps) && tripScene(this, t); // a travel template's opening scene and stamps (travel.js)
+    if (this.P.settings.titles && !inScene) {
       const P = this.P, hook = this.R?.hook;
       if (seg.hop) { /* the map card names the stop */ }
       else if (seg.map) this.drawTitle(hook || P.title, hook ? P.title : tripRange(P), lt - 0.3, true, seg.dur - 0.2);

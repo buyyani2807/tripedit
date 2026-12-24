@@ -108,9 +108,15 @@ class VlogPlayer {
     ctx.restore();
     if (seg.fx && seg.fx !== 'none') this.effect(seg.fx, t, lt, seg);
   }
+  /* a drawn travel scene or stamp (travel.js) */
+  scene(L, t) {
+    const { ctx, W, H } = this, lt = t - L.t0; if (L.scn !== 'stamp') return tvScene(ctx, W, H, L.scn, L, lt, L.t1 - L.t0, this.tv = this.tv || {});
+    const b = tvStamp(ctx, W, H, L, lt, L.t1 - t); this.lboxes.push({ id: L.id, x: L.x - b.w / W / 2, y: L.y - b.h / H / 2, w: b.w / W, h: b.h / H });
+  }
   layer(L, t) {
     L = vKfAt(L, t);
     if (L.kind === 'pip') return this.pip(L, t);
+    if (L.kind === 'scene') return this.scene(L, t);
     const { ctx, W, H } = this, u = Math.min(W, H), lt = t - L.t0, inp = clamp(lt / 0.35, 0, 1), outp = clamp((L.t1 - t) / 0.25, 0, 1), ez = 1 - (1 - inp) ** 3;
     let a = Math.min(1, outp) * clamp(L.op ?? 1, 0, 1), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
     switch (L.anim) {
@@ -182,7 +188,7 @@ class VlogPlayer {
     const { ctx, W, H } = this;
     if (fx === 'bw') { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(0,0,0,${clamp(1 - lt / 0.6, 0, 1).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
     if (fx === 'strobe') { const b = this.plan.beat || 0.5, ph = ((t - (this.plan.off || 0)) % b + b) % b / b; ctx.save(); ctx.globalAlpha = 0.55 * Math.max(0, 1 - ph * 6); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
-    drawFx(ctx, W, H, fx, { t, lt, date: seg && vClip(seg.clip)?.time });
+    drawFx(ctx, W, H, fx, { t, lt, date: seg && vWallMs(vClip(seg.clip)?.time) });
   }
   overlays(t) {
     const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
@@ -287,7 +293,7 @@ class VlogPlayer {
   }
   stopPips() { this.pips?.forEach(giveVideo); this.pips?.clear(); }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { this.dead = true; this.stopPips(); [this.base, this.snap, this.rotC].forEach(freeCanvas); this.snap = this.rotC = null; try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { this.dead = true; this.stopPips(); [this.base, this.snap, this.rotC, this.tv?.map?.fg].forEach(freeCanvas); this.tv = null; this.snap = this.rotC = null; try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 const cap_i = (line, w) => line.words.indexOf(w);
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -487,17 +493,17 @@ A.vSplit = () => {
 A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.sp || 1; s.dur = s.dur * old / v; s.sp = v; for (const c of s.cuts || []) c.at = c.at * old / v; }); };
 const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
-  const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
-  return `<div class="tlopt lpanel">${L.kind === 'text' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">` : ''}
+  const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, full = L.kind === 'scene' && L.scn !== 'stamp', chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
+  return `<div class="tlopt lpanel">${L.kind === 'text' || L.kind === 'scene' && L.scn !== 'bars' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="120" aria-label="Text">` : ''}
     ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
-    <span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}
+    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}`}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
-    <label class="sld"><span>Size <b>${Math.round((C.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${C.size || 1}" data-chg="vLNum" data-k="size"></label>
+    ${full ? '' : `<label class="sld"><span>Size <b>${Math.round((C.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${C.size || 1}" data-chg="vLNum" data-k="size"></label>
     <label class="sld"><span>Tilt <b>${Math.round(C.rot || 0)}°</b></span><input type="range" min="-180" max="180" step="1" value="${Math.round(C.rot || 0)}" data-chg="vLNum" data-k="rot"></label>
-    ${vLayerExtra(L)}
+    ${vLayerExtra(L)}`}
     <label class="sld"><span>Shows for <b>${len.toFixed(1)}s</b> from ${fmtT(L.t0)}</span><input type="range" min="0.5" max="${Math.max(1, P.total - L.t0).toFixed(1)}" step="0.1" value="${Math.min(len, P.total - L.t0).toFixed(1)}" data-chg="vLNum" data-k="len"></label>
     <div class="row"><button class="btn sm" data-act="vLStart">Start at white line</button><button class="btn sm" data-act="vLEnd">Until the end</button><button class="btn sm" data-act="vLDup">Copy</button><button class="btn sm danger" data-act="vLDel">Delete</button><button class="btn sm ghost" data-act="vLSel" data-id="">Done</button></div>
-    <p class="small muted">Drag it on the preview to move it.</p></div>`;
+    ${full ? '' : '<p class="small muted">Drag it on the preview to move it.</p>'}</div>`;
 }
 function lEdit(fn) { vPushHist(); fn(vLayer(V.lsel)); V.out = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); }
 function vNewLayer(L) {
@@ -662,7 +668,7 @@ function vModeSet(plain, force) {
   V.layers = V.layers.filter(L => !L.tpl); vSaveOpt(); return true;
 }
 A.vPick = () => $('#vpick').click();
-A.vClear = () => { vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
+A.vClear = () => { vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.tripPlace = ''; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
 A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
