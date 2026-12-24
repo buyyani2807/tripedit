@@ -70,6 +70,35 @@ const srv = http.createServer((q, r) => {
     await page.setInputFiles('#msPick', '/tmp/msfx/locked.m4a');
     await page.waitForFunction(() => /locked by a music app/.test(document.body.innerText), null, { timeout: 10000 }).catch(() => fail('no clear message for an unreadable song'));
     if (errs.length) fail('page errors: ' + errs.join(' | '));
+    // --- a current iPhone whose storage connection dies behind the Files picker, and a file whose first read fails
+    const ip = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1' }), np = await ip.newPage(), nerrs = [];
+    np.on('pageerror', e => nerrs.push(e.message));
+    await np.addInitScript(() => {
+      const tx = IDBDatabase.prototype.transaction; window.killDB = () => { window.deadDBs = window.liveDBs; window.liveDBs = new Set(); }; window.liveDBs = new Set(); window.deadDBs = new Set();
+      IDBDatabase.prototype.transaction = function (...a) {
+        if (window.allDead || window.deadDBs.has(this)) throw new DOMException('Connection to Indexed Database server lost. Refresh the page to try again', 'UnknownError');
+        window.liveDBs.add(this); return tx.apply(this, a);
+      };
+      const ab = Blob.prototype.arrayBuffer; window.failReads = 0;
+      Blob.prototype.arrayBuffer = function () { if (this instanceof File && window.failReads > 0) { window.failReads--; return Promise.reject(new DOMException('The I/O read operation failed.', 'NotReadableError')); } return ab.call(this); };
+    });
+    await np.goto('http://localhost:8098/index.html'); await np.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
+    await np.evaluate(() => TripEdit.A.studio()); await np.waitForSelector('[data-act=vMySongs]');
+    const sheet = async () => { await np.evaluate(() => { TripEdit.A.vMySongs(); }); await np.waitForSelector('#msPick', { state: 'attached' }); };
+    const used = (re, what) => np.waitForFunction(s => new RegExp(s).test(TripEdit.V.music?.name || ''), re, { timeout: 20000 }).catch(() => fail('iPhone: ' + what));
+    await sheet(); if (/audio\/\*/.test(await np.getAttribute('#msPick', 'accept'))) fail('iPhone: audio/* greys out songs in Files');
+    await np.evaluate(() => { killDB(); failReads = 1; }); await np.setInputFiles('#msPick', '/tmp/msfx/song.wav'); await used('^song', 'song lost with a dead storage connection and one failed read');
+    if (await np.evaluate(() => TripEdit.mySongList().length) !== 1) fail('iPhone: song not kept after the storage reconnected');
+    await np.evaluate(() => { TripEdit.V.music = null; }); await sheet(); await np.evaluate(() => killDB()); await np.click('[data-ms=use]'); await used('^song', 'kept song not usable after the storage connection died');
+    await sheet(); await np.evaluate(() => { allDead = true; }); await np.click('[data-ms=use]');
+    await np.waitForSelector('#msErr:not([hidden])', { timeout: 5000 }).catch(() => fail('iPhone: no message when storage is down'));
+    if (await np.evaluate(() => TripEdit.mySongList().length) !== 1) fail('iPhone: storage trouble deleted the kept song');
+    await np.evaluate(() => { TripEdit.V.music = null; }); await np.setInputFiles('#msPick', '/tmp/msfx/long.mp3'); await used('^long', 'song not usable while storage is down');
+    await sheet(); await np.evaluate(() => { failReads = 99; }); await np.setInputFiles('#msPick', '/tmp/msfx/song.wav');
+    await np.waitForFunction(() => /couldn’t be opened/.test(document.querySelector('#msErr')?.textContent || ''), null, { timeout: 8000 }).catch(() => fail('iPhone: no message for a file that can’t be opened'));
+    await np.screenshot({ path: OUT + '/iphone-message.png' }); await np.click('[data-ms=close]');
+    if (nerrs.length) fail('iPhone page errors: ' + nerrs.join(' | ')); console.log('iPhone storage + read trouble: done');
+    await ip.close();
     // --- an older iPhone (iOS 13 to 14.4): Web Audio only as webkit*, decodeAudioData with callbacks only, no Blob.arrayBuffer
     const old = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0.3 Mobile/15E148 Safari/604.1' }), op = await old.newPage(), oerrs = [];
     op.on('pageerror', e => oerrs.push(e.message));
