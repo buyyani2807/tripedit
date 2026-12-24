@@ -457,9 +457,10 @@ async function useSong(f, lib, buf) {
   if (!f) return; const P = S.project; toast('Reading the song…');
   try {
     const ab = buf || await mySongDecode(f), bt = vDetectBeat(ab);
-    await DB.put('blobs', P.id + ':song', f); S.song = { id: P.id, buf: ab };
+    let saved = true; try { await mySongWait(DB.put('blobs', P.id + ':song', f)); } catch (e) { saved = false; } // storage trouble: the song still works until the page is closed
+    S.song = { id: P.id, buf: ab };
     Object.assign(P.settings, { style: 'own', songName: lib ? lib.t : f.name, songLib: lib || null, songBpm: bt.bpm, songPhase: bt.phase, songStart: 0 }); saveProject(); refresh();
-    toast(`Song ready · about ${Math.round(bt.bpm)} BPM`);
+    toast(saved ? `Song ready · about ${Math.round(bt.bpm)} BPM` : 'Song ready, but this phone couldn’t save it. Make your reel before closing TripEdit.', saved ? 2600 : 6000);
   } catch (e) { toast('That audio file couldn’t be read here.'); }
 }
 /* a free song from the library (src/songs.js) */

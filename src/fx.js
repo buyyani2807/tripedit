@@ -7,6 +7,7 @@ function fxSeed(str) { let h = 2166136261; for (const ch of String(str || 'x')) 
 let fxTmpC = null, fxSmC = null;
 function fxSmall(w, h) { if (!fxSmC || fxSmC.width !== w || fxSmC.height !== h) fxSmC = canvasOf(w, h); return fxSmC; }
 function fxCopy(src, W, H) { const c = fxTmpC && fxTmpC.width === W && fxTmpC.height === H ? fxTmpC : (fxTmpC = canvasOf(W, H)), x = c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0, W, H); x.globalCompositeOperation = 'source-over'; return c; }
+const vWallMs = ms => ms ? ms + new Date(ms).getTimezoneOffset() * MIN : ms; // Reel Studio keeps wall-clock times as UTC; the date stamp reads local time
 const fxDateText = v => { const d = new Date(Number.isFinite(+v) && +v > 0 ? +v : Date.now()); return `'${String(d.getFullYear()).slice(2)}  ${d.getMonth() + 1}  ${d.getDate()}`; };
 const FX_MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 /* o: t (seconds), still (photo: fixed randomness), amt (0..1 strength), date (ms), seed, src (what to sample; the canvas itself by default) */

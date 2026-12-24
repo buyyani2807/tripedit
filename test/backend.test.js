@@ -384,6 +384,14 @@ test('templates: every built-in one is valid and uses only the app\'s own tracks
   assert.ok(TEMPLATES.list.filter(t => t.pack === 'fest').length >= 10 && TEMPLATES.list.some(t => t.dump) && TEMPLATES.list.some(t => t.pack === 'college'));
   assert.ok(TEMPLATES.list.filter(t => t.pack === 'genz').length >= 5 && arrangeTemplates({ list: TEMPLATES.list }).week.some(t => t.pack === 'genz'));
 });
+test('templates: the travel pack keeps its drawn scenes, order and shot words through the server, and bad values are dropped', () => {
+  const tr = TEMPLATES.list.filter(t => t.pack === 'travel'), c = new Map(tr.map(t => [t.id, cleanTemplate(t)]));
+  assert.ok(tr.length >= 15 && tr.every(t => t.order === 'time' && t.hi?.name && c.get(t.id).order === 'time'));
+  for (const t of tr) { assert.deepEqual(c.get(t.id).open, t.open); for (const m of JSON.stringify(t).matchAll(/\{(\w+)\}/g)) assert.ok(['place', 'year', 'month', 'n', 'days', 'day', 'clock', 'date', 'spot'].includes(m[1]), t.id + ' ' + m[0]); }
+  assert.equal(c.get('passport-stamps').mark, 'stamp'); assert.equal(c.get('nature-film').bars, true); assert.equal(c.get('every-shot').all, true);
+  const bad = cleanTemplate({ id: 'x1', pack: 'travel', name: 'x', seq: [{ b: 1 }], open: { k: 'rocket', b: 4 }, mark: 'x', order: 'up' }); assert.ok(bad && !bad.open && !bad.mark && !bad.order);
+  const a = arrangeTemplates({ list: TEMPLATES.list }, Date.parse('2026-12-24T06:00:00Z')); assert.equal(a.packs.travel.length, tr.length); assert.ok(a.week.filter(t => t.pack === 'travel').length === 3 && a.week.some(t => t.dump));
+});
 test('templates: "This week" has festivals that are on or coming up and changes every Monday', () => {
   const d = { list: TEMPLATES.list }, at = s => Date.parse(s);
   const dec = arrangeTemplates(d, at('2026-12-11T06:00:00Z'));

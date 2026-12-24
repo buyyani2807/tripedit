@@ -14,12 +14,12 @@ const tplArr = () => arrangeTemplates(V.tplData, Date.now());
 /* {place}, {year}, {month} and {n} in template text */
 function tplFill(s, lang = 'en') {
   if (!s || !s.includes('{')) return s || '';
-  const done = V.clips.filter(c => c.status === 'done'), d = new Date(done.length ? vWhen() : Date.now());
-  const year = d.getMonth() === 0 && d.getDate() <= 10 ? d.getFullYear() - 1 : d.getFullYear(); // early January is still last year's recap
+  const done = V.clips.filter(c => c.status === 'done'), d = new Date(done.length ? vWhen() : utcToWall(Date.now())); // wall clock kept as UTC (core.js)
+  const year = d.getUTCMonth() === 0 && d.getUTCDate() <= 10 ? d.getUTCFullYear() - 1 : d.getUTCFullYear(); // early January is still last year's recap
   const names = V.clips.map(c => c.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ')).join(' ').toLowerCase();
-  const place = s.includes('{place}') ? vPlace(V.trends, [V.opt.hook || '', names].join(' ').toLowerCase())?.n : '';
-  let out = s.replace(/\{year\}/g, year).replace(/\{n\}/g, V.clips.length || '').replace(/\{month\}/g, () => { try { return d.toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long' }); } catch (e) { return ''; } });
-  out = place ? out.replace(/\{place\}/g, place) : out.replace(/\s*\b(from|in|at|the)?\s*\{place\}/gi, '');
+  const place = s.includes('{place}') ? V.tripPlace || vPlace(V.trends, [V.opt.hook || '', names].join(' ').toLowerCase())?.n || vMainSpot() : '';
+  let out = s.replace(/\{year\}/g, year).replace(/\{n\}/g, V.clips.length || '').replace(/\{days\}/g, () => tvDaysText(vDated())).replace(/\{month\}/g, () => { try { return d.toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
+  out = place ? out.replace(/\{place\}/g, place) : out.replace(/\s*\b(from|to|in|at|the)?\s*\{place\}/gi, '');
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 const tplName = t => tplFill(I18N.lang !== 'en' && t[I18N.lang]?.name || t.name, I18N.lang);
@@ -51,7 +51,7 @@ function vTplLayers(plan) {
   if (V.tplHook != null && V.opt.hook === V.tplHook) V.opt.hook = V.tplHook = tplFill(t.hook); // place and date are known now
   const T = plan.total, id = () => 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tx = t.tx || {};
   const add = (l, kind) => { const text = tplFill(l.t); if (!text) return; let t0 = l.at < 0 ? T + l.at : l.at || 0; t0 = clamp(t0, 0, Math.max(0, T - 0.3)); const t1 = l.dur ? Math.min(T + 0.01, t0 + l.dur) : T + 0.01; if (t1 - t0 < 0.2) return;
-    V.layers.push({ id: id(), tpl: 1, kind, text, t0, t1, x: l.x ?? (kind === 'sticker' ? 0.78 : 0.5), y: l.y ?? (kind === 'sticker' ? 0.3 : 0.4), size: l.size ?? 1, rot: 0, anim: l.anim || (kind === 'sticker' ? 'bounce' : 'pop'), style: l.style || 'box', font: 'sans', color: l.color || '#ffffff' }); };
+    V.layers.push({ id: id(), tpl: 1, kind, text, t0, t1, x: l.x ?? (kind === 'sticker' ? 0.78 : 0.5), y: l.y ?? (kind === 'sticker' ? 0.3 : 0.4), size: l.size ?? 1, rot: 0, anim: l.anim || (kind === 'sticker' ? 'bounce' : 'pop'), style: l.style || 'box', font: l.font || 'sans', color: l.color || '#ffffff' }); };
   // text that belongs to shots in the cut pattern (POV lines, countdowns, "Reality 😅"): one layer per run of shots with the same text
   let run = null;
   for (const s of plan.segs) {
@@ -61,18 +61,21 @@ function vTplLayers(plan) {
   }
   if (run) add({ ...tx, t: run.t, at: run.at, dur: run.end - run.at }, 'text');
   (t.text || []).forEach(l => add(l, 'text')); (t.stk || []).forEach(l => add(l, 'sticker'));
+  vTravelLayers(t, plan, l => V.layers.push({ id: id(), tpl: 1, kind: 'scene', x: 0.5, y: 0.5, size: 1, rot: 0, anim: 'none', ...l }));
 }
 
 /* ---------- the template picker in Reel Studio ---------- */
-const TPL_TABS = { week: 'This week', fest: 'Festivals', trend: 'Trends', genz: 'Memes & Hinglish', college: 'College', dump: 'Photo dump', styles: 'Creator styles' };
+const TPL_TABS = { week: 'This week', travel: 'Travel', fest: 'Festivals', trend: 'Trends', genz: 'Memes & Hinglish', college: 'College', dump: 'Photo dump', styles: 'Creator styles' };
 function vPaintStyles() {
   const el = $('#vstyles'); if (!el) return;
   const a = tplArr(), tab = V.tplTab, list = tab === 'week' ? a.week : a.packs[tab] || [], cur = vTpl();
   const card = t => { const b = tplBadge(t); return `<button class="tcard" data-act="vTpl" data-id="${esc(t.id)}" aria-pressed="${V.opt.tpl === t.id}"><i aria-hidden="true">${esc(t.emoji)}</i><b data-noi18n>${esc(tplName(t))}</b><span data-noi18n>${esc(tplDesc(t))}</span>${b ? `<em>${b}</em>` : ''}</button>`; };
   el.innerHTML = `<div class="ttabs" role="tablist">${Object.entries(TPL_TABS).map(([k, n]) => `<button role="tab" data-act="vTplTab" data-t="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}</div>
+    ${tab !== 'styles' && tplUsesPlace(cur) ? `<label class="tplace small"><span>Where was this trip?</span><input type="text" maxlength="40" data-chg="vTripPlace" value="${esc(V.tripPlace || '')}" placeholder="${esc(tplFill('{place}') || 'Goa, Manali, Dubai…')}"></label>` : ''}
     ${tab === 'styles' ? `<div class="vstylegrid">${Object.entries(VSTYLE).filter(([, s]) => !s.plain).map(([k, s]) => `<button data-act="vStyle" data-s="${k}" aria-pressed="${!cur && V.opt.style === k}"><b>${s.name}</b><span>${s.desc}</span></button>`).join('')}</div>`
       : `<div class="tgrid">${list.map(card).join('') || '<p class="small muted">Nothing here right now.</p>'}</div>${tab === 'week' ? `<p class="small muted">New picks every Monday, plus festival packs as they come up.</p>` : ''}`}
     ${cur ? `<div class="tnow small"><span><span>Template:</span> <b data-noi18n>${esc(tplName(cur))}</b><br><span class="muted">${cur.dump ? 'Every photo once, cut on the beat. ' : 'Cuts land on the beat. '}</span><span class="muted">Change anything under Fine-tune.</span></span><button class="btn sm ghost" data-act="vTplOff">No template</button></div>
+      ${tplUsesShots(cur) ? '<p class="small muted">Days, times and places come from your photos. If a photo has no date or location saved, that part is left out.</p>' : ''}
       ${V.clips.some(c => c.role === 'talk') ? '<p class="small muted">You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.</p>' : ''}` : ''}`;
 }
 document.addEventListener('te-lang', () => { if ($('#vstyles')) vPaintStyles(); if ($('#tplHome')) tplHomeFill(); });

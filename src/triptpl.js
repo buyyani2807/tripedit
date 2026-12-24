@@ -10,9 +10,10 @@ const tripTpl = id => (id && V.tplData.list.find(t => t.id === id && !(V.tplData
 function tripTplFill(P, s) {
   if (!s || !s.includes('{')) return s || '';
   const items = ready(P), t = items.length ? Math.min(...items.map(i => i.time || Date.now())) : Date.now(), d = new Date(t);
-  const place = [...(P._dests || [])].sort((a, b) => (b.n || 0) - (a.n || 0)).map(x => P._destName?.get(x.id) || x.name).find(n => n && !/^Place \d/.test(n)) || '';
-  let out = s.replace(/\{year\}/g, d.getUTCFullYear()).replace(/\{n\}/g, items.filter(i => !i.excluded).length || '').replace(/\{month\}/g, () => { try { return d.toLocaleString(I18N.lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
-  out = place ? out.replace(/\{place\}/g, place) : out.replace(/\s*\b(from|in|at|the)?\s*\{place\}/gi, '');
+  const rg = new Set((P._dests || []).map(d => d.place?.region)), wide = (P._dests || []).length >= 3 && rg.size === 1 && [...rg][0]; // three or more stops in one state: name the state, as the trip's title does
+  const place = wide ? STATE_SHORT[wide] || wide : [...(P._dests || [])].sort((a, b) => (b.n || 0) - (a.n || 0)).map(x => P._destName?.get(x.id) || x.name).find(n => n && !/^Place \d/.test(n)) || '';
+  let out = s.replace(/\{year\}/g, d.getUTCFullYear()).replace(/\{n\}/g, items.filter(i => !i.excluded).length || '').replace(/\{days\}/g, () => tvDaysText(tripShotInfo(P, null).ts)).replace(/\{month\}/g, () => { try { return d.toLocaleString(I18N.lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long', timeZone: 'UTC' }); } catch (e) { return ''; } });
+  out = place ? out.replace(/\{place\}/g, place) : out.replace(/\s*\b(from|to|in|at|the)?\s*\{place\}/gi, '');
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 /* a new cut of the trip in this template's pattern. base: the edit whose story order is kept */
@@ -29,25 +30,27 @@ function tplTripCut(P, id, seed = 1, edit) {
   // added where they happened in time; a photo dump shows every pick once, in the order taken
   let ids = base.segs.map(g => g.id);
   const pool = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => i.m && !ids.includes(i.id));
-  if (t.dump) ids = [...new Set([...ids, ...pool.map(i => i.id)])].sort((a, b) => (itemById(a).time || 0) - (itemById(b).time || 0));
+  if (t.dump || t.all) ids = [...new Set([...ids, ...pool.map(i => i.id)])].sort((a, b) => (itemById(a).time || 0) - (itemById(b).time || 0));
   else if (slots.length > ids.length) {
     const extra = pool.sort((a, b) => (b._q || 0) - (a._q || 0)).slice(0, slots.length - ids.length);
     for (const it of extra.sort((a, b) => (a.time || 0) - (b.time || 0))) { const at = ids.findIndex((x, k) => k > 0 && (itemById(x).time || 0) > (it.time || 0)); ids.splice(at < 0 ? Math.max(1, ids.length - 1) : at, 0, it.id); }
   }
   // more shots than slots: keep the opener and the closer, drop the weakest from the middle
-  if (!t.dump && ids.length > slots.length && slots.length >= 2) {
+  const every = t.dump || t.all;
+  if (!every && ids.length > slots.length && slots.length >= 2) {
     const sc = id => itemById(id)?._q || 0, keep = new Set([ids[0], ids[ids.length - 1], ...ids.slice(1, -1).sort((a, b) => sc(b) - sc(a)).slice(0, slots.length - 2)]);
     ids = ids.filter(id => keep.has(id));
   }
   const byId = new Map(base.segs.map(g => [g.id, g]));
   // fewer shots than the pattern needs: the reel ends when the shots run out, as long as it still runs the template's
   // own length; otherwise each shot takes a run of slots (still whole beats) to reach that length
-  if (!t.dump && ids.length < slots.length) {
+  if (!every && ids.length < slots.length) {
     const end = k => slots.slice(0, k).reduce((s, y) => s + y.b * B, 0), want = Math.min(L, t.len || 15);
     if (end(ids.length) >= want - 0.05) slots.length = ids.length; else { let k = 0; while (k < slots.length && end(k) < want - 0.05) k++; slots.length = Math.max(k, 1); }
   }
   // fewer shots than the pattern needs: each shot takes a run of slots (still whole beats), so the reel keeps its length
-  const n = t.dump ? ids.length : Math.min(ids.length, slots.length), per = !t.dump && ids.length < slots.length ? slots.length / ids.length : 1, segs = [];
+  if (t.order === 'time') ids.sort((a, b) => (itemById(a).time || 0) - (itemById(b).time || 0)); // travel templates run in the order it happened
+  const n = every ? ids.length : Math.min(ids.length, slots.length), per = !every && ids.length < slots.length ? slots.length / ids.length : 1, segs = [], stamps = t.mark === 'stamp'; let said = '', stamped = null, ns = 0;
   for (let k = 0; k < n; k++) {
     const id = ids[k], it = itemById(id), a0 = Math.floor(k * per), a1 = Math.max(a0 + 1, Math.floor((k + 1) * per)), run = per > 1 ? slots.slice(a0, a1) : [slots[k % slots.length]];
     const x = run[0], g0 = byId.get(id) || {}, dur = Math.round(run.reduce((s, y) => s + y.b, 0) * B * 100) / 100;
@@ -55,7 +58,9 @@ function tplTripCut(P, id, seed = 1, edit) {
     if (it.type === 'video') { const len = it.trim?.len ?? it.dur ?? dur; g.in = g0.in ?? it.trim?.in ?? it.seg?.in ?? 0; g.in = Math.round(clamp(g.in, 0, Math.max(0, (it.dur || len) - dur)) * 100) / 100; }
     if (x.fx && x.fx !== 'none') g.fx = x.fx;
     if (x.look) g.look = x.look;
-    if (x.t) g.cap = { k: 'text', t: tripTplFill(P, x.t) };
+    const info = x.t || stamps ? tripShotInfo(P, it) : null;
+    if (x.t) { const tt = tripTplFill(P, tvFill(x.t, info)), own = tt !== x.t && /\{(day|clock|date|spot)\}/.test(x.t); if (tt && !(own && tt === said)) g.cap = { k: 'text', t: tt }; said = tt; } // a day or place is named when it changes
+    if (stamps) { const nm = info.spot || tvFill('{day}', info); if (nm && nm !== stamped && ns < 8) { g.stamp = { text: nm, date: info.t ? tvDate(info.t) : '', x: ns % 2 ? 0.3 : 0.7, y: 0.3, rot: ns % 2 ? -11 : 9, ink: ns % 3 }; ns++; } stamped = nm || stamped; }
     g.why = g0.why || 'Added for this template’s beat pattern';
     segs.push(g);
   }
@@ -63,14 +68,17 @@ function tplTripCut(P, id, seed = 1, edit) {
   let at = 0; const starts = segs.map(g => { const s = at; at += g.dur; return s; }), total = at;
   for (const l of t.text || []) { const tt = tripTplFill(P, l.t); if (!tt) continue; const t0 = l.at < 0 ? total + l.at : l.at || 0, k = starts.findLastIndex(s => s <= t0 + 0.01); if (k >= 0 && !segs[k].cap) segs[k].cap = { k: 'text', t: tt }; }
   const name = `${t.emoji || ''} ${tplName(t)}`.trim();
-  return { ...base, segs, tpl: t.id, name, story: 'tpl:' + t.id, pace: 'tpl', music, look: t.look || '', hook: tripTplFill(P, t.hook) || '', bars: 0, titleAt: 0, titleDelay: 0, open: segs[0]?.id, close: segs[segs.length - 1]?.id,
+  // the opening scene, over the first shot. The trip reel has its own route map, so that one is not drawn twice
+  let scene = null;
+  if (t.open && t.open.k !== 'map') { const { ts } = tripShotInfo(P, null), d = Math.min(t.open.b * B, total * 0.5), dest = tripTplFill(P, '{place}'); if (d > 0.8) scene = { k: t.open.k, d, text: t.open.k === 'pass' ? dest || 'Somewhere new' : tripTplFill(P, t.open.t || '') || 'Here we go', date: tvRange(ts), days: tvDays(ts), n: ready(P).filter(i => !i.excluded).length }; }
+  return { ...base, segs, tpl: t.id, name, story: 'tpl:' + t.id, pace: 'tpl', music, look: t.look || '', hook: tripTplFill(P, t.hook) || '', bars: t.bars ? 1 : 0, scene, stamps, titleAt: 0, titleDelay: 0, open: segs[0]?.id, close: segs[segs.length - 1]?.id,
     avg: Math.round(total / (segs.length || 1) * 100) / 100, summary: `Template: ${tplDesc(t) || tplName(t)} · ${segs.length} shots cut on the beat · your trip’s story order` };
 }
 
 /* ---------- the picker on the review screen ---------- */
-const TT_TABS = { week: 'This week', trend: 'Trends', fest: 'Festivals', college: 'College', dump: 'Photo dump' };
+const TT_TABS = { week: 'This week', travel: 'Travel', trend: 'Trends', fest: 'Festivals', college: 'College', dump: 'Photo dump' };
 function tripTplHTML(P) {
-  const a = tplArr(), tab = S.ttTab || 'week', list = (tab === 'week' ? a.week : a.packs[tab] || []).slice(0, 12), cur = P.reel?.tpl;
+  const a = tplArr(), tab = S.ttTab || 'week', list = (tab === 'week' ? a.week : a.packs[tab] || []).slice(0, 24), cur = P.reel?.tpl;
   return `<details class="dirmore" id="ttmore"><summary class="small"><b>Trending templates</b> <span class="muted">· the same beat patterns and looks as Reel Studio</span></summary>
     <div class="ftdir"><p class="small muted">Each template makes a new version with your trip’s shots, cut on the beat. Your other versions stay.</p>
     <div class="ttabs" role="tablist">${Object.entries(TT_TABS).map(([k, l]) => `<button role="tab" data-act="ttTab" data-t="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
