@@ -4,9 +4,9 @@
    with open-licence fonts, for Reel Studio (as layers), Trip highlights and the gallery previews. */
 const TF_SERIF = '"TE Serif","Indic",Georgia,"Times New Roman",serif', TF_SCRIPT = '"TE Script","Indic","Segoe Script",cursive', TF_CAM = '"TE Cam","Indic",ui-monospace,Menlo,Consolas,monospace', TF_POSTER = '"Anton","Indic",Impact,"Arial Narrow Bold",sans-serif';
 Object.assign(VTF, { film: ['Film serif', TF_SERIF], script: ['Script', TF_SCRIPT], poster: ['Poster', TF_POSTER], cam: ['Camcorder', TF_CAM] });
-Object.assign(VTS, { label: 'Label' });
+Object.assign(VTS, { label: 'Label', plain: 'Plain' });
 const TTL_FONTS = { film: ['500 40px "TE Serif"', '800 40px "TE Serif"'], script: ['400 40px "TE Script"'], poster: ['400 40px Anton'], cam: ['400 40px "TE Cam"'] };
-const TTL_USES = { grand: ['film'], script: ['script'], sky: [], serif: ['film', 'script'], vlog: ['film'], stagger: ['film'], quiet: ['film'], poster: ['poster'], diary: [] };
+const TTL_USES = { grand: ['film'], script: ['script'], sky: [], serif: ['film', 'script'], vlog: ['film'], stagger: ['film'], quiet: ['film'], poster: ['poster'], diary: [], postcard: ['script', 'poster'], search: [], news: ['poster'], chapter: ['film'], player: [], neon: ['script'], echo: ['poster'] };
 /* loads the display fonts these layers draw with; canvas text does not wait for a font by itself */
 async function ttlFonts(layers) {
   const need = new Set(); for (const L of layers || []) { if (L.scn === 'title') (TTL_USES[L.ttl] || []).forEach(f => need.add(f)); else if (L.scn === 'cam') need.add('cam'); else if (TTL_FONTS[L.font]) need.add(L.font); if (L.style === 'meme') need.add('poster'); }
@@ -49,7 +49,7 @@ function ttlDraw(ctx, W, H, o, lt, dur, behind) {
     at(cx, y, a, () => { const z = 1.3 - 0.3 * a; ctx.scale(z, z); ctx.fillStyle = '#fbe58a'; ttlText(ctx, name, F, u * 0.3, wide * 1.04, { sx: 0.66 }); });
     const f = (o.foot || '').split('|'); f.forEach((s, i) => at(cx, H * 0.885 + i * u * 0.065, up(0.6 + i * 0.15), () => { ctx.fillStyle = i ? '#fbe58a' : '#fff'; ttlText(ctx, s.trim(), `700 $px ${FONT_DISPLAY}`, u * 0.055, wide * 0.8); }));
   } else if (k === 'stagger') { // film subtitles in yellow serif, one line after another
-    const ls = T.split('|').map(s => s.trim()).filter(Boolean), n = ls.length, big = n >> 1; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = u * 0.015; let y = H * 0.49;
+    const ls = T.split('|').map(s => s.trim()).filter(Boolean), n = ls.length, big = n >> 1; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = u * 0.03; let y = H * 0.49;
     ls.forEach((s, i) => { const fs = u * (i === big ? 0.125 : 0.066), a = up(0.2 + i * 0.45, 0.6); if (i) y += fs * 0.98; ctx.textAlign = i < big ? 'left' : i > big ? 'right' : 'center'; at(cx + (i < big ? -1 : i > big ? 1 : 0) * wide * 0.33, y, a, () => { ctx.fillStyle = '#ecc53c'; ttlText(ctx, i === big ? s.toUpperCase() : s, `500 $px ${TF_SERIF}`, fs, wide * 0.72); }); });
   } else if (k === 'quiet') { // one small line, a lot of picture
     const f = o.foot || 'sans', y = H * (f === 'sans' ? 0.33 : f === 'serif' ? 0.38 : 0.505); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = u * 0.025;
@@ -64,9 +64,42 @@ function ttlDraw(ctx, W, H, o, lt, dur, behind) {
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; at(cx - all / 2, y, a, () => ttlText(ctx, T, F1, m1.fs, wide)); at(cx - all / 2 + m1.w + u * 0.012 + (1 - a) * u * 0.05, y, a, () => ttlText(ctx, S2, F2, m2.fs, wide));
     const p = up(0.5, 0.7); ctx.globalAlpha = out; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round'; ctx.lineWidth = u * 0.008; if (p > 0) { ctx.beginPath(); for (let i = 0; i <= 20 * p; i++) { const q = i / 20, x = cx - all / 2 + all * q, yy = y + u * 0.045 + Math.sin(q * 9) * u * 0.007; i ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke(); }
     if (o.foot) { ctx.textAlign = 'center'; at(cx, y + u * 0.13, up(0.8), () => ttlText(ctx, o.foot, `600 $px ${FONT_DISPLAY}`, u * 0.045, wide * 0.8)); }
+  } else if (k === 'postcard') { // "Greetings from" in script over fat sunset letters with a white edge
+    const y = H * 0.52, F = `400 $px ${TF_POSTER}`, a = up(0.2, 0.7), name = T.toUpperCase(), m = ttlText(ctx, name, F, u * 0.44, wide * 0.86, { fill: false });
+    at(cx, y, a, () => { ctx.rotate(-0.05); const z = 0.7 + 0.3 * a + Math.sin(clamp(lt - 0.2, 0, 0.7) / 0.7 * Math.PI) * 0.06; ctx.scale(z, z); ctlEdge(ctx, u); ctx.font = F.replace('$', m.fs); ctx.lineWidth = m.fs * 0.17; ctx.strokeStyle = '#fff'; ctx.strokeText(name, 0, 0); ctx.shadowColor = 'transparent'; const g = ctx.createLinearGradient(0, -m.fs * 0.85, 0, 0); g.addColorStop(0, '#ff4f7b'); g.addColorStop(0.5, '#ff8a3c'); g.addColorStop(1, '#ffd23e'); ctx.fillStyle = g; ctx.fillText(name, 0, 0); });
+    at(cx - wide * 0.04, y - m.fs * 0.98 - u * 0.035, up(0), () => { ctx.rotate(-0.09); ttlSoft(ctx, u, 0.6); ctx.fillStyle = '#fff'; ttlText(ctx, S2, `400 $px ${TF_SCRIPT}`, u * 0.125, wide * 0.8); });
+  } else if (k === 'search') { // the question typed into a search bar, then a few suggestions drop down
+    const w = wide * 0.86, h = u * 0.135, x = cx - w / 2, y = H * 0.3, a = up(0), ch = [...T], n = Math.floor(clamp((lt - 0.35) / Math.min(1.5, dur * 0.4), 0, 1) * ch.length), rows = S2.split('|').map(s => s.trim()).filter(Boolean), dr = up(2.1, 0.4);
+    ctx.globalAlpha = a * out; ctx.translate(0, (1 - a) * -u * 0.08); ctlEdge(ctx, u); ctx.fillStyle = '#fff'; rrect(ctx, x, y, w, h + rows.length * h * 0.78 * dr, h * 0.5); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#6b7280'; ctx.lineWidth = u * 0.009; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x + h * 0.5, y + h * 0.46, h * 0.16, 0, 7); ctx.moveTo(x + h * 0.62, y + h * 0.58); ctx.lineTo(x + h * 0.72, y + h * 0.68); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1b1b22'; const F = `600 $px ${FONT_DISPLAY}`, m = ttlText(ctx, T, F, u * 0.053, w - h * 1.4, { fill: false }), s = ch.slice(0, n).join(''); ctx.font = F.replace('$', m.fs); ctx.fillText(s, x + h * 0.95, y + h * 0.53); if (lt % 0.9 < 0.5 || n < ch.length) ctx.fillRect(x + h * 0.98 + ctx.measureText(s).width, y + h * 0.3, u * 0.005, h * 0.44);
+    if (dr > 0.05) rows.forEach((r, i) => { ctx.globalAlpha = dr * out; const yy = y + h * (1 + i * 0.78) * (0.6 + 0.4 * dr) + h * 0.32; ctx.fillStyle = '#6b7280'; ctx.save(); ctx.translate(x + h * 0.95, yy); ttlText(ctx, r, `500 $px ${FONT_DISPLAY}`, u * 0.046, w - h * 1.4); ctx.restore(); });
+  } else if (k === 'news') { // a breaking-news strip with a running line under it
+    const y = H * 0.66, a = up(0.1, 0.5), pad = u * 0.045; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.globalAlpha = out; ctx.translate((1 - a) * -W, 0);
+    ctx.fillStyle = '#d3122a'; ctx.fillRect(0, y, W * 0.52, u * 0.1); ctx.fillStyle = '#fff'; if (lt % 1.2 < 0.8) { ctx.beginPath(); ctx.arc(pad * 1.2, y + u * 0.05, u * 0.013, 0, 7); ctx.fill(); } ctx.save(); ctx.translate(pad * 1.9, y + u * 0.052); ttlText(ctx, S2.toUpperCase(), `800 $px ${FONT_DISPLAY}`, u * 0.05, W * 0.52 - pad * 2.6); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fillRect(0, y + u * 0.1, W, u * 0.17); ctx.fillStyle = '#12131a'; ctx.save(); ctx.translate(pad, y + u * 0.192); ttlText(ctx, T.toUpperCase(), `400 $px ${TF_POSTER}`, u * 0.105, W - pad * 2); ctx.restore();
+    ctx.fillStyle = '#12131a'; ctx.fillRect(0, y + u * 0.27, W, u * 0.075); if (o.foot) { ctx.font = `600 ${u * 0.038}px ${FONT_DISPLAY}`; ctx.fillStyle = '#ffd23e'; const line = o.foot + '   •   ', w = ctx.measureText(line).width; if (w > 1) for (let x = -(lt * u * 0.16) % w; x < W; x += w) ctx.fillText(line, x, y + u * 0.309); }
+  } else if (k === 'chapter') { // a book chapter: small caps, a thin line that draws itself, and the title
+    const y = H * 0.48, p = up(0.35, 0.8); ttlSoft(ctx, u, 0.55); ctx.fillStyle = ctx.strokeStyle = '#fff';
+    at(cx, y - u * 0.13, up(0), () => ttlText(ctx, S2.toUpperCase(), `600 $px ${FONT_DISPLAY}`, u * 0.036, wide * 0.8, { ls: 0.34 }));
+    ctx.globalAlpha = out; ctx.lineWidth = u * 0.004; if (p > 0) { ctx.beginPath(); ctx.moveTo(cx - wide * 0.2 * p, y - u * 0.1); ctx.lineTo(cx + wide * 0.2 * p, y - u * 0.1); ctx.stroke(); }
+    at(cx, y + u * 0.03 + (1 - up(0.6)) * u * 0.03, up(0.6, 0.8), () => ttlText(ctx, T, `500 $px ${TF_SERIF}`, u * 0.13, wide * 0.86)); if (o.foot) at(cx, y + u * 0.11, up(1), () => ttlText(ctx, o.foot, `600 $px ${FONT_DISPLAY}`, u * 0.04, wide * 0.8));
+  } else if (k === 'player') { // a music player card, named after the trip; its bar runs with the reel
+    const w = wide * 0.86, h = u * 0.36, x = cx - w / 2, y = H * 0.62, a = up(0, 0.6), r = u * 0.045, q = clamp(lt / dur, 0, 1), p = u * 0.05; ctx.globalAlpha = a * out; ctx.translate(0, (1 - a) * u * 0.2); ctlEdge(ctx, u); ctx.fillStyle = 'rgba(18,16,26,.84)'; rrect(ctx, x, y, w, h, r); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.save(); ctx.translate(x + p, y + u * 0.085); ttlText(ctx, T, `800 $px ${FONT_DISPLAY}`, u * 0.058, w * 0.7); ctx.restore(); ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.save(); ctx.translate(x + p, y + u * 0.14); ttlText(ctx, S2, `500 $px ${FONT_DISPLAY}`, u * 0.04, w * 0.7); ctx.restore();
+    ctx.fillStyle = '#ff4f7b'; for (let i = 0; i < 4; i++) { const b = u * (0.02 + 0.045 * Math.abs(Math.sin(lt * (4 + i) + i * 1.7))); ctx.fillRect(x + w - p - u * 0.072 + i * u * 0.02, y + u * 0.125 - b, u * 0.011, b); }
+    const by = y + u * 0.195; ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + p, by, w - p * 2, u * 0.009); ctx.fillStyle = '#fff'; ctx.fillRect(x + p, by, (w - p * 2) * q, u * 0.009); ctx.beginPath(); ctx.arc(x + p + (w - p * 2) * q, by + u * 0.0045, u * 0.013, 0, 7); ctx.fill();
+    const c = y + u * 0.283, s = u * 0.032, tri = (X, d) => { ctx.beginPath(); ctx.moveTo(X - d * s * 0.6, c - s * 0.7); ctx.lineTo(X + d * s * 0.6, c); ctx.lineTo(X - d * s * 0.6, c + s * 0.7); ctx.closePath(); ctx.fill(); }; for (const d of [-1, 1]) { tri(cx + d * u * 0.17, d); tri(cx + d * u * 0.2, d); } ctx.beginPath(); ctx.arc(cx, c, u * 0.05, 0, 7); ctx.fill(); ctx.fillStyle = '#17151f'; ctx.fillRect(cx - u * 0.018, c - u * 0.02, u * 0.012, u * 0.04); ctx.fillRect(cx + u * 0.006, c - u * 0.02, u * 0.012, u * 0.04);
+  } else if (k === 'neon') { // a neon sign that flickers on
+    const y = H * 0.44, on = lt < 0.7 ? (Math.sin(lt * 55) > 0.1 ? 0.9 : 0.15) : 0.94 + 0.06 * Math.sin(lt * 11), F = `400 $px ${TF_SCRIPT}`; ctx.globalAlpha = 0.35 * out; ctx.fillStyle = '#05040d'; ctx.fillRect(0, 0, W, H);
+    [[T, 0, u * 0.24, '#ff3d9a', F], [S2.toUpperCase(), u * 0.17, u * 0.066, '#35d6ff', `800 $px ${FONT_DISPLAY}`]].forEach(([s, dy, fs, col, f], i) => { if (!s) return; at(cx, y + dy, i && lt < 0.5 ? 0 : on, () => { if (!i) ctx.rotate(-0.07); ctx.shadowColor = col; ctx.fillStyle = col; for (const b of [0.09, 0.04]) { ctx.shadowBlur = u * b; ttlText(ctx, s, f, fs, wide * 0.88, { ls: i ? 0.2 : 0 }); } ctx.shadowBlur = u * 0.01; ctx.fillStyle = '#fff4fb'; ttlText(ctx, s, f, fs, wide * 0.88, { ls: i ? 0.2 : 0 }); }); });
+  } else if (k === 'echo') { // the word stacked down the screen in outlines, one of them filled
+    const F = `400 $px ${TF_POSTER}`, name = T.toUpperCase(), m = ttlText(ctx, name, F, H * 0.17, W * 0.94, { fill: false }), lh = m.fs * 1.06, n = Math.min(7, Math.floor(H * 0.84 / lh) | 1), hot = Math.floor(lt * 2.2) % n; ctx.font = F.replace('$', m.fs); ctx.lineWidth = Math.max(1, m.fs * 0.016); ctx.globalAlpha = 0.28 * out * up(0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < n; i++) { const a = up(i * 0.09, 0.3), y = H / 2 + (i - (n - 1) / 2) * lh + m.fs * 0.4; at(cx + (1 - a) * (i % 2 ? 1 : -1) * W * 0.3, y, a, () => { if (i === hot) { ctx.fillStyle = TTL_YEL; ctx.fillText(name, 0, 0); } else { ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(name, 0, 0); } }); }
   }
   ctx.restore();
 }
+const ctlEdge = (ctx, u) => { ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = u * 0.045; ctx.shadowOffsetY = u * 0.012; };
 
 /* ---------- camcorder look: the picture in a box on black (layBase) and the words of the viewfinder ---------- */
 function camBox(W, H) { const h = H > W ? W * 0.98 : H * 0.94, w = H > W ? W * 0.98 : h * 4 / 3; return { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
@@ -87,10 +120,27 @@ function camDraw(ctx, W, H, o, t) {
 
 /* ---------- picture layouts ----------
    cam: the shot in a box on black. strips: three wide strips, this shot in the middle and the next two above and below, so
-   each cut slides the trip along. srcs: [this shot, next, the one after] (missing ones fall back to this shot) */
+   each cut slides the trip along. duo and grid: two or four pictures at once. polaroid: an instant print on a soft copy of the
+   photo. film: a film strip that rolls on at each cut. srcs: [this shot, next, the one after, one more] (missing ones fall back to this shot) */
+let LAY_TINY = null;
 function layBase(ctx, W, H, lay, srcs, lt, filt) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); if ('filter' in ctx) ctx.filter = filt || 'none';
   if (lay === 'cam') { const s = srcs[0], b = camBox(W, H), q = cropRect(srcW(s), srcH(s), b.w / b.h, { z: 1.07 + 0.02 * Math.sin(lt * 0.9), fx: 0.5 + Math.sin(lt * 1.7) * 0.008, fy: 0.45 + Math.cos(lt * 1.3) * 0.008 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, b.x, b.y, b.w, b.h); }
+  else if (lay === 'polaroid') {
+    const s = srcs[0], u = Math.min(W, H * 0.62), pw = u * 0.7, m = u * 0.042, cw = pw + m * 2, ch = pw + m + u * 0.17, t = LAY_TINY = LAY_TINY || canvasOf(18, 32), q = cropRect(srcW(s), srcH(s), W / H, {}), a = tvOut(clamp(lt / 0.22, 0, 1)), z = 0.9 + 0.1 * a;
+    const tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; tx.drawImage(s, q.x, q.y, q.w, q.h, 0, 0, 18, 32); ctx.drawImage(t, 1, 1, 16, 30, 0, 0, W, H); if ('filter' in ctx) ctx.filter = 'none'; ctx.fillStyle = 'rgba(16,12,10,.38)'; ctx.fillRect(0, 0, W, H); // a tiny copy drawn large is a blur that works on every phone
+    ctx.save(); ctx.translate(W / 2, H * 0.47); ctx.rotate(-0.035 * a + Math.sin(lt * 0.8) * 0.006); ctx.scale(z, z); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = u * 0.06; ctx.shadowOffsetY = u * 0.02; ctx.fillStyle = '#fbf8f1'; ctx.fillRect(-cw / 2, -ch / 2, cw, ch); ctx.shadowColor = 'transparent';
+    if ('filter' in ctx) ctx.filter = filt || 'none'; const p = cropRect(srcW(s), srcH(s), 1, { z: 1.02 + 0.015 * lt, fy: 0.45 }); ctx.drawImage(s, p.x, p.y, p.w, p.h, -pw / 2, -ch / 2 + m, pw, pw); ctx.restore();
+  }
+  else if (lay === 'duo' || lay === 'grid') {
+    const two = lay === 'duo', g = Math.max(2, Math.round(W * 0.012)), w = two ? W : (W - g) / 2, h = (H - g) / 2; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < (two ? 2 : 4); i++) { const s = srcs[i] || srcs[0], q = cropRect(srcW(s), srcH(s), w / h, { z: (i && s === srcs[0] ? 1.6 : 1.04) + 0.014 * lt, fx: 0.5 + (i % 2 ? 1 : -1) * 0.012 * lt, fy: i && s === srcs[0] ? 0.7 : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, two ? 0 : (i % 2) * (w + g), (two ? i : i >> 1) * (h + g), w, h); }
+  }
+  else if (lay === 'film') {
+    const fw = Math.min(W * 0.78, H * 0.5), fh = fw * 0.72, gap = fw * 0.045, st = fh + gap, x = (W - fw) / 2, off = (1 - tvOut(clamp(lt / 0.32, 0, 1))) * st - lt * W * 0.006, side = fw * 0.11, hh = fw * 0.055, hs = st / 6; ctx.fillStyle = '#17120e'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#080605'; ctx.fillRect(x - side, 0, fw + side * 2, H);
+    [srcs[3], srcs[2], srcs[0], srcs[1], srcs[2]].forEach((s, i) => { s = s || srcs[0]; const y = H / 2 - fh / 2 + (i - 2) * st + off; if (y > H || y + fh < 0) return; const q = cropRect(srcW(s), srcH(s), fw / fh, { z: 1.04, fy: 0.45 }); ctx.globalAlpha = i === 2 ? 1 : 0.72; ctx.drawImage(s, q.x, q.y, q.w, q.h, x, y, fw, fh); ctx.globalAlpha = 1; });
+    if ('filter' in ctx) ctx.filter = 'none'; ctx.fillStyle = '#e9dfcc'; for (let y = -st + ((off % hs) + hs) % hs; y < H + hs; y += hs) for (const X of [x - side * 0.76, x + fw + side * 0.26]) { rrect(ctx, X, y, side * 0.5, hh, hh * 0.25); ctx.fill(); }
+  }
   else {
     const h = H / 3, order = [srcs[1] || srcs[0], srcs[0], srcs[2] || srcs[0]];
     order.forEach((s, i) => { const same = s === srcs[0] && i !== 1, q = cropRect(srcW(s), srcH(s), W / h, { z: (same ? 1.5 : 1.08) + 0.012 * lt, fx: 0.5 + (i - 1 || 0.5) * 0.02 * lt, fy: same ? (i ? 0.85 : 0.15) : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, 0, Math.round(h * i), W, Math.ceil(h)); });
@@ -134,8 +184,8 @@ A.vLSub = (d, el) => lEdit(L => { L[d.k] = el.value.trim(); });
 /* ---------- the gallery: every template as a small moving 9:16 preview ----------
    Drawn live by the same renderer as the reel, with the creator's own photos once some are added and with sample photos
    (public/tpl, CC0) before that. Only tiles on screen play, a few at a time, and none while a reel plays, renders or is edited. */
-const TP_PHOTOS = { tea: 'Munnar', rome: 'Rome', city: 'Singapore', dunes: 'Sahara', lake: 'Montana', sunset: 'Boston', bridge: 'Iowa', court: 'Barcelona', tower: 'Milan' }, TP_ORDER = Object.keys(TP_PHOTOS);
-const TP_FIRST = { 'old-tape': 'city', 'welcome-to': 'lake', 'weekend-log': 'rome', 'behind-peaks': 'lake', 'city-moments': 'city', 'vlog-cover': 'sunset', 'arre-ruko': 'dunes', 'slow-cinema': 'bridge', 'small-question': 'tea', 'three-at-once': 'city', 'no-signal': 'dunes', 'little-things': 'court', 'city-poster': 'rome', 'pocket-diary': 'tea', 'nature-film': 'tea', 'window-seat': 'lake', 'boarding-pass': 'dunes' };
+const TP_PHOTOS = { tea: 'Munnar', rome: 'Rome', city: 'Singapore', dunes: 'Sahara', lake: 'Montana', sunset: 'Boston', bridge: 'Iowa', court: 'Barcelona', tower: 'Milan', hikers: 'Sahara', peak: 'Montana', arch: 'Rome', lights: 'Singapore', hills: 'Munnar', flowers: 'Munnar', roofs: 'Boston', otter: 'Oakland', bird: 'Montana' }, TP_ORDER = Object.keys(TP_PHOTOS);
+const TP_FIRST = { 'old-tape': 'city', 'welcome-to': 'lake', 'weekend-log': 'rome', 'behind-peaks': 'lake', 'city-moments': 'city', 'vlog-cover': 'sunset', 'arre-ruko': 'dunes', 'slow-cinema': 'bridge', 'small-question': 'tea', 'three-at-once': 'city', 'no-signal': 'dunes', 'little-things': 'court', 'city-poster': 'rome', 'pocket-diary': 'tea', 'nature-film': 'tea', 'window-seat': 'lake', 'boarding-pass': 'dunes', 'postcard-from': 'hills', 'search-bar': 'peak', 'breaking-news': 'hikers', 'chapter-one': 'roofs', 'now-playing': 'sunset', 'neon-nights': 'lights', 'on-repeat': 'arch', 'instant-prints': 'otter', 'film-strip': 'arch', 'four-square': 'flowers', 'pahaad-calling': 'lake', 'road-mode': 'bridge', 'two-windows': 'hills', 'chai-break': 'hills', 'whole-family': 'hikers', 'just-me': 'dunes', 'last-trip': 'lights', 'wild-side': 'bird' };
 const TP = { tiles: new Map(), img: new Map(), src: null, key: '', raf: 0, io: null, last: 0 }, TP_W = 198, TP_H = 352, TP_MAX = 6;
 const tpImg = k => { if (!TP.img.has(k)) TP.img.set(k, new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => { TP.img.delete(k); rej(new Error('photo')); }; i.src = `/tpl/${k}.webp`; })); return TP.img.get(k); };
 /* the creator's own photos, small, when there are enough for a preview */

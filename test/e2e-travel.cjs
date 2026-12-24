@@ -1,4 +1,4 @@
-// Travel templates end to end on a phone-sized screen: the Travel tab, all 28 templates on a real-looking trip (order, days, times,
+// Travel templates end to end on a phone-sized screen: the Travel tab, all 46 templates on a real-looking trip (order, days, times,
 // places, stamps, route, boarding pass), photos with nothing saved in them, the "Where was this trip?" box, editing a scene, a 1-tap
 // export, and the same templates on Trip highlights.
 // Needs: python3 -m http.server 8091 -d public, and python3 test/make_travel.py (see there) in TRIP (default /tmp/travel).
@@ -18,7 +18,7 @@ const fail = m => { console.log('FAIL', m); process.exitCode = 1; }, ok = m => c
 
   const studio = async () => {
     const p = await open(); await p.goto(URL0 + '#studio'); await p.waitForSelector('#vstyles .tcard');
-    await p.click('.ttabs [data-t="travel"]'); const ids = await p.$$eval('#vstyles .tgrid .tcard', b => b.map(x => x.dataset.id)); is(ids.length >= 28, `Travel tab: ${ids.length} templates`);
+    await p.click('.ttabs [data-t="travel"]'); const ids = await p.$$eval('#vstyles .tgrid .tcard', b => b.map(x => x.dataset.id)); is(ids.length >= 46, `Travel tab: ${ids.length} templates`);
     await p.evaluate(() => document.querySelector('#vstyles').scrollIntoView()); await p.waitForFunction(() => document.querySelectorAll('#vstyles .vtp.on').length >= 6, null, { timeout: 20000 }); await p.screenshot({ path: OUT + '/tab.png' });
     const grab = () => p.evaluate(() => [...document.querySelectorAll('#vstyles .vtp.on canvas')].slice(0, 6).map(c => c.toDataURL('image/jpeg', 0.5).length + c.toDataURL('image/jpeg', 0.5).slice(800, 1600))), g0 = await grab(); await p.waitForTimeout(900); const g1 = await grab();
     is(g0.filter((x, i) => x !== g1[i]).length >= 4, 'gallery previews move'); is(await p.evaluate(() => [...TripEdit.TP.tiles.values()].filter(x => x.pl).length) <= 6, 'at most six previews play at once');
@@ -63,7 +63,7 @@ const fail = m => { console.log('FAIL', m); process.exitCode = 1; }, ok = m => c
     await p.waitForFunction(() => TripEdit.S.view === 'review' && TripEdit.S.project.reel?.segs.length, null, { timeout: 10000 });
     const r = await p.evaluate(async () => { const P = TripEdit.S.project; const out = {}; for (const id of ['day-by-day', 'boarding-pass', 'passport-stamps', 'nature-film', 'route-map']) { const c = TripEdit.tplTripCut(P, id, 1); const at = c.segs.map(s => P.items.find(i => i.id === s.id).time); out[id] = { n: c.segs.length, ordered: at.every((t, i) => !i || t >= at[i - 1]), caps: c.segs.filter(s => s.cap).map(s => s.cap.t), stamps: c.segs.filter(s => s.stamp).map(s => s.stamp.text), scene: c.scene, bars: c.bars }; }
       out.big = Object.fromEntries(['behind-peaks', 'old-tape', 'three-at-once'].map(id => { const c = TripEdit.tplTripCut(P, id, 1); return [id, [c.ttl?.text, c.cam, c.segs[0].lay || '']]; }));
-      const frames = []; for (const [id, t] of [['boarding-pass', 1.6], ['window-seat', 1.5], ['passport-stamps', 0.8], ['behind-peaks', 1.6], ['old-tape', 1.6], ['three-at-once', 1.6], ['welcome-to', 1.6]]) { const keep = P.reel; P.reel = TripEdit.tplTripCut(P, id, 1); const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960; const pl = new TripEdit.ReelPlayer(cv, P, { noMap: true }); await Promise.all([0, 1, 2].map(k => pl.seg(k))); pl.frameAt(t); frames.push(cv.toDataURL('image/jpeg', 0.85)); pl.cleanup(); P.reel = keep; } return { out, frames }; });
+      const frames = []; for (const [id, t] of [['boarding-pass', 1.6], ['window-seat', 1.5], ['passport-stamps', 0.8], ['behind-peaks', 1.6], ['old-tape', 1.6], ['three-at-once', 1.6], ['welcome-to', 1.6], ['instant-prints', 1.2], ['four-square', 1.6], ['film-strip', 1.6], ['breaking-news', 2]]) { const keep = P.reel; P.reel = TripEdit.tplTripCut(P, id, 1); const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960; const pl = new TripEdit.ReelPlayer(cv, P, { noMap: true }); await Promise.all([0, 1, 2].map(k => pl.seg(k))); pl.frameAt(t); frames.push(cv.toDataURL('image/jpeg', 0.85)); pl.cleanup(); P.reel = keep; } return { out, frames }; });
     r.frames.forEach((f, i) => fs.writeFileSync(`${OUT}/trip-${i}.jpg`, Buffer.from(f.split(',')[1], 'base64'))); const o = r.out, big = o.big; delete o.big;
     is(JSON.stringify(big) === '{"behind-peaks":["Kerala",0,""],"old-tape":["us, in Kerala",1,"cam"],"three-at-once":["Kerala",0,"strips"]}', 'Trip highlights: big titles, camcorder and strips', big);
     is(Object.values(o).every(x => x.ordered && x.n > 5), 'Trip highlights: templates run in trip order'); is(o['day-by-day'].caps.join(' | ').startsWith('Day 1 · Kochi | Day 2 · Munnar'), 'Trip highlights days: ' + o['day-by-day'].caps.join(' | '));

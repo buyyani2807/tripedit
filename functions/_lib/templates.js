@@ -20,9 +20,11 @@
 //   order: 'time' = shots in the order they were taken, spread over the whole trip; all: true = every photo and clip once, any number
 //   open: {k: 'window' | 'pass' | 'map', b: beats, t: text} = a drawn opening scene; mark: 'stamp' = a passport stamp at each new place;
 //   bars: true = film bars (all drawn by src/travel.js)
-//   ttl: {k, t, s, f, b} = a big title: k = look ('grand' | 'script' | 'sky' | 'serif' | 'vlog' | 'stagger' | 'quiet' | 'poster' | 'diary'), t = main word,
+//   ttl: {k, t, s, f, b} = a big title: k = look ('grand' | 'script' | 'sky' | 'serif' | 'vlog' | 'stagger' | 'quiet' | 'poster' | 'diary' |
+//   'postcard' | 'search' | 'news' | 'chapter' | 'player' | 'neon' | 'echo'), t = main word,
 //   s = second line, f = small print, b = beats it stays (none = the whole reel); cam: true = camcorder overlay; on a seq entry,
-//   lay: 'cam' = the shot in a box on black, 'strips' = three wide strips (all drawn by src/titles.js)
+//   lay: 'cam' = the shot in a box on black, 'strips' = three wide strips, 'duo' / 'grid' = two / four pictures,
+//   'polaroid' = an instant print, 'film' = a film strip (all drawn by src/titles.js)
 //   dump: true = every photo once, in the order taken, and a "Save as carousel" export
 // Text can use {place} (or {place|word}: the word is used when the place isn't known), {year}, {month}, {days} (how long the trip was) and {n} (number of photos and clips). Shot text (seq t) can also use {day}, {clock}, {date} and {spot},
 // read from that photo's own date and location.
@@ -127,6 +129,78 @@ export const TEMPLATES = {
       hook: '', ttl: { k: 'diary', t: 'Pocket', s: 'Diary', f: '{days} in {place|one pocket}', b: 8 }, tx: { style: 'shadow', y: 0.86, size: 0.62, anim: 'fade' }, hi: { name: 'पॉकेट डायरी', desc: 'डायरी का कवर, फिर हर शॉट अपने असली समय के साथ' },
       seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right', t: '{day} · {clock}' }, { b: 2, tr: 'fade', t: '{day} · {clock}' }, { b: 2, tr: 'fade', kf: 'out', t: '{day} · {clock}' }], loop: 1,
       tags: ['#traveldiary', '#digitaldiary'] },
+    { id: 'postcard-from', pack: 'travel', emoji: '💌', name: 'Postcard', desc: 'Greetings from your place, in big sunset letters', music: 'sunny', look: 'vivid', len: 16, order: 'time',
+      hook: '', ttl: { k: 'postcard', t: '{place|PARADISE}', s: 'Greetings from', b: 8 }, hi: { name: 'पोस्टकार्ड', desc: 'आपकी जगह से नमस्ते, बड़े रंगीन अक्षरों में' },
+      seq: [{ b: 8, kf: 'in' }, { b: 2, tr: 'slide' }, { b: 2, tr: 'slide', kf: 'right' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'out' }], loop: 1,
+      tags: ['#postcard', '#greetingsfrom'] },
+    { id: 'search-bar', pack: 'travel', emoji: '🔎', name: 'Search it', desc: 'A question typed in a search bar. Your trip is the answer', music: 'bollypop', look: 'natural', len: 18, order: 'time',
+      hook: '', ttl: { k: 'search', t: 'is {place|this trip} worth it?', s: 'best time to go | who to go with | yes, 100%', b: 10 }, hi: { name: 'सर्च करो', desc: 'सर्च बार में सवाल, जवाब में आपकी ट्रिप' },
+      seq: [{ b: 10, kf: 'in' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoomblur', kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'zoom', kf: 'out' }], loop: 1,
+      tags: ['#traveltips', '#worthit'] },
+    { id: 'breaking-news', pack: 'travel', emoji: '📺', name: 'Breaking news', desc: 'The trip that finally left the group chat, as news', music: 'dropit', look: 'vivid', len: 16, order: 'time',
+      hook: '', ttl: { k: 'news', t: '{place|The} trip finally happened', s: 'Breaking news', f: 'Group chat in shock • Nobody cancelled • Bags packed at 2 AM', b: 10 }, hi: { name: 'ब्रेकिंग न्यूज़', desc: 'ग्रुप चैट से निकली ट्रिप, न्यूज़ चैनल की तरह' },
+      seq: [{ b: 4, kf: 'in' }, { b: 3, tr: 'glitch' }, { b: 3, tr: 'glitch', kf: 'punch' }, { b: 1, tr: 'flash', fx: 'pulse' }, { b: 1, tr: 'whip' }, { b: 1, tr: 'whip' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'in' }], loop: 3,
+      tags: ['#breakingnews', '#friendstrip'] },
+    { id: 'chapter-one', pack: 'travel', emoji: '📖', name: 'Chapter one', desc: 'Your trip opens like a book. Slow, warm and simple', music: 'nostalgia', look: 'warm', len: 24, order: 'time',
+      hook: '', ttl: { k: 'chapter', t: '{place|The beginning}', s: 'Chapter one', f: '{month} {year}', b: 8 }, tx: { style: 'shadow', font: 'film', y: 0.86, size: 0.7, anim: 'fade' }, hi: { name: 'पहला अध्याय', desc: 'किताब की तरह खुलती आपकी ट्रिप' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'right', t: '{day}' }, { b: 4, tr: 'fade', kf: 'left', t: '{day}' }, { b: 4, tr: 'dip', kf: 'out', t: '{day}' }], loop: 1,
+      tags: ['#newchapter', '#travelstory'] },
+    { id: 'now-playing', pack: 'travel', emoji: '🎧', name: 'Now playing', desc: 'A music player named after your trip, running all along', music: 'lofi', look: 'golden', len: 18, order: 'time',
+      hook: '', ttl: { k: 'player', t: '{place|Holiday} on repeat', s: '{month} {year}' }, hi: { name: 'अभी चल रहा है', desc: 'आपकी ट्रिप के नाम का म्यूज़िक प्लेयर' },
+      seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 2, tr: 'fade' }, { b: 2, tr: 'slide', kf: 'in' }, { b: 4, tr: 'fade', kf: 'out' }], loop: 1,
+      tags: ['#nowplaying', '#roadtripplaylist'] },
+    { id: 'neon-nights', pack: 'travel', emoji: '🌃', name: 'Neon nights', desc: 'A neon sign with your place, for city lights and late walks', music: 'dropit', look: 'vivid', len: 16, order: 'time',
+      hook: '', ttl: { k: 'neon', t: '{place|City}', s: 'after dark', b: 8 }, hi: { name: 'नियॉन नाइट्स', desc: 'शहर की रोशनी के लिए आपकी जगह का नियॉन साइन' },
+      seq: [{ b: 4, kf: 'in' }, { b: 4, tr: 'flash', kf: 'out' }, { b: 1, tr: 'glitch' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoomblur', kf: 'in' }, { b: 2, tr: 'whip', fx: 'rgb' }], loop: 2,
+      tags: ['#citylights', '#nightlife'] },
+    { id: 'on-repeat', pack: 'travel', emoji: '🔁', name: 'Say it again', desc: 'The place stacked down the screen, lighting up on the beat', music: 'bollypop', look: 'cine', len: 15, order: 'time',
+      hook: '', ttl: { k: 'echo', t: '{place|TRAVEL}', b: 8 }, hi: { name: 'बार-बार', desc: 'जगह का नाम ऊपर से नीचे, बीट पर चमकता' },
+      seq: [{ b: 2, kf: 'in' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'whip' }, { b: 2, tr: 'whip' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'punch' }], loop: 4,
+      tags: ['#travelreels', '#typography'] },
+    { id: 'instant-prints', pack: 'travel', emoji: '🖼', name: 'Instant prints', desc: 'Every shot as an instant print, with its place written on it', music: 'sunny', look: 'instant', len: 20, order: 'time',
+      hook: '', tx: { style: 'plain', font: 'script', color: '#111111', x: 0.5, y: 0.676, size: 0.82, anim: 'fade' }, hi: { name: 'इंस्टेंट प्रिंट', desc: 'हर शॉट एक प्रिंट, नीचे लिखी जगह के साथ' },
+      seq: [{ b: 4, lay: 'polaroid', t: '{spot}' }, { b: 2, lay: 'polaroid', tr: 'slide', t: '{spot}' }, { b: 2, lay: 'polaroid', tr: 'slide', t: '{spot}' }, { b: 2, lay: 'polaroid', tr: 'flash', t: '{spot}' }],
+      tags: ['#instantfilm', '#tripmemories'] },
+    { id: 'film-strip', pack: 'travel', emoji: '🎞', name: 'Film strip', desc: 'A roll of film that moves on at every beat', music: 'nostalgia', look: 'gold', len: 20, order: 'time',
+      hook: '', ttl: { k: 'chapter', t: '{place|Roll 01}', s: 'Developed', f: '{month} {year}', b: 6 }, hi: { name: 'फ़िल्म स्ट्रिप', desc: 'हर बीट पर आगे बढ़ती फ़िल्म रील' },
+      seq: [{ b: 2, lay: 'film' }, { b: 2, lay: 'film' }, { b: 2, lay: 'film' }, { b: 2, lay: 'film' }], loop: 0,
+      tags: ['#35mm', '#filmphotography'] },
+    { id: 'four-square', pack: 'travel', emoji: '🔲', name: 'Four at a time', desc: 'Four shots on screen, then one big one', music: 'adventure', look: 'vivid', len: 18, order: 'time',
+      hook: '', ttl: { k: 'script', t: '{place|TRIP}', s: 'in pieces', b: 6 }, hi: { name: 'एक बार में चार', desc: 'स्क्रीन पर चार शॉट, फिर एक बड़ा' },
+      seq: [{ b: 2, lay: 'grid' }, { b: 2, lay: 'grid', tr: 'flash' }, { b: 2, lay: 'grid', tr: 'flash' }, { b: 2, tr: 'zoom', kf: 'in' }], loop: 0,
+      tags: ['#photogrid', '#traveldump'] },
+    { id: 'pahaad-calling', pack: 'travel', emoji: '🏔', name: 'Pahaad bula rahe hain', desc: 'Hinglish film subtitles for the mountains', music: 'sufi', look: 'teal', len: 22, order: 'time',
+      hook: '', ttl: { k: 'stagger', t: 'suno… | pahaad | bula rahe hain', b: 8 }, hi: { name: 'पहाड़ बुला रहे हैं', desc: 'पहाड़ों के लिए हिंग्लिश फ़िल्मी लाइन' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'up' }, { b: 2, tr: 'zoomblur' }, { b: 2, tr: 'zoomblur', kf: 'in' }, { b: 4, tr: 'dip', kf: 'out', sp: 0.7 }], loop: 1,
+      tags: ['#pahadi', '#mountainscalling'] },
+    { id: 'road-mode', pack: 'travel', emoji: '🚙', name: 'Road trip mode', desc: 'ROAD TRIP signed by hand, then quick cuts down the highway', music: 'adventure', look: 'sunset', len: 16, order: 'time',
+      hook: '', ttl: { k: 'script', t: 'Road trip', s: 'mode: on', b: 8 }, hi: { name: 'रोड ट्रिप मोड', desc: 'बड़ा सा ROAD TRIP, फिर हाईवे वाले तेज़ कट' },
+      seq: [{ b: 4, kf: 'in' }, { b: 4, tr: 'whip', kf: 'right' }, { b: 1, tr: 'whip' }, { b: 1, tr: 'whip' }, { b: 2, tr: 'zoomblur', kf: 'in' }, { b: 2, tr: 'swipeup' }], loop: 2,
+      tags: ['#roadtrip', '#longdrive'] },
+    { id: 'two-windows', pack: 'travel', emoji: '🚆', name: 'Two windows', desc: 'Two views at once, like a train ride. Calm and slow', music: 'sunset', look: 'fade', len: 20, order: 'time',
+      hook: '', ttl: { k: 'quiet', t: 'window seat, no plans', f: 'sans', b: 12 }, hi: { name: 'दो खिड़कियाँ', desc: 'ट्रेन के सफ़र जैसे, एक साथ दो नज़ारे' },
+      seq: [{ b: 4, lay: 'duo', tr: 'fade' }, { b: 4, lay: 'duo', tr: 'fade' }], loop: 0,
+      tags: ['#trainjourney', '#windowseat'] },
+    { id: 'chai-break', pack: 'travel', emoji: '☕', name: 'Chai break', desc: 'Cafes, food and slow mornings, with the real time', music: 'lofi', look: 'warm', len: 22, order: 'time',
+      hook: '', ttl: { k: 'diary', t: 'Chai', s: 'Break', f: 'somewhere in {place|between}', b: 8 }, tx: { style: 'shadow', font: 'cam', y: 0.86, size: 0.95, anim: 'fade' }, hi: { name: 'चाय ब्रेक', desc: 'कैफ़े, खाना और धीमी सुबह, असली समय के साथ' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 2, lay: 'duo', tr: 'fade', t: '{clock}' }, { b: 2, lay: 'duo', tr: 'fade', t: '{clock}' }, { b: 4, tr: 'fade', kf: 'out', t: '{clock}' }], loop: 1,
+      tags: ['#chailover', '#cafehopping'] },
+    { id: 'whole-family', pack: 'travel', emoji: '👨‍👩‍👧‍👦', name: 'The whole family', desc: 'For the trip where everyone came. Warm and easy', music: 'sunny', look: 'golden', len: 24, order: 'time',
+      hook: '', ttl: { k: 'chapter', t: 'The whole family', s: 'Everyone came', f: '{days} in {place|one car}', b: 8 }, hi: { name: 'पूरा परिवार', desc: 'जिस ट्रिप पर सब साथ आए' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 2, tr: 'slide' }, { b: 2, tr: 'slide', kf: 'in' }, { b: 2, lay: 'grid', tr: 'fade' }, { b: 4, tr: 'fade', kf: 'out' }], loop: 1,
+      tags: ['#familytrip', '#familytime'] },
+    { id: 'just-me', pack: 'travel', emoji: '🎒', name: 'Just me', desc: 'A quiet solo-trip film with one small line', music: 'sunset', look: 'cine', len: 22, order: 'time', bars: true,
+      hook: '', ttl: { k: 'quiet', t: 'table for one, world for two', f: 'serif', b: 8 }, hi: { name: 'सिर्फ़ मैं', desc: 'अकेले सफ़र की शांत फ़िल्म' },
+      seq: [{ b: 8, tr: 'fade', kf: 'left' }, { b: 4, tr: 'fade', kf: 'in', sp: 0.7 }, { b: 4, tr: 'dip', kf: 'right', sp: 0.7 }], loop: 1,
+      tags: ['#solotravel', '#solotrip'] },
+    { id: 'last-trip', pack: 'travel', emoji: '🎆', name: 'Last trip of {year}', desc: 'One more trip before the new year, framed like a poster', music: 'epic', look: 'bolly', len: 18, order: 'time',
+      hook: '', ttl: { k: 'poster', t: '{year}', s: 'last trip: {place|somewhere good}', b: 8 }, hi: { name: '{year} की आख़िरी ट्रिप', desc: 'नए साल से पहले एक और ट्रिप, पोस्टर की तरह' },
+      seq: [{ b: 8, tr: 'fade', kf: 'in' }, { b: 1, tr: 'flash' }, { b: 1, tr: 'flash' }, { b: 2, tr: 'zoomblur', kf: 'in' }, { b: 2, tr: 'zoom', fx: 'pulse' }, { b: 2, tr: 'flash', kf: 'out' }], loop: 1,
+      tags: ['#yearend', '#newyear'] },
+    { id: 'wild-side', pack: 'travel', emoji: '🐅', name: 'Wild side', desc: 'Safari and zoo days: a giant title, then patient, slow shots', music: 'epic', look: 'natural', len: 20, order: 'time',
+      hook: '', ttl: { k: 'grand', t: 'WILD', s: 'Into the', b: 8 }, hi: { name: 'जंगल सफ़ारी', desc: 'सफ़ारी के दिन: बड़ा टाइटल, फिर धीमे शॉट' },
+      seq: [{ b: 4, tr: 'fade', kf: 'in' }, { b: 4, tr: 'fade', kf: 'left' }, { b: 4, tr: 'fade', kf: 'in', sp: 0.6 }, { b: 2, tr: 'zoom', kf: 'punch' }, { b: 2, tr: 'flash' }], loop: 2,
+      tags: ['#safari', '#wildlife'] },
     { id: 'travel-recap', pack: 'travel', emoji: '🧳', name: 'Travel recap', desc: 'The whole trip in order, place names on the shots', music: 'adventure', look: 'vivid', len: 20, order: 'time',
       hook: '{place} recap ✈️', tx: { style: 'tag', color: '#ffffff', y: 0.84, size: 0.7, anim: 'slide' }, hi: { name: 'ट्रैवल रीकैप', desc: 'पूरी ट्रिप क्रम से, हर शॉट पर जगह का नाम' },
       seq: [{ b: 4, tr: 'fade', kf: 'in', t: '📍 {spot}' }, { b: 1, tr: 'whip', t: '📍 {spot}' }, { b: 1, tr: 'whip', t: '📍 {spot}' }, { b: 2, tr: 'zoomblur', kf: 'in', t: '📍 {spot}' }, { b: 1, tr: 'flash', t: '📍 {spot}' }, { b: 1, tr: 'flash', t: '📍 {spot}' }, { b: 2, tr: 'zoom', kf: 'out', fx: 'pulse', t: '📍 {spot}' }], loop: 1,
@@ -292,7 +366,7 @@ export const TEMPLATES = {
   ],
 };
 
-const TTL_KINDS = ['grand', 'script', 'sky', 'serif', 'vlog', 'stagger', 'quiet', 'poster', 'diary']; // title looks, drawn by src/titles.js
+const TTL_KINDS = ['grand', 'script', 'sky', 'serif', 'vlog', 'stagger', 'quiet', 'poster', 'diary', 'postcard', 'search', 'news', 'chapter', 'player', 'neon', 'echo']; // title looks, drawn by src/titles.js
 export const TPL_PACKS = ['travel', 'trend', 'genz', 'fest', 'college', 'dump'];
 const TPL_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const tStr = (v, n) => typeof v === 'string' ? v.slice(0, n) : undefined;
@@ -307,7 +381,7 @@ function tLayer(l) {
 /* keeps only known fields with sane values, so a typo in the dashboard can't break the app */
 export function cleanTemplate(t) {
   if (!t || typeof t !== 'object' || !TPL_ID.test(t.id || '') || !TPL_PACKS.includes(t.pack) || !tStr(t.name, 40)) return null;
-  const seq = (Array.isArray(t.seq) ? t.seq : []).slice(0, 64).map(s => s && tNum(s.b, 0.25, 16) ? tClean({ b: +s.b, tr: tWord(s.tr), fx: tWord(s.fx), kf: tWord(s.kf), look: tWord(s.look), lay: ['cam', 'strips'].includes(s.lay) ? s.lay : undefined, sp: tNum(s.sp, 0.25, 3), t: tStr(s.t, 60) }) : null).filter(Boolean);
+  const seq = (Array.isArray(t.seq) ? t.seq : []).slice(0, 64).map(s => s && tNum(s.b, 0.25, 16) ? tClean({ b: +s.b, tr: tWord(s.tr), fx: tWord(s.fx), kf: tWord(s.kf), look: tWord(s.look), lay: ['cam', 'strips', 'duo', 'grid', 'polaroid', 'film'].includes(s.lay) ? s.lay : undefined, sp: tNum(s.sp, 0.25, 3), t: tStr(s.t, 60) }) : null).filter(Boolean);
   if (!seq.length) return null;
   const tx = t.tx && typeof t.tx === 'object' ? tLayer({ ...t.tx, t: 'x' }) : null; if (tx) delete tx.t;
   const ttl = t.ttl && TTL_KINDS.includes(t.ttl.k) && tStr(t.ttl.t, 60) ? tClean({ k: t.ttl.k, t: tStr(t.ttl.t, 60), s: tStr(t.ttl.s, 60), f: tStr(t.ttl.f, 60), b: tNum(t.ttl.b, 2, 64) }) : undefined;
