@@ -123,7 +123,7 @@ async function processItem(P, it) {
     if (!blob) { it.needsFile = true; throw new Error('The original file isn’t on this device any more. Add it again to retry.'); }
     it.needsFile = false;
     const slow = 'This file took too long to read. Tap Retry.';
-    const meta = await inTime(it.type === 'video' ? readMovMeta(blob) : (/jpe?g$/i.test(it.name) || /jpeg/.test(blob.type) ? readJpegMeta(blob) : Promise.resolve({})), 30e3, slow);
+    const meta = await inTime(it.type === 'video' ? readMovMeta(blob) : (/jpe?g$/i.test(it.name) || /jpeg/.test(blob.type) ? readJpegMeta(blob) : /hei[cf]$/i.test(it.name) || /hei[cf]/.test(blob.type) ? readHeicMeta(blob) : Promise.resolve({})), 30e3, slow);
     it.time0 = meta.time ?? null; it.src0 = meta.time ? (meta.src || 'exif') : null;
     const g = it.groupTime ?? S.ftMeta?.get(it.name)?.time; if (g) { it.time0 = g; it.src0 = 'exif'; } // Friends trip: the time it was taken, sent along with the shared file
     if (meta.lat != null) { it.lat = meta.lat; it.lon = meta.lon; }

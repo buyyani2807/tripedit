@@ -165,6 +165,35 @@ function parseTiff(v, t) {
   } catch (e) { }
   return out;
 }
+/* iPhone photos picked with Format: Current arrive as HEIC, with the date and place in an "Exif" item. The file's meta box lists
+   its items (iinf) and where each one's bytes are (iloc). Without this, every such photo looked taken at the moment it was added. */
+async function readHeicMeta(file) {
+  try {
+    const box = (v, o) => { let len = v.getUint32(o), h = 8; if (len === 1) { len = Number(v.getBigUint64(o + 8)); h = 16; } else if (len === 0) len = v.byteLength - o; return { type: String.fromCharCode(v.getUint8(o + 4), v.getUint8(o + 5), v.getUint8(o + 6), v.getUint8(o + 7)), start: o + h, end: o + len, len }; };
+    const kids = (v, from, to) => { const out = {}; for (let o = from; o + 8 <= to;) { const b = box(v, o); if (b.len < 8) break; out[b.type] = b; o = b.end; } return out; };
+    for (let off = 0, k = 0; k < 16 && off + 16 <= file.size; k++) {
+      const hv = new DataView(await file.slice(off, off + 16).arrayBuffer()), head = box(hv, 0), len = hv.getUint32(0) ? head.len : file.size - off; // size 0: runs to the end of the file
+      if (head.type !== 'meta') { if (len < 8) break; off += len; continue; }
+      const v = new DataView(await file.slice(off, off + Math.min(len, 4e6)).arrayBuffer()), m = kids(v, head.start + 4, v.byteLength); if (!m.iinf || !m.iloc) break;
+      const uint = (o, n) => n === 2 ? v.getUint16(o) : n === 4 ? v.getUint32(o) : n === 8 ? Number(v.getBigUint64(o)) : 0;
+      // which item is the Exif one
+      let id = null; const wide = v.getUint8(m.iinf.start) ? 4 : 2;
+      for (let o = m.iinf.start + 4 + wide; o + 8 <= m.iinf.end;) { const b = box(v, o); if (b.len < 8) break; const n = v.getUint8(b.start) >= 3 ? 4 : 2; if (v.getUint32(b.start + 4 + n + 2) === 0x45786966) { id = uint(b.start + 4, n); break; } o = b.end; }
+      if (id == null) break;
+      // where its bytes are
+      const ver = v.getUint8(m.iloc.start), z = v.getUint8(m.iloc.start + 4), z2 = v.getUint8(m.iloc.start + 5), oS = z >> 4, lS = z & 15, bS = z2 >> 4, iS = ver ? z2 & 15 : 0, w = ver < 2 ? 2 : 4;
+      let o = m.iloc.start + 6; const count = uint(o, w); o += w;
+      for (let i = 0; i < count; i++) {
+        const item = uint(o, w); o += w; const how = ver ? v.getUint16(o) & 15 : 0; if (ver) o += 2; o += 2;
+        const base = uint(o, bS); o += bS; const n = v.getUint16(o); o += 2;
+        if (item === id && n && !how) { const at = base + uint(o + iS, oS), size = uint(o + iS + oS, lS), e = new DataView(await file.slice(at, at + Math.min(size, 1e6)).arrayBuffer()); return parseTiff(e, 4 + e.getUint32(0)); }
+        o += n * (iS + oS + lS);
+      }
+      break;
+    }
+  } catch (e) { }
+  return {};
+}
 async function readMovMeta(file) {
   const out = {}; let off = 0;
   try {
