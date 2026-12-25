@@ -44,7 +44,7 @@ const srv = http.createServer((q, r) => {
     if (Math.abs(st.songBpm - 120) > 3) fail('beat not found on own song: ' + st.songBpm);
     if (await page.evaluate(() => TripEdit.mySongList().length) !== 1) fail('song not kept in Songs you added');
     // --- Reel Studio: the video's sound, then the kept song with one tap
-    await page.evaluate(() => TripEdit.A.studio()); await page.waitForSelector('select[data-k=music]');
+    await page.evaluate(() => TripEdit.A.studio()); await page.evaluate(() => { if (!document.querySelector('#vopts select')) TripEdit.A.vqOpen({ k: 'all' }); }); await page.waitForSelector('select[data-k=music]');
     // the Music list is the one way in here (no second link), with no stray text, and the options leave no holes
     const opts = await page.evaluate(() => ({ link: document.querySelectorAll('#vopts [data-act=vMySongs]').length, stray: [...document.querySelectorAll('.vopts label')].flatMap(l => [...l.childNodes]).filter(n => n.nodeType === 3 && n.data.trim()).map(n => n.data) }));
     if (opts.link || opts.stray.length) fail('fine-tune: extra song link or stray text ' + JSON.stringify(opts));
@@ -55,6 +55,7 @@ const srv = http.createServer((q, r) => {
       await page.locator('#vopts').screenshot({ path: `${OUT}/finetune-${w}.png` });
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForSelector('.vqts'); await page.evaluate(() => TripEdit.A.vqOpen({ k: 'all' })); // phones: the full form is under All settings
     await page.locator('select[data-k=music]').selectOption('own'); await page.waitForSelector('.slrow');
     if ((await page.locator('#msList .slrow').count()) !== 1) fail('Songs you added list should show 1 song');
     await page.screenshot({ path: OUT + '/sheet-kept.png' });
@@ -95,7 +96,7 @@ const srv = http.createServer((q, r) => {
       Blob.prototype.arrayBuffer = function () { if (this instanceof File && window.failReads > 0) { window.failReads--; return Promise.reject(new DOMException('The I/O read operation failed.', 'NotReadableError')); } return ab.call(this); };
     });
     await np.goto('http://localhost:8098/index.html'); await np.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
-    await np.evaluate(() => TripEdit.A.studio()); await np.waitForSelector('select[data-k=music]');
+    await np.evaluate(() => TripEdit.A.studio()); await np.evaluate(() => { if (!document.querySelector('#vopts select')) TripEdit.A.vqOpen({ k: 'all' }); }); await np.waitForSelector('select[data-k=music]');
     const sheet = async () => { await np.evaluate(() => { TripEdit.A.vMySongs(); }); await np.waitForSelector('#msPick', { state: 'attached' }); };
     const used = (re, what) => np.waitForFunction(s => new RegExp(s).test(TripEdit.V.music?.name || ''), re, { timeout: 20000 }).catch(() => fail('iPhone: ' + what));
     await sheet(); if (/audio\/\*/.test(await np.getAttribute('#msPick', 'accept'))) fail('iPhone: audio/* greys out songs in Files');
@@ -128,7 +129,7 @@ const srv = http.createServer((q, r) => {
     });
     await op.goto('http://localhost:8098/index.html'); await op.waitForFunction(() => window.TripEdit && TripEdit.S.view, null, { timeout: 30000 });
     if (await op.evaluate(() => typeof Blob.prototype.arrayBuffer !== 'function' || typeof OfflineAudioContext !== 'function')) fail('older-iPhone fill-ins missing');
-    await op.evaluate(() => TripEdit.A.studio()); await op.waitForSelector('select[data-k=music]'); await op.locator('select[data-k=music]').selectOption('own'); await op.waitForSelector('#msPick', { state: 'attached' });
+    await op.evaluate(() => TripEdit.A.studio()); await op.evaluate(() => { if (!document.querySelector('#vopts select')) TripEdit.A.vqOpen({ k: 'all' }); }); await op.waitForSelector('select[data-k=music]'); await op.locator('select[data-k=music]').selectOption('own'); await op.waitForSelector('#msPick', { state: 'attached' });
     await op.setInputFiles('#msPick', '/tmp/msfx/song.wav');
     await op.waitForFunction(() => TripEdit.V.music && TripEdit.V.opt.music === 'own', null, { timeout: 20000 }).catch(() => fail('older iPhone: song not used'));
     console.log('older iPhone song:', await op.evaluate(() => TripEdit.V.music && Math.round(TripEdit.V.music.bpm) + ' BPM'));
@@ -145,7 +146,7 @@ const srv = http.createServer((q, r) => {
     const clips = ['broll1.webm', 'broll2.webm', 'photo1.jpg'].map(f => path.join(process.env.CLIPS || '/home/user/vtest', f)).filter(f => fs.existsSync(f));
     if (clips.length) {
       await op.setInputFiles('#vpick', clips); await op.waitForFunction(n => TripEdit.V.clips.filter(c => c.status === 'done').length === n, clips.length, { timeout: 60000 });
-      await op.click('#vMakeBtn'); await op.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 60000 });
+      await op.evaluate(() => TripEdit.A.closeSheet()); await op.click('#vMakeBtn'); await op.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 60000 });
       const mix = await op.evaluate(async () => { const b = await Promise.race([TripEdit.vMixAudio(TripEdit.V.plan), new Promise(r => setTimeout(() => r(null), 20000))]); return b ? { dur: +b.duration.toFixed(1), music: TripEdit.V.opt.music } : null; });
       console.log('older iPhone mix:', JSON.stringify(mix)); if (!mix || !(mix.dur > 3) || mix.music !== 'own') fail('older iPhone: reel sound mix did not finish');
     } else console.log('skip: older iPhone reel (no clips; run test/make_clips.sh)');

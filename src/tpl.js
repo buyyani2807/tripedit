@@ -41,7 +41,7 @@ function vUseTpl(id) {
   V.opt.pace = st?.pace || 'normal'; V.opt.hook = tplFill(t.hook); V.tplHook = V.opt.hook; V.opt.hookDur = 2.6;
   vSaveOpt(); return true;
 }
-A.vTpl = d => { if (!vUseTpl(d.id)) return; vPaintStyles(); vPaintOpts(); if (V.plan) vRebuild(); else if (V.clips.length) vNote('Template set. Tap “Make my reel”.'); };
+A.vTpl = d => { if (!vUseTpl(d.id)) return; vPaintStyles(); vPaintOpts(); if (V.plan) vRebuild(); else if (V.clips.length) vNote('Template set. Tap “Make my reel”.'); vqPicked(); };
 A.vTplTab = d => { V.tplTab = d.t; vPaintStyles(); };
 A.vTplOff = () => { V.opt.tpl = ''; vSaveOpt(); V.layers = V.layers.filter(L => !L.tpl); vPaintStyles(); vRebuild(); };
 /* from the home screen: open Reel Studio with a template picked */
@@ -78,13 +78,16 @@ function vPaintStyles() {
   const el = $('#vstyles'); if (!el) return;
   const a = tplArr(), tab = V.tplTab, list = tab === 'week' ? a.week : a.packs[tab] || [], cur = vTpl();
   const card = t => tplCard(t, 'vTpl', V.opt.tpl === t.id);
+  const row = vCompact() && !V.tplAll, x = [$('.ttabs', el)?.scrollLeft || 0, el.dataset.tab === tab && $('.tgal', el)?.scrollLeft || 0]; // phone: one row to swipe
+  el.dataset.tab = tab; el.classList.toggle('vrow', row); const all = $('#vqAll'); if (all) all.textContent = V.tplAll ? 'Show less' : 'See all';
   el.innerHTML = `<div class="ttabs" role="tablist">${Object.entries(TPL_TABS).map(([k, n]) => `<button role="tab" data-act="vTplTab" data-t="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}</div>
     ${tab !== 'styles' && tplUsesPlace(cur) ? `<label class="tplace small"><span>Where was this trip?</span><input type="text" maxlength="40" data-chg="vTripPlace" value="${esc(V.tripPlace || '')}" placeholder="${esc(tplFill('{place}') || 'Goa, Manali, Dubai…')}"></label>` : ''}
-    ${tab === 'styles' ? `<h4 class="tsub">Auto-edit styles</h4><div class="tgrid tgal">${Object.entries(VSTYLE).filter(([, s]) => !s.plain).map(([k, s]) => `<button class="tcard vt" data-act="vStyle" data-s="${k}" aria-pressed="${!cur && V.opt.style === k}">${tpHTML(TP_STYLES['style-' + k])}<b>${s.name}</b><span class="vtd">${s.desc}</span></button>`).join('')}</div><h4 class="tsub">Templates for creators</h4><div class="tgrid tgal">${a.packs.creator.map(card).join('')}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}`
+    ${tab === 'styles' ? `<h4 class="tsub">Auto-edit styles</h4><div class="tgrid tgal">${Object.entries(VSTYLE).filter(([, s]) => !s.plain).map(([k, s]) => `<button class="tcard vt" data-act="vStyle" data-s="${k}" aria-pressed="${!cur && V.opt.style === k}">${tpHTML(TP_STYLES['style-' + k])}<b>${s.name}</b><span class="vtd">${s.desc}</span></button>`).join('')}${row ? '' : '</div><h4 class="tsub">Templates for creators</h4><div class="tgrid tgal">'}${a.packs.creator.map(card).join('')}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}`
       : `<div class="tgrid tgal">${list.map(card).join('') || '<p class="small muted">Nothing here right now.</p>'}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}${tab === 'week' ? `<p class="small muted">New picks every Monday, plus festival packs as they come up.</p>` : ''}`}
     ${cur ? `<div class="tnow small"><span><span>Template:</span> <b data-noi18n>${esc(tplName(cur))}</b><br><span class="muted">${cur.dump ? 'Every photo once, cut on the beat. ' : 'Cuts land on the beat. '}</span><span class="muted">Change anything under Fine-tune.</span></span><button class="btn sm ghost" data-act="vTplOff">No template</button></div>
       ${tplUsesShots(cur) ? '<p class="small muted">Days, times and places come from your photos. If a photo has no date or location saved, that part is left out.</p>' : ''}
-      ${V.clips.some(c => c.role === 'talk') ? '<p class="small muted">You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.</p>' : ''}` : ''}`;
+      ${V.clips.some(c => c.role === 'talk') ? '<p class="small muted vtalk">You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.</p>' : ''}` : ''}`;
+  if (vCompact()) { $('.ttabs', el).scrollLeft = x[0]; if (row) { const g = $('.tgal', el), on = $('.tcard[aria-pressed=true]', g); g.scrollLeft = x[1]; if (on && (on.offsetLeft < g.scrollLeft || on.offsetLeft + on.offsetWidth > g.scrollLeft + g.clientWidth)) g.scrollLeft = on.offsetLeft - 12; } }
   tpMount();
 }
 document.addEventListener('te-lang', () => { if ($('#vstyles')) vPaintStyles(); if ($('#tplHome')) tplHomeFill(); });

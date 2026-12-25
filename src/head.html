@@ -1189,6 +1189,46 @@ body.guestmode .top>*:not(.brand),body.guestmode .tabbar,body.tvmode .top,body.t
 .wtvqr{position:absolute;right:2vw;bottom:2.5vh;background:#fff;color:#1a0d12;border-radius:14px;padding:1vh;display:flex;flex-direction:column;align-items:center;gap:.3vh;width:15vh}.wtvqr canvas{width:13vh;height:13vh}.wtvqr span{font-size:1.3vh;font-weight:700;text-align:center}.wtvqr b{font-size:1.1vh;word-break:break-all;text-align:center}
 .wtvmsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 10vw}.wtvmsg h1{font-family:Georgia,serif;font-size:8vh;margin:0}.wtvmsg p{font-size:3vh;color:#ffd9a8}
 .wtvfs{position:absolute;left:50%;transform:translateX(-50%);top:1.5vh;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 14px;cursor:pointer;opacity:.6}.wtv:fullscreen .wtvfs{display:none}
+
+/* Reel Studio setup on phones (src/vsetup.js): clips strip, one template row, Fine-tune tiles, sheets */
+.vh{display:contents}.vhx{display:none}
+.vstrip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1*max(4vw,12px));padding-right:12px}.vstrip::-webkit-scrollbar{display:none}
+.vstrip button{position:relative;flex:none;width:58px;height:58px;border-radius:12px;padding:0;border:0;background:var(--card);color:var(--ink);overflow:hidden;cursor:pointer}
+.vstrip img{width:100%;height:100%;object-fit:cover;display:block}.vstrip .vsadd{border:1.5px dashed rgba(255,255,255,.28);font-size:26px;color:var(--mute)}
+.vstrip b{position:absolute;right:3px;bottom:3px;font-size:10px;line-height:1;padding:2px 4px;border-radius:5px;background:rgba(0,0,0,.65);color:#fff}
+.vstrip em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-weight:800;background:rgba(80,20,25,.65);color:#fff}.vstrip .error{box-shadow:inset 0 0 0 2px var(--warn)}
+.vqts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vqt{position:relative;min-width:0;min-height:50px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 22px 6px 12px;color:var(--ink);cursor:pointer}
+.vqt small{display:block;font-size:12px;line-height:1.35;color:var(--mute)}.vqt b{display:block;font-size:14px;line-height:1.35;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vqt::after{content:"›";position:absolute;right:10px;top:50%;transform:translateY(-54%);color:var(--mute);font-size:18px}
+.sheet .panel.vqs{max-height:78vh;padding-top:0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.vqhd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);padding:14px 0 10px}.vqhd h3{margin:0;outline:0}
+.vqos{display:grid;gap:6px;margin:8px 0}
+.vqo{display:flex;align-items:center;justify-content:space-between;flex:1;min-width:0;min-height:46px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.vqo[aria-pressed=true]{border-color:#ff4f7b;box-shadow:inset 0 0 0 1px #ff4f7b}.vqo[aria-pressed=true]::after{content:"✓";color:#ff8fa6}
+.vqm{display:flex;gap:6px}.vqh{flex:none;width:48px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:#ff8fa6;font-size:15px;cursor:pointer}
+@media(max-width:760px){
+  .vcompact{animation:none!important;transform:none!important}
+  .vcompact .vh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px;scroll-margin-top:70px}.vcompact .vh h2{margin:0;font-size:17px}
+  .vcompact .vhx{display:block;flex:none;border:0;background:none;color:#ff8fa6;font-size:13.5px;font-weight:600;padding:8px 0 8px 10px;margin:-8px 0;cursor:pointer}.vcompact .vhx[hidden]{display:none}
+  .vcompact .sgrid{gap:14px}.vcompact:not(.vplan) #vright{display:none}
+  .vcompact .cta{padding:10px 0 6px;gap:4px;z-index:5}.vcompact .cta .btn{width:100%}.vcompact #vnote{width:100%;text-align:center;font-size:12.5px;line-height:1.3}
+  .vcompact.vhas{padding-top:10px}.vcompact.vhas .kicker,.vcompact.vhas #vlede{display:none}
+  .vcompact.vhas .shead{margin:0;min-height:38px;display:flex;align-items:center}.vcompact.vhas .shead h1{font-size:21px;margin:0}
+  .vcompact.vhas .dscbar{margin:0 0 -38px;position:relative;z-index:1}
+  .vcompact .vrow .ttabs{margin-bottom:4px}
+  .vcompact .vrow .tgal{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;position:relative;padding:6px 12px 0 6px;margin:0 calc(-1*max(4vw,12px)) 0 -6px}.vcompact .vrow .tgal::-webkit-scrollbar{display:none}
+  .vcompact .vrow .tcard{flex:none;width:86px}.vcompact .vrow .tcard b{font-size:12px;-webkit-line-clamp:1}.vcompact .vrow .tcard em{font-size:9.5px;top:5px;right:5px;padding:2px 5px}
+  .vcompact .vrow .tsub,.vcompact .vrow>.small:not(.tplace):not(.vtalk),.vcompact .vrow>.tnow{display:none}
+}
+/* a phone browser with its bars showing: the title row goes, everything gets a little smaller */
+@media(max-width:760px) and (max-height:760px){
+  .vcompact.vhas .shead{display:none}.vcompact.vhas .wrap{position:relative}.vcompact.vhas .dscbar{position:absolute;right:0;top:-4px;margin:0;z-index:2}.vcompact.vhas .btn.dscb{font-size:0;gap:0;padding:6px 10px}.vcompact.vhas .sgrid>div>.vh:first-child{padding-right:50px;margin-top:4px}
+  .vcompact .cta{padding:6px 0 2px}.vcompact .cta .btn{min-height:46px;padding-top:8px;padding-bottom:8px}.vcompact .cta .btn:not(:disabled)+#vnote{display:none}
+  .vcompact .vh{margin-top:8px}.vcompact .vstrip button{width:50px;height:50px}
+  .vcompact .vrow .tcard{width:66px}.vcompact .vrow .tcard em{display:none}
+  .vcompact .vqts{grid-template-columns:repeat(3,1fr);gap:6px}.vcompact .vqt{padding:4px 8px;min-height:46px}.vcompact .vqt::after{display:none}.vcompact .vqt b{font-size:13px}
+}
 </style>
 </head>
 <body>
