@@ -245,12 +245,13 @@ function viewUpload() {
     ${E ? eventSetupHTML(P) : ''}
     <p class="muted">${E ? 'Select everything: the photographer’s photos and videos (from the pen drive or Drive link) and the family’s phone photos. Thousands are fine. TripEdit splits them into chapters, keeps the best candid moments and makes the album and a highlight film, all on this device.' : O ? 'A dinner, lunch, pub or club night, a few hours with friends or family. Select the photos and clips from it: TripEdit picks the best group and food shots, brightens the dark ones and makes a short 15–30s reel.' : 'Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.'}</p>
     ${O ? `<label class="small muted venue">Where was it? <span>(optional, names the album, e.g. “Friday at Toit”)</span><input data-chg="venue" value="${esc(P.venue || '')}" placeholder="Restaurant, pub, someone’s home…" maxlength="40" autocomplete="off"></label>` : ''}
-    <div class="drop" id="drop">
-      <button class="btn primary big" data-act="pick">Choose photos and videos</button>
-      <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}
-    </div>
     <div id="pickNote" aria-live="polite">${pickNoteHTML()}</div>
     <div class="prog" id="prog" aria-live="polite"></div>
+    <div class="drop${P.items.length ? ' more' : ''}" id="drop">
+      <button class="btn ${P.items.length ? '' : 'primary big'}" data-act="pick">${P.items.length ? 'Add more photos and videos' : 'Choose photos and videos'}</button>
+      ${P.items.length ? '' : `<p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}`}
+    </div>
+
     <div id="days"></div>
     <div class="cta"><button class="btn primary big" data-act="create" id="createBtn">Create my highlights</button><span class="muted small" id="ctaNote"></span></div>
     ${PRIV}</div></section>`;
@@ -265,6 +266,7 @@ function paintProgress() {
   $('#prog').innerHTML = c.total ? `
     <div class="row" style="justify-content:space-between"><strong>${c.queued ? `Importing ${c.done + c.err + 1} of ${c.total}…` : `${plural(c.done, 'file')} ready`}</strong><span class="muted small">${plural(c.photos, 'photo')} · ${plural(c.videos, 'video')}${c.err ? ` · <span style="color:var(--warn)">${c.err} need attention</span>` : ''}</span></div>
     <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    ${c.done ? `<div class="strip progstrip">${ready(P).slice(-10).reverse().map(i => img(i.id)).join('')}</div>` : ''}
     ${c.queued ? '<p class="muted small">You can leave this page; progress is saved on this device and picks up when you come back.</p>' : ''}
     ${fails.length ? `<div class="fails">${fails.slice(0, 30).map(i => `<div class="fail"><span><strong>${esc(i.name)}</strong><br><span class="small muted">${esc(i.error)}</span></span>${i.needsFile ? `<button class="btn sm" data-act="repick">Add again</button>` : `<button class="btn sm" data-act="retry" data-id="${i.id}">Retry</button>`}</div>`).join('')}${fails.length > 1 ? `<div class="row"><button class="btn sm" data-act="retryAll">Retry all</button><button class="btn sm ghost" data-act="dropFailed">Remove failed files</button></div>` : ''}</div>` : ''}` : '';
   const btn = $('#createBtn'); btn.disabled = !c.done; $('#ctaNote').textContent = c.queued && c.done ? 'You can start now; the rest join as they finish.' : '';
@@ -331,7 +333,7 @@ async function pickRecover() {
 async function pickedFiles(e) {
   const inp = e.target, files = [...inp.files]; inp.value = '';
   if (!files.length) return;
-  try { if (!S.project) await A.newTrip(); await addFiles(files); }
+  try { if (!S.project) await A.newTrip(); await addFiles(files); if (S.view === 'upload') $('#prog')?.scrollIntoView({ block: 'center' }); } // on a phone the added photos must be on screen, not under the Create button
   catch (x) { console.error(x); pickStep(String(x?.message || x).slice(0, 80)); PICK.note = 'error'; paintPickNote(); }
 }
 const pickWaitDone = e => {

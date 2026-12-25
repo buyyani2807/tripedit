@@ -18,6 +18,9 @@ const FILES = fs.readdirSync(DIR).filter(f => /\.jpe?g$/i.test(f)).slice(0, 4).m
   ok(await p.evaluate(() => TripEdit.S.view === 'upload' && TripEdit.S.project?.outing === true), 'page closed while picking: back on the same kind of trip'); ok(/closed TripEdit/.test(await note()), 'and it says why');
   await (await choose('[data-act=pickPhotos]')).setFiles(FILES); await p.waitForFunction(n => TripEdit.S.project.items.length === n && !TripEdit.S.running, FILES.length, { timeout: 30000 });
   ok(!await note(), 'photos only: added, note gone');
+  // what was added must be on screen right away, not below the Create button and the tab bar
+  await p.waitForTimeout(500); const vis = await p.evaluate(() => { const r = document.querySelector('.progstrip').getBoundingClientRect(), el = document.elementFromPoint(r.left + 30, r.top + 30); return r.top > 0 && r.bottom < innerHeight && !!el?.closest('.progstrip'); });
+  ok(vis, 'added photos are visible without scrolling'); if (OUT) await p.screenshot({ path: OUT.replace('.png', '-added.png') });
   await p.evaluate(() => { TripEdit.S.project = null; }); await p.setInputFiles('#picker', FILES); await p.waitForTimeout(1500);
   ok(await p.evaluate(() => TripEdit.S.project?.items.length) === FILES.length, 'files with no open trip start one instead of vanishing');
   await b.close();
