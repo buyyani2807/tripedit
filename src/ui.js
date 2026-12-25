@@ -200,6 +200,8 @@ async function openProject(id, view) {
   const ents = await DB.entries('thumbs', P.id + ':');
   for (const [k, b] of ents) if (!k.endsWith(':e')) S.thumbs.set(k.slice(P.id.length + 1), URL.createObjectURL(b));
   for (const [k, b] of ents) if (k.endsWith(':e')) { const id = k.slice(P.id.length + 1, -2); if (S.thumbs.has(id)) S.orig.set(id, S.thumbs.get(id)); S.thumbs.set(id, URL.createObjectURL(b)); }
+  // a file saved just after this project was left is there, though the project's own record doesn't say so yet
+  for (const it of P.items) if (!it.stored && (it.status === 'working' || it.status === 'queued') && await DB.has('blobs', P.id + ':' + it.id).catch(() => false)) it.stored = true;
   for (const it of P.items) if (it.status === 'working' || it.status === 'queued') { it.status = it.stored ? 'queued' : 'error'; if (!it.stored) { it.needsFile = true; it.error = 'Import was interrupted before this file was saved. Add it again to retry.'; } }
   if (P.highlights) curate(P); else regroup(P);
   go(view || (P.lastView === 'edit' && P.kind === 'photos' ? 'photos' : P.lastView) || (P.kind === 'photos' ? 'photos' : P.highlights ? 'review' : 'upload'));
