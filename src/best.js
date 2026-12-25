@@ -145,7 +145,9 @@ function frameSim(a, b) {
 /* How two photos relate: 'dup' (same file content), 'near' (another take of the same shot), 'weak' (close enough to stay in a
    group that already holds a stronger match) or null. Takes far apart in time must look more alike to count. */
 function shotLink(a, b, loose) {
-  const gap = Math.abs(a.time - b.time); if (gap > 10 * MIN) return null;
+  let gap = Math.abs(a.time - b.time); if (gap > 10 * MIN) return null;
+  // no capture time: the file's own date is often just when it was picked or downloaded, so being close says nothing
+  if (a.timeSrc === 'file' || b.timeSrc === 'file') gap = 10 * MIN;
   const hd = ham(a, b), sd = sigDist(a, b);
   if (hd <= 3 && sd < 0.025) return 'dup';
   const s = frameSim(a, b);
@@ -183,7 +185,7 @@ function groupSimilar(photos, loose) {
     const items = g.map(i => s[i]).sort((a, b) => a.time - b.time); let kind = 'similar';
     if (items.length > 1) {
       const ls = []; for (let x = 0; x < g.length; x++) for (let y = x + 1; y < g.length; y++) ls.push(link.get(key(g[x], g[y])));
-      kind = ls.every(l => l === 'dup') ? 'dup' : items[items.length - 1].time - items[0].time <= 8e3 ? 'burst' : 'similar';
+      kind = ls.every(l => l === 'dup') ? 'dup' : items[items.length - 1].time - items[0].time <= 8e3 && items.every(i => i.timeSrc !== 'file') ? 'burst' : 'similar';
     }
     return { items, kind };
   });
