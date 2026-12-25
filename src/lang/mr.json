@@ -829,7 +829,14 @@
   "Add": "जोडा",
   "Install": "इन्स्टॉल करा",
   "On newer iPhones, tap ··· next to the web address first, then Share.": "नवीन iPhone वर आधी वेब पत्त्याशेजारी ··· दाबा, मग शेअर.",
-  "App": "ॲप"
+  "App": "ॲप",
+  "Colour looks": "कलर लुक",
+  "Colour & light": "रंग आणि प्रकाश",
+  "B&W": "ब्लॅक अँड व्हाइट",
+  "Light effects": "लाइट इफेक्ट",
+  "Noise & blur": "नॉइज आणि धूसरपणा",
+  "Dress & backdrop": "कपडे आणि बॅकड्रॉप",
+  "Use on all photos": "सर्व फोटोंना लावा"
  },
  "prefixes": [
   [
@@ -1255,13 +1262,13 @@
    "दिवस $1 चा सर्वोत्तम ग्रुप फोटो"
   ]
  ],
-"Shown with sample photos. Add yours and the previews use them.": "हे नमुना फोटो आहेत. तुमचे फोटो जोडा, झलक त्यांच्यापासून बनेल.",
-"Film serif": "फिल्मी",
-"Script": "हस्ताक्षर",
-"Poster": "पोस्टर",
-"Camcorder": "कॅमकॉर्डर",
-"Label": "लेबल",
-"Plain": "साधा",
-"Auto-edit styles": "ऑटो-एडिट स्टाइल",
-"Templates for creators": "क्रिएटर्ससाठी टेम्पलेट"
+ "Shown with sample photos. Add yours and the previews use them.": "हे नमुना फोटो आहेत. तुमचे फोटो जोडा, झलक त्यांच्यापासून बनेल.",
+ "Film serif": "फिल्मी",
+ "Script": "हस्ताक्षर",
+ "Poster": "पोस्टर",
+ "Camcorder": "कॅमकॉर्डर",
+ "Label": "लेबल",
+ "Plain": "साधा",
+ "Auto-edit styles": "ऑटो-एडिट स्टाइल",
+ "Templates for creators": "क्रिएटर्ससाठी टेम्पलेट"
 }

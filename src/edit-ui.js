@@ -1,5 +1,5 @@
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['fit', 'Fit & frame', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['fx', 'Effects', 0], ['art', 'Art', 0], ['portrait', 'Portrait', 1], ['noise', 'Noise', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['draw', 'Draw', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['fit', 'Fit & frame', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['looks', 'Colour looks', 1], ['pro', 'Colour & light', 1], ['bw', 'B&W', 1], ['fx', 'Effects', 0], ['lights', 'Light effects', 1], ['art', 'Art', 0], ['portrait', 'Portrait', 1], ['noise', 'Noise & blur', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['draw', 'Draw', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
 const LIVE_TOOLS = ['remove', 'bg', 'text', 'stickers', 'draw']; // tools you use on the photo itself: Fit & frame is hidden while they are open so taps land on the photo
 { const tb = document.querySelector('.top'), set = () => document.documentElement.style.setProperty('--toph', (tb?.offsetHeight || 56) + 'px'); // header height for the pinned photo (head.html)
   if (tb && window.ResizeObserver) new ResizeObserver(set).observe(tb); else addEventListener('resize', set); set(); }
@@ -7,7 +7,7 @@ const PBADGE = '<span class="pb">Premium</span>';
 A.edit = d => { closeSheet(); const p = takeAiPick(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [], ...p?.e }; go('edit'); aiPickFocus(p); }; // p: a tool picked on the AI tools screen (aihub.js)
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
-  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx; if (!it.edit.geo) it.edit.geo = defEdit().geo; { const d0 = defEdit(); if (!it.edit.draw) it.edit.draw = []; if (!it.edit.art) it.edit.art = d0.art; if (!it.edit.fit) it.edit.fit = d0.fit; for (const k of ['retouch', 'skin', 'fin', 'nr']) it.edit[k] = { ...d0[k], ...it.edit[k] }; }
+  if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx; if (!it.edit.geo) it.edit.geo = defEdit().geo; { const d0 = defEdit(); if (!it.edit.draw) it.edit.draw = []; if (!it.edit.art) it.edit.art = d0.art; if (!it.edit.fit) it.edit.fit = d0.fit; if (it.edit.seg === undefined) it.edit.seg = null; for (const k of ['retouch', 'skin', 'fin', 'nr', 'look', 'pro', 'lite', 'bw', 'fab', 'deb']) it.edit[k] = { ...d0[k], ...it.edit[k] }; }
   const ed = S.edit, e = it.edit, used = premiumUsed(e);
   main.innerHTML = `<section class="band edit"><div class="wrap">
    <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row"><button class="btn sm" data-act="editDone">← Done</button>${dscBtn('photo')}</div><strong class="etitle">Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
@@ -48,6 +48,10 @@ function toolPanel(it, e) {
   if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
   if (t === 'portrait') return portraitPanel(e);
   if (t === 'noise') return noisePanel(it, e);
+  if (t === 'looks') return looksPanel(it, e);
+  if (t === 'pro') return proPanel(e);
+  if (t === 'bw') return bwPanel(e);
+  if (t === 'lights') return lightsPanel(e);
   if (t === 'fit') { const f = e.fit, a = f.asp || 'none';
     return `<p class="small muted">Shows the whole photo in a post shape, with nothing cut off, and adds a frame if you like.</p>
     <div class="chips colchips">${Object.entries(FIT_ASP).map(([k, [l]]) => `<button data-act="fitAsp" data-v="${k}" aria-pressed="${a === k}">${l}</button>`).join('')}</div>
@@ -149,6 +153,7 @@ async function setupStage(it) {
       if (!corner && !(u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h)) return;
       pushUndo(); drag = { mode: 'crop', corner, u, v, b: { ...b }, g0: JSON.parse(JSON.stringify(g)) }; return; }
     if (ed.tool === 'bg' && ed.tapMode) { pushUndo(); it.edit.bg.taps.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]); A.bgFind(); return; }
+    if (ed.tool === 'lights' && it.edit.lite.k === 'rays') { pushUndo(); it.edit.lite.x = Math.round(u * 1e3) / 1e3; it.edit.lite.y = Math.round(v * 1e3) / 1e3; editChanged(); return; }
     if (ed.tool === 'noise') { ed.nrAt = [u, v]; nrLoupe(it); return; }
     if (ed.tool === 'draw') { pushUndo(); it.edit.draw.push({ pts: [[u, v]], w: ed.pw ?? 0.012, c: ed.dcolor || '#ffffff', pen: ed.pen || 'pen' }); drag = { mode: 'draw' }; paintDraw(it); return; }
     if (ed.tool === 'remove') { ed.stroke = ed.stroke || []; ed.stroke.push({ pts: [[u, v]], r: ed.brush ?? 0.03 }); drag = { mode: 'paint' }; paintMask(); return; }
@@ -218,7 +223,7 @@ function renderEdit() {
     const ed = S.edit, it = itemById(ed?.id), ec = $('#ec'); if (!it || !ec || !ed.base) return;
     if (ed.tool === 'noise' && ed.sliding) { nrLoupe(it); return; } // only the close-up while a noise slider moves, the whole photo when it is let go
     const c = canvasOf(ed.base.width, ed.base.height); c.getContext('2d').drawImage(ed.base, 0, 0);
-    ed.boxes = []; if (ed.tool === 'crop') { const e = it.edit; applyGeo(c, e.geo, true); colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt); } else editPipeline(c, it, S.project, { boxes: ed.boxes, noFit: LIVE_TOOLS.includes(ed.tool) || skinView(), artKey: artKeyOf(it), live: `${it.id}:${it.aiLayer?.t || ''}:${c.width}x${c.height}` });
+    ed.boxes = []; if (ed.tool === 'crop') { const e = it.edit; applyGeo(c, e.geo, true); colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt); } else editPipeline(c, it, S.project, { boxes: ed.boxes, noFit: LIVE_TOOLS.includes(ed.tool) || ed.tool === 'lights' || skinView(), artKey: artKeyOf(it), live: `${it.id}:${it.aiLayer?.t || ''}:${c.width}x${c.height}` });
     if (skinView()) paintSkinArea(c); if (ed.tool === 'noise') nrLoupe(it);
     const em = $('#em'); if (ec.width !== c.width || ec.height !== c.height) { ec.width = em.width = c.width; ec.height = em.height = c.height; }
     if (ed.tool === 'crop') paintCrop(); else if (em && !(ed.stroke || []).length) em.getContext('2d').clearRect(0, 0, em.width, em.height);
@@ -323,12 +328,13 @@ A.eNr = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.nr = { ...NR_LO
 const lookChips = (act, looks, cur) => `<div class="chips colchips">${Object.entries(looks).map(([k, [l]]) => `<button data-act="${act}" data-k="${k}" aria-pressed="${(cur || 'none') === k}">${l}</button>`).join('')}</div>`;
 function portraitPanel(e) {
   const tab = S.edit.ptab || 'skin', s = e.skin, f = e.fin, rt = e.retouch, fc = rt.faces;
-  const head = `<div class="seg3">${[['skin', 'Skin'], ['finish', 'Face finish'], ['smile', 'Smile & eyes']].map(([k, l]) => `<button data-act="ePTab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
+  const head = `<div class="chips colchips" role="group">${[['skin', 'Skin'], ['finish', 'Face finish'], ['smile', 'Smile & eyes'], ['fab', 'Dress & backdrop']].map(([k, l]) => `<button data-act="ePTab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
   if (tab === 'skin') return `${head}<p class="small muted">Smooths skin like a studio retoucher: blotches go, pores, hair and edges stay. Finds the skin on this device; the photo isn’t uploaded.</p>
     ${lookChips('eSkin', SKIN_LOOKS, s.k)}
     ${s.k !== 'none' ? `${sl('skin.fine', 'Fine texture (pores)', s.fine, 0, 1, 0.05, 1)}${sl('skin.med', 'Medium (bumps, fine lines)', s.med, 0, 1, 0.05, 1)}${sl('skin.big', 'Large (blotches, shadows)', s.big, 0, 1, 0.05, 1)}${sl('skin.even', 'Even skin tone', s.even, 0, 1, 0.05, 1)}${sl('skin.bright', 'Brighten skin', s.bright, 0, 1, 0.05, 1)}${sl('skin.warm', 'Warmth', s.warm, -1, 1, 0.05, 1)}
       <div class="aibox"><b>Skin area</b><p class="small muted">Only the skin area is smoothed. If it misses some skin, move the slider up. If it catches wood or clothes, move it down.</p>${sl('skin.range', 'Skin range', s.range, 0, 1, 0.05, 1)}<button class="btn sm" data-act="eSkinView" aria-pressed="${!!S.edit.skinView}">${S.edit.skinView ? '✓ Showing skin area' : 'Show skin area'}</button></div>` : ''}
     ${rt.smooth ? sl('retouch.smooth', 'Basic smoothing', rt.smooth, 0, 1, 0.05) : ''}${sl('retouch.glow', 'Warm glow', rt.glow, 0, 1, 0.05, 1)}`;
+  if (tab === 'fab') return head + fabPanel(e);
   if (tab === 'finish') return `${head}<p class="small muted">Finishing touches for every face in the photo. Pick a look, then fine-tune it. Runs on this device.</p>
     ${lookChips('eFin', FIN_LOOKS, f.k)}
     ${f.k !== 'none' ? `${sl('fin.spots', 'Clear spots', f.spots, 0, 1, 0.05, 1)}${sl('fin.shine', 'Remove shine', f.shine, 0, 1, 0.05, 1)}${sl('fin.under', 'Under-eye circles', f.under, 0, 1, 0.05, 1)}${sl('fin.sculpt', 'Light and contour', f.sculpt, 0, 1, 0.05, 1)}${sl('fin.brows', 'Define brows', f.brows, 0, 1, 0.05, 1)}${sl('fin.blush', 'Blush', f.blush, 0, 1, 0.05, 1)}${sl('fin.lips', 'Lip colour', f.lips, 0, 1, 0.05, 1)}
@@ -342,7 +348,7 @@ function noisePanel(it, e) {
     ${lookChips('eNr', NR_LOOKS, n.k)}
     <div class="nrl"><div><canvas id="nrA" width="320" height="320"></canvas><span class="small">Before</span></div><div><canvas id="nrB" width="320" height="320"></canvas><span class="small">After</span></div></div>
     <p class="small muted"><span id="nrLvl">Measuring the noise…</span> Close-up at full size. Tap the photo to look somewhere else.</p>
-    ${n.k !== 'none' ? `${sl('nr.lum', 'Grain', n.lum, 0, 1, 0.05, 1)}${sl('nr.col', 'Colour specks', n.col, 0, 1, 0.05, 1)}${sl('nr.det', 'Keep detail', n.det, 0, 1, 0.05, 1)}${sl('nr.sharp', 'Sharpen', n.sharp, 0, 1, 0.05, 1)}` : ''}`;
+    ${n.k !== 'none' ? `${sl('nr.lum', 'Grain', n.lum, 0, 1, 0.05, 1)}${sl('nr.col', 'Colour specks', n.col, 0, 1, 0.05, 1)}${sl('nr.det', 'Keep detail', n.det, 0, 1, 0.05, 1)}${sl('nr.sharp', 'Sharpen', n.sharp, 0, 1, 0.05, 1)}` : ''}${debPanel(e)}`;
 }
 /* the close-up: a piece of the full-size photo, because grain hardly shows on the shrunk preview */
 async function nrLoupe(it) {
@@ -352,13 +358,14 @@ async function nrLoupe(it) {
     try {
       const bmp = await decodeImage(await getSource(it)), full = scaled(bmp, 4096); if (bmp.close) bmp.close(); applyGeo(full, it.edit.geo); const W = full.width, H = full.height, pad = NR_PAD;
       const vx = Math.round(clamp(at[0] * W - Z / 2, 0, Math.max(0, W - Z))), vy = Math.round(clamp(at[1] * H - Z / 2, 0, Math.max(0, H - Z))), x0 = Math.max(0, vx - pad), y0 = Math.max(0, vy - pad), c = canvasOf(Math.min(W, vx + Z + pad) - x0, Math.min(H, vy + Z + pad) - y0); c.getContext('2d').drawImage(full, -x0, -y0);
-      L = ed.loupe = { key, c, dx: vx - x0, dy: vy - y0, prof: L?.base === it.id + g ? L.prof : noiseProfile(full), base: it.id + g }; full.width = full.height = 1;
+      L = ed.loupe = { key, c, dx: vx - x0, dy: vy - y0, prof: L?.base === it.id + g ? L.prof : noiseProfile(full), blur: L?.base === it.id + g ? L.blur : edgeBlur(full, [it.m?.fx ?? 0.5, it.m?.fy ?? 0.5]), full: Math.max(W, H), base: it.id + g }; full.width = full.height = 1;
     } catch (x) { console.warn(x); } finally { ed.loupeBusy = false; }
     if (S.edit === ed && ed.nrAt && String(ed.nrAt) !== String(at)) return nrLoupe(it); // tapped elsewhere meanwhile
   }
   const A0 = $('#nrA'), B0 = $('#nrB'); if (S.edit !== ed || !A0 || !L) return;
   const put = (cv, s) => { const x = cv.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, Z, Z); x.drawImage(s, -L.dx, -L.dy); }; put(A0, L.c);
-  if (nrOn(it.edit.nr)) { const c = canvasOf(L.c.width, L.c.height); c.getContext('2d').drawImage(L.c, 0, 0); nrPass(c, it.edit.nr, L.prof); put(B0, c); } else put(B0, L.c);
+  const nr = it.edit.nr, db = it.edit.deb;
+  if (nrOn(nr) || debOn(db)) { const c = canvasOf(L.c.width, L.c.height); c.getContext('2d').drawImage(L.c, 0, 0); if (nrOn(nr)) nrPass(c, nr, L.prof); if (debOn(db)) debPass(c, db, L.full, L.prof.y[1][0] * (nrOn(nr) ? 0.4 : 1)); put(B0, c); } else put(B0, L.c);
   $('#nrLvl').textContent = `Noise in this photo: ${nrWord(L.prof).toLowerCase()}.`;
 }
 A.eAuto = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.auto = !e.auto; editChanged(true); };
@@ -393,12 +400,15 @@ A.editReset = () => { const it = itemById(S.edit.id); pushUndo(); it.edit = defE
 async function editCommit(stay) {
   const P = S.project, it = itemById(S.edit.id); const e = it.edit;
   if (!stay && e && JSON.stringify(e) === JSON.stringify(defEdit())) delete it.edit;
+  await editThumb(P, it); P.reelStale = P.reelStale || false; saveProject(true); return it.id;
+}
+/* redraws a photo's thumbnail with its edits (or puts the plain one back) */
+async function editThumb(P, it) {
   const key = P.id + ':' + it.id + ':e';
   if (it.edit || it.aiLayer) { const b = await editedThumb(P, it); await DB.put('thumbs', key, b).catch(() => { }); if (!S.orig.has(it.id)) S.orig.set(it.id, S.thumbs.get(it.id)); else if (S.thumbs.get(it.id) !== S.orig.get(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id)); S.thumbs.set(it.id, URL.createObjectURL(b)); }
   else { await DB.del('thumbs', key).catch(() => { }); if (S.orig.has(it.id)) S.thumbs.set(it.id, S.orig.get(it.id)); }
-  S.out.photos = null; P.reelStale = P.reelStale || false; saveProject(true);
+  S.out.photos = null;
   for (const k of [...COL_IMG.keys()]) if (k.startsWith(it.id + ':')) COL_IMG.delete(k);
-  return it.id;
 }
 A.editDone = async () => {
   const P = S.project, id = await editCommit(false); S.edit = null;
@@ -422,7 +432,7 @@ const PACKS = [['pack25', 25], ['pack60', 60]]; // AI credit top-ups: one-time, 
 /* one wording for the plans everywhere (home "Simple pricing" and the Plans page), so they never drift apart */
 const PLAN_COPY = {
   free: 'Album, carousel and highlight reel, one-tap enhance, basic adjustments, 4 styles, crops, MP4 and JPEG export.',
-  prem: 'Adds pro colour, all 10 styles, art looks, skin smoothing and face finishing, noise cleanup, restoration, object and spot removal, background removal and swap, frame expansion, text, stickers and drawing, upscale and sharpen. All on your device.',
+  prem: 'Adds pro colour, all 10 styles, art looks, skin smoothing and face finishing, noise cleanup, colour looks for the whole album, light effects, B&W studio, restoration, object and spot removal, background removal and swap, frame expansion, text, stickers and drawing, upscale and sharpen. All on your device.',
   ai: 'Everything in Premium, plus cloud AI: AI art styles, sky swap, new backgrounds from a description, removing or replacing large objects, expanding into new scenery, face restoration, AI upscaling and short AI video clips. Each use asks before a photo leaves your device.',
 };
 const aiOpen = () => payMode() && planOn('ai'); // Premium AI can be bought right now
@@ -485,7 +495,7 @@ function viewPlans() {
    ${weddingPackHTML()}
    <div class="scroll"><table class="cmpT"><thead><tr><th>Feature</th><th>Free</th><th>Premium</th><th>Premium AI</th></tr></thead><tbody>
     ${row('Curated album, carousel, highlight reel', y, y, y)}${row('One-click AI enhancer', y, y, y)}${row('Exposure, contrast, saturation', y, y, y)}${row('Highlights, shadows, white balance, vibrance', n, y, y)}
-    ${row('Styles and looks', '4', '10', '10+')}${row('Portrait and face retouch', n, y, y)}${row('Noise cleanup', n, y, y)}${row('Photo restoration (dust, scratches, fading)', n, y, 'AI face restore')}
+    ${row('Styles and looks', '4', '10', '10+')}${row('Portrait and face retouch', n, y, y)}${row('Noise cleanup and sharpening', n, y, y)}${row('Colour looks (.cube, match a photo) for the whole album', n, y, y)}${row('Colour & light, light effects, B&W studio', n, y, y)}${row('Photo restoration (dust, scratches, fading)', n, y, 'AI face restore')}
     ${row('Object and spot removal', n, 'Small objects', 'Any size')}${row('Text and stickers', n, y, y)}${row('Upscale and sharpen', n, '2× and 4×', 'Generative')}
     ${row('Background removal and replacement', n, 'On device', 'Also from a description')}${row('Frame expansion', n, 'On device', 'Also new scenery')}
     ${row('Object replacement and additions', n, n, y)}${row('AI art styles, sky swap, AI video clips', n, n, y)}${row('Cloud AI credits', n, n, '60 a month')}

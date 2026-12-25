@@ -829,7 +829,14 @@
   "Add": "జోడించండి",
   "Install": "ఇన్‌స్టాల్ చేయండి",
   "On newer iPhones, tap ··· next to the web address first, then Share.": "కొత్త iPhoneలలో, ముందుగా వెబ్ చిరునామా పక్కన ఉన్న ··· నొక్కి, ఆపై షేర్ నొక్కండి.",
-  "App": "యాప్"
+  "App": "యాప్",
+  "Colour looks": "కలర్ లుక్స్",
+  "Colour & light": "రంగు & వెలుగు",
+  "B&W": "బ్లాక్ అండ్ వైట్",
+  "Light effects": "లైట్ ఎఫెక్ట్స్",
+  "Noise & blur": "నాయిస్ & మసక",
+  "Dress & backdrop": "దుస్తులు & బ్యాక్‌డ్రాప్",
+  "Use on all photos": "అన్ని ఫోటోలకు వాడండి"
  },
  "prefixes": [
   [
@@ -1255,13 +1262,13 @@
    "$1వ రోజు బెస్ట్ గ్రూప్ ఫోటో"
   ]
  ],
-"Shown with sample photos. Add yours and the previews use them.": "ఇవి నమూనా ఫోటోలు. మీ ఫోటోలు జోడిస్తే ప్రివ్యూలు వాటితోనే కనిపిస్తాయి.",
-"Film serif": "ఫిల్మ్",
-"Script": "చేతిరాత",
-"Poster": "పోస్టర్",
-"Camcorder": "క్యామ్‌కార్డర్",
-"Label": "లేబుల్",
-"Plain": "సాదా",
-"Auto-edit styles": "ఆటో-ఎడిట్ స్టైల్స్",
-"Templates for creators": "క్రియేటర్ల కోసం టెంప్లేట్‌లు"
+ "Shown with sample photos. Add yours and the previews use them.": "ఇవి నమూనా ఫోటోలు. మీ ఫోటోలు జోడిస్తే ప్రివ్యూలు వాటితోనే కనిపిస్తాయి.",
+ "Film serif": "ఫిల్మ్",
+ "Script": "చేతిరాత",
+ "Poster": "పోస్టర్",
+ "Camcorder": "క్యామ్‌కార్డర్",
+ "Label": "లేబుల్",
+ "Plain": "సాదా",
+ "Auto-edit styles": "ఆటో-ఎడిట్ స్టైల్స్",
+ "Templates for creators": "క్రియేటర్ల కోసం టెంప్లేట్‌లు"
 }

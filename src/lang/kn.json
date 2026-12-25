@@ -829,7 +829,14 @@
   "Add": "ಸೇರಿಸಿ",
   "Install": "ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ",
   "On newer iPhones, tap ··· next to the web address first, then Share.": "ಹೊಸ iPhoneಗಳಲ್ಲಿ, ಮೊದಲು ವೆಬ್ ವಿಳಾಸದ ಪಕ್ಕದ ··· ಒತ್ತಿ, ನಂತರ ಶೇರ್ ಒತ್ತಿ.",
-  "App": "ಆ್ಯಪ್"
+  "App": "ಆ್ಯಪ್",
+  "Colour looks": "ಕಲರ್ ಲುಕ್‌ಗಳು",
+  "Colour & light": "ಬಣ್ಣ & ಬೆಳಕು",
+  "B&W": "ಕಪ್ಪು ಬಿಳುಪು",
+  "Light effects": "ಲೈಟ್ ಎಫೆಕ್ಟ್‌ಗಳು",
+  "Noise & blur": "ನಾಯ್ಸ್ & ಮಸುಕು",
+  "Dress & backdrop": "ಉಡುಪು & ಹಿನ್ನೆಲೆ",
+  "Use on all photos": "ಎಲ್ಲಾ ಫೋಟೋಗಳಿಗೂ ಬಳಸಿ"
  },
  "prefixes": [
   [
@@ -1255,13 +1262,13 @@
    "ದಿನ $1 ರ ಅತ್ಯುತ್ತಮ ಗ್ರೂಪ್ ಫೋಟೋ"
   ]
  ],
-"Shown with sample photos. Add yours and the previews use them.": "ಇವು ಮಾದರಿ ಫೋಟೋಗಳು. ನಿಮ್ಮ ಫೋಟೋ ಸೇರಿಸಿದರೆ ಮುನ್ನೋಟ ಅವುಗಳಿಂದಲೇ ಬರುತ್ತದೆ.",
-"Film serif": "ಫಿಲ್ಮ್",
-"Script": "ಕೈಬರಹ",
-"Poster": "ಪೋಸ್ಟರ್",
-"Camcorder": "ಕ್ಯಾಮ್‌ಕಾರ್ಡರ್",
-"Label": "ಲೇಬಲ್",
-"Plain": "ಸರಳ",
-"Auto-edit styles": "ಆಟೋ-ಎಡಿಟ್ ಶೈಲಿಗಳು",
-"Templates for creators": "ಕ್ರಿಯೇಟರ್‌ಗಳಿಗಾಗಿ ಟೆಂಪ್ಲೇಟ್‌ಗಳು"
+ "Shown with sample photos. Add yours and the previews use them.": "ಇವು ಮಾದರಿ ಫೋಟೋಗಳು. ನಿಮ್ಮ ಫೋಟೋ ಸೇರಿಸಿದರೆ ಮುನ್ನೋಟ ಅವುಗಳಿಂದಲೇ ಬರುತ್ತದೆ.",
+ "Film serif": "ಫಿಲ್ಮ್",
+ "Script": "ಕೈಬರಹ",
+ "Poster": "ಪೋಸ್ಟರ್",
+ "Camcorder": "ಕ್ಯಾಮ್‌ಕಾರ್ಡರ್",
+ "Label": "ಲೇಬಲ್",
+ "Plain": "ಸರಳ",
+ "Auto-edit styles": "ಆಟೋ-ಎಡಿಟ್ ಶೈಲಿಗಳು",
+ "Templates for creators": "ಕ್ರಿಯೇಟರ್‌ಗಳಿಗಾಗಿ ಟೆಂಪ್ಲೇಟ್‌ಗಳು"
 }

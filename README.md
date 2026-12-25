@@ -73,6 +73,12 @@ The **AI** tab (phone tab bar), **AI tools** (desktop header), **All AI tools** 
 - **Portrait > Skin** (`edit.skin`): looks plus sliders for fine, medium and large texture, even tone, brightness and warmth. Skin = the selfie model's body and face area (stored as a 128×128 map in `retouch.map`) × likeness to the person's own skin colour, sampled inside the face outline; eyes, brows, lips and nostrils are left out. Three edge-keeping (guided) blurs sized from the face are worked out on a 1024 px copy and applied to the full photo as smooth maps. Without the model it goes by colour near the faces.
 - **Portrait > Face finish** (`edit.fin`): spots, shine, under-eye circles, light and contour, brows, blush, lip colour, placed by face landmarks (`LM_FIN`, stored in `retouch.faces`).
 - **Noise** (`edit.nr`): measures the photo's own noise in its flattest spots per texture size and brightness (`noiseProfile`), then shrinks only what isn't stronger than that, brightness and colour separately (`nrPass`, 512 px tiles). The tab shows a full-size before/after close-up, because grain hardly shows on the shrunk preview.
+- **Pro tools** (`src/pro.js`, panels in `src/pro-ui.js`; all Premium and on the device):
+  - **Colour looks** (`edit.look`): `.cube` files (`parseCube`) or the colours of another photo (`lookStats`/`matchPass`). The look itself is kept with the project (`P.looks`) and in the device's own list (blobs `look:<id>`), so removing it from the list never changes a photo. "Use on all photos" copies only the colour part of the edit (`COLOR_KEYS`).
+  - **Colour & light** (`edit.pro`): haze, detail, golden hour, bridal glow. **B&W** (`edit.bw`): brightness per colour, grain, tone.
+  - **Light effects** (`edit.lite`) and **Portrait > Dress & backdrop** (`edit.fab`) use people and clothes areas found once per photo (`edit.seg`), which follow crops and turns.
+  - **Sharpen a soft photo** (`edit.deb`, in Noise & blur): measures the blur and undoes it (Richardson-Lucy); the blur size is stored as a share of the long side.
+  - Test: `test/e2e-pro.cjs`.
 
 Test: `python3 test/make_noisy.py two_people.jpg /tmp/ptest/n` (photos: see `test/make_bestshot.py`), serve `public/` on :8091, `node test/e2e-retouch.cjs`.
 
