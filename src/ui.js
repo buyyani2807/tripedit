@@ -249,6 +249,7 @@ function viewUpload() {
       <button class="btn primary big" data-act="pick">Choose photos and videos</button>
       <p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}
     </div>
+    <div id="pickNote" aria-live="polite">${pickNoteHTML()}</div>
     <div class="prog" id="prog" aria-live="polite"></div>
     <div id="days"></div>
     <div class="cta"><button class="btn primary big" data-act="create" id="createBtn">Create my highlights</button><span class="muted small" id="ctaNote"></span></div>
@@ -296,7 +297,45 @@ function pickWaitOn(inp) {
   PICKW.inp = inp;
 }
 // listened for on the document in the capture phase, so the file count is read before the picker's own handler clears it
+/* ---------- when nothing arrives from the photo picker ----------
+   On an iPhone a pick can come to nothing without a word: iOS drops the whole selection when it can't hand over one of the files
+   (an iCloud photo that won't download, a video it can't convert), or closes the page to free memory while Photos is open, and the
+   reload lands on Home with an empty trip gone. So each trip pick is followed from tap to files: if none come, the trip screen says so,
+   offers photos only (a lighter request that skips the video step), and shows a short trail that tells us what happened. */
+const PICK = { note: null, t0: 0, trail: [] };
+const PICK_KEY = 'tripedit:picking'; // sessionStorage: still there after a reload of this tab
+const pickStep = s => { PICK.trail.push(`${s} ${PICK.t0 ? Math.round((Date.now() - PICK.t0) / 1000) + 's' : ''}`.trim()); };
+const isTripPick = i => i.id === 'picker' || i.id === 'picker2' || i.id === 'repicker';
+function pickBegin(inp) {
+  if (!isTripPick(inp)) return; const P = S.project; PICK.t0 = Date.now(); PICK.trail = []; pickStep(inp.id === 'picker2' ? 'open photos' : 'open'); PICK.note = null; paintPickNote();
+  try { sessionStorage.setItem(PICK_KEY, JSON.stringify({ t: PICK.t0, outing: !!P?.outing, event: P?.event || null })); } catch { }
+}
+function pickEnd(inp, n) {
+  if (!isTripPick(inp)) return; try { sessionStorage.removeItem(PICK_KEY); } catch { }
+  pickStep(n ? `got ${n}` : 'none'); PICK.note = n || !phonePick() || Date.now() - PICK.t0 < 2500 ? null : 'none'; paintPickNote(); // a quick close is someone changing their mind
+}
+const pickNoteHTML = () => !PICK.note ? '' : `<div class="note warn"><p><b>${PICK.note === 'closed' ? 'Your phone closed TripEdit while Photos was open.' : PICK.note === 'error' ? 'Those files couldn’t be added.' : 'No photos came through from your phone.'}</b></p>
+  <p class="small">${PICK.note === 'closed' ? 'That happens when it runs low on memory. Pick again with fewer at a time, about 20.' : 'If you did pick some, one of them may still be in iCloud or couldn’t be handed over, and then the phone drops them all.'} Try photos only first, then add the videos a few at a time.</p>
+  <div class="row"><button class="btn sm primary" data-act="pickPhotos">Choose photos only</button><button class="btn sm" data-act="pick">Try again</button></div>
+  <p class="small muted" data-noi18n>${esc(PICK.trail.join(' · '))} · v__BUILD__</p></div>`;
+function paintPickNote() { const el = $('#pickNote'); if (el) el.innerHTML = pickNoteHTML(); }
+A.pickPhotos = () => $('#picker2').click();
+/* after a reload: was the page closed with the picker open? Then bring the trip screen back and say what happened */
+async function pickRecover() {
+  let k = null; try { k = JSON.parse(sessionStorage.getItem(PICK_KEY)); sessionStorage.removeItem(PICK_KEY); } catch { }
+  if (!k || Date.now() - k.t > 20 * 60e3) return;
+  if (S.view === 'home') await A.newTrip({ outing: k.outing, event: k.event });
+  PICK.t0 = k.t; PICK.trail = ['open']; pickStep('page reloaded'); PICK.note = 'closed';
+  if (S.view === 'upload') paintPickNote(); else if (S.project && S.project.kind !== 'photos') go('upload');
+}
+async function pickedFiles(e) {
+  const inp = e.target, files = [...inp.files]; inp.value = '';
+  if (!files.length) return;
+  try { if (!S.project) await A.newTrip(); await addFiles(files); }
+  catch (x) { console.error(x); pickStep(String(x?.message || x).slice(0, 80)); PICK.note = 'error'; paintPickNote(); }
+}
 const pickWaitDone = e => {
+  if (e.target instanceof HTMLInputElement && e.target.type === 'file') pickEnd(e.target, e.type === 'change' ? e.target.files?.length || 0 : 0);
   if (e.target !== PICKW.inp) return; PICKW.inp = null; const n = e.type === 'change' ? e.target.files?.length : 0;
   if (n && PICKW.el) { PICKW.el.querySelector('b').textContent = `Adding ${plural(n, 'file')}…`; PICKW.el.querySelector('.small').textContent = 'You’ll see each one appear as it’s read.'; clearTimeout(PICKW.t); PICKW.t = setTimeout(pickWaitOff, 1500); } else pickWaitOff();
 };
@@ -305,7 +344,7 @@ function pickWaitOff() { clearTimeout(PICKW.t); if (PICKW.el) PICKW.el.hidden = 
 document.addEventListener('click', e => {
   const i = e.target; if (!(i instanceof HTMLInputElement && i.type === 'file' && /image|video/.test(i.accept || ''))) return;
   if (fmtTipDue(i)) { e.preventDefault(); e.stopImmediatePropagation(); fmtTip(i); return; }
-  pickWaitOn(i);
+  pickBegin(i); pickWaitOn(i);
 }, true);
 /* ---------- iPhone: "Format: Current" before the Photos sheet ----------
    For a page that takes videos, Safari opens the Photos sheet in its "most compatible" format, so iOS converts every video it
@@ -342,8 +381,8 @@ function fmtTip(inp) {
 A.fmtTip = () => fmtTip(null);
 const pickTip = () => !IOS ? '' : FMT_OPT ? '<p class="small muted pick-tip">iPhone tip: videos come in much faster if you set <b>⋯ › Options › Format</b> to <b>Current</b> in the Photos screen, before you tap ✓ or Add. <button class="linkish" data-act="fmtTip">Show me how</button></p>'
   : '<p class="small muted pick-tip">On iPhone, the Photos screen stays open for a moment after you tap Add or ✓ while it gets videos ready. That’s normal: just wait for it to close.</p>';
-$('#picker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-$('#repicker').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#picker').onchange = pickedFiles; $('#picker2').onchange = pickedFiles;
+$('#repicker').onchange = pickedFiles;
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
 A.retryAll = () => { S.project.items.forEach(i => { if (i.status === 'error' && !i.needsFile) { i.status = 'queued'; i.error = null; } }); runQueue(); refresh(); };
 A.dropFailed = () => { const P = S.project; const gone = P.items.filter(i => i.status === 'error'); P.items = P.items.filter(i => i.status !== 'error'); gone.forEach(i => { DB.del('blobs', P.id + ':' + i.id); }); saveProject(); refresh(); };
@@ -798,7 +837,7 @@ A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 /* ---------- event wiring ---------- */
 const MEDIA_ACTS = new Set(['wgPick', 'wgCam', 'quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry', 'insFilm']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 // picking and making taps bless a few video elements, so an iPhone lets the clips be opened and read right after (openVideo)
-const PICK_ACTS = new Set(['pick', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
+const PICK_ACTS = new Set(['pick', 'pickPhotos', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); else if (IOS && PICK_ACTS.has(el.dataset.act)) blessVideos(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
@@ -809,6 +848,7 @@ window.TripEdit = { S, A, startRec, curate, planReel, editPipeline, outingTitle,
   await DB.open(); let last = null; try { last = sessionStorage.getItem('tripedit:last'); localStorage.removeItem('tripedit:last'); } catch (e) { }
   fontsFor();
   if (remixBoot() || ftBoot() || wallBoot()) { } else if (/studio/.test(location.hash)) A.studio(); else if (location.hash === '#video') { vSwitch(true); go('vlog'); } else if (location.hash === '#ai') go('ai'); else if (location.hash === '#avatar') go('avatar'); else if (location.hash === '#instant') go('instant'); else if (location.hash === '#account') go('account'); else if (location.hash === '#invite') { go('home'); A.inviteOpen(); } else if (location.hash === '#feedback') { go('home'); A.feedback({ page: 'link' }); } else if (last && await DB.get('projects', last) && (!CRASH.crashed || CRASH.culprit)) openProject(last); else go('home');
+  await pickRecover();
   // the phone closed TripEdit last time (out of memory): say what was done about it, so the reload isn't a mystery
   if (CRASH.culprit) toast('Your phone closed TripEdit while it checked a big clip. That check is now skipped for that clip, and your trip is safe.', 8000);
   else if (CRASH.crashed && last) toast('Your phone closed TripEdit last time. Your trip is saved: open it from Home.', 8000);
