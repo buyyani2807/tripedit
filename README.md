@@ -66,6 +66,16 @@ Not done (would need cloud AI or heavy models): text-to-speech voices (browsers 
 
 The **AI** tab (phone tab bar), **AI tools** (desktop header), **All AI tools** on Home, and `/#ai` open one screen listing every AI tool (`src/aihub.js`, list `AI_HUB`): Premium AI cloud tools (AI enhance, AI art styles, sky swap, new background from words, remove or replace big objects, expand with new scenery, AI upscale), on-device AI (one-tap enhance, cut-out and background blur, magic eraser, smile/eyes/skin, sketch and cartoon looks, old photo repair, expand on this device) and reel/trip AI (captions, cutting pauses, best shots, trend templates), each marked Free, Premium or Premium AI with its credit cost. Picking a photo tool and then a photo opens the editor on that tool (`S.aiPick`, used once by `A.edit`); the editor's own tabs and shortcuts are unchanged. Cloud tools without Premium AI go to the plan (or say it's coming soon); credits, tester code, consent and the daily spend cap work exactly as inside the editor. Test: `python3 test/ai_styles_fixtures.py /tmp/ais`, `PORT=8097 AI_TEST_CODE=letmein FAKE_AI_IMAGE=/tmp/ais/after.png node test/mock-server.js &`, `node test/e2e-ai-hub.cjs`.
 
+## Skin smoothing, face finishing and noise cleanup
+
+`src/skin.js`, in the photo editor; Premium, on the device, our own code (nothing from the Photoshop plugins they are modelled on).
+
+- **Portrait > Skin** (`edit.skin`): looks plus sliders for fine, medium and large texture, even tone, brightness and warmth. Skin = the selfie model's body and face area (stored as a 128×128 map in `retouch.map`) × likeness to the person's own skin colour, sampled inside the face outline; eyes, brows, lips and nostrils are left out. Three edge-keeping (guided) blurs sized from the face are worked out on a 1024 px copy and applied to the full photo as smooth maps. Without the model it goes by colour near the faces.
+- **Portrait > Face finish** (`edit.fin`): spots, shine, under-eye circles, light and contour, brows, blush, lip colour, placed by face landmarks (`LM_FIN`, stored in `retouch.faces`).
+- **Noise** (`edit.nr`): measures the photo's own noise in its flattest spots per texture size and brightness (`noiseProfile`), then shrinks only what isn't stronger than that, brightness and colour separately (`nrPass`, 512 px tiles). The tab shows a full-size before/after close-up, because grain hardly shows on the shrunk preview.
+
+Test: `python3 test/make_noisy.py two_people.jpg /tmp/ptest/n` (photos: see `test/make_bestshot.py`), serve `public/` on :8091, `node test/e2e-retouch.cjs`.
+
 ## Accounts and credit history
 
 Optional sign-in (`#account`, the header's Sign in button): Google, or a 6-digit code by email. Free, on-device use never needs it; buying a plan asks to sign in first when accounts are on. Purchases and AI credits join the account, so a new phone gets them back after signing in. The account screen shows the plan, AI credits left of 60, the renewal date, credits used per tool (this month / all time) and a dated history of every credit used, refunded or added. Only the email, which purchases are yours and one line per credit change are stored (Durable Object `Accounts`, created on deploy); never photos or prompts.

@@ -219,7 +219,7 @@ function beautyLandmarker() {
 /* c: the photo after crop and turn. Returns [{m: mouth, l, r: eyes}] as [u, v] points */
 async function findFaceParts(c) {
   const lm = await beautyLandmarker(), res = lm.detect(c), r4 = v => Math.round(v * 1e4) / 1e4;
-  return (res.faceLandmarks || []).map(f => { const pick = ids => ids.map(i => [r4(f[i].x), r4(f[i].y)]); return { m: pick(LM_MOUTH), l: pick(LM_EYE_L), r: pick(LM_EYE_R) }; });
+  return (res.faceLandmarks || []).map(f => { const pick = ids => ids.map(i => [r4(f[i].x), r4(f[i].y)]); return { m: pick(LM_MOUTH), l: pick(LM_EYE_L), r: pick(LM_EYE_R), ...Object.fromEntries(Object.entries(LM_FIN).map(([k, ids]) => [k, pick(ids)])) }; }); // LM_FIN: skin.js
 }
 /* soft mask of some outlines, grown a little; returns [mask alpha 0..1, x0, y0, w, h] for the box around them */
 function partMask(polys, W, H, grow) {
