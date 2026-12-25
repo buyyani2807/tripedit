@@ -13,7 +13,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   ok(await page.locator('.toolrow [data-act=aiHub]').count() === 1 && await page.locator('.aisec [data-act=aiHub]').count() === 1, 'Home links to All AI tools');
   await page.click('#tabbar [data-v=ai]'); await page.waitForSelector('.aihub');
   ok(/#ai$/.test(page.url()), 'url is #ai'); ok(await page.getAttribute('#tabbar [data-v=ai]', 'aria-current') === 'page', 'AI tab is current');
-  ok(await page.locator('.ahcard.k-cloud').count() === 9 && await page.locator('.ahcard.k-prem, .ahcard.k-free').count() === 10 && await page.locator('.ahcard.k-go').count() === 4, 'all 23 tools listed');
+  ok(await page.locator('.ahcard.k-cloud').count() === 9 && await page.locator('.ahcard.k-prem, .ahcard.k-free').count() === 14 && await page.locator('.ahcard.k-go').count() === 4, 'all 27 tools listed');
   await page.waitForFunction(() => TripEdit.S.cfg && document.querySelector('#aiCodeIn')); // config arrives after the first paint
   ok(await page.locator('.ahc').count() === 0, 'no style chips before Premium AI is on');
   await page.screenshot({ path: OUT + '/hub-phone-locked.png', fullPage: true });
@@ -41,7 +41,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   await page.screenshot({ path: OUT + '/hub-to-editor.png' });
   // the editor's own tabs are unchanged
   const tabs = await page.$$eval('.tools [data-act=tool]', l => l.map(x => x.dataset.t).join(','));
-  ok(tabs === 'auto,crop,fit,adjust,style,fx,art,portrait,noise,restore,remove,bg,expand,text,stickers,draw,size,ai', 'editor tabs as expected');
+  ok(tabs === 'auto,crop,fit,adjust,style,looks,pro,bw,fx,lights,art,portrait,noise,restore,remove,bg,expand,text,stickers,draw,size,ai', 'editor tabs as expected');
   // an on-device tool: same photo again reopens the saved set and still lands on the tool
   await page.click('#tabbar [data-v=ai]'); await page.waitForSelector('.aihub');
   const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=aiUse][data-k=face]')]); await fc2.setFiles(PHOTO);

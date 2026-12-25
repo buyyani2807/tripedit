@@ -23,8 +23,8 @@ const STYLES_P = {
   retro: { name: 'Retro 90s', sepia: 0.3, sat: 0.18, con: 0.08, grain: 0.05, th: [12, 4, -4] },
 };
 const FREE_STYLES = ['none', 'vivid', 'warm', 'mono'];
-const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0, teeth: 0, eyes: 0, faces: null }, skin: { k: 'none', fine: 0, med: 0, big: 0, even: 0, warm: 0, bright: 0, range: 0.5 }, fin: { k: 'none', spots: 0, shine: 0, under: 0, sculpt: 0, blush: 0, lips: 0, brows: 0, lipc: 'rose' }, nr: { k: 'none', lum: 0, col: 0, det: 0.5, sharp: 0 }, restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, geo: { r: 0, fh: false, fv: false, a: 0, c: null, asp: 'free' }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] }, draw: [], art: { k: 'none', amt: 1 }, fit: { asp: 'none', bg: 'blur', color: '#ffffff', frame: 'none', cap: '' } });
-const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', noise: 'Noise cleanup', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text, stickers and drawing', art: 'Premium art looks', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
+const defEdit = () => ({ auto: false, adj: { exp: 0, con: 0, sat: 0, hi: 0, sh: 0, temp: 0, tint: 0, vib: 0 }, style: 'none', styleAmt: 1, retouch: { smooth: 0, glow: 0, teeth: 0, eyes: 0, faces: null }, skin: { k: 'none', fine: 0, med: 0, big: 0, even: 0, warm: 0, bright: 0, range: 0.5 }, fin: { k: 'none', spots: 0, shine: 0, under: 0, sculpt: 0, blush: 0, lips: 0, brows: 0, lipc: 'rose' }, nr: { k: 'none', lum: 0, col: 0, det: 0.5, sharp: 0 }, ...PRO_DEF(), restore: { on: false, str: 0.6 }, heal: [], over: [], fx: { k: 'none', amt: 1 }, geo: { r: 0, fh: false, fv: false, a: 0, c: null, asp: 'free' }, up: { scale: 1, sharp: 0 }, bg: { mode: 'none', mask: 0, color: '#ffffff', blur: 0.6, photo: null, people: true, taps: [] }, draw: [], art: { k: 'none', amt: 1 }, fit: { asp: 'none', bg: 'blur', color: '#ffffff', frame: 'none', cap: '' } });
+const PREMIUM_LABELS = { adv: 'Highlights, shadows, temperature, tint and vibrance', style: 'Premium styles', retouch: 'Portrait retouch', noise: 'Noise cleanup', look: 'Colour looks', pro: 'Colour and light', lite: 'Light effects', bw: 'Black and white studio', fab: 'Dress and backdrop clean-up', deb: 'Sharpening soft photos', restore: 'Photo restoration', heal: 'Object and spot removal', over: 'Text, stickers and drawing', art: 'Premium art looks', up: 'Upscale and sharpen', bg: 'Background removal and replacement' };
 function premiumUsed(e) {
   if (!e) return [];
   const u = [];
@@ -32,6 +32,7 @@ function premiumUsed(e) {
   if (!FREE_STYLES.includes(e.style)) u.push('style');
   if (e.retouch.smooth || e.retouch.glow || e.retouch.teeth || e.retouch.eyes || skinOn(e.skin) || finOn(e.fin)) u.push('retouch');
   if (nrOn(e.nr)) u.push('noise');
+  for (const [k, on] of [['look', lookOn], ['pro', proOn], ['lite', liteOn], ['bw', bwOn], ['fab', fabOn], ['deb', debOn]]) if (on(e[k])) u.push(k);
   if (e.restore.on) u.push('restore');
   if (e.heal.length) u.push('heal');
   if (e.over.length || e.draw?.length) u.push('over');
@@ -322,7 +323,7 @@ function geoBox(g, W, H, asp) {
 }
 /* keeps brush strokes and text on the same spot of the photo when the crop or turn changes */
 function geoRemap(e, g0, g1, W, H) {
-  if (!e.heal?.length && !e.over?.length && !e.draw?.length && !e.retouch?.faces?.length && !e.retouch?.map) return;
+  if (!e.heal?.length && !e.over?.length && !e.draw?.length && !e.retouch?.faces?.length && !e.retouch?.map && !e.seg && !e.lite) return;
   const a = geoMatrix(g0, W, H), b = geoMatrix(g1, W, H), inv = a.M.inverse();
   const mv = ([u, v]) => { const p = b.M.transformPoint(inv.transformPoint(new DOMPoint(u * a.OW, v * a.OH))); return [p.x / b.OW, p.y / b.OH]; };
   const sw = (b.k / a.k) * a.OW / b.OW, sm = (b.k / a.k) * Math.max(a.OW, a.OH) / Math.max(b.OW, b.OH);
@@ -335,6 +336,8 @@ function moveExtras(e, mv, sm) {
   if (e.draw?.length) e.draw = e.draw.map(s => ({ ...s, w: s.w * sm, pts: s.pts.map(mv) }));
   if (e.retouch?.faces?.length) e.retouch.faces = e.retouch.faces.map(f => Object.fromEntries(Object.entries(f).map(([k, pts]) => [k, pts.map(mv)])));
   if (e.retouch?.map) e.retouch.map = moveSkinMap(e.retouch.map, mv);
+  if (e.seg) e.seg = { at: e.seg.at, p: moveSkinMap(e.seg.p, mv), c: moveSkinMap(e.seg.c, mv) };
+  if (e.lite) { const [x, y] = mv([e.lite.x ?? 0.8, e.lite.y ?? 0.1]); e.lite = { ...e.lite, x, y }; }
 }
 /* after the frame grows, move brush strokes and overlays so they stay on the same spot of the photo */
 function reframeEdit(e, W, H, m) {
@@ -437,19 +440,27 @@ function editPipeline(c, it, P, opt = {}) {
   if (e?.geo) applyGeo(c, e.geo);
   const auto = (P.settings.enhance && !it.enhOff) || e?.auto, night = auto && P.outing && nightFixOn(it); // outing.js night fix
   if (!e) { if (auto) { applyEnh(c, enhParams(it.m, night, P.settings.enhAmt ?? 1)); if (night) nightPass(c); } return c; }
+  const before = [e.geo, e.nr, e.deb, e.restore, e.heal, auto, night, P.settings.enhAmt, e.auto]; // what the kept steps below depend on
   // opt.live: set by the editor, names the photo on screen so slow steps are kept between redraws
   const live = parts => opt.live ? opt.live + JSON.stringify(parts) : '';
   if (nrOn(e.nr)) keepPass('nr', live([e.geo, e.nr]), c, x => nrPass(x, e.nr)); // first, while the grain is still the camera's own
+  if (debOn(e.deb)) keepPass('deb', live([e.geo, e.nr, e.deb]), c, x => debPass(x, e.deb));
   if (e.restore.on) restorePass(c, e.restore.str);
   if (e.heal.length) healPass(c, e.heal);
   if (auto) { applyEnh(c, enhParams(it.m, night, P.settings.enhAmt ?? 1)); if (night) nightPass(c); }
   if (e.auto) clarityPass(c, 0.25);
+  if (e.pro?.haze || e.pro?.detail) keepPass('pro', live([before, e.pro.haze, e.pro.detail]), c, x => proTonePass(x, e.pro));
   colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt);
-  if (skinOn(e.skin)) keepPass('skin', live([e.geo, e.nr, e.restore, e.heal, auto, night, P.settings.enhAmt, e.auto, e.adj, e.style, e.styleAmt, e.skin, e.retouch.at]), c, x => skinPass(x, e.skin, e.retouch.faces, e.retouch.map));
+  if (skinOn(e.skin)) keepPass('skin', live([before, e.pro?.haze, e.pro?.detail, e.adj, e.style, e.styleAmt, e.skin, e.retouch.at]), c, x => skinPass(x, e.skin, e.retouch.faces, e.retouch.map));
   if (finOn(e.fin)) finishPass(c, e.fin, e.retouch.faces);
   if (e.retouch.smooth || e.retouch.glow) retouchPass(c, e.retouch);
   if (e.retouch.teeth || e.retouch.eyes) beautyPass(c, e.retouch);
+  if (fabOn(e.fab)) fabPass(c, e.fab, e.seg);
   if (e.bg && e.bg.mode !== 'none' && e.bg.mask) { const m = MASKS.get(maskKey(it)); if (m) bgPass(c, e.bg, m, opt.opaque); }
+  if (liteOn(e.lite)) litePass(c, e.lite, e.seg);
+  if (e.pro?.golden || e.pro?.glow) proLightPass(c, e.pro);
+  if (lookOn(e.look)) lookPass(c, P.looks?.[e.look.id], e.look.amt);
+  if (bwOn(e.bw)) bwPass(c, e.bw, fxSeed(it.id));
   if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
   if (e.art && e.art.k !== 'none') artPass(c, e.art, opt.artKey);
   if (e.fx && e.fx.k && e.fx.k !== 'none') drawFx(c.getContext('2d'), c.width, c.height, e.fx.k, { still: true, amt: e.fx.amt ?? 1, date: it.time, seed: fxSeed(it.id) });

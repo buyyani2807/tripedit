@@ -829,7 +829,14 @@
   "Add": "যোগ করুন",
   "Install": "ইনস্টল করুন",
   "On newer iPhones, tap ··· next to the web address first, then Share.": "নতুন iPhone-এ আগে ওয়েব ঠিকানার পাশে ··· চাপুন, তারপর শেয়ার।",
-  "App": "অ্যাপ"
+  "App": "অ্যাপ",
+  "Colour looks": "কালার লুক",
+  "Colour & light": "রং ও আলো",
+  "B&W": "সাদা-কালো",
+  "Light effects": "লাইট এফেক্ট",
+  "Noise & blur": "নয়েজ ও ঝাপসা",
+  "Dress & backdrop": "পোশাক ও ব্যাকড্রপ",
+  "Use on all photos": "সব ছবিতে লাগান"
  },
  "prefixes": [
   [
@@ -1255,13 +1262,13 @@
    "দিন $1-এর সেরা গ্রুপ ছবি"
   ]
  ],
-"Shown with sample photos. Add yours and the previews use them.": "এগুলো নমুনা ছবি। নিজের ছবি যোগ করলে ঝলক সেগুলো দিয়েই দেখাবে।",
-"Film serif": "ফিল্মি",
-"Script": "হাতের লেখা",
-"Poster": "পোস্টার",
-"Camcorder": "ক্যামকর্ডার",
-"Label": "লেবেল",
-"Plain": "সাধারণ",
-"Auto-edit styles": "অটো-এডিট স্টাইল",
-"Templates for creators": "ক্রিয়েটরদের জন্য টেমপ্লেট"
+ "Shown with sample photos. Add yours and the previews use them.": "এগুলো নমুনা ছবি। নিজের ছবি যোগ করলে ঝলক সেগুলো দিয়েই দেখাবে।",
+ "Film serif": "ফিল্মি",
+ "Script": "হাতের লেখা",
+ "Poster": "পোস্টার",
+ "Camcorder": "ক্যামকর্ডার",
+ "Label": "লেবেল",
+ "Plain": "সাধারণ",
+ "Auto-edit styles": "অটো-এডিট স্টাইল",
+ "Templates for creators": "ক্রিয়েটরদের জন্য টেমপ্লেট"
 }
