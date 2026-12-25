@@ -1,5 +1,6 @@
 /* ---------- app state ---------- */
-const S = { project: null, thumbs: new Map(), orig: new Map(), edit: null, files: new Map(), view: 'home', running: false, out: { reel: null, photos: null }, player: null, persist: false };
+const importing = new Set(); // projects whose files are being read right now; each project has its own queue
+const S = { project: null, thumbs: new Map(), orig: new Map(), edit: null, files: new Map(), view: 'home', get running() { return importing.has(this.project); }, out: { reel: null, photos: null }, player: null, persist: false };
 const isVideoFile = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
 /* The photo-and-video pickers list image types one by one instead of "image/*". On iPhone, "image/*" makes Safari take each file
    from the Photos sheet as it is and then re-save EVERY picked video itself, one after another, before the page gets anything:
@@ -52,7 +53,7 @@ async function addFiles(list) {
     if (!isMediaFile(f)) { skipped++; continue; }
     const key = f.name + '|' + f.size + '|' + f.lastModified, ex = byKey.get(key);
     if (ex) { if (ex.status === 'error') { S.files.set(ex.id, f); ex.status = 'queued'; ex.error = null; added++; } else dup++; continue; }
-    const it = { id: uid(), name: f.name, size: f.size, lastModified: f.lastModified, mime: f.type, type: isVideoFile(f) ? 'video' : 'photo', status: 'queued' };
+    const it = { id: uid(), name: f.name, size: f.size, lastModified: f.lastModified, mime: f.type, type: isVideoFile(f) ? 'video' : 'photo', status: 'queued', _at: Date.now() };
     P.items.push(it); byKey.set(key, it); S.files.set(it.id, f); added++;
   }
   if (dup) toast(`${plural(dup, 'file')} already in this trip, skipped`); else if (skipped) toast(`${plural(skipped, 'file')} aren’t photos or videos, skipped`);
@@ -61,7 +62,11 @@ async function addFiles(list) {
 /* Each original is copied into this device's storage before it is read, so leaving the page mid-import loses nothing, but reading
    starts as soon as the first one is saved instead of after all of them (which kept the first thumbnail waiting on hundreds of MB). */
 const storing = new Set(); let storedTick = [];
-const savedFirst = it => it.stored || it.storeFailed || !S.files.has(it.id);
+// a copy that takes too long (a slow disk, or storage that stopped answering) no longer holds the import up: the file is read anyway
+const SAVE_WAIT = 10e3;
+const savedFirst = it => it.stored || it.storeFailed || !S.files.has(it.id) || Date.now() - (it._at || 0) > SAVE_WAIT;
+/* the job's result, or an error if it hasn't answered in time, so one stuck file can't hold up the rest */
+function inTime(job, ms, msg) { let t; return Promise.race([job, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })]).finally(() => clearTimeout(t)); }
 const nextStored = () => new Promise(r => storedTick.push(r));
 async function storeQueued(P) {
   if (storing.has(P)) return; storing.add(P);
@@ -83,7 +88,8 @@ async function storeQueued(P) {
 // how many files are read at once: photos decode in parallel; videos are heavier, so fewer at a time (iPhones have less memory)
 const IMPORT_AT_ONCE = { photo: IOS ? 3 : 5, video: IOS ? 2 : 3 };
 async function runQueue() {
-  if (S.running) return; S.running = true; const P = S.project;
+  // the queue is per project: a trip left while still importing must not keep the next one waiting
+  const P = S.project; if (!P || importing.has(P)) return; importing.add(P);
   try {
     storeQueued(P);
     const busy = { photo: 0, video: 0 }, live = new Set(); let lastPaint = 0;
@@ -94,14 +100,14 @@ async function runQueue() {
         const waiting = P.items.some(i => i.status === 'queued' && !savedFirst(i));
         if (!live.size && !waiting) break;
         if (waiting) storeQueued(P);
-        await Promise.race([...live, ...(waiting ? [nextStored()] : [])]); continue;
+        await Promise.race([...live, ...(waiting ? [nextStored(), sleep(2000)] : [])]); continue;
       }
       busy[it.type]++;
       const job = processItem(P, it).finally(() => { busy[it.type]--; live.delete(job); paint(); });
       live.add(job);
     }
     await Promise.all(live);
-  } finally { S.running = false; }
+  } finally { importing.delete(P); }
   if (S.project === P) {
     if (P.highlights) { curate(P); if (!P.reel && S.view !== 'best') remakeReel(P); }
     saveProject(true); refresh();
@@ -113,15 +119,16 @@ async function runQueue() {
 async function processItem(P, it) {
   it.status = 'working';
   try {
-    const blob = await getBlob(it);
+    const blob = await inTime(getBlob(it), 30e3, 'This device’s storage didn’t answer. Tap Retry.');
     if (!blob) { it.needsFile = true; throw new Error('The original file isn’t on this device any more. Add it again to retry.'); }
     it.needsFile = false;
-    const meta = it.type === 'video' ? await readMovMeta(blob) : (/jpe?g$/i.test(it.name) || /jpeg/.test(blob.type) ? await readJpegMeta(blob) : {});
+    const slow = 'This file took too long to read. Tap Retry.';
+    const meta = await inTime(it.type === 'video' ? readMovMeta(blob) : (/jpe?g$/i.test(it.name) || /jpeg/.test(blob.type) ? readJpegMeta(blob) : Promise.resolve({})), 30e3, slow);
     it.time0 = meta.time ?? null; it.src0 = meta.time ? (meta.src || 'exif') : null;
     const g = it.groupTime ?? S.ftMeta?.get(it.name)?.time; if (g) { it.time0 = g; it.src0 = 'exif'; } // Friends trip: the time it was taken, sent along with the shared file
     if (meta.lat != null) { it.lat = meta.lat; it.lon = meta.lon; }
-    const thumb = it.type === 'video' ? await analyzeVideo(it, blob) : await analyzePhoto(it, blob);
-    await DB.put('thumbs', P.id + ':' + it.id, thumb).catch(() => { });
+    const thumb = await (it.type === 'video' ? inTime(analyzeVideo(it, blob), 180e3, slow) : inTime(analyzePhoto(it, blob), 90e3, slow));
+    await inTime(DB.put('thumbs', P.id + ':' + it.id, thumb), 3e3, 'slow').catch(() => { });
     if (S.thumbs.has(it.id)) URL.revokeObjectURL(S.thumbs.get(it.id));
     S.thumbs.set(it.id, URL.createObjectURL(thumb));
     it.status = 'done'; it.error = null;
@@ -130,7 +137,7 @@ async function processItem(P, it) {
 /* Photo thumbnails and picking scores are made in background workers when the browser allows it (Safari 16.4+, Chrome, Firefox),
    several at once and off the main thread, so the screen stays responsive while hundreds of photos come in.
    Anything a worker can't read (HEIC in some browsers, older phones) is done here on the page as before. */
-const THUMBS = { pool: null, jobs: new Map(), off: typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || 'FaceDetector' in window };
+const THUMBS = { pool: null, stuck: 0, jobs: new Map(), off: typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || 'FaceDetector' in window };
 function thumbWorkerSrc() {
   return `const ${clamp.name || 'clamp'} = ${clamp};
 const analyzeCanvas = ${analyzeCanvas};
@@ -159,7 +166,13 @@ function thumbPool() {
 }
 function workerThumb(blob, max) {
   const w = thumbPool().reduce((a, b) => b.busy < a.busy ? b : a), id = uid(); w.busy++;
-  return new Promise((res, rej) => { THUMBS.jobs.set(id, { res, rej, w }); w.postMessage({ id, blob, max }); });
+  const job = new Promise((res, rej) => { THUMBS.jobs.set(id, { res, rej, w }); w.postMessage({ id, blob, max }); });
+  return inTime(job, 10e3, 'worker stuck').catch(e => { if (e.message === 'worker stuck') dropThumbPool(); throw e; });
+}
+// a worker that never answers (phones can stop them without saying so): its photos are read on the page, and after a second time all are
+function dropThumbPool() {
+  const pool = THUMBS.pool; if (!pool) return; THUMBS.pool = null; if (++THUMBS.stuck >= 2) THUMBS.off = true;
+  pool.forEach(w => w.terminate()); for (const j of THUMBS.jobs.values()) j.rej(new Error('worker stopped')); THUMBS.jobs.clear();
 }
 async function analyzePhoto(it, blob) {
   if (!THUMBS.off) {

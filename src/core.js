@@ -96,6 +96,7 @@ const DB = (() => {
     get ok() { return ok; },
     open,
     get: (st, k) => run(st, 'readonly', (s, m) => s ? s.get(k) : m.get(k)),
+    has: async (st, k) => !!await run(st, 'readonly', (s, m) => s ? s.count(k) : m.has(k)),
     put: (st, k, v) => run(st, 'readwrite', (s, m) => { if (s) return s.put(v, k); m.set(k, v); }),
     putMany: (st, kv) => run(st, 'readwrite', (s, m) => { for (const [k, v] of kv) s ? s.put(v, k) : m.set(k, v); }), // one transaction: far faster than one per file
     del: (st, k) => run(st, 'readwrite', (s, m) => { if (s) return s.delete(k); m.delete(k); }),
