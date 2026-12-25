@@ -19,7 +19,7 @@ const fail = m => { console.log('FAIL', m); process.exitCode = 1; }, ok = m => c
   const studio = async () => {
     const p = await open(); await p.goto(URL0 + '#studio'); await p.waitForSelector('#vstyles .tcard');
     await p.click('.ttabs [data-t="travel"]'); const ids = await p.$$eval('#vstyles .tgrid .tcard', b => b.map(x => x.dataset.id)); is(ids.length >= 46, `Travel tab: ${ids.length} templates`);
-    await p.evaluate(() => document.querySelector('#vstyles').scrollIntoView()); await p.waitForFunction(() => document.querySelectorAll('#vstyles .vtp.on').length >= 6, null, { timeout: 20000 }); await p.screenshot({ path: OUT + '/tab.png' });
+    await p.click('#vqAll'); await p.evaluate(() => document.querySelector('#vstyles').scrollIntoView()); await p.waitForFunction(() => document.querySelectorAll('#vstyles .vtp.on').length >= 6, null, { timeout: 20000 }); await p.screenshot({ path: OUT + '/tab.png' });
     const grab = () => p.evaluate(() => [...document.querySelectorAll('#vstyles .vtp.on canvas')].slice(0, 6).map(c => c.toDataURL('image/jpeg', 0.5).length + c.toDataURL('image/jpeg', 0.5).slice(800, 1600))), g0 = await grab(); await p.waitForTimeout(900); const g1 = await grab();
     is(g0.filter((x, i) => x !== g1[i]).length >= 4, 'gallery previews move'); is(await p.evaluate(() => [...TripEdit.TP.tiles.values()].filter(x => x.pl).length) <= 6, 'at most six previews play at once');
     is(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'gallery fits the phone');

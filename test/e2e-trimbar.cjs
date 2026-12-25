@@ -45,10 +45,13 @@ const path = require('path'), DIR = process.env.CLIPS || '/home/user/vtest', OUT
   // 3. own song part
   await page.evaluate(() => { TripEdit.V.asel = null; });
   page.evaluate(() => TripEdit.A.vMySongs()); await page.waitForSelector('#msPick', { state: 'attached' }); await page.setInputFiles('#msPick', path.join(DIR, 'song.wav')); await page.waitForFunction(() => TripEdit.V.music && TripEdit.V.opt.music === 'own', null, { timeout: 20000 });
+  await page.evaluate(() => TripEdit.A.vqOpen({ k: 'music' })); // on phones the song part is in the Music sheet
+  await page.waitForTimeout(500);
   await page.waitForSelector('#vSongTrim .trbw'); await page.locator('#vSongTrim').scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/trim-song.png' });
   const at0 = await page.evaluate(() => TripEdit.V.opt.songAt || 0); await drag('#vSongTrim .trbw', 40); const at1 = await page.evaluate(() => TripEdit.V.opt.songAt);
   console.log('song', at0, '→', at1); if (!(at1 > at0 + 0.3)) fail('song part did not move'); else ok('song part slides');
   // 4. Trip highlights: a clip's sheet has the same trim bar; the own song gets a part picker. Needs python3 test/make_story.py /tmp/story
+  await page.evaluate(() => TripEdit.A.closeSheet());
   const fs = require('fs'), SD = '/tmp/story/mixed';
   if (fs.existsSync(SD)) {
     await page.evaluate(() => TripEdit.A.newTrip()); await page.waitForSelector('#picker', { state: 'attached' });

@@ -312,9 +312,9 @@ function viewVlog() {
     <p class="muted" id="vlede">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
     <div class="sgrid" id="vsgrid">
       <div>
-        <h2>1 · Your clips</h2><div id="vclips"></div>
-        <h2 class="vreelonly">2 · Template or style</h2><div id="vstyles" class="vstyles vreelonly"></div>
-        <h2 class="vreelonly">3 · Fine-tune</h2><div id="vopts" class="vreelonly"></div>
+        <div class="vh"><h2>1 · Your clips</h2><button class="vhx" id="vqEdit" data-act="vqOpen" data-k="clips"></button></div><div id="vclips"></div>
+        <div class="vh vreelonly"><h2>2 · Template or style</h2><button class="vhx" id="vqAll" data-act="vTplAll">See all</button></div><div id="vstyles" class="vstyles vreelonly"></div>
+        <div class="vh vreelonly"><h2>3 · Fine-tune</h2><button class="vhx" data-act="vqOpen" data-k="all">All settings</button></div><div id="vopts" class="vreelonly"></div>
         <div class="cta"><button class="btn primary big" data-act="vMake" id="vMakeBtn">Make my reel</button><span class="muted small" id="vnote" role="status" aria-live="polite"></span></div>
         <p class="privacy">${LOCK.replace(/18/g, '20')}<span>Runs on this device. Your clips and voice are never uploaded. Captions use a speech model that is downloaded once and then works offline.</span></p>
       </div>
@@ -329,28 +329,42 @@ function viewVlog() {
 function vPaintMode() {
   const plain = vIsPlain(); $('#vsgrid')?.classList.toggle('plain', plain);
   const k = $('#vkick'), h = $('#vh1'), l = $('#vlede'); if (h) { if (!V.lede) V.lede = l.textContent; k.textContent = plain ? 'Video editor' : 'Reel Studio · for creators'; h.textContent = plain ? 'Your whole video. Edited your way.' : 'Raw clips in. Post-ready reel out.'; l.textContent = plain ? 'Nothing is cut for you. Trim the ends, split and delete parts, add text, stickers, music or a filter, then save it at full length.' : V.lede; }
+  vPaintCompact();
   const b = $('#vMakeBtn'); if (b) b.textContent = plain ? 'Open in editor' : 'Make my reel';
 }
+/* phone layout (src/vsetup.js): with clips in, the big intro makes way for a short title */
+function vPaintCompact() {
+  const g = $('#vsgrid'), on = vCompact(), some = on && V.clips.length > 0; if (!g) return; const st = g.closest('.studio');
+  st.classList.toggle('vcompact', on); st.classList.toggle('vhas', some); st.classList.toggle('vplan', !!V.plan);
+  const h = $('#vh1'); if (h && !vIsPlain()) h.textContent = some ? 'New reel' : 'Raw clips in. Post-ready reel out.';
+  const e = $('#vqEdit'); if (e) { e.hidden = !some; e.innerHTML = `<span>${plural(V.clips.length, 'clip')}</span> · <span>Edit</span>`; }
+}
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
-function vPaintClips() {
-  const el = $('#vclips'); if (!el) return;
-  const nDone = V.clips.filter(c => c.status === 'done' || c.status === 'error').length, reading = V.clips.length - nDone;
-  const head = V.clips.length && reading ? `<div class="vadding" role="status"><strong>Adding ${Math.min(nDone + 1, V.clips.length)} of ${V.clips.length}…</strong><span class="small muted">Pictures fill in as each one is read. You can pick a style meanwhile.</span><div class="bar"><span style="width:${Math.round(nDone / V.clips.length * 100)}%"></span></div></div>` : '';
-  el.innerHTML = V.clips.length ? `${head}<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
+const vClipList = () => `<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
       <span class="vth">${c.thumb ? `<img src="${c.thumb}" alt="">` : `<i>${c.kind === 'photo' ? 'Photo' : 'Video'}</i>`}</span>
       <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound') + (c.note ? ' · ' + esc(c.note) : '')) : c._job ? 'Reading…' : 'Next in line…'}</span></span>
       ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
-    <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`
+    <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`;
+function vPaintClips() {
+  const el = $('#vclips'); if (!el) return; vPaintCompact(); vqPaint('clips');
+  const nDone = V.clips.filter(c => c.status === 'done' || c.status === 'error').length, reading = V.clips.length - nDone;
+  const head = V.clips.length && reading ? `<div class="vadding" role="status"><strong>Adding ${Math.min(nDone + 1, V.clips.length)} of ${V.clips.length}…</strong><span class="small muted">Pictures fill in as each one is read. You can pick a style meanwhile.</span><div class="bar"><span style="width:${Math.round(nDone / V.clips.length * 100)}%"></span></div></div>` : '';
+  if (V.clips.length && vCompact()) { const x = $('.vstrip', el)?.scrollLeft || 0; el.innerHTML = head + vqClips(); $('.vstrip', el).scrollLeft = x; const op = $('#vopts'); if (op) op.innerHTML = vqTiles(); return; } // tiles too: a talking clip swaps Length for Cut pace
+  el.innerHTML = V.clips.length ? head + vClipList()
     : vIsPlain() ? `<div class="drop"><button class="btn primary big" data-act="vPick">Choose a video</button><p class="small muted">One video or a few: they are joined in the order you shot them, at full length. Nothing is cut until you cut it.</p>${pickTip()}</div>`
     : `<div class="drop"><button class="btn primary big" data-act="vPick">Choose clips</button><p class="small muted">Talking clips, B-roll and photos, straight from your camera roll. Any order: they are sorted by when you shot them.</p><button class="btn sm ghost" data-act="vSample">No clips handy? Try sample clips</button>${pickTip()}<p class="small muted" style="margin-top:12px">In a hurry? <button class="btn sm" data-act="quick">⚡ 1-tap trend reel</button></p></div>`;
 }
 function vPaintOpts() {
-  const o = V.opt, el = $('#vopts'); if (!el) return;
+  const el = $('#vopts'); if (!el) return;
+  el.innerHTML = vCompact() ? vqTiles() : vOptsForm(); vqPaint('opts'); vMountSongTrim();
+}
+function vOptsForm() {
+  const o = V.opt;
   const sel = (k, opts, label, hint = '') => `<label><span>${label}</span><select data-chg="vOpt" data-k="${k}">${Object.entries(opts).map(([v, n]) => `<option value="${v}" ${String(o[k]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${hint}</label>`;
   const chk = (k, label) => `<label class="ck"><input type="checkbox" data-chg="vOpt" data-k="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
   const own = V.music ? `${V.music.lib ? 'Free song' : 'My song'}: ${esc(V.music.name)}` : 'Song from my phone…';
-  el.innerHTML = `<div class="vopts">
+  return `<div class="vopts">
     ${sel('lang', Object.fromEntries(Object.entries(VLANG).map(([k, v]) => [k, v[0]])), 'Spoken language')}
     ${sel('cap', VCAP, 'Captions')}
     ${sel('pace', Object.fromEntries(Object.entries(VPACE).map(([k, v]) => [k, v.name])), 'Cut pace')}
@@ -364,7 +378,6 @@ function vPaintOpts() {
     ${sel('preset', Object.fromEntries(Object.entries(VPRESET).map(([k, v]) => [k, v.name])), 'Post to')}
     ${sel('model', Object.fromEntries(Object.entries(VMODEL).map(([k, v]) => [k, `${v[0]} captions (${v[2]} download)`])), 'Caption engine')}
     </div><div class="row vchecks">${chk('fillers', 'Cut “umm”, “uh” and long pauses')}${chk('cut', 'B-roll cutaways over long lines')}${chk('punch', 'Punch-in zoom on jump cuts')}${chk('intro', 'Quick B-roll cold open')}${chk('subsEn', 'Add English subtitle line')}${chk('fit', 'Fit wide shots (no crop)')}</div>`;
-  vMountSongTrim();
 }
 // which part of your own song plays: a box the reel's length slides along the waveform
 function vSongLen() { return Math.max(3, V.plan?.total || +V.opt.len || 30); }
@@ -383,7 +396,7 @@ function vCutsBar() {
     <p class="small muted cutsum">${esc(cur.summary)}.${ch}</p>${cuts.length > 1 ? `<p class="small cutkeep"><span class="muted">Preview each edit; the one selected is the one exported.</span> <button class="btn sm" data-act="vCutKeep">Keep only this edit</button></p>` : ''}`;
 }
 function vPaintRight() {
-  const el = $('#vright'); if (!el) return; const P = V.plan, pre = VPRESET[V.opt.preset], wide = pre.w > pre.h;
+  const el = $('#vright'); if (!el) return; vPaintCompact(); const P = V.plan, pre = VPRESET[V.opt.preset], wide = pre.w > pre.h;
   const k = 640 / Math.max(pre.w, pre.h), cw = Math.round(pre.w * k), ch = Math.round(pre.h * k);
   const stats = P ? P.plain ? `<p class="small"><b>${fmtDur(P.total)}</b> video · ${plural(P.segs.length, 'part')} · full length, nothing cut</p>` : (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
   vEdBody(P && V.ed); V.stats = stats;
@@ -694,7 +707,7 @@ A.vPick = () => $('#vpick').click();
 A.vClear = () => { vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.tripPlace = ''; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
-A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); };
+A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); vqPicked(); };
 /* a free song from the library (src/songs.js), used like the creator's own song */
 A.vSongLib = async () => {
   const r = await songLibOpen(); if (!r) return; vNote('Reading the song…');
@@ -714,7 +727,7 @@ A.vOpt = (d, el) => {
   if (['mvol', 'len', 'songAt', 'hookDur'].includes(k)) v = Math.max(0, parseFloat(v) || 0);
   if (k === 'music' && (v === 'newsong' || (v === 'own' && !V.music))) { el.value = V.opt.music; return A.vMySongs(); }
   if (k === 'music' && v === 'lib') { el.value = V.opt.music; return A.vSongLib(); }
-  V.opt[k] = v; vSaveOpt();
+  V.opt[k] = v; vSaveOpt(); if (vCompact() && $('#vopts')) $('#vopts').innerHTML = vqTiles();
   if (['music', 'cap'].includes(k)) vPaintOpts();
   if (k === 'hook' || k === 'look' || k === 'fit' || k === 'hookDur') { if (V.plan) vPoster(); return; }
   vRebuild();

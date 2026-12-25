@@ -576,7 +576,7 @@ function refreshKeep() {
 }
 
 /* ---------- item sheet ---------- */
-function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
+function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; vqClosed(); }
 A.closeSheet = closeSheet;
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('#dlg').hidden = true; } });
