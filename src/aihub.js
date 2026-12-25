@@ -29,7 +29,10 @@ const AI_HUB = [
     { k: 'auto', i: 'ai', n: 'One-tap enhance', d: 'Fixes light, white balance and colour, and protects skin tones.', t: 'auto', kind: 'free' },
     { k: 'cutout', i: 'bg', n: 'Cut-out and background blur', d: 'Finds the people or any object you tap, then blurs, recolours, swaps or removes what’s behind.', t: 'bg', kind: 'prem' },
     { k: 'erase', i: 'erase', n: 'Magic eraser', d: 'Brush over small objects, people in the background or blemishes to remove them.', t: 'remove', kind: 'prem' },
-    { k: 'face', i: 'face', n: 'Smile, eyes and skin', d: 'Whitens teeth and brightens eyes for everyone in the photo, plus smooth skin and warm glow.', t: 'portrait', kind: 'prem' },
+    { k: 'skin', i: 'face', n: 'Studio skin smoothing', d: 'Evens out blotches and bumps on skin only. Pores, hair and edges stay sharp.', t: 'portrait', e: { ptab: 'skin' }, kind: 'prem', isNew: true },
+    { k: 'finish', i: 'ai', n: 'Face finishing', d: 'Clears spots, shine and dark circles, then adds light, blush and lip colour if you like.', t: 'portrait', e: { ptab: 'finish' }, kind: 'prem', isNew: true },
+    { k: 'noise', i: 'wand', n: 'Noise cleanup', d: 'Takes the grain and colour specks out of night and indoor photos.', t: 'noise', kind: 'prem', isNew: true },
+    { k: 'face', i: 'face', n: 'Smile and eyes', d: 'Whitens teeth and brightens eyes for everyone in the photo.', t: 'portrait', e: { ptab: 'smile' }, kind: 'prem' },
     { k: 'looks', i: 'palette', n: 'Sketch and cartoon looks', d: 'Pencil sketch and cartoon free; colour pencil, oil paint and pop art with Premium.', t: 'art', kind: 'free', tag: 'Free + Premium' },
     { k: 'old', i: 'old', n: 'Old photo repair', d: 'For scanned prints: removes dust and scratches, fixes faded colour and grain.', t: 'restore', kind: 'prem' },
     { k: 'grow', i: 'expand', n: 'Expand on this device', d: 'Adds room around the edges when there’s sky, sea, sand or plain wall to grow.', t: 'expand', kind: 'prem' },
@@ -82,7 +85,7 @@ A.aiUse = d => {
     if (payMode() && planOn('ai')) return A.plans();
     return toast(S.cfg?.aiTest ? 'Enter a tester code first, or try the phone version below' : 'Premium AI is coming soon. Try the phone version below.', 4000);
   }
-  const e = { tool: t.t }; if (t.chips === 'style') e.aiStyle = S.aiHubStyle || 'anime'; if (t.chips === 'sky') e.aiSky = S.aiHubSky || 'sunset';
+  const e = { tool: t.t, ...t.e }; if (t.chips === 'style') e.aiStyle = S.aiHubStyle || 'anime'; if (t.chips === 'sky') e.aiSky = S.aiHubSky || 'sunset';
   S.aiPick = { e, f: t.f, at: Date.now() };
   S.project = null; A.photoEdit(); // a fresh photo set; picking one photo opens it straight in the editor
 };

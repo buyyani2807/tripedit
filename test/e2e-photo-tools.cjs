@@ -54,7 +54,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   // teeth and eyes on a face photo
   await page.click('[data-act=editAnother]').catch(() => { }); await page.waitForTimeout(500);
   await page.setInputFiles('#photoPicker', path.join(PH, 'obama.jpg')); await page.waitForFunction(() => TripEdit.S.edit && TripEdit.S.project.items.some(i => /obama/.test(i.name)) && TripEdit.S.edit.id === TripEdit.S.project.items.find(i => /obama/.test(i.name)).id, null, { timeout: 60000 });
-  await page.waitForSelector('[data-act=tool][data-t=portrait]'); await tool('portrait'); await page.click('[data-act=eFaces]');
+  await page.waitForSelector('[data-act=tool][data-t=portrait]'); await tool('portrait'); await page.click('[data-act=ePTab][data-v=smile]'); await page.click('[data-act=eFaces]');
   await page.waitForFunction(() => { const it = TripEdit.itemById(TripEdit.S.edit.id); return it.edit.retouch.faces != null; }, null, { timeout: 90000 }).catch(() => { });
   const fc = await page.evaluate(() => { const r = TripEdit.itemById(TripEdit.S.edit.id).edit.retouch; return { n: r.faces?.length, t: r.teeth, e: r.eyes }; }); ok(fc.n === 1 && fc.t > 0, 'face found, teeth and eyes on ' + JSON.stringify(fc));
   await page.evaluate(() => { const r = TripEdit.itemById(TripEdit.S.edit.id).edit.retouch; r.teeth = 1; r.eyes = 1; TripEdit.renderEdit(); }); await page.waitForTimeout(400); await shot('beauty');

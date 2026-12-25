@@ -18,7 +18,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   await page.click('[data-act=eAuto]'); await shot('1auto');
   await page.click('[data-act=tool][data-t=adjust]'); await page.locator('[data-k="adj.temp"]').fill('0.3'); await page.locator('[data-k="adj.sh"]').fill('0.4'); await shot('2adjust');
   await page.click('[data-act=tool][data-t=style]'); await page.click('[data-act=eStyle][data-s=film]'); await shot('3style');
-  await page.click('[data-act=tool][data-t=portrait]'); await page.locator('[data-k="retouch.smooth"]').fill('0.7'); await page.locator('[data-k="retouch.glow"]').fill('0.4'); await shot('4portrait');
+  await page.click('[data-act=tool][data-t=portrait]'); await page.click("[data-act=eSkin][data-k=natural]"); await page.locator('[data-k="skin.med"]').fill('0.7'); await page.locator('[data-k="retouch.glow"]').fill('0.4'); await shot('4portrait');
   await page.click('[data-act=tool][data-t=restore]'); await page.check('[data-chg=eRestore]'); await page.waitForTimeout(1500); await shot('5restore');
   await page.click('[data-act=tool][data-t=remove]');
   await page.evaluate(() => scrollTo(0, 0)); let b = await page.locator('#em').boundingBox();
