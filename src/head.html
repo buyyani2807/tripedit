@@ -223,7 +223,7 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--teal)}
 video.out{width:100%;max-height:60vh;background:#000;border-radius:14px}
 .note{font-size:14px;background:var(--card);border-radius:12px;padding:10px 12px;border-left:4px solid var(--teal)}
 .note.warn{border-left-color:var(--warn)}
-.drop.more{padding:14px}.progstrip{margin-top:10px;display:flex;gap:6px;overflow:hidden}.progstrip img{width:64px;height:64px;flex:none;object-fit:cover;border-radius:10px}#pickNote:not(:empty){margin:12px 0}
+.drop.more{padding:14px}.pick2{justify-content:center;gap:10px;flex-wrap:nowrap;width:100%}.pick2 .btn{flex:1;padding-left:10px;padding-right:10px;white-space:nowrap}.cta[hidden],.upintro[hidden]{display:none}.progstrip{margin-top:10px;display:flex;gap:6px;overflow:hidden}.progstrip img{width:64px;height:64px;flex:none;object-fit:cover;border-radius:10px}#pickNote:not(:empty){margin:12px 0}
 
 .keepn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}.keepn>div:first-child{flex:1 1 260px}.keepn p{margin:4px 0 0}
 .bkl{margin:2px 0 10px}.bkl b{font-weight:600}
@@ -1253,6 +1253,7 @@ body.guestmode .top>*:not(.brand),body.guestmode .tabbar,body.tvmode .top,body.t
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb03a"/><stop offset=".55" stop-color="#ff4f7b"/><stop offset="1" stop-color="#a35bff"/></linearGradient></defs></svg>
 <input type="file" id="picker" multiple accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif,image/avif,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden>
 <input type="file" id="picker2" multiple accept="image/*,.heic,.heif" hidden>
+<input type="file" id="picker3" multiple accept="video/*,.mov,.mp4,.m4v" hidden>
 <input type="file" id="bkPicker" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <input type="file" id="photoPicker" multiple accept="image/*,.heic,.heif" hidden>
 <input type="file" id="repicker" multiple accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif,image/avif,video/*,.heic,.heif,.mov,.mp4,.m4v" hidden>

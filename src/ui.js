@@ -243,17 +243,17 @@ function viewUpload() {
     <div class="seg3 kindsw" role="group" aria-label="What is this?"><button data-act="setKind" data-v="trip" aria-pressed="${!O && !E}">${ico('trip', 16)} Trip</button><button data-act="setKind" data-v="outing" aria-pressed="${O}">${ico('cheers', 16)} Outing</button><button data-act="setKind" data-v="event" aria-pressed="${E}">${ico('rings', 16)} Event</button></div>
     <h1>${E ? `Add your ${evName(P).toLowerCase()}` : O ? 'Add your outing' : 'Add your trip'}</h1>
     ${E ? eventSetupHTML(P) : ''}
-    <p class="muted">${E ? 'Select everything: the photographer’s photos and videos (from the pen drive or Drive link) and the family’s phone photos. Thousands are fine. TripEdit splits them into chapters, keeps the best candid moments and makes the album and a highlight film, all on this device.' : O ? 'A dinner, lunch, pub or club night, a few hours with friends or family. Select the photos and clips from it: TripEdit picks the best group and food shots, brightens the dark ones and makes a short 15–30s reel.' : 'Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.'}</p>
+    <p class="muted upintro"${P.items.length ? ' hidden' : ''}>${E ? 'Select everything: the photographer’s photos and videos (from the pen drive or Drive link) and the family’s phone photos. Thousands are fine. TripEdit splits them into chapters, keeps the best candid moments and makes the album and a highlight film, all on this device.' : O ? 'A dinner, lunch, pub or club night, a few hours with friends or family. Select the photos and clips from it: TripEdit picks the best group and food shots, brightens the dark ones and makes a short 15–30s reel.' : (SPLIT_PICK ? 'Hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.' : 'Select everything from the trip at once: hundreds of photos and videos are fine. TripEdit sorts them by day and place using the time and location saved in each file.')}</p>
     ${O ? `<label class="small muted venue">Where was it? <span>(optional, names the album, e.g. “Friday at Toit”)</span><input data-chg="venue" value="${esc(P.venue || '')}" placeholder="Restaurant, pub, someone’s home…" maxlength="40" autocomplete="off"></label>` : ''}
     <div id="pickNote" aria-live="polite">${pickNoteHTML()}</div>
     <div class="prog" id="prog" aria-live="polite"></div>
     <div class="drop${P.items.length ? ' more' : ''}" id="drop">
-      <button class="btn ${P.items.length ? '' : 'primary big'}" data-act="pick">${P.items.length ? 'Add more photos and videos' : 'Choose photos and videos'}</button>
-      ${P.items.length ? '' : `<p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}`}
+      ${pickButtons(!P.items.length)}
+      ${P.items.length ? '' : SPLIT_PICK ? '' : `<p class="muted small">Or drop files here. You can add more later. Duplicates are ignored.</p>${pickTip()}`}${SPLIT_PICK ? BATCH_TIP : ''}
     </div>
 
     <div id="days"></div>
-    <div class="cta"><button class="btn primary big" data-act="create" id="createBtn">Create my highlights</button><span class="muted small" id="ctaNote"></span></div>
+    <div class="cta"${P.items.length ? '' : ' hidden'}><button class="btn primary big" data-act="create" id="createBtn">Create my highlights</button><span class="muted small" id="ctaNote"></span></div>
     ${PRIV}</div></section>`;
   const dz = $('#drop');
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
@@ -282,6 +282,13 @@ function paintDays() {
   ${P.event ? `<p class="small muted">Each ceremony is its own chapter, split where the photos pause for a few hours. Names are a guess from the colours and the time of day: tap one to rename it.</p>${evChapterList(P)}` : ''}
   <div class="days">${P._days.map(d => `<div class="day"><div><strong>${P.event ? `<input class="chapin" data-chg="dayName" data-key="${d.key}" value="${esc(dayLabel(P, d.key))}" list="evChaps" aria-label="Chapter name">` : esc(dayLabel(P, d.key))}</strong><br><span class="small muted">${fmtDay(d.key)}</span></div><div class="strip">${d.items.slice(0, 8).map(i => img(i.id)).join('')}</div><div class="small muted" style="text-align:right">${plural(d.items.length, 'file')}<br>${esc(destLine(P, d))}</div></div>`).join('')}</div>`;
 }
+/* On iPhone photos and videos are picked separately. WebKit loads the picked files one by one with the Photos screen still open and
+   no progress, and drops them all if one fails (WebKit bug 325067: sites see it with 40 to 150 photos). Asking for photos and videos
+   together also makes it convert every HEIC photo to JPEG first; asking for "image/*" alone takes them as they are, which is far quicker. */
+const pickButtons = first => !SPLIT_PICK ? `<button class="btn ${first ? 'primary big' : ''}" data-act="pick">${first ? 'Choose photos and videos' : 'Add more photos and videos'}</button>`
+  : `<div class="row pick2"><button class="btn ${first ? 'primary big' : ''}" data-act="pickPhotos">${first ? 'Choose photos' : 'Add photos'}</button><button class="btn ${first ? 'big' : ''}" data-act="pickVideos">${first ? 'Choose videos' : 'Add videos'}</button></div>`;
+const BATCH_TIP = '<p class="small muted pick-tip"><b>Lots of photos?</b> Pick about 30 at a time; each batch joins the same trip. Tap ✓ or Add <b>once</b> and wait: the Photos screen stays open until every photo is ready.</p>';
+A.pickVideos = () => $('#picker3').click();
 A.pick = () => $('#picker').click(); A.repick = () => $('#repicker').click();
 /* ---------- waiting for the phone's photo picker ----------
    After ✓ in the iPhone Photos sheet, iOS gets each video ready (it re-saves it in a format the browser can read) before the page
@@ -307,9 +314,9 @@ function pickWaitOn(inp) {
 const PICK = { note: null, t0: 0, trail: [] };
 const PICK_KEY = 'tripedit:picking'; // sessionStorage: still there after a reload of this tab
 const pickStep = s => { PICK.trail.push(`${s} ${PICK.t0 ? Math.round((Date.now() - PICK.t0) / 1000) + 's' : ''}`.trim()); };
-const isTripPick = i => i.id === 'picker' || i.id === 'picker2' || i.id === 'repicker';
+const isTripPick = i => /^(picker[23]?|repicker)$/.test(i.id);
 function pickBegin(inp) {
-  if (!isTripPick(inp)) return; const P = S.project; PICK.t0 = Date.now(); PICK.trail = []; pickStep(inp.id === 'picker2' ? 'open photos' : 'open'); PICK.note = null; paintPickNote();
+  if (!isTripPick(inp)) return; const P = S.project; PICK.t0 = Date.now(); PICK.trail = []; pickStep(inp.id === 'picker2' ? 'open photos' : inp.id === 'picker3' ? 'open videos' : 'open'); PICK.note = null; paintPickNote();
   try { sessionStorage.setItem(PICK_KEY, JSON.stringify({ t: PICK.t0, outing: !!P?.outing, event: P?.event || null })); } catch { }
 }
 function pickEnd(inp, n) {
@@ -317,8 +324,9 @@ function pickEnd(inp, n) {
   pickStep(n ? `got ${n}` : 'none'); PICK.note = n || !phonePick() || Date.now() - PICK.t0 < 2500 ? null : 'none'; paintPickNote(); // a quick close is someone changing their mind
 }
 const pickNoteHTML = () => !PICK.note ? '' : `<div class="note warn"><p><b>${PICK.note === 'closed' ? 'Your phone closed TripEdit while Photos was open.' : PICK.note === 'error' ? 'Those files couldn’t be added.' : 'No photos came through from your phone.'}</b></p>
-  <p class="small">${PICK.note === 'closed' ? 'That happens when it runs low on memory. Pick again with fewer at a time, about 20.' : 'If you did pick some, one of them may still be in iCloud or couldn’t be handed over, and then the phone drops them all.'} Try photos only first, then add the videos a few at a time.</p>
-  <div class="row"><button class="btn sm primary" data-act="pickPhotos">Choose photos only</button><button class="btn sm" data-act="pick">Try again</button></div>
+  <p class="small">${PICK.note === 'closed' ? 'That happens when it runs low on memory. Pick again with fewer at a time, about 20.' : 'If you did pick some, the phone dropped them all, usually because one is still in iCloud or the phone is nearly full.'} ${PICK.note === 'none' ? 'Pick about 20 at a time, and tap ✓ or Add only once.' : ''}</p>
+  ${PICK.note === 'none' && IOS ? '<p class="small muted">Still nothing? Check free space in Settings › General › iPhone Storage.</p>' : ''}
+  <div class="row"><button class="btn sm primary" data-act="pickPhotos">Choose photos only</button><button class="btn sm" data-act="${SPLIT_PICK ? 'pickVideos' : 'pick'}">${SPLIT_PICK ? 'Choose videos' : 'Try again'}</button></div>
   <p class="small muted" data-noi18n>${esc(PICK.trail.join(' · '))} · v__BUILD__</p></div>`;
 function paintPickNote() { const el = $('#pickNote'); if (el) el.innerHTML = pickNoteHTML(); }
 A.pickPhotos = () => $('#picker2').click();
@@ -363,6 +371,7 @@ const fmtSeen = () => { try { return !!localStorage.getItem(FMT_TIP); } catch { 
 // say they are Macs and are taken as new.
 const IOS_VER = (() => { const u = navigator.userAgent, os = /OS (\d+)_/.exec(u), sv = /Version\/(\d+)/.exec(u); return Math.max(os ? +os[1] : 0, sv ? +sv[1] : 0) || 99; })();
 const FMT_OPT = IOS && IOS_VER >= 17;
+const SPLIT_PICK = FMT_OPT; // from iOS 17, which also reads HEIC photos; older iPhones keep the one button and get JPEG
 const fmtTipDue = i => FMT_OPT && i !== fmtPass && /video/.test(i.accept || '') && !fmtSeen();
 function fmtTip(inp) {
   const d = dialog(`<div class="fmt-tip"><h3>Add videos in seconds</h3>
@@ -383,7 +392,7 @@ function fmtTip(inp) {
 A.fmtTip = () => fmtTip(null);
 const pickTip = () => !IOS ? '' : FMT_OPT ? '<p class="small muted pick-tip">iPhone tip: videos come in much faster if you set <b>⋯ › Options › Format</b> to <b>Current</b> in the Photos screen, before you tap ✓ or Add. <button class="linkish" data-act="fmtTip">Show me how</button></p>'
   : '<p class="small muted pick-tip">On iPhone, the Photos screen stays open for a moment after you tap Add or ✓ while it gets videos ready. That’s normal: just wait for it to close.</p>';
-$('#picker').onchange = pickedFiles; $('#picker2').onchange = pickedFiles;
+$('#picker').onchange = pickedFiles; $('#picker2').onchange = pickedFiles; $('#picker3').onchange = pickedFiles;
 $('#repicker').onchange = pickedFiles;
 A.retry = d => { const it = itemById(d.id); it.status = 'queued'; it.error = null; runQueue(); refresh(); };
 A.retryAll = () => { S.project.items.forEach(i => { if (i.status === 'error' && !i.needsFile) { i.status = 'queued'; i.error = null; } }); runQueue(); refresh(); };
@@ -839,7 +848,7 @@ A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 /* ---------- event wiring ---------- */
 const MEDIA_ACTS = new Set(['wgPick', 'wgCam', 'quick', 'qNext', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry', 'insFilm']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 // picking and making taps bless a few video elements, so an iPhone lets the clips be opened and read right after (openVideo)
-const PICK_ACTS = new Set(['pick', 'pickPhotos', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
+const PICK_ACTS = new Set(['pick', 'pickPhotos', 'pickVideos', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); else if (IOS && PICK_ACTS.has(el.dataset.act)) blessVideos(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
