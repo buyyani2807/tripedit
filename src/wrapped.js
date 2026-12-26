@@ -78,7 +78,7 @@ function remixWarm() { if (S.cfg?.invites && !S.ref?.key) refEnsure().catch(() =
 /* December: this year. January: last year. Other months: no Wrapped on Home (a remix link still opens it). */
 function wrYear(now = new Date()) { return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear(); }
 const wrSeason = (now = new Date()) => now.getMonth() === 11 || now.getMonth() === 0;
-const WR_MAX = 40, WR_MIN = 3;
+const WR_MAX = 200, WR_MIN = 3; // more only makes the reading longer: each photo is kept as a small thumbnail
 const WR = { open: false, busy: false, run: 0, url: '', blob: null, name: '' };
 const WR_SEEN = () => { try { return localStorage.getItem('tripedit:wrapped') === String(wrYear()); } catch (e) { return false; } };
 
@@ -106,7 +106,7 @@ A.wrapped = () => {
 
 async function wrStart(files) {
   if (WR.busy) return toast('Your Wrapped is still being made.');
-  if (files.length < WR_MIN) return toast(`Pick at least ${WR_MIN} photos. ${WR_MAX} favourites make the best Wrapped.`, 4500);
+  if (files.length < WR_MIN) return toast(`Pick at least ${WR_MIN} photos. The more of your year you add, the better your Wrapped.`, 4500);
   if (files.length > WR_MAX) { toast(`Using your first ${WR_MAX} photos.`, 3500); files = files.slice(0, WR_MAX); }
   wrOpen(); wrMake(files);
 }
@@ -160,7 +160,7 @@ A.wrMySong = async () => { const r = await mySongsOpen(); if (r) wrSongFrom(r, n
 
 /* --- reading the photos --- */
 async function wrRead(f) {
-  const meta = /jpe?g$/i.test(f.name || '') || /jpeg/.test(f.type) ? await readJpegMeta(f).catch(() => ({})) : {};
+  const meta = /jpe?g$/i.test(f.name || '') || /jpeg/.test(f.type) ? await readJpegMeta(f).catch(() => ({})) : /hei[cf]$/i.test(f.name || '') || /hei[cf]/.test(f.type) ? await readHeicMeta(f) : {}; // iPhone photos keep their date and place too
   const it = { type: 'photo', name: f.name, time: meta.time || null, lat: meta.lat ?? null, lon: meta.lon ?? null };
   it.thumb = await analyzePhoto(it, f); // 720 px thumbnail + the picking numbers (sharpness, light, colours, scene)
   return it;
