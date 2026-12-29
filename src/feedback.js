@@ -1,5 +1,5 @@
 /* ---------- Send feedback (a quick rating + a few words) and the Contact links. Messages go to /api/feedback and show on /admin. ---------- */
-const CONTACT_EMAIL = 'hello@mytripedit.com';
+const CONTACT_EMAIL = 'support@mytripedit.com';
 const FB_FACES = [['😞', 'Bad'], ['🙁', 'Not great'], ['😐', 'Okay'], ['🙂', 'Good'], ['😍', 'Love it']];
 const FB_KINDS = [['idea', 'An idea'], ['bug', 'Something broke'], ['love', 'Love it'], ['other', 'Other']];
 /* where the person was, so a "Something broke" message says which screen */
