@@ -93,7 +93,7 @@ A.vEdClose = () => { vEdStop(); V.ed = false; V.sel = -1; V.lsel = null; V.asel 
 A.vEdBar = d => { V.bar = d.b && V.bar !== d.b ? d.b : null; V.sel = -1; V.lsel = null; V.asel = null; V.tool = null; vPaintTL(); };
 A.vEdBack = () => { V.sel = -1; V.tool = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
 // Edit / Effects / Filters / Adjust on the main row work on the clip under the white line
-const vEdAt = () => { const i = vSegAt(V.tlT || 0); V.sel = i; V.lsel = null; V.asel = null; V.bar = null; return i; };
+const vEdAt = () => { vPause(); const i = vSegAt(V.tlT || 0); V.sel = i; V.lsel = null; V.asel = null; V.bar = null; return i; };
 A.vEdPick = () => { vEdAt(); V.tool = null; vPaintTL(); vSeekPv(V.tlT || 0); };
 A.vToolAt = d => { vEdAt(); V.tool = d.t; vPaintTL(); vSeekPv(V.tlT || 0); };
 A.vSheetDone = () => { if (V.asel) V.asel = null; else if (V.lsel) V.lsel = null; else V.tool = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
