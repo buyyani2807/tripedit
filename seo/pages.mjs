@@ -263,7 +263,7 @@ ${P.faq.map(([q, a]) => `<details open><summary>${q}</summary><p>${a}</p></detai
 for (const P of PAGES) writeFileSync(join(OUT, P.slug + '.html'), page(P));
 
 // Contact page: email, Instagram (when set) and a short form that goes to /api/feedback (the owner sees it on /admin and by email).
-const CONTACT_EMAIL = 'hello@mytripedit.com';
+const CONTACT_EMAIL = 'support@mytripedit.com';
 const INSTAGRAM = ''; // the handle without @, e.g. 'mytripedit'. Empty = not shown.
 function contactPage() {
   const url = `${SITE}/contact`, title = 'Contact TripEdit: Help, Feedback and Partnerships', desc = 'Questions about TripEdit, an idea, or something not working? Write to us at ' + CONTACT_EMAIL + ' or send a message here. We usually reply within a day or two.';

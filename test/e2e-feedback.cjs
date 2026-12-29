@@ -29,7 +29,7 @@ const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1;
   await p2.waitForFunction(() => document.getElementById('dlg').hidden);
   // contact page form
   const c = await ctx.newPage(); c.on('pageerror', e => errs.push(e.message)); await c.goto(URL0 + 'contact.html');
-  ok(await c.locator('a[href="mailto:hello@mytripedit.com"]').count() >= 1, 'contact page shows the email');
+  ok(await c.locator('a[href="mailto:support@mytripedit.com"]').count() >= 1, 'contact page shows the email');
   await c.click('#cs'); ok(/write your message/.test(await c.textContent('#msg')), 'contact form wants a message');
   await c.selectOption('#ck', 'other'); await c.fill('#ct', 'We are a wedding studio in Pune and want to partner.'); await c.fill('#ce', 'studio@example.com');
   await c.screenshot({ path: OUT + '/contact-phone.png', fullPage: true });
