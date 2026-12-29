@@ -7,6 +7,17 @@ async function vRevFrames(v, sh, W, H) {
   for (let i = 0; i < n; i++) { const at = sh.in + span * i / (n - 1); if (Math.abs(v.currentTime - at) > 1e-3) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } x.drawImage(v, 0, 0, c.width, c.height); out.push(await createImageBitmap(c)); }
   freeCanvas(c); return out.reverse();
 }
+/* keeps a playing video in step with the sound. A small gap is closed by playing a little faster or slower; only a big one seeks.
+   Seeking for every small gap froze the picture on phones: a seek takes longer than the gap it closes, so the video was late
+   again when it finished, and the next seek started, on and on, while the sound (and text) carried on. Returns true when it seeks. */
+function vKeepUp(v, exp, rate, lead = 0) {
+  const gap = exp - v.currentTime, far = Math.abs(gap);
+  if (v.seeking) return false;
+  if (far > 1.2 * Math.max(1, rate)) { v._late = 0; v.currentTime = clamp(exp + lead, 0, v.duration || 1e9); return true; }
+  if (far > 0.2) v._late = Math.sign(gap); else if (far < 0.05 || Math.sign(gap) !== v._late) v._late = 0;
+  const want = clamp(rate * (v._late > 0 ? 1.4 : v._late < 0 ? 0.7 : 1), 0.1, 8); if (Math.abs(v.playbackRate - want) > 0.04) v.playbackRate = want;
+  return false;
+}
 class VlogPlayer {
   constructor(canvas, plan, cap, mix, opt = {}) {
     this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height;
@@ -32,7 +43,8 @@ class VlogPlayer {
   drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.frz) r.img?.close?.(); if (r?.v) giveVideo(r.v); this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
-    if (this.dead) return false;
+    if (this.dead || this === V.poster && V.player) return false; // the still preview shares its canvas with the playing one
+    this.wait = false;
     if (!this.shots.length) { this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, this.W, this.H); return true; }
     const i = this.shotAt(t), sh = this.shots[i], r = this.ready.get(i);
     if (!r) { this.load(i); return false; }
@@ -45,14 +57,13 @@ class VlogPlayer {
     const lt = t - sh.start;
     if (r.frames) this.drawBase(r, sh, lt);
     else if (r.v) {
-      const exp = vSrcAt(sh, lt);
-      if (sh.cv) { const want = clamp(vCurveRate(sh.cv, (sh.soff + lt) / sh.sdur) * (sh.sp || 1), 0.1, 8); if (Math.abs(r.v.playbackRate - want) > 0.04) r.v.playbackRate = want; }
+      const exp = Math.min(vSrcAt(sh, lt), Math.max(0, (r.v.duration || 1e9) - 0.04)), rate = clamp(sh.cv ? vCurveRate(sh.cv, (sh.soff + lt) / sh.sdur) * (sh.sp || 1) : sh.sp || 1, 0.1, 8);
       if (live) {
-        if (r.v.paused && !r.v.seeking && !r.noPlay && !this.hold) r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); // refused: step through the clip by seeking instead
-        if (Math.abs(r.v.currentTime - exp) > (r.noPlay ? 0.07 : 0.25) && !r.v.seeking) r.v.currentTime = exp;
+        if (r.v.paused && !r.v.ended && !r.v.seeking && !r.noPlay && !this.hold) r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); // refused: step through the clip by seeking instead
+        if (r.noPlay) { if (Math.abs(r.v.currentTime - exp) > 0.07 && !r.v.seeking) r.v.currentTime = exp; } else vKeepUp(r.v, exp, rate);
       }
       else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking) r.v.currentTime = exp;
-      if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt);
+      if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt); else this.wait = !r.noPlay; // play() stops the sound until the picture is there
     } else if (!r.err) this.drawBase(r, sh, lt);
     const { ctx } = this; this.compose(sh, t);
     this.overlays(t);
@@ -148,7 +159,8 @@ class VlogPlayer {
       const tx0 = left ? -bw / 2 + fs * 0.3 : bw / 2 - fs * 0.3; ctx.beginPath(); ctx.moveTo(tx0 - fs * 0.25, bh / 2 - fs * 0.3); ctx.lineTo(left ? -bw / 2 - fs * 0.25 : bw / 2 + fs * 0.25, bh / 2 + fs * 0.12); ctx.lineTo(tx0 + fs * 0.35, bh / 2 - fs * 0.05); ctx.closePath(); ctx.fill(); ctx.restore(); }
     if (st === 'box' || st === 'tag') { const pad = fs * (st === 'tag' ? 0.45 : 0.35); ctx.fillStyle = st === 'tag' ? col : col === '#111111' ? '#fff' : 'rgba(0,0,0,.72)'; rrect(ctx, -wMax / 2 - pad, -hh / 2 - pad * 0.6, wMax + pad * 2, hh + pad * 1.2, st === 'tag' ? (hh + pad * 1.2) / 2 : fs * 0.22); ctx.fill(); }
     if (st === 'label') { const p = fs * 0.32, k = fs * 0.09; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = fs * 0.2; ctx.fillStyle = col === '#ffffff' ? '#ffd23e' : col; rrect(ctx, -wMax / 2 - p - k, -hh / 2 - p * 0.35 - k, wMax + (p + k) * 2, hh + p * 0.7 + k * 2, fs * 0.36); ctx.fill(); ctx.restore(); ctx.fillStyle = '#0c0c0c'; rrect(ctx, -wMax / 2 - p, -hh / 2 - p * 0.35, wMax + p * 2, hh + p * 0.7, fs * 0.3); ctx.fill(); } // a black sticker label with a coloured edge
-    lines.forEach((l, k) => {
+    if (L.kind === 'sticker') { const q = Math.ceil((L.size || 1) * 4) / 4, im = this.emoji(txt, fs, q, ctx.font), w = im.width / q, h = im.height / q; ctx.drawImage(im, -w / 2, -h / 2, w, h); }
+    else lines.forEach((l, k) => {
       const y = (k - (lines.length - 1) / 2) * lh;
       const draw = (x, yy, s) => {
         if (st === 'outline' || st === 'meme') { ctx.lineWidth = fs * (st === 'meme' ? 0.22 : 0.16); ctx.strokeStyle = col === '#111111' ? '#fff' : '#000'; ctx.strokeText(s, x, yy); }
@@ -165,6 +177,13 @@ class VlogPlayer {
     if (!this.playing && V.lsel === L.id) { ctx.setLineDash([fs * 0.15, fs * 0.12]); ctx.lineWidth = Math.max(2, fs * 0.03); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.globalAlpha = 1; ctx.strokeRect(-wMax / 2 - fs * 0.4, -hh / 2 - fs * 0.3, wMax + fs * 0.8, hh + fs * 0.6); }
     ctx.restore();
   }
+  /* a sticker drawn once with its shadow and reused: drawing the emoji and blurring its shadow again on every frame is slow on phones */
+  emoji(txt, fs, size, font) {
+    const m = this.emo = this.emo || new Map(), key = txt + '|' + Math.round(fs * size); let c = m.get(key); if (c) return c;
+    if (m.size > 11) { const [k, old] = m.entries().next().value; freeCanvas(old); m.delete(k); }
+    const n = [...txt].length > 2 ? 2.2 : 1.7; c = canvasOf(Math.ceil(fs * size * n), Math.ceil(fs * size * 1.7)); const x = c.getContext('2d'); x.font = font.replace(/[\d.]+px/, fs * size + 'px'); x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = fs * 0.18; x.shadowOffsetY = fs * 0.04; x.fillText(txt, c.width / 2, c.height / 2); m.set(key, c); return c;
+  }
   /* picture in picture: a second clip in a small frame, kept in sync with the reel's clock */
   pip(L, t) {
     const { ctx, W, H } = this, m = V.pipSrc.get(L.src); if (!m) return; this.pips = this.pips || new Map();
@@ -173,7 +192,7 @@ class VlogPlayer {
     const lt = t - L.t0, inp = clamp(lt / 0.3, 0, 1), ez = 1 - (1 - inp) ** 3;
     if (m.kind !== 'photo') {
       const exp = clamp((L.pin || 0) + lt, 0, Math.max(0, m.dur - 0.05));
-      if (this.playing) { if (Math.abs(el.currentTime - exp) > 0.3 && !el.seeking) el.currentTime = exp; if (el.paused && el.readyState >= 2) el.play().catch(() => { }); }
+      if (this.playing) { vKeepUp(el, exp, 1, 0.3); if (el.paused && !el.ended && el.readyState >= 2) el.play().catch(() => { }); }
       else if (Math.abs(el.currentTime - exp) > 0.05 && !el.seeking) { el.currentTime = exp; el.addEventListener('seeked', () => { if (!this.playing && this === V.poster) this.frame(V.tlT || 0, false); }, { once: true }); }
       if (el.readyState < 2) return;
     }
@@ -259,7 +278,9 @@ class VlogPlayer {
     const ac = this.ac = takeAC({ sampleRate: this.mix.sampleRate }); ac.resume().catch(() => { });
     let out = null, dest = null;
     if (record) { dest = out = ac.createGain(); } else if (!mute) out = ac.destination; else { out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); }
-    this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
+    this.t = from; this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
+    { const sh = this.shots[this.i], v = this.ready.get(this.i)?.v, at = v && vSrcAt(sh, from - sh.start); if (v && Math.abs(v.currentTime - at) > 0.05) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } } // from the middle of a clip: be there before the sound starts
+    if (this.dead) return null; // stopped while it was getting ready
     if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
     let rec = null;
     if (record) { rec = await startRec(this.c, ac, dest, { vbr: this.W * this.H > 1.5e6 ? 10e6 : 6e6, abr: 192e3 }); this.vtrack = rec.vtrack; }
@@ -284,7 +305,9 @@ class VlogPlayer {
         if (ok) this.drew = true;
         if (record && this.drew && now - (this.lossAt || 0) > 500) { this.lossAt = now; if (canvasLost(this.ctx, IOS) || this.vtrack?.readyState === 'ended') { this.lost = true; this.playing = false; return resolve(); } }
         // a clip that isn't ready yet: keep the sound going and hold the last picture; stop the sound only for a real stall
-        if (!ok) { this.miss = this.miss || now; if (now - this.miss > 450) hold(); }
+        // (or one that had to jump: the sound waits for it, for 4 s at most, so the two start again together)
+        const wait = this.wait && now > (this.noWait || 0);
+        if (!ok || wait) { this.miss = this.miss || now; if (now - this.miss > (ok ? 120 : 450)) hold(); if (ok && now - this.miss > 4000) this.noWait = now + 3000; }
         else { this.miss = 0; if (this.hold && !document.hidden) go(); }
         rec?.frame(); if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
         onTick && onTick(t / total);
@@ -300,7 +323,7 @@ class VlogPlayer {
   }
   stopPips() { this.pips?.forEach(giveVideo); this.pips?.clear(); }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
-  cleanup() { this.dead = true; this.stopPips(); [this.base, this.snap, this.rotC, this.tv?.map?.fg].forEach(freeCanvas); this.tv = null; this.snap = this.rotC = null; try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
+  cleanup() { this.dead = true; this.stopPips(); this.emo?.forEach(freeCanvas); this.emo = null; [this.base, this.snap, this.rotC, this.tv?.map?.fg].forEach(freeCanvas); this.tv = null; this.snap = this.rotC = null; try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 const cap_i = (line, w) => line.words.indexOf(w);
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -498,7 +521,9 @@ const TLI = Object.fromEntries(Object.entries({
   anim: '<rect x="3" y="7" width="10" height="10" rx="2"/><path d="M16 9h2M16 15h2M20 11v2"/>', adj: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>', dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
-function vPushHist() { V.fut = []; (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio })); if (V.hist.length > 40) V.hist.shift(); }
+/* stops the preview where it is, with the white line there: before any change, so it lands at the moment on screen */
+function vPause() { const p = V.player; if (!p || V.recording || V.busy) return; const t = p.t || 0; p.stop(); V.player = null; vPlayIcon(false); if (V.ed) vPlayAt(t); }
+function vPushHist() { vPause(); V.fut = []; (V.hist = V.hist || []).push(JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio })); if (V.hist.length > 40) V.hist.shift(); }
 function vEdit(fn) {
   const P = V.plan; vPushHist();
   fn(P); V.manual = true; vFlatten(P); V.cap = vCaptionTrack(P); V.out = null; V.mix = null; V.mixKey = '';
@@ -506,7 +531,7 @@ function vEdit(fn) {
   if (V.ed && $('#vpv')) { vPaintTL(); vPoster(); } else vPaintRight(); // the editor keeps its preview (no flash) and only redraws the timeline
 }
 const vSegAt = t => { const P = V.plan; let i = P.segs.findIndex(s => t >= s.start && t < s.start + s.dur); return i < 0 ? P.segs.length - 1 : i; };
-A.vSel = d => { V.lsel = null; V.asel = null; V.bar = null; if (VED_GLOBAL.includes(V.tool)) V.tool = null; const i = +d.i; V.sel = V.sel === i ? -1 : i; if (V.sel >= 0) { const s = V.plan.segs[i]; if (V.tlT < s.start || V.tlT >= s.start + s.dur) V.tlT = s.start + Math.min(0.3, s.dur / 2); } else V.tool = null; vPaintTL(); vSeekPv(V.tlT || 0); };
+A.vSel = d => { vPause(); V.lsel = null; V.asel = null; V.bar = null; if (VED_GLOBAL.includes(V.tool)) V.tool = null; const i = +d.i; V.sel = V.sel === i ? -1 : i; if (V.sel >= 0) { const s = V.plan.segs[i]; if (V.tlT < s.start || V.tlT >= s.start + s.dur) V.tlT = s.start + Math.min(0.3, s.dur / 2); } else V.tool = null; vPaintTL(); vSeekPv(V.tlT || 0); };
 A.vTool = d => { V.lsel = null; V.asel = null; V.tool = V.tool === d.t ? null : d.t; vPaintTL(); };
 A.vSplit = () => {
   const t = V.tlT || 0, i = vSegAt(t), s = V.plan.segs[i], lt = t - s.start; if (lt < 0.15 || s.dur - lt < 0.15) return toast('Move the white line inside a clip, away from its edges');
@@ -539,10 +564,10 @@ function vNewLayer(L) {
   vPushHist(); const t0 = Math.min(V.tlT || 0, Math.max(0, V.plan.total - 0.6)); L = { id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t0, t1: Math.min(V.plan.total, t0 + 3), x: 0.5, y: 0.4, size: 1, rot: 0, anim: 'pop', ...L };
   V.layers.push(L); V.lsel = L.id; V.asel = null; V.sel = -1; V.tool = null; V.out = null; if (V.tlT < t0 + 0.1) V.tlT = t0 + 0.4; vPaintTL(); V.poster?.frame(V.tlT, false);
 }
-A.vAddText = async () => { const t = await askText('Add text', ''); if (!t) return; vNewLayer({ kind: 'text', text: t, style: 'box', font: 'sans', color: '#ffffff' }); };
+A.vAddText = async () => { vPause(); const t = await askText('Add text', ''); if (!t) return; vNewLayer({ kind: 'text', text: t, style: 'box', font: 'sans', color: '#ffffff' }); };
 A.vAddStk = d => vNewLayer({ kind: 'sticker', text: d.v, anim: 'bounce', x: 0.7, y: 0.3 });
 A.vAddBadge = d => vNewLayer({ kind: 'text', text: d.v, style: 'tag', font: 'sans', color: '#ff4f7b', anim: 'pop', y: 0.62, size: 0.8 });
-A.vLSel = d => { V.asel = null; V.lsel = d.id || null; if (V.lsel) { V.sel = -1; V.tool = null; const L = vLayer(V.lsel); if (L && (V.tlT < L.t0 || V.tlT >= L.t1)) V.tlT = Math.min(L.t1 - 0.05, L.t0 + 0.5); } vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
+A.vLSel = d => { vPause(); V.asel = null; V.lsel = d.id || null; if (V.lsel) { V.sel = -1; V.tool = null; const L = vLayer(V.lsel); if (L && (V.tlT < L.t0 || V.tlT >= L.t1)) V.tlT = Math.min(L.t1 - 0.05, L.t0 + 0.5); } vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
 A.vLBorder = (d, el) => lEdit(L => { L.border = el.checked; });
 const vAud = id => V.audio.find(a => a.id === id);
 function vAudPanel(a) {
@@ -606,6 +631,7 @@ A.vRec = async () => {
   if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster();
 };
 A.vAddPip = async () => {
+  vPause();
   const f = await vFilePick(MEDIA_ACCEPT); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
   try {
     if (m.kind === 'photo') { m.img = new Image(); m.img.src = url; await m.img.decode(); }
@@ -620,8 +646,8 @@ A.vLStart = () => lEdit(L => { const len = L.t1 - L.t0; L.t0 = Math.min(V.tlT ||
 A.vLEnd = () => lEdit(L => { L.t1 = V.plan.total + 0.01; });
 A.vLDup = () => { const L = vLayer(V.lsel); if (L) vNewLayer({ ...L, kf: L.kf ? L.kf.map(k => ({ ...k })) : undefined, id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), x: Math.min(0.9, L.x + 0.05), y: Math.min(0.9, L.y + 0.05), t0: L.t0, t1: L.t1 }); };
 A.vLDel = () => { vPushHist(); V.layers = V.layers.filter(L => L.id !== V.lsel); V.lsel = null; V.out = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
-A.vCanvas = d => { V.opt.preset = d.v; vSaveOpt(); V.out = null; vPaintOpts(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
-A.vBg = d => { V.opt.bg = d.v; vSaveOpt(); V.out = null; vPaintTL(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster(); };
+A.vCanvas = d => { vPause(); V.opt.preset = d.v; vSaveOpt(); V.out = null; vPaintOpts(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); };
+A.vBg = d => { vPause(); V.opt.bg = d.v; vSaveOpt(); V.out = null; vPaintTL(); if (V.poster) { V.poster.cleanup(); V.poster = null; } vPoster(); };
 A.vSet = d => vEdit(P => { P.segs[V.sel][d.k] = d.v; });
 /* clip crop: zoom, framing, turn, flip, straighten */
 A.vCropTurn = d => vEdit(P => { const s = P.segs[V.sel], c = s.crop = { ...(s.crop || {}) }; c.r = ((c.r || 0) + +d.d + 360) % 360; });
@@ -638,7 +664,7 @@ A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0,
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
 A.vDelSeg = () => vEdit(P => { P.segs.splice(V.sel, 1); V.sel = -1; V.tool = null; });
 A.vUndo = () => { const h = V.hist?.pop(); if (!h) return; (V.fut = V.fut || []).push(vEdState()); vApplyState(h); };
-function vApplyState(h) { const o = JSON.parse(h); V.plan.segs = o.segs; V.layers = o.layers; V.audio = o.audio || []; V.mix = null; V.mixKey = ''; if (!vAud(V.asel)) V.asel = null; if (!vLayer(V.lsel)) V.lsel = null; V.sel = -1; V.tool = null; vFlatten(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); }
+function vApplyState(h) { vPause(); const o = JSON.parse(h); V.plan.segs = o.segs; V.layers = o.layers; V.audio = o.audio || []; V.mix = null; V.mixKey = ''; if (!vAud(V.asel)) V.asel = null; if (!vLayer(V.lsel)) V.lsel = null; V.sel = -1; V.tool = null; vFlatten(V.plan); V.cap = vCaptionTrack(V.plan); V.out = null; if (V.poster) { V.poster.cleanup(); V.poster = null; } vPaintRight(); }
 A.vAuto = () => { V.manual = false; V.hist = []; V.sel = -1; V.tool = null; A.vMake({ quiet: 1 }); };
 let vTrimT = 0;
 // the clip's trim bar: a filmstrip of the whole clip with two handles; the preview shows the frame under the handle while dragging
@@ -798,9 +824,9 @@ A.vPlay = async () => {
   if (!V.plan?.shots.length) return; if (V.ed) b.disabled = true; else b.textContent = 'Preparing…';
   const mix = await vMixAudio(V.plan, m => vNote(m)); vNote(''); b.disabled = false;
   // in the editor, play from the white line (or from the start once it reached the end) and move the timeline along
-  const total = V.plan.total, from = V.ed && (V.tlT || 0) < total - 0.15 ? V.tlT || 0 : 0, sc = $('#tlS'), lab = $('#tlT');
+  const total = V.plan.total, from = V.ed && (V.tlT || 0) < total - 0.15 ? V.tlT || 0 : 0;
   const p = V.player = new VlogPlayer($('#vpv'), V.plan, V.cap, mix, { guides: V.guides }); vPlayIcon(true);
-  const onTick = V.ed ? f => { const t = f * total; if (sc?.isConnected) sc.scrollLeft = vXAt(t); if (lab?.isConnected) lab.textContent = fmtT(t); } : undefined;
+  const onTick = V.ed ? f => { const t = V.tlT = f * total, sc = $('#tlS'), lab = $('#tlT'); if (sc) sc.scrollLeft = vXAt(t); if (lab) lab.textContent = fmtT(t); } : undefined;
   await p.play({ from, onTick }).catch(e => toast('Preview failed: ' + e.message));
   if (V.player === p) { V.player = null; vPlayIcon(false); if (V.ed) vPlayAt(Math.min(p.t || 0, total - 0.01)); }
 };
