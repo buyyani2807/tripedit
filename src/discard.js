@@ -52,7 +52,7 @@ const DSC = {
     busy: () => V.busy, empty: () => !V.clips.length && !V.plan,
     ask: () => 'Discard this reel and its clips?',
     note: () => 'The clips, the reel, captions, text, stickers and cuts are removed from the studio so you can start a new one. Videos in your library aren’t touched.',
-    run() { A.vClear(); scrollTo(0, 0); toast('Discarded. Add clips for a new reel.'); },
+    run() { vdForget(); A.vClear(); scrollTo(0, 0); toast('Discarded. Add clips for a new reel.'); },
   },
   // Instant photos: the picked photos, prints, photo dump and video go; the look starts from the defaults again
   instant: {

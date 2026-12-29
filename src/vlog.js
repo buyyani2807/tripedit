@@ -309,7 +309,7 @@ function vDetectBeat(ab) {
 }
 async function vLoadSong(file, buf) {
   const ab = buf || await mySongDecode(file, 48000);
-  V.music = { name: file.name, buf: ab, ...vDetectBeat(ab) }; V.mixKey = '';
+  V.music = { name: file.name, file, buf: ab, ...vDetectBeat(ab) }; V.mixKey = '';
 }
 
 /* ---------- the auto-edit: talk ranges + fillers out, punch-ins, smart B-roll, beat-snapped cuts ---------- */
@@ -528,7 +528,7 @@ function vReverseBuf(ab, from, len) {
 }
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
 async function vMixAudio(plan, onProg, level = 1) {
-  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo, a.ss, a.len]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
+  const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx, s.nr]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo, a.ss, a.len]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
   // a long plain edit is mixed at 32 kHz: ten minutes of 48 kHz stereo is about 230 MB, too much for a phone
   const sr = plan.total > 240 ? 32000 : 48000, len = Math.ceil((plan.total + 0.05) * sr), oc = new OfflineAudioContext(2, Math.max(len, sr / 10), sr);
@@ -547,7 +547,8 @@ async function vMixAudio(plan, onProg, level = 1) {
       if (s.start >= plan.total) continue;
       const sp = s.sp || 1, span = s.dur * sp, src = oc.createBufferSource(), g = oc.createGain(); src.connect(g); g.connect(s.kind === 'talk' ? hp : oc.destination);
       const a = s.start, b = Math.min(plan.total, s.start + s.dur), cv = !s.rev && s.cv && VCURVE[s.cv]?.[1] ? s.cv : '', fx = s.vfx && s.vfx !== 'none' ? s.vfx : ''; let off = s.in;
-      if (s.rev) { src.buffer = vReverseBuf(ab, s.in, span); off = 0; } else if (fx) { src.buffer = vSliceBuf(ab, s.in, span); off = 0; } else src.buffer = ab;
+      if (s.nr) { onProg && onProg('Taking out the background noise…'); const cl = await vClean(ab, id, s.in, span, s.nr); src.buffer = s.rev ? vReverseBuf(cl, 0, span) : cl; off = 0; }
+      else if (s.rev) { src.buffer = vReverseBuf(ab, s.in, span); off = 0; } else if (fx) { src.buffer = vSliceBuf(ab, s.in, span); off = 0; } else src.buffer = ab;
       if (fx) src.buffer = await vVoiceFx(src.buffer, fx);
       if (cv) { const n = 64, r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = clamp(vCurveRate(cv, i / (n - 1)) * sp, 0.05, 16); src.playbackRate.setValueCurveAtTime(r, a, s.dur); }
       else src.playbackRate.value = sp;

@@ -114,7 +114,7 @@ async function viewHome() {
   list.forEach(fixPhotoTitle);
   const keep = await keepNoteHTML(list); if (S.view !== 'home') return;
   const copies = projectCopies(list), extra = copies.reduce((n, g) => n + g.length - 1, 0);
-  const memo = memoHTML(list);
+  const memo = memoHTML(list), drafts = await vdList(); if (S.view !== 'home') return;
   main.innerHTML = `${remixHTML()}${memo}
   ${inviteWelcomeHTML()}
   ${wrappedHTML()}
@@ -129,7 +129,7 @@ async function viewHome() {
   </section>
   ${marqueeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
-    ${createHTML()}
+    <div id="vdrafts" ${vdHTML(drafts) ? '' : 'hidden'}>${vdHTML(drafts)}</div>${createHTML()}
   </div></section>
   ${tplHomeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">

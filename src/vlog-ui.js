@@ -72,34 +72,38 @@ class VlogPlayer {
   drawBase(r, sh, lt) {
     const { bx: ctx, W, H } = this, seg = this.plan.segs[sh.si] || {}, own = !sh.roll || sh.si == null || seg.clip === sh.clip, cr = own && seg.crop ? seg.crop : null;
     let src = r.frames ? r.frames[clamp(Math.floor(lt / sh.dur * r.frames.length), 0, r.frames.length - 1)] : r.v || r.img;
+    const stb = own && seg.stab ? vStabAt(seg, r.c, r.v ? r.v.currentTime : r.frames ? sh.in + (1 - lt / sh.dur) * sh.dur * (sh.sp || 1) : sh.in) : null; let turned = false; // steadied: the crop window follows the shake
     if (cr && (cr.r || cr.fh || cr.fv || cr.a)) { // turn, flip and straighten the clip first
       const gm = geoMatrix({ r: cr.r || 0, fh: cr.fh, fv: cr.fv, a: cr.a || 0 }, srcW(src), srcH(src), true), k = Math.min(1, 1280 / Math.max(gm.OW, gm.OH)), tc = this.rotC = this.rotC || canvasOf(2, 2);
       const w = Math.max(2, Math.round(gm.OW * k)), h = Math.max(2, Math.round(gm.OH * k)); if (tc.width !== w || tc.height !== h) { tc.width = w; tc.height = h; }
-      const tx = tc.getContext('2d'); tx.setTransform(new DOMMatrix().scale(w / gm.OW, h / gm.OH).multiply(gm.M)); tx.drawImage(src, 0, 0); tx.setTransform(1, 0, 0, 1, 0, 0); src = tc;
+      const tx = tc.getContext('2d'); tx.setTransform(new DOMMatrix().scale(w / gm.OW, h / gm.OH).multiply(gm.M)); if (stb) tx.drawImage(src, -stb.o[0] * srcW(src), -stb.o[1] * srcH(src)); else tx.drawImage(src, 0, 0); tx.setTransform(1, 0, 0, 1, 0, 0); src = tc; turned = true;
     }
     const sw = srcW(src), shh = srcH(src), sp0 = (sh.start - (seg.start ?? sh.start)), q0 = clamp((sp0 + lt) / (seg.dur || sh.dur), 0, 1), e = q0 * q0 * (3 - 2 * q0);
     let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && !r.frz && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
-    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], look = lk?.[1] || 'none', tint = lk?.[2], ex = !vIsPlain() && r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
-    const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none';
+    if (stb) z *= stb.z;
+    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], amt = lk && lk === VFILT[seg.look] ? vLookAmt(seg) : 1, look = lookMix(lk?.[1] || 'none', amt), tint = lk?.[2], ex = !vIsPlain() && r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
+    const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none', gl = f !== 'none' && !ctxFilterOK();
     this.cut = null;
     if (seg.lay && own) { // a template's camcorder box or three strips (titles.js)
       const near = k => { const n = this.ready.get(sh.si == null ? -1 : this.i + k); return n && !n.err ? n.frames?.[0] || n.v || n.img : null; }, fit = x => x && srcW(x) > 0 && (x.readyState === undefined || x.readyState >= 2) ? x : null;
-      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1)), fit(near(3)) || fit(near(-1))], sp0 + lt, f, seg.dur);
+      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1)), fit(near(3)) || fit(near(-1))], sp0 + lt, f, seg.dur); // (its own drawing asks for the filter)
     } else {
+    const gs = gl && gradeGL(src, f), cf = gs ? 'none' : f; if (gs) src = gs; // already filtered: don't ask the canvas for it too
+    const mv = stb && !turned ? stb.o : [0, 0];
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
     if (bg !== 'fill' && diff) {
       if (bg === 'blur') { const q = cropRect(sw, shh, W / H, {}); if ('filter' in ctx) ctx.filter = `blur(${Math.round(Math.min(W, H) * 0.03)}px) brightness(0.6) saturate(1.2)`; ctx.drawImage(src, q.x, q.y, q.w, q.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); }
       else if (bg === 'grad') { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ffb03a'); g.addColorStop(0.52, '#ff4f7b'); g.addColorStop(1, '#a35bff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
       else { ctx.fillStyle = bg === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
-      if ('filter' in ctx) ctx.filter = f; const k = Math.min(W / sw, H / shh) * z, w = sw * k, h = shh * k; ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+      if ('filter' in ctx) ctx.filter = cf; const k = Math.min(W / sw, H / shh) * z, w = sw * k, h = shh * k; if (stb) { const cw = w / stb.z, chh = h / stb.z; ctx.save(); ctx.beginPath(); ctx.rect((W - cw) / 2, (H - chh) / 2, cw, chh); ctx.clip(); } ctx.drawImage(src, (W - w) / 2 - mv[0] * w, (H - h) / 2 - mv[1] * h, w, h); if (stb) ctx.restore();
     } else {
-      if ('filter' in ctx) ctx.filter = f; const q = cropRect(sw, shh, W / H, { z, fx, fy }); ctx.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H); if (r.kind === 'photo' && src === r.img) this.cut = { src, q, f };
+      if ('filter' in ctx) ctx.filter = cf; const q = cropRect(sw, shh, W / H, { z, fx, fy }), kx = srcW(src) / sw, ky = srcH(src) / shh; q.x = clamp(q.x + mv[0] * sw, 0, sw - q.w); q.y = clamp(q.y + mv[1] * shh, 0, shh - q.h); ctx.drawImage(src, q.x * kx, q.y * ky, q.w * kx, q.h * ky, 0, 0, W, H); if (r.kind === 'photo' && !(cr && (cr.r || cr.fh || cr.fv || cr.a))) this.cut = { src: r.img, q, f };
     }
     }
     if ('filter' in ctx) ctx.filter = 'none';
-    if (tint) { ctx.save(); ctx.globalCompositeOperation = tint[1]; ctx.globalAlpha = tint[2]; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (tint) { ctx.save(); ctx.globalCompositeOperation = tint[1]; ctx.globalAlpha = tint[2] * amt; ctx.fillStyle = tint[0]; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     if (adj) vAdjOver(ctx, adj, W, H);
   }
   /* transition into a clip (first 0.4 s), then the clip's effect, on top of the drawn frame */
@@ -335,7 +339,7 @@ function viewVlog() {
     <p class="muted" id="vlede">Add the clips you shot. TripEdit cuts the pauses and “umm”s, punches in on jump cuts, drops B-roll over long lines, writes captions in Hindi, Hinglish and 10 more Indian languages, and puts music on the beat. You check it and post.</p></div>
     <div class="sgrid" id="vsgrid">
       <div>
-        <div class="vh"><h2>1 · Your clips</h2><button class="vhx" id="vqEdit" data-act="vqOpen" data-k="clips"></button></div><div id="vclips"></div>
+        <div class="vh"><h2>1 · Your clips</h2><button class="vhx" id="vqEdit" data-act="vqOpen" data-k="clips"></button></div><div id="vclips"></div><div id="vdrafts" hidden></div>
         <div class="vh vreelonly"><h2>2 · Template or style</h2><button class="vhx" id="vqAll" data-act="vTplAll">See all</button></div><div id="vstyles" class="vstyles vreelonly"></div>
         <div class="vh vreelonly"><h2>3 · Fine-tune</h2><button class="vhx" data-act="vqOpen" data-k="all">All settings</button></div><div id="vopts" class="vreelonly"></div>
         <div class="cta"><button class="btn primary big" data-act="vMake" id="vMakeBtn">Make my reel</button><span class="muted small" id="vnote" role="status" aria-live="polite"></span></div>
@@ -346,7 +350,7 @@ function viewVlog() {
     <input type="file" id="vpick" accept="${MEDIA_ACCEPT}" multiple hidden>
 `;
   $('#vpick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await vAddFiles(f); vPaintClips(); vNote('Adding your clips… you can tap “Make my reel” any time.'); vReadAhead().then(() => { if (!V.busy) vNote(`${plural(V.clips.filter(c => c.status === 'done').length, 'clip')} ready. Tap “Make my reel”.`); }); };
-  vPaintMode(); vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
+  vPaintMode(); vPaintClips(); vdPaint(); vPaintStyles(); vPaintOpts(); vPaintRight(); vLoadTrends(); vLoadTemplates().then(() => { if (V.opt.tpl && !vTpl()) V.opt.tpl = ''; vPaintStyles(); });
 }
 /* Reel Studio (auto-edited, short reel) or the Video editor (the whole video, edited by hand): two separate tools on one screen */
 function vPaintMode() {
@@ -370,7 +374,7 @@ const vClipList = () => `<ul class="vclips">${V.clips.map(c => `<li class="vclip
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`;
 function vPaintClips() {
-  const el = $('#vclips'); if (!el) return; vPaintCompact(); vqPaint('clips');
+  const el = $('#vclips'); if (!el) return; { const dr = $('#vdrafts'); if (dr && V.clips.length) dr.hidden = true; } vPaintCompact(); vqPaint('clips');
   const nDone = V.clips.filter(c => c.status === 'done' || c.status === 'error').length, reading = V.clips.length - nDone;
   const head = V.clips.length && reading ? `<div class="vadding" role="status"><strong>Adding ${Math.min(nDone + 1, V.clips.length)} of ${V.clips.length}…</strong><span class="small muted">Pictures fill in as each one is read. You can pick a style meanwhile.</span><div class="bar"><span style="width:${Math.round(nDone / V.clips.length * 100)}%"></span></div></div>` : '';
   if (V.clips.length && vCompact()) { const x = $('.vstrip', el)?.scrollLeft || 0; el.innerHTML = head + vqClips(); $('.vstrip', el).scrollLeft = x; const op = $('#vopts'); if (op) op.innerHTML = vqTiles(); return; } // tiles too: a talking clip swaps Length for Cut pace
@@ -453,8 +457,9 @@ function vPaintTL() {
       : V.tool === 'stk' ? `<div class="tlopt">${Object.entries(VSTK).map(([g, l]) => `<p class="small muted" style="margin:2px 0">${g}</p><div class="chips stk2">${l.map(e => `<button data-act="vAddStk" data-v="${e}" aria-label="Add ${e}">${e}</button>`).join('')}</div>`).join('')}<p class="small muted" style="margin:2px 0">Badges</p><div class="chips">${VBADGE.map(b => `<button data-act="vAddBadge" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${[['reels', '9:16'], ['feed', '4:5'], ['square', '1:1'], ['youtube', '16:9']].map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
-      : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt"><div class="chips">${Object.entries(L).map(([k, v]) => `<button data-act="vSet" data-k="${V.tool}" data-v="${k}" aria-pressed="${cur === k}">${Array.isArray(v) ? v[0] : v}</button>`).join('')}</div><div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button>${V.tool === 'tr' ? '<span class="small muted">Plays as this clip starts.</span>' : ''}</div></div>`; })()
+      : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt"><div class="chips">${Object.entries(L).map(([k, v]) => `<button data-act="vSet" data-k="${V.tool}" data-v="${k}" aria-pressed="${cur === k}">${Array.isArray(v) ? v[0] : v}</button>`).join('')}</div>${V.tool === 'look' ? vLookSld(s) : ''}<div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button>${V.tool === 'tr' ? '<span class="small muted">Plays as this clip starts.</span>' : ''}</div></div>`; })()
       : ['vol', 'anim', 'adj'].includes(V.tool) ? vClipPanel(V.tool, s, c)
+      : V.tool === 'stab' ? vStabPanel(s, c) : V.tool === 'nr' ? vNrPanel(s, c)
       : V.tool === 'crop' ? (() => { const cr = s.crop || {}; return `<div class="tlopt"><p class="small muted" style="margin:0">Drag the preview to move the framing. The reel's shape (9:16, 4:5…) is under Canvas.</p>
         <label class="sld"><span>Zoom<b id="vcZ">${(cr.z || 1).toFixed(2)}×</b></span><input type="range" data-inp="vCropN" data-k="z" min="1" max="3" step="0.05" value="${cr.z || 1}"></label>
         <label class="sld"><span>Straighten<b id="vcA">${(cr.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="vCropN" data-k="a" min="-15" max="15" step="0.5" value="${cr.a || 0}"></label>
@@ -478,6 +483,8 @@ function vPaintTL() {
       <button data-act="vTool" data-t="trim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'trim' || !V.tool && !!s}">${TLI.trim}Trim</button>
       <button data-act="vTool" data-t="speed" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'speed'}">${TLI.speed}Speed</button>
       <button data-act="vTool" data-t="vol" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'vol'}">${TLI.vol}Volume</button>
+      <button data-act="vTool" data-t="nr" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'nr'}">${TLI.nr}Noise</button>
+      <button data-act="vTool" data-t="stab" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${V.tool === 'stab'}">${TLI.stab}Steady</button>
       <button data-act="vRev" ${s && !isPhoto ? '' : 'disabled'} aria-pressed="${!!s?.rev}">${TLI.rev}Reverse</button>
       <button data-act="vFreeze" ${s && !isPhoto ? '' : 'disabled'}>${TLI.frz}Freeze</button>
       <button data-act="vTool" data-t="anim" ${s ? '' : 'disabled'} aria-pressed="${V.tool === 'anim'}">${TLI.anim}Animation</button>
@@ -493,7 +500,7 @@ function vPaintTL() {
       <button data-act="vDelSeg" ${s && P.segs.length > 1 ? '' : 'disabled'}>${TLI.del}Delete</button>
     </div>
     ${panel}`;
-  vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel)); if (V.ed) vEdMounted();
+  vStabRun(); vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel)); if (V.ed) vEdMounted();
   const sc = $('#tlS'); sc.scrollLeft = vXAt(V.tlT || 0); vEdCtl();
   let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { V.tlT = clamp(vTAt(sc.scrollLeft), 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); clearTimeout(vSeekT); vSeekT = setTimeout(() => vSeekPv(V.tlT), 160); }); };
 }
@@ -517,6 +524,7 @@ const TLI = Object.fromEntries(Object.entries({
   tr: '<path d="M4 5h7v14H4zM13 5h7v14h-7z"/><path d="M9 12h6"/>', look: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>', fx: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', kf: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', sfx: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', pip: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/>',
+  nr: '<path d="M3 12h2M7 9v6M11 5v14M15 8v8"/><path d="M18 15l4 4M22 15l-4 4"/>', stab: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M3 8v8M21 8v8M8 3h8M8 21h8"/>',
   vol: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/>', frz: '<path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>',
   anim: '<rect x="3" y="7" width="10" height="10" rx="2"/><path d="M16 9h2M16 15h2M20 11v2"/>', adj: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>', dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -632,7 +640,7 @@ A.vRec = async () => {
 };
 A.vAddPip = async () => {
   vPause();
-  const f = await vFilePick(MEDIA_ACCEPT); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
+  const f = await vFilePick(MEDIA_ACCEPT); if (!f) return; const id = 'P' + Date.now().toString(36), url = URL.createObjectURL(f), m = { file: f, url, kind: f.type.startsWith('image') ? 'photo' : 'video', dur: 4 };
   try {
     if (m.kind === 'photo') { m.img = new Image(); m.img.src = url; await m.img.decode(); }
     else { const v = document.createElement('video'); v.preload = 'metadata'; v.src = url; await once(v, 'loadedmetadata', 10000); m.dur = v.duration || 4; }
@@ -658,7 +666,7 @@ A.vCropN = (d, el) => {
   s.crop = { ...(s.crop || {}), [d.k]: +el.value }; const lab = $(d.k === 'z' ? '#vcZ' : '#vcA'); if (lab) lab.textContent = d.k === 'z' ? (+el.value).toFixed(2) + '×' : (+el.value).toFixed(1) + '°';
   V.poster?.frame(V.tlT || 0, false);
 };
-A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k]; vEdit(P => P.segs.forEach((g, i) => { if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
+A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k], la = V.plan.segs[V.sel]?.lookAmt; vEdit(P => P.segs.forEach((g, i) => { if (d.k === 'look') g.lookAmt = la; if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
 A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; delete s.cv; });
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
@@ -721,7 +729,7 @@ A.studio = () => { closeSheet(); S.project = null; vSwitch(false); go('vlog'); }
 /* Home's "Edit a video": the separate Video editor (plain edit), straight to picking the video */
 A.vPlainOpen = () => { closeSheet(); S.project = null; vSwitch(true); go('vlog'); if (!V.clips.length) A.vPick(); };
 // moving between Reel Studio and the Video editor keeps the clips; a reel or edit made in the other tool starts over
-function vSwitch(plain) { if (!vModeSet(plain, true)) return; if (V.plan) vDropReel(); V.manual = false; V.sel = -1; }
+function vSwitch(plain) { if (!vModeSet(plain, true)) return; if (V.plan) { vdSave(); vdLeave(); vDropReel(); } V.manual = false; V.sel = -1; }
 // switch mode before the Studio opens; a Studio that already has clips keeps what it was doing
 function vModeSet(plain, force) {
   if ((V.clips.length && !force) || plain === vIsPlain()) return false;
@@ -730,7 +738,7 @@ function vModeSet(plain, force) {
   V.layers = V.layers.filter(L => !L.tpl); vSaveOpt(); return true;
 }
 A.vPick = () => $('#vpick').click();
-A.vClear = () => { vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.tripPlace = ''; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
+A.vClear = d => { if (d) vdForget(); else vdLeave(); vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.tripPlace = ''; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
 A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); vqPicked(); };
@@ -794,6 +802,7 @@ A.vMake = async (d = {}) => {
   if (V.player) { V.player.stop(); V.player = null; }
   V.busy = true; const btn = $('#vMakeBtn'); if (btn) btn.disabled = true;
   try {
+    if (VD.pcm) { vNote('Reading the sound of your clips…'); await VD.pcm; }
     V.clips.forEach(c => { if (c.status === 'error' && c.retry) { c.status = 'new'; c.retry = false; } }); // videos that were too slow to read get another go
     const todo = V.clips.filter(c => c.status === 'new' || c._job); let k = 0;
     if (todo.length) { vNote(`Watching ${plural(todo.length, 'clip')}: finding speech, pauses and the best moments…`); await vAnalyzeMany(todo, () => { k++; vNote(`Watched ${k} of ${todo.length}: finding speech, pauses and the best moments…`); vPaintClips(); }); }
@@ -835,6 +844,7 @@ function vPlayAt(t) { V.tlT = t; const sc = $('#tlS'); if (sc) sc.scrollLeft = v
 /* records the current plan into a video file; used by Export here and by the one-tap trend reel (src/quick.js) */
 async function vRecordReel({ mirror, onTick, note = vNote } = {}) {
   const pre = VPRESET[V.opt.preset], lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
+  if (VST.run) { note('Steadying your clips first…'); await VST.run; }
   const mix = await vMixAudio(V.plan, m => note(m), lvl); note('Exporting… keep this tab open.');
   // a phone that runs short of memory loses the big canvas mid-export; try again smaller (720p for a 1080p reel) rather than hand back a frozen video
   let blob = null;
@@ -892,11 +902,11 @@ function vLeaveReel(go, ask) {
   b('dlgNo').onclick = end; b('dlgNo').focus();
 }
 function vAgainSame() {
-  vDropReel(); vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight();
+  vdForget(); vDropReel(); vPaintClips(); vPaintStyles(); vPaintOpts(); vPaintRight();
   vNote('Your clips are still here. Pick another template or style if you like, then tap “Make my reel”.');
   const h = $('#vstyles')?.previousElementSibling; (h || $('#vMakeBtn'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function vAgainNew() { A.vClear(); A.vPick(); scrollTo({ top: 0, behavior: 'smooth' }); }
+function vAgainNew() { vdForget(); A.vClear(); A.vPick(); scrollTo({ top: 0, behavior: 'smooth' }); }
 A.vDelReel = () => vLeaveReel(vAgainSame, true);
 A.vAgainSame = () => vLeaveReel(vAgainSame);
 A.vAgainNew = () => vLeaveReel(vAgainNew);

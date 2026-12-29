@@ -13,7 +13,7 @@ const VEI = Object.fromEntries(Object.entries({
   cc: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17.5 10.2a2.5 2.5 0 1 0 0 3.6"/>', hook: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   auto: '<path d="M5 19L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3 1.3.7-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>', file: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M10 17v-5l5-1v5"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
-const VED_TITLE = { voice: 'Voiceover', sfx: 'Sound FX', stk: 'Stickers', canvas: 'Format', tr: 'Transition', look: 'Filter', fx: 'Effects', kf: 'Zoom', vol: 'Volume', anim: 'Animation', adj: 'Adjust', crop: 'Crop', speed: 'Speed', music: 'Music', hook: 'Hook text', caps: 'Captions', edits: 'Auto edit', exp: 'Export' };
+const VED_TITLE = { voice: 'Voiceover', sfx: 'Sound FX', stk: 'Stickers', canvas: 'Format', tr: 'Transition', look: 'Filter', fx: 'Effects', kf: 'Zoom', vol: 'Volume', anim: 'Animation', adj: 'Adjust', nr: 'Remove noise', stab: 'Steady', crop: 'Crop', speed: 'Speed', music: 'Music', hook: 'Hook text', caps: 'Captions', edits: 'Auto edit', exp: 'Export' };
 const VED_GLOBAL = ['voice', 'sfx', 'stk', 'canvas', 'music', 'hook', 'caps', 'edits', 'exp']; // tools that aren't about one clip
 function vEdBody(on) { document.body.classList.toggle('ved', !!on); }
 const vEdFmt = () => { const p = VPRESET[V.opt.preset]; const r = p.w / p.h, shape = r < 0.6 ? '9:16' : r < 0.9 ? '4:5' : r < 1.1 ? '1:1' : '16:9'; return `${shape} · ${Math.min(p.w, p.h)}p`; };
@@ -45,7 +45,7 @@ function vEdBar(s, sel, P, isPhoto) {
   const T = (t, icon, label, dis) => `<button data-act="vTool" data-t="${t}" ${dis ? 'disabled' : ''} aria-pressed="${V.tool === t}">${icon}${label}</button>`;
   const back = (act, label) => `<button class="vedback" data-act="${act}" aria-label="${label}">${VEI.back}</button>`;
   if (s) return `${back('vEdBack', 'Back to all tools')}<span class="vedlbl">Clip ${sel + 1}</span>
-      ${vEdBtn('vSplit', ico('cut'), 'Split')}${T('speed', TLI.speed, 'Speed', isPhoto)}${T('vol', TLI.vol, 'Volume')}${T('anim', TLI.anim, 'Animation')}${T('look', TLI.look, 'Filter')}${T('adj', TLI.adj, 'Adjust')}${T('fx', TLI.fx, 'Effects')}
+      ${vEdBtn('vSplit', ico('cut'), 'Split')}${T('speed', TLI.speed, 'Speed', isPhoto)}${T('vol', TLI.vol, 'Volume')}${T('nr', TLI.nr, 'Noise', isPhoto)}${T('stab', TLI.stab, 'Steady', isPhoto)}${T('anim', TLI.anim, 'Animation')}${T('look', TLI.look, 'Filter')}${T('adj', TLI.adj, 'Adjust')}${T('fx', TLI.fx, 'Effects')}
       ${T('crop', TLI.crop, 'Crop')}${T('kf', TLI.kf, 'Zoom')}${T('tr', TLI.tr, 'Transition', sel < 1)}${vEdBtn('vFreeze', TLI.frz, 'Freeze', isPhoto ? 'disabled' : '')}${vEdBtn('vRev', TLI.rev, 'Reverse', `${isPhoto ? 'disabled' : ''} aria-pressed="${!!s.rev}"`)}
       ${vEdBtn('vDup', TLI.dup, 'Copy')}${vEdBtn('vMove', TLI.left, 'Left', `data-d="-1" ${sel > 0 ? '' : 'disabled'}`)}${vEdBtn('vMove', TLI.right, 'Right', `data-d="1" ${sel < P.segs.length - 1 ? '' : 'disabled'}`)}${vEdBtn('vDelSeg', TLI.del, 'Delete', P.segs.length > 1 ? '' : 'disabled')}`;
   if (V.bar === 'audio') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Audio</span>${T('music', VEI.audio, 'Music')}${T('voice', TLI.mic, 'Record')}${T('sfx', TLI.sfx, 'Sound FX')}${vEdBtn('vAudFile', VEI.file, 'Sound file')}`;
