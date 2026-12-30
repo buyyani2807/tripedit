@@ -57,7 +57,8 @@ function waCardHTML(P) {
 function waLogo() { return '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2c.2-.6.2-1.1.2-1.2l-.5-.3z"/></svg>'; }
 function waPaint() { const c = $('#waCard'); if (c) c.innerHTML = waCardHTML(S.project); }
 
-A.waMake = async () => {
+A.waMake = async () => { const awake = keepAwake(); try { return await waMake0(); } finally { awake.release(); } };
+async function waMake0() {
   const P = S.project; if (!P?.reel?.segs?.length) return toast('The reel is empty');
   if (S.waBusy || S.rendering) return;
   const pw = needsPaywall(P.reel.segs.map(s => s.id)); let strip = false;
@@ -66,20 +67,19 @@ A.waMake = async () => {
   const F = fmtOf('story'), k = WA.p / Math.min(F.w, F.h), c = canvasOf(Math.round(F.w * k / 2) * 2, Math.round(F.h * k / 2) * 2);
   $('#waPlayer')?.appendChild(c);
   $('#waCard')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   const sig = waSig(P);
   try {
     // a throwback is the same reel with "N years ago" in its opening title; the saved trip is not changed
     const src = waBack(P) ? { ...P, title: waTitle(P) } : P;
     const pl = new ReelPlayer(c, src, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: F.ty, vbr: WA.vb, maxLen: WA.max });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#wabar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#watxt'); if (t) t.textContent = `Making the WhatsApp video ${Math.round(p * 100)}% · keep this screen open`; } });
-    if (S.renderHidden) throw new Error('TripEdit was in the background, so the video froze. Tap the button again and keep this screen open until it finishes.');
+    if (S.renderHidden) throw new Error('The screen locked or TripEdit went to the background, so the video stopped. Tap the button again and keep this screen open until it finishes.');
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', tb = waBack(P);
     S.out.wa = { blob, url: URL.createObjectURL(blob), sig, name: `${slug(P.title)}-${tb ? tb.years + 'y-throwback' : 'whatsapp'}.${ext}` };
     if (tb) memoMark(P.id);
     toast('Ready for WhatsApp. Tap Send.'); growAfterExport();
   } catch (e) { toast(S.renderHidden ? e.message : 'Couldn’t make the video: ' + e.message, 8000); console.warn(e); }
-  finally { try { lock?.release(); } catch (e) { } S.waBusy = false; S.rendering = false; }
+  finally { S.waBusy = false; S.rendering = false; }
   if (S.view === 'share') waPaint();
 };
 A.waSave = () => { const o = waReady(S.project); if (o) saveFile(o.blob, o.name); };

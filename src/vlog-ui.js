@@ -874,7 +874,7 @@ A.vExport = async () => {
   if (V.busy || !V.plan?.shots.length) return; if (V.player) { V.player.stop(); V.player = null; }
   if (!$('#vExpBtn') && V.ed) A.vExpOpen(); // the editor's Export panel holds the progress bar and the result
   const btn = $('#vExpBtn'), bar = $('#vbar'); btn.disabled = true; V.busy = true; bar.hidden = false;
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { } // a phone that locks its screen mid-export stops the recording
+  const lock = keepAwake(); // a phone that locks its screen mid-export stops the recording
   try {
     const o = await vRecordReel({ mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
     vPaintOut(); vNote(`Exported ${(o.blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();

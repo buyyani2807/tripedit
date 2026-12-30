@@ -364,7 +364,7 @@ function wrSlides(st, img, year) {
 async function wrMake(files) {
   const run = ++WR.run; WR.busy = true; wrActs('busy'); wrUrl('');
   const wait = $('#wrWait'); if (wait) wait.hidden = false;
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  const lock = keepAwake();
   WR.list = null; WR.counted = false;
   try {
     const list = await wrReadAll(files, k => { if (run !== WR.run) return; wrNote(`Reading ${k} of ${files.length}…`); wrBar(0.3 * k / files.length); }, run);

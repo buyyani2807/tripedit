@@ -366,7 +366,7 @@ A.insFilm = async () => {
   if (INS.busy || !INS.photos.length) return; INS.busy = 'film';
   if (INS.film) { URL.revokeObjectURL(INS.film.url); INS.film = null; }
   insMorePaint(); $('#insFilmBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (x) { }
+  const lock = keepAwake();
   try {
     const blob = await insFilmMake($('#insFilmC'), p => { const el = $('#insFilmP'); if (el) el.textContent = `Filming… ${Math.min(99, Math.round(p * 100))}%. Keep this screen open.`; });
     INS.film = { blob, url: URL.createObjectURL(blob), ext: /mp4/.test(blob.type) ? 'mp4' : 'webm' };
