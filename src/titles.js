@@ -129,31 +129,32 @@ function camDraw(ctx, W, H, o, t) {
    screen (dur: how long this shot lasts). srcs: [this shot, next, the one after, one more] (missing ones fall back to this shot) */
 let LAY_TINY = null;
 function layBase(ctx, W, H, lay, srcs, lt, filt, dur) {
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); if ('filter' in ctx) ctx.filter = filt || 'none';
-  if (lay === 'cam') { const s = srcs[0], b = camBox(W, H), q = cropRect(srcW(s), srcH(s), b.w / b.h, { z: 1.07 + 0.02 * Math.sin(lt * 0.9), fx: 0.5 + Math.sin(lt * 1.7) * 0.008, fy: 0.45 + Math.cos(lt * 1.3) * 0.008 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, b.x, b.y, b.w, b.h); }
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const use = s => { const [g, f] = gradeFor(s, filt); if ('filter' in ctx) ctx.filter = f; return g; }; // the picture to draw right away, with the filter set or already in it
+  if (lay === 'cam') { const s = use(srcs[0]), b = camBox(W, H), q = cropRect(srcW(s), srcH(s), b.w / b.h, { z: 1.07 + 0.02 * Math.sin(lt * 0.9), fx: 0.5 + Math.sin(lt * 1.7) * 0.008, fy: 0.45 + Math.cos(lt * 1.3) * 0.008 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, b.x, b.y, b.w, b.h); }
   else if (lay === 'polaroid') {
-    const s = srcs[0], u = Math.min(W, H * 0.62), pw = u * 0.7, m = u * 0.042, cw = pw + m * 2, ch = pw + m + u * 0.17, t = LAY_TINY = LAY_TINY || canvasOf(18, 32), q = cropRect(srcW(s), srcH(s), W / H, {}), a = tvOut(clamp(lt / 0.22, 0, 1)), z = 0.9 + 0.1 * a;
+    const s = use(srcs[0]), f = 'filter' in ctx ? ctx.filter : 'none', u = Math.min(W, H * 0.62), pw = u * 0.7, m = u * 0.042, cw = pw + m * 2, ch = pw + m + u * 0.17, t = LAY_TINY = LAY_TINY || canvasOf(18, 32), q = cropRect(srcW(s), srcH(s), W / H, {}), a = tvOut(clamp(lt / 0.22, 0, 1)), z = 0.9 + 0.1 * a;
     const tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; tx.drawImage(s, q.x, q.y, q.w, q.h, 0, 0, 18, 32); ctx.drawImage(t, 1, 1, 16, 30, 0, 0, W, H); if ('filter' in ctx) ctx.filter = 'none'; ctx.fillStyle = 'rgba(16,12,10,.38)'; ctx.fillRect(0, 0, W, H); // a tiny copy drawn large is a blur that works on every phone
     ctx.save(); ctx.translate(W / 2, H * 0.47); ctx.rotate(-0.035 * a + Math.sin(lt * 0.8) * 0.006); ctx.scale(z, z); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = u * 0.06; ctx.shadowOffsetY = u * 0.02; ctx.fillStyle = '#fbf8f1'; ctx.fillRect(-cw / 2, -ch / 2, cw, ch); ctx.shadowColor = 'transparent';
-    if ('filter' in ctx) ctx.filter = filt || 'none'; const p = cropRect(srcW(s), srcH(s), 1, { z: 1.02 + 0.015 * lt, fy: 0.45 }); ctx.drawImage(s, p.x, p.y, p.w, p.h, -pw / 2, -ch / 2 + m, pw, pw); ctx.restore();
+    if ('filter' in ctx) ctx.filter = f; const p = cropRect(srcW(s), srcH(s), 1, { z: 1.02 + 0.015 * lt, fy: 0.45 }); ctx.drawImage(s, p.x, p.y, p.w, p.h, -pw / 2, -ch / 2 + m, pw, pw); ctx.restore();
   }
   else if (lay === 'duo' || lay === 'grid') {
     const two = lay === 'duo', g = Math.max(2, Math.round(W * 0.012)), w = two ? W : (W - g) / 2, h = (H - g) / 2; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < (two ? 2 : 4); i++) { const s = srcs[i] || srcs[0], q = cropRect(srcW(s), srcH(s), w / h, { z: (i && s === srcs[0] ? 1.6 : 1.04) + 0.014 * lt, fx: 0.5 + (i % 2 ? 1 : -1) * 0.012 * lt, fy: i && s === srcs[0] ? 0.7 : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, two ? 0 : (i % 2) * (w + g), (two ? i : i >> 1) * (h + g), w, h); }
+    for (let i = 0; i < (two ? 2 : 4); i++) { const same = i && (srcs[i] || srcs[0]) === srcs[0], s = use(srcs[i] || srcs[0]), q = cropRect(srcW(s), srcH(s), w / h, { z: (same ? 1.6 : 1.04) + 0.014 * lt, fx: 0.5 + (i % 2 ? 1 : -1) * 0.012 * lt, fy: same ? 0.7 : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, two ? 0 : (i % 2) * (w + g), (two ? i : i >> 1) * (h + g), w, h); }
   }
   else if (lay === 'nest') {
-    const s = srcs[0], n = srcs[1], p = clamp(lt / Math.max(0.2, dur || 1), 0, 1), k0 = 0.24, k = k0 ** (1 - p * p * (3 - 2 * p)), z = k / k0, fit = x => cropRect(srcW(x), srcH(x), W / H, { fy: 0.45 }), q = fit(s); // k: the inner picture's share of the screen
+    const s = use(srcs[0]), n = srcs[1] === srcs[0] ? null : srcs[1], p = clamp(lt / Math.max(0.2, dur || 1), 0, 1), k0 = 0.24, k = k0 ** (1 - p * p * (3 - 2 * p)), z = k / k0, fit = x => cropRect(srcW(x), srcH(x), W / H, { fy: 0.45 }), q = fit(s); // k: the inner picture's share of the screen
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.drawImage(s, q.x, q.y, q.w, q.h, -W / 2, -H / 2, W, H); ctx.restore();
-    if (n && n !== s) { const w = W * k, h = H * k, b = Math.min(W, H) * 0.012 * z * (1 - p), r = fit(n); ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - w / 2 - b, H / 2 - h / 2 - b, w + b * 2, h + b * 2); ctx.drawImage(n, r.x, r.y, r.w, r.h, W / 2 - w / 2, H / 2 - h / 2, w, h); }
+    if (n) { const w = W * k, h = H * k, b = Math.min(W, H) * 0.012 * z * (1 - p), m = use(n), r = fit(m); ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - w / 2 - b, H / 2 - h / 2 - b, w + b * 2, h + b * 2); ctx.drawImage(m, r.x, r.y, r.w, r.h, W / 2 - w / 2, H / 2 - h / 2, w, h); }
   }
   else if (lay === 'film') {
     const fw = Math.min(W * 0.78, H * 0.5), fh = fw * 0.72, gap = fw * 0.045, st = fh + gap, x = (W - fw) / 2, off = (1 - tvOut(clamp(lt / 0.32, 0, 1))) * st - lt * W * 0.006, side = fw * 0.11, hh = fw * 0.055, hs = st / 6; ctx.fillStyle = '#17120e'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#080605'; ctx.fillRect(x - side, 0, fw + side * 2, H);
-    [srcs[3], srcs[2], srcs[0], srcs[1], srcs[2]].forEach((s, i) => { s = s || srcs[0]; const y = H / 2 - fh / 2 + (i - 2) * st + off; if (y > H || y + fh < 0) return; const q = cropRect(srcW(s), srcH(s), fw / fh, { z: 1.04, fy: 0.45 }); ctx.globalAlpha = i === 2 ? 1 : 0.72; ctx.drawImage(s, q.x, q.y, q.w, q.h, x, y, fw, fh); ctx.globalAlpha = 1; });
+    [srcs[3], srcs[2], srcs[0], srcs[1], srcs[2]].forEach((s, i) => { s = s || srcs[0]; const y = H / 2 - fh / 2 + (i - 2) * st + off; if (y > H || y + fh < 0) return; s = use(s); const q = cropRect(srcW(s), srcH(s), fw / fh, { z: 1.04, fy: 0.45 }); ctx.globalAlpha = i === 2 ? 1 : 0.72; ctx.drawImage(s, q.x, q.y, q.w, q.h, x, y, fw, fh); ctx.globalAlpha = 1; });
     if ('filter' in ctx) ctx.filter = 'none'; ctx.fillStyle = '#e9dfcc'; for (let y = -st + ((off % hs) + hs) % hs; y < H + hs; y += hs) for (const X of [x - side * 0.76, x + fw + side * 0.26]) { rrect(ctx, X, y, side * 0.5, hh, hh * 0.25); ctx.fill(); }
   }
   else {
     const h = H / 3, order = [srcs[1] || srcs[0], srcs[0], srcs[2] || srcs[0]];
-    order.forEach((s, i) => { const same = s === srcs[0] && i !== 1, q = cropRect(srcW(s), srcH(s), W / h, { z: (same ? 1.5 : 1.08) + 0.012 * lt, fx: 0.5 + (i - 1 || 0.5) * 0.02 * lt, fy: same ? (i ? 0.85 : 0.15) : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, 0, Math.round(h * i), W, Math.ceil(h)); });
+    order.forEach((s, i) => { const same = s === srcs[0] && i !== 1; s = use(s); const q = cropRect(srcW(s), srcH(s), W / h, { z: (same ? 1.5 : 1.08) + 0.012 * lt, fx: 0.5 + (i - 1 || 0.5) * 0.02 * lt, fy: same ? (i ? 0.85 : 0.15) : 0.45 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, 0, Math.round(h * i), W, Math.ceil(h)); });
   }
   if ('filter' in ctx) ctx.filter = 'none';
 }

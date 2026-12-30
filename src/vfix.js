@@ -47,6 +47,9 @@ function gradeGL(src, f) {
     if (gl.getError()) throw new Error('draw'); return c;
   } catch (e) { CGL.bad++; CGL.gl = null; console.warn('filter', e.message); return null; }
 }
+/* what to draw and which canvas filter to ask for: [src, f] where the canvas can filter, else the filtered picture and 'none'.
+   The picture may be the shared canvas above, so draw it before the next call, and measure crops on it (it can be smaller). */
+function gradeFor(src, f) { const g = f && f !== 'none' && !ctxFilterOK() && gradeGL(src, f); return g ? [g, 'none'] : [src, f || 'none']; }
 const vLookAmt = s => clamp(s?.lookAmt ?? 1, 0, 1);
 const vLookSld = s => s.look && s.look !== 'auto' && s.look !== 'none' ? vSld('Strength', 'vcLook', 'vLookN', 'lookAmt', 0, 1, 0.05, vLookAmt(s), Math.round(vLookAmt(s) * 100) + '%') : '';
 A.vLookN = (d, el) => { const s = vCur(); if (!s) return; vLive(el); s.lookAmt = +el.value; const l = $('#vcLook'); if (l) l.textContent = Math.round(s.lookAmt * 100) + '%'; V.poster?.frame(V.tlT || 0, false); };
