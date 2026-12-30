@@ -82,7 +82,7 @@ function qActs(state) {
 async function qMake(first) {
   const run = ++Q.run; Q.busy = true; V.busy = true; qActs('busy'); qUrl('');
   const stage = $('#qkStage'); stage?.classList.remove('done'); const wait = $('#qkWait'); if (wait) wait.hidden = false;
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  const lock = keepAwake();
   try {
     if (first) {
       let k = 0; // several at a time (vAnalyzeMany): fewer videos at once on a phone, to stay gentle on its memory

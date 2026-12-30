@@ -85,7 +85,7 @@ A.evAiMoments = async () => {
   const n = Math.ceil(todo.length / EVAI_BATCH);
   if (!await evAiAsk('Find the big moments with AI?', `Small copies of ${plural(todo.length, 'photo')} and clip covers (the album’s picks and the next best of each chapter) go to TripEdit’s AI service (Claude, run by Comfy), with location and other details removed. It names each moment (varmala, pheras, sindoor…), spots closed eyes and writes short captions.`, n * aiCost('moments'))) return;
   const run = S.evAiRun = { P, done: 0, total: todo.length }; refreshKeep();
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (x) { }
+  const lock = keepAwake();
   let err = null;
   try {
     for (let k = 0; k < todo.length && S.project === P; k += EVAI_BATCH) {

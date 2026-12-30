@@ -740,7 +740,7 @@ function viewShare() {
      ${expChoiceHTML(P)}
      <p class="small muted">${expDims().w}×${expDims().h}, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
      ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
-      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because TripEdit was closed or in the background. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
+      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because the screen locked or TripEdit was closed. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photo book or calendar</h2><p class="small muted">Lay out this trip’s album as a hardcover photo book or a 12-month wall calendar, then download a print-ready PDF.</p><button class="btn teal" data-act="printOpen">${ico('book', 18)} Make a book or calendar</button></div>
    <div class="card"><h2>Instant prints</h2><p class="small muted">This trip’s best photos as retro instant-film prints with handwritten captions, a photo dump, or a video of them developing.</p><button class="btn teal" data-act="tripInstant">${ico('instant', 18)} Make instant prints</button></div>
@@ -776,7 +776,8 @@ A.cropFromShare = d => { S.cropAspect = S.aspect ?? 4 / 5; cropEditor(d.id, S.cr
 A.enhAll = (d, el) => { S.project.settings.enhance = el.checked; S.out.photos = null; saveProject(); refresh(); };
 A.gps = (d, el) => { S.project.settings.gps = el.checked; S.out.photos = null; saveProject(); refresh(); };
 const slug = s => (s || 'trip').toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'trip';
-A.makeReel = async () => {
+A.makeReel = async () => { const awake = keepAwake(); try { return await makeReel0(); } finally { awake.release(); } };
+async function makeReel0() {
   if (S.waBusy) return toast('Wait for the WhatsApp video to finish');
   const P = S.project; if (!P.reel?.segs.length) return toast('The reel is empty'); S.out.reelInt = false;
   if (P.group) { // a group reel: say so before saving a version that isn't the one the group approved
@@ -793,18 +794,17 @@ A.makeReel = async () => {
   // the video is recorded in real time: leaving TripEdit freezes the picture, so such a take is thrown away and the
   // person is told; a take cut short by the app being closed is noticed on the next visit (P.renderAt)
   S.rendering = true; S.renderHidden = false; P.renderAt = Date.now(); saveProject(true);
-  let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
   try {
     const xf = expFmt(), pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: fmtOf(xf).ty, vbr: EXPQ[S.expQ || 'best'].vb, maxLen: fmtOf(xf).max });
     const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
-    if (S.renderHidden) { S.out.reelInt = true; throw new Error('TripEdit was in the background, so the video froze. Your edit is saved: tap Create video and keep this screen open until it finishes.'); }
+    if (S.renderHidden) { S.out.reelInt = true; throw new Error('The screen locked or TripEdit went to the background, so the video stopped. Your edit is saved: tap Create video and keep this screen open until it finishes.'); }
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-${xf === 'land' ? 'landscape' : xf}${S.expQ && S.expQ !== 'best' ? '-' + EXPQ[S.expQ].p + 'p' : ''}${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
     toast('Video ready'); growAfterExport();
   } catch (e) { if (S.renderHidden) { toast(e.message, 9000); console.warn(e); } else { toast('Rendering failed: ' + e.message); console.error(e); } }
-  finally { try { lock?.release(); } catch (e) { } S.rendering = false; delete P.renderAt; saveProject(true); }
+  finally { S.rendering = false; delete P.renderAt; saveProject(true); }
   refresh();
-};
+}
 A.makePhotos = async () => {
   const P = S.project, scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover] : albumSections(P).flatMap(s => s.items.map(i => i.id));
