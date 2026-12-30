@@ -26,22 +26,22 @@ function stabShift(a, b, w, h, R) {
   return [bx - R + fx, by - R + fy];
 }
 /* the camera path of a clip from a to b seconds, and the offsets that steady it */
-async function stabAnalyze(blob, a, b) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
-  const url = URL.createObjectURL(blob); v.src = url; let c = null, mid = null;
+// onK(share done) may return false to stop early (then null comes back)
+async function stabAnalyze(blob, a, b, onK) {
+  const url = URL.createObjectURL(blob); let v = null, c = null, mid = null;
   try {
-    await once(v, 'loadedmetadata', 15000); if (!v.videoWidth) throw new Error('no picture');
+    v = await openVideo(url); await vidReady(v, 10000).catch(() => { }); if (!v.videoWidth) throw new Error('no picture');
     b = Math.min(b, v.duration || b); const n = Math.max(3, Math.round((b - a) * STAB_FPS) + 1), w = STAB_W, h = Math.max(24, Math.round(w * v.videoHeight / v.videoWidth)), R = 8;
     c = canvasOf(w, h); const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
     // shrink in two steps: a single big step skips pixels and the fine detail flickers, which throws the matching off
     mid = canvasOf(w * 4, h * 4); const mx2 = mid.getContext('2d'); mx2.imageSmoothingQuality = 'high';
     const px = [0], py = []; py.push(0); let prev = null;
     for (let k = 0; k < n; k++) {
-      v.currentTime = Math.min(a + k / STAB_FPS, Math.max(0, (v.duration || b) - 0.02)); await once(v, 'seeked', 8000);
+      await seekFrame(v, Math.min(a + k / STAB_FPS, Math.max(0, (v.duration || b) - 0.02)), 8000);
       mx2.drawImage(v, 0, 0, w * 4, h * 4); x.drawImage(mid, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
       for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
       if (prev) { const [dx, dy] = stabShift(prev, g, w, h, R); px.push(px[px.length - 1] + dx); py.push(py[py.length - 1] + dy); }
-      prev = g; if (k % 6 === 5) await sleep(0); // let the page breathe
+      prev = g; if (k % 6 === 5) { await sleep(0); if (onK && onK(k / n) === false) return null; } // let the page breathe
     }
     // the steady path: a gentle average over about a second
     const sg = STAB_FPS * 0.45, rad = Math.ceil(sg * 3), smooth = p => p.map((_, i) => { let s = 0, ws = 0; for (let j = Math.max(0, i - rad); j <= Math.min(p.length - 1, i + rad); j++) { const wt = Math.exp(-((j - i) ** 2) / (2 * sg * sg)); s += p[j] * wt; ws += wt; } return s / ws; });
@@ -52,7 +52,7 @@ async function stabAnalyze(blob, a, b) {
     const room = Math.min(mx, STAB_MAX);
     if (stabAnalyze.debug) stabAnalyze.debug = { px, py };
     return { v: STAB_V, t0: Math.round(a * 100) / 100, t1: Math.round(b * 100) / 100, fps: STAB_FPS, dx: ox.map(q => Math.round(q * 1e4)), dy: oy.map(q => Math.round(q * 1e4)), shake: Math.round(shake * 1e5) / 1e5, z: Math.round((1 + 2 * room + 0.01) * 1000) / 1000 };
-  } finally { freeCanvas(c); freeCanvas(mid); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  } finally { freeCanvas(c); freeCanvas(mid); shutVideo(v); URL.revokeObjectURL(url); }
 }
 /* the part of each reel clip to check (all of a short clip, else the parts used, with a second either side) */
 function stabTodo(P) {

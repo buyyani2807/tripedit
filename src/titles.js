@@ -181,7 +181,7 @@ function skyCut(src) {
 const SKYCUT = new WeakMap();
 const skyFor = src => { if (!SKYCUT.has(src)) { let c = null; try { c = skyCut(src); } catch (e) { } SKYCUT.set(src, c); } return SKYCUT.get(src); };
 /* draws the cut-out where its photo was last drawn. q: the crop used, src: the photo */
-function drawCut(ctx, W, H, src, q, filt) { const c = skyFor(src); if (!c) return; const k = c.width / srcW(src); ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = 'transparent'; if ('filter' in ctx && filt) ctx.filter = filt; ctx.drawImage(c, q.x * k, q.y * k, q.w * k, q.h * k, 0, 0, W, H); ctx.restore(); }
+function drawCut(ctx, W, H, src, q, filt) { const c = skyFor(src); if (!c) return; const g = filt && filt !== 'none' && !ctxFilterOK() && gradeGL(c, filt) || c, k = g.width / srcW(src); ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = 'transparent'; if ('filter' in ctx && filt) ctx.filter = filt; ctx.drawImage(g, q.x * k, q.y * k, q.w * k, q.h * k, 0, 0, W, H); ctx.restore(); }
 
 /* ---------- a template's title and overlay as layers ----------
    fill: fills {place} and the like. b: beats it stays (none: to the end) */
