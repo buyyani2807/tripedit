@@ -109,8 +109,8 @@ async function tplFrame(c) {
   finally { v.removeAttribute('src'); v.load(); }
 }
 async function tplSlide(c, look, mark) {
-  const W = 1080, H = 1350, cv = canvasOf(W, H), x = cv.getContext('2d'), src = await tplFrame(c), q = cropRect(srcW(src), srcH(src), W / H, { fx: 0.5, fy: 0.45 }), lk = VFILT[look] || VFILT.none;
-  if ('filter' in x && lk[1] !== 'none') x.filter = lk[1]; x.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H); x.filter = 'none';
+  const W = 1080, H = 1350, cv = canvasOf(W, H), x = cv.getContext('2d'), [src, f] = gradeFor(await tplFrame(c), (VFILT[look] || VFILT.none)[1]), q = cropRect(srcW(src), srcH(src), W / H, { fx: 0.5, fy: 0.45 }), lk = VFILT[look] || VFILT.none;
+  if ('filter' in x) x.filter = f; x.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H); x.filter = 'none';
   if (lk[2]) { x.globalCompositeOperation = lk[2][1]; x.globalAlpha = lk[2][2]; x.fillStyle = lk[2][0]; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; }
   if (mark) drawMark(x, W, H);
   return toBlob(cv, 'image/jpeg', 0.9);
