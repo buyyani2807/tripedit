@@ -278,6 +278,8 @@ function scoreItems(list, night) {
     if (it.votes) it._q += 0.05 * Math.min(3, it.votes); // Friends trip: stars from the group
   }
 }
+// closed eyes leave a photo out, unless the person chose it themselves (must-include, added back, their pick of the takes)
+const shutOut = i => i.type === 'photo' && !i.locked && !i.restored && !i.gpick && !i.gkeep && !i.excluded && eyesShut(i.fa);
 function curate(P) {
   regroup(P);
   const items = ready(P), photos = items.filter(i => i.type === 'photo'), vids = items.filter(i => i.type === 'video');
@@ -290,10 +292,10 @@ function curate(P) {
   for (const { items: g, kind } of groups) {
     const id = 'c' + g[0].id; g.forEach(i => { i._cl = g.length > 1 ? id : null; i._clKind = kind; i._clSize = g.length; i._bs = null; i._flaws = []; });
     const open = g.filter(i => !i.excluded); if (!open.length) continue;
-    if (g.length === 1) { cands.push(...open); g[0]._clWhy = ''; continue; }
+    if (g.length === 1) { g[0]._clWhy = ''; if (shutOut(g[0])) g[0]._skip = 'Eyes closed'; else cands.push(...open); continue; }
     const ranked = rankGroup(open), mine = open.find(i => i.gpick), locked = open.filter(i => i.locked);
     const best = mine || locked[0] || ranked[0], keep = open.filter(i => i !== best && (i.gkeep || i.locked));
-    cands.push(best, ...keep);
+    if (shutOut(best)) best._skip = 'Eyes closed in every take'; else cands.push(best); cands.push(...keep);
     for (const i of open) if (i !== best && !keep.includes(i)) i._skip = (kind === 'dup' ? 'Duplicate of a picked photo' : kind === 'burst' ? 'Burst shot — a stronger frame was picked' : 'Another take of a picked shot') + (i._flaws.length ? ' · ' + i._flaws.join(', ') : '');
     best._clWhy = mine ? `Your pick of ${g.length} similar photos` : `Best of ${g.length} similar photos · ${whyText(ranked[0]._bwhy).toLowerCase()}`;
     keep.forEach(i => i._clWhy = 'You kept this take too');
