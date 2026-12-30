@@ -380,8 +380,9 @@ function vPaintCompact() {
 const vNote = m => { const n = $('#vnote'); if (n) n.textContent = m; };
 const vClipList = () => `<ul class="vclips">${V.clips.map(c => `<li class="vclip ${c.status}">
       <span class="vth">${c.thumb ? `<img src="${c.thumb}" alt="">` : `<i>${c.kind === 'photo' ? 'Photo' : 'Video'}</i>`}</span>
-      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? 'Photo' : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound') + (c.note ? ' · ' + esc(c.note) : '')) : c._job ? 'Reading…' : 'Next in line…'}</span></span>
+      <span class="vmeta"><b>${esc(c.name)}</b><span class="small muted">${c.status === 'error' ? esc(c.error) : c.status === 'done' ? (c.kind === 'photo' ? (c.shut ? (c.useShut ? 'Photo · eyes closed, used anyway' : 'Photo · eyes closed, left out of the reel') : 'Photo') : fmtDur(c.dur) + (c.speech?.talk ? ' · speech found' : c.pcm ? ' · no speech' : ' · no sound') + (c.note ? ' · ' + esc(c.note) : '')) : c._job ? 'Reading…' : 'Next in line…'}</span></span>
       ${c.kind === 'video' && c.status === 'done' ? `<span class="seg2" role="group" aria-label="Clip type"><button data-act="vRole" data-id="${c.id}" data-r="talk" aria-pressed="${c.role === 'talk'}">Talking</button><button data-act="vRole" data-id="${c.id}" data-r="broll" aria-pressed="${c.role === 'broll'}">B-roll</button></span>` : ''}
+      ${c.kind === 'photo' && c.shut ? `<button class="btn sm" data-act="vUseShut" data-id="${c.id}">${c.useShut ? 'Leave out' : 'Use it'}</button>` : ''}
       <button class="btn ghost sm" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></li>`).join('')}</ul>
     <div class="row"><button class="btn sm" data-act="vPick">Add more</button><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`;
 function vPaintClips() {
@@ -918,6 +919,7 @@ function vAgainSame() {
   const h = $('#vstyles')?.previousElementSibling; (h || $('#vMakeBtn'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function vAgainNew() { vdForget(); A.vClear(); A.vPick(); scrollTo({ top: 0, behavior: 'smooth' }); }
+A.vUseShut = d => { const c = V.clips.find(x => x.id === d.id); if (!c) return; c.useShut = !c.useShut; vPaintClips(); if (V.plan) vRebuild(); };
 A.vDelReel = () => vLeaveReel(vAgainSame, true);
 A.vAgainSame = () => vLeaveReel(vAgainSame);
 A.vAgainNew = () => vLeaveReel(vAgainNew);

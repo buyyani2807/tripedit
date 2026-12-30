@@ -103,6 +103,8 @@ async function analyzeFaces(it, people) {
     const big = mainFaces(it.fa).length; if (big > (it.m.faces || 0)) it.m.faces = big;
   } finally { freeCanvas(c); }
 }
+/* true when someone in the photo has their eyes shut (only the main faces count, not a small face far behind) */
+function eyesShut(fa) { return fa?.v === FACE_V && mainFaces(fa).some(f => f.lm && faceScore(f, 0).closed); }
 const mainFaces = fa => { const f = (fa?.f || []).filter(x => x.lm || x.s >= 0.8), mx = Math.max(0, ...f.map(x => x.w)); return f.filter(x => x.w >= 0.45 * mx); };
 function matchFaces(A, B) {
   const pairs = [];
@@ -260,7 +262,9 @@ const whyText = w => { const s = w.join(', '); return s.charAt(0).toUpperCase() 
 function needFaces(P) {
   if (S.faceOff) return [];
   const photos = ready(P).filter(i => i.type === 'photo');
-  return groupSimilar(photos, true).filter(g => g.items.length > 1).flatMap(g => g.items).filter(i => i.fa?.v !== FACE_V && !i.faErr);
+  // look-alikes (to pick the best take) and every photo that may have people in it (closed eyes keep a photo out of the picks)
+  const look = new Set(groupSimilar(photos, true).filter(g => g.items.length > 1).flatMap(g => g.items));
+  return photos.filter(i => (look.has(i) || i.m?.faces > 0 || i.m?.skin > 0.015) && i.fa?.v !== FACE_V && !i.faErr);
 }
 async function runBestCheck(P) {
   if (S.bestRun?.P === P) return S.bestRun.job;

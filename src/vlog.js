@@ -101,7 +101,7 @@ async function vAnalyzeOne(c) {
     if (c.kind === 'photo') {
       const meta = await readJpegMeta(c.file).catch(() => ({})); if (meta.time) { c.time = meta.time; c.dated = true; } if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; } // when and where it was taken (an iPhone gives picked files today's date)
       const im = await decodeImage(c.file); c.w = srcW(im); c.h = srcH(im); c.dur = 0;
-      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); { const sm = scaled(t, 256); c.m = analyzeCanvas(sm); freeCanvas(sm); } c.still = await vStillOf(im); if (im.close) im.close(); // c.m: the scene, for edits around the footage
+      const t = scaled(im, 360); c.thumb = t.toDataURL('image/jpeg', 0.7); { const sm = scaled(t, 256); c.m = analyzeCanvas(sm); freeCanvas(sm); } c.still = await vStillOf(im); await vEyes(c, im); if (im.close) im.close(); // c.m: the scene, for edits around the footage
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
     const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) { c.time = meta.time; c.dated = true; } if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
@@ -111,6 +111,16 @@ async function vAnalyzeOne(c) {
     if (!c.role) c.role = c.speech.talk ? 'talk' : 'broll';
     c.status = 'done';
   } catch (e) { c.status = 'error'; c.error = e.message || 'Could not read this file'; c.retry = /too long|didn’t open/.test(c.error); }
+}
+/* a photo with people in it gets a face check on this device (best.js): closed eyes keep it out of the reel.
+   If the face models can't load on this phone, nothing is left out. */
+let VEYES_OFF = false;
+async function vEyes(c, im) {
+  c.shut = false; if (VEYES_OFF || !(c.m?.skin > 0.015)) return;
+  let cv = null;
+  try { await faceTools(); cv = scaled(im, FACE_MAX); c.shut = eyesShut({ v: FACE_V, f: await faceScan(cv, c.m.skin, null) }); }
+  catch (e) { VEYES_OFF = true; console.warn('eye check off', e); }
+  finally { if (cv) freeCanvas(cv); }
 }
 /* a photo's working copy (up to 2200 px) is kept as a JPEG picture, not a canvas: Safari caps the memory of all canvases
    together, and two dozen photo canvases used it up, after which iPhone videos stopped giving frames */
@@ -316,7 +326,10 @@ async function vLoadSong(file, buf) {
 function vPlan() {
   const o = V.opt, st = VSTYLE[o.style] || VSTYLE.vlog, ok = V.clips.filter(c => c.status === 'done');
   if (st.plain) return vPlainPlan(ok);
-  const talk = ok.filter(c => c.role === 'talk' && c.kind === 'video'), roll = ok.filter(c => c.role !== 'talk');
+  const talk = ok.filter(c => c.role === 'talk' && c.kind === 'video'); let roll = ok.filter(c => c.role !== 'talk');
+  // photos where someone's eyes are closed stay out, as long as two or more other photos or clips are left
+  const shut = roll.filter(c => c.kind === 'photo' && c.shut && !c.useShut), shutNote = shut.length && roll.length - shut.length >= 2 ? `Left out ${plural(shut.length, 'photo')} where eyes are closed.` : '';
+  if (shutNote) roll = roll.filter(c => !shut.includes(c));
   const { beat, off } = vBeatGrid(), rnd = mulberry32(o.seed * 7919 + 17), pre = VPRESET[o.preset];
   const used = new Map(); // clip id -> [[a,b]] windows already shown
   const overlaps = (id, a, b) => (used.get(id) || []).some(r => a < r[1] + 0.3 && b > r[0] - 0.3);
@@ -401,6 +414,7 @@ function vPlan() {
   for (const s of segs) for (const c of s.cuts || []) c.at = c.start - s.start;
   const tpt = !montage && vTpl(); if (tpt?.look) for (const s of segs) s.look = s.look || tpt.look; // talking reels keep their cuts and take the template's look
   const raw = talk.reduce((a, c) => a + c.dur, 0);
+  if (shutNote) notes.push(shutNote);
   return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0, story, tpl: montage && tp ? tp.id : '' });
 }
 function vPlainPlan(ok) {

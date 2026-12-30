@@ -6,7 +6,7 @@
    vdf:<id>:c:<clip> / :a:<sound> / :p:<overlay> / :m = the files it needs. Discard, "Clear all", deleting the reel and
    starting a new one after it delete the copy; nothing else does, so work is never dropped without being asked. */
 const VD = { id: null, key: '', kept: new Set(), saving: null, gone: new Set(), warned: false, pcm: null };
-const VD_CLIP = ['id', 'name', 'kind', 'time', 'dated', 'lat', 'lon', 'w', 'h', 'dur', 'thumb', 'm', 'wins', 'role', 'motion', 'exposure', 'blind', 'note', 'speech', 'stab'];
+const VD_CLIP = ['id', 'name', 'kind', 'time', 'dated', 'lat', 'lon', 'w', 'h', 'dur', 'thumb', 'm', 'wins', 'role', 'motion', 'exposure', 'blind', 'note', 'speech', 'stab', 'shut', 'useShut'];
 const vdPlan = () => { const { shots, ...p } = V.plan; return p; };
 // what a change is measured by: everything the creator can edit, without the bulky parts read from the clips
 const vdKey = () => JSON.stringify([V.opt, V.plan.segs, V.layers, V.audio, V.edits, V.words.size, V.music?.name, V.tripPlace, V.clips.map(c => [c.id, c.role, c.stab?.t1])]);
