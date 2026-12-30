@@ -417,8 +417,14 @@ async function mrRec(canvas, ac, node, opt = {}) {
   return { vtrack, frame() { }, async stop() { await sleep(150); await new Promise(r => { rec.onstop = r; rec.stop(); }); return new Blob(chunks, { type: recType(rec, mime) }); } };
 }
 async function startRec(canvas, ac, node, opt) {
-  if (useWC()) try { return await wcRec(canvas, ac, node, opt); } catch (e) { console.warn('WebCodecs recording unavailable, using MediaRecorder', e); }
-  return mrRec(canvas, ac, node, opt);
+  let r = null;
+  if (useWC()) try { r = await wcRec(canvas, ac, node, opt); } catch (e) { console.warn('WebCodecs recording unavailable, using MediaRecorder', e); }
+  r = r || await mrRec(canvas, ac, node, opt);
+  // a phone whose recorder has no encoder for this video hands back a file of a few hundred bytes that no app opens:
+  // say the export failed instead of offering it as the video
+  const stop = r.stop.bind(r);
+  r.stop = async (...a) => { const b = await stop(...a); if (b && b.size < 4096) throw new Error('this phone made an empty video file. Try again, or try a lower quality (720p)'); return b; };
+  return r;
 }
 function scaled(src, maxSide) { const w = srcW(src), h = srcH(src), k = Math.min(1, maxSide / Math.max(w, h)); const c = canvasOf(w * k, h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
 const toBlob = (c, type = 'image/jpeg', q = 0.85) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), type, q));

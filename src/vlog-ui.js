@@ -94,7 +94,7 @@ class VlogPlayer {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
     if (bg !== 'fill' && diff) {
-      if (bg === 'blur') { const q = cropRect(sw, shh, W / H, {}); if ('filter' in ctx) ctx.filter = `blur(${Math.round(Math.min(W, H) * 0.03)}px) brightness(0.6) saturate(1.2)`; ctx.drawImage(src, q.x, q.y, q.w, q.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); }
+      if (bg === 'blur') { const q = cropRect(sw, shh, W / H, {}); if (ctxFilterOK()) { ctx.filter = `blur(${Math.round(Math.min(W, H) * 0.03)}px) brightness(0.6) saturate(1.2)`; ctx.drawImage(src, q.x, q.y, q.w, q.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); } else vSoftBg(ctx, src, q, W, H); }
       else if (bg === 'grad') { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ffb03a'); g.addColorStop(0.52, '#ff4f7b'); g.addColorStop(1, '#a35bff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
       else { ctx.fillStyle = bg === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
       if ('filter' in ctx) ctx.filter = cf; const k = Math.min(W / sw, H / shh) * z, w = sw * k, h = shh * k; if (stb) { const cw = w / stb.z, chh = h / stb.z; ctx.save(); ctx.beginPath(); ctx.rect((W - cw) / 2, (H - chh) / 2, cw, chh); ctx.clip(); } ctx.drawImage(src, (W - w) / 2 - mv[0] * w, (H - h) / 2 - mv[1] * h, w, h); if (stb) ctx.restore();
@@ -122,7 +122,7 @@ class VlogPlayer {
     else if (tr === 'fade') { ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1 - e; ctx.drawImage(this.snap, 0, 0); }
     else if (tr === 'flash') { ctx.drawImage(p < 0.3 ? this.snap : base, 0, 0); ctx.globalAlpha = 1 - Math.abs(p - 0.3) / 0.7; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
     else if (tr === 'slide') { ctx.drawImage(this.snap, -e * W, 0); ctx.drawImage(base, (1 - e) * W, 0); }
-    else if (tr === 'whip') { if ('filter' in ctx) ctx.filter = `blur(${Math.round(Math.sin(p * Math.PI) * W * 0.02)}px)`; ctx.drawImage(this.snap, -e * W * 1.1, 0); ctx.drawImage(base, (1 - e) * W * 1.1, 0); ctx.filter = 'none'; }
+    else if (tr === 'whip') { if (ctxFilterOK()) ctx.filter = `blur(${Math.round(Math.sin(p * Math.PI) * W * 0.02)}px)`; ctx.drawImage(this.snap, -e * W * 1.1, 0); ctx.drawImage(base, (1 - e) * W * 1.1, 0); ctx.filter = 'none'; }
     else if (tr === 'zoom') { ctx.save(); ctx.globalAlpha = 1 - e; ctx.translate(W / 2, H / 2); ctx.scale(1 + e * 0.6, 1 + e * 0.6); ctx.drawImage(this.snap, -W / 2, -H / 2); ctx.restore(); ctx.save(); ctx.globalAlpha = e; ctx.translate(W / 2, H / 2); const k = 1.4 - 0.4 * e; ctx.scale(k, k); ctx.drawImage(base, -W / 2, -H / 2); ctx.restore(); }
     else if (tr === 'spin') { ctx.drawImage(this.snap, 0, 0); ctx.save(); ctx.globalAlpha = e; ctx.translate(W / 2, H / 2); ctx.rotate((1 - e) * Math.PI * 0.5); const k = 0.4 + 0.6 * e; ctx.scale(k, k); ctx.drawImage(base, -W / 2, -H / 2); ctx.restore(); }
     else if (tr === 'glitch') { const n = 14, hh = H / n; for (let k = 0; k < n; k++) { const r = Math.sin(k * 91.7 + Math.floor(t * 30) * 13.1), src = r * 0.5 + 0.5 < p ? base : this.snap, dx = r * W * 0.08 * (1 - p); ctx.drawImage(src, 0, k * hh, W, hh, dx, k * hh, W, hh); } }
@@ -330,6 +330,17 @@ class VlogPlayer {
   cleanup() { this.dead = true; this.stopPips(); this.emo?.forEach(freeCanvas); this.emo = null; [this.base, this.snap, this.rotC, this.tv?.map?.fg].forEach(freeCanvas); this.tv = null; this.snap = this.rotC = null; try { this.src?.stop(); } catch (e) { } for (const k of [...this.ready.keys()]) this.drop(k); this.prep.forEach((p, k) => p.then(() => this.drop(k))); this.prep.clear(); if (this.attached) { this.c.remove(); this.attached = false; } if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => { }); }
 }
 const cap_i = (line, w) => line.words.indexOf(w);
+/* the blurred background behind a video that doesn't fill the frame, for phones whose canvas ignores ctx.filter (iPhone
+   Safari drew it sharp): shrink to a few pixels and stretch back, darkened. Two small canvases kept for every frame. */
+const VSOFT = { a: null, b: null };
+function vSoftBg(ctx, src, q, W, H) {
+  const k = 160 / Math.max(q.w, q.h), aw = Math.max(1, Math.round(q.w * k)), ah = Math.max(1, Math.round(q.h * k)), j = 16 / Math.max(aw, ah), bw = Math.max(2, Math.round(aw * j)), bh = Math.max(2, Math.round(ah * j));
+  const a = VSOFT.a = VSOFT.a && VSOFT.a.width === aw && VSOFT.a.height === ah ? VSOFT.a : canvasOf(aw, ah), b = VSOFT.b = VSOFT.b && VSOFT.b.width === bw && VSOFT.b.height === bh ? VSOFT.b : canvasOf(bw, bh);
+  const ax = a.getContext('2d'), bx = b.getContext('2d'); ax.imageSmoothingQuality = bx.imageSmoothingQuality = 'high';
+  ax.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, aw, ah); bx.drawImage(a, 0, 0, bw, bh);
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(b, 0.5, 0.5, bw - 1, bh - 1, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 
 /* ---------- Reel Studio screen ---------- */
