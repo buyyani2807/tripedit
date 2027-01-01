@@ -18,6 +18,8 @@ function vKeepUp(v, exp, rate, lead = 0) {
   const want = clamp(rate * (v._late > 0 ? 1.4 : v._late < 0 ? 0.7 : 1), 0.1, 8); if (Math.abs(v.playbackRate - want) > 0.04) v.playbackRate = want;
   return false;
 }
+/* how long this phone takes to get a clip moving after play(), in seconds: learnt while playing, so the run-up fits the phone */
+let VSTART = IOS ? 0.5 : 0.2;
 class VlogPlayer {
   constructor(canvas, plan, cap, mix, opt = {}) {
     this.c = canvas; this.ctx = canvas.getContext('2d'); this.W = canvas.width; this.H = canvas.height;
@@ -34,13 +36,28 @@ class VlogPlayer {
     const c = vClip(sh.clip); if (!c) throw new Error('missing clip');
     if (c.kind === 'photo') return { kind: 'photo', img: c.still, c };
     const v = takeVideo(); v.src = c.url;
-    try { await vidReady(v); v.currentTime = sh.in; await once(v, 'seeked', 8000).catch(() => { }); } catch (e) { giveVideo(v); throw e; }
+    // playing live, the next clip is started a moment before its cut (the run-up), so it is already moving when it comes on
+    const sp0 = sh.cv ? vCurveRate(sh.cv, sh.soff / sh.sdur) * (sh.sp || 1) : sh.sp || 1, pre = this.timed || sh.frz || sh.rev ? 0 : Math.min(clamp(VSTART + 0.1, 0.25, 1.2), sh.in / sp0);
+    try { await vidReady(v); v.currentTime = sh.in - pre * sp0; await once(v, 'seeked', 8000).catch(() => { }); } catch (e) { giveVideo(v); throw e; }
     if (sh.frz) { const img = await createImageBitmap(v).catch(() => null); giveVideo(v); if (!img) throw new Error('no frame'); return { kind: 'video', img, frz: 1, c }; }
     if (sh.rev) { const frames = await vRevFrames(v, sh, this.W, this.H); giveVideo(v); return { kind: 'video', frames, c }; }
-    v.playbackRate = sh.sp || 1; v.defaultPlaybackRate = sh.sp || 1;
-    return { kind: 'video', v, c };
+    v.playbackRate = v.defaultPlaybackRate = clamp(sp0, 0.1, 8);
+    const r = { kind: 'video', v, c, pre };
+    // the time of the picture that is really on show: currentTime can run ahead of it while a phone's decoder starts up
+    if (this.timed && v.requestVideoFrameCallback) { const cb = (n, m) => { r.mt = m.mediaTime; r.cn = (r.cn || 0) + 1; r.cb = v.requestVideoFrameCallback(cb); }; r.cb = v.requestVideoFrameCallback(cb); }
+    return r;
   }
-  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.frz) r.img?.close?.(); if (r?.v) giveVideo(r.v); this.ready.delete(i); this.prep.delete(i); }
+  /* timed export: may the reel's clock go on at time t? Only when the clip on show has really got there. A clip that won't
+     play is stepped through by seeking after 4 s, and after 10 s the reel goes on without waiting for it */
+  arrived(t, now) {
+    const i = this.shotAt(t), sh = this.shots[i], r = this.ready.get(i); if (!sh) return true; if (!r) return false; if (!r.v || r.err || r.give) return true;
+    const v = r.v, rate = Math.max(1, sh.cv ? vCurveRate(sh.cv, (sh.soff + t - sh.start) / sh.sdur) * (sh.sp || 1) : sh.sp || 1), want = Math.min(vSrcAt(sh, t - sh.start), Math.max(0, (v.duration || 1e9) - 0.04));
+    const seen = r.noPlay || !r.cn || v.currentTime - r.mt > 0.5 ? v.currentTime : r.mt /* (a browser that stops telling: go by the video's clock) */, far = want - seen;
+    if (v.readyState >= 2 && !v.seeking && (v.ended || r.noPlay ? Math.abs(far) < 0.08 || v.ended : !v.paused && v.currentTime !== r.at0 && far < 0.15 * rate)) { r.late = 0; return true; }
+    r.late = r.late || now; if (now - r.late > 10000) r.give = true; else if (now - r.late > 4000 && !r.noPlay) { r.noPlay = true; v.pause(); }
+    return false;
+  }
+  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.frz) r.img?.close?.(); if (r?.v) { if (r.cb) try { r.v.cancelVideoFrameCallback(r.cb); } catch (e) { } giveVideo(r.v); } this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
     if (this.dead || this === V.poster && V.player) return false; // the still preview shares its canvas with the playing one
@@ -51,7 +68,7 @@ class VlogPlayer {
     if (i !== this.i) {
       if (this.i >= 0 && sh.si != null && this.plan.segs[sh.si]?.start === sh.start) { this.snap = this.snap || canvasOf(this.W, this.H); this.snap.getContext('2d').drawImage(this.base, 0, 0); this.snapFor = sh.si; }
       const old = this.ready.get(this.i); if (old?.v) old.v.pause();
-      for (const k of [...this.ready.keys()]) if (k < i - 1 || k > i + (IOS ? 3 : 4)) this.drop(k); // iPhones run out of video decoders and memory sooner
+      for (const k of [...this.ready.keys()]) if (k < i - (this.timed && IOS ? 0 : 1) || k > i + (IOS ? 3 : 4)) this.drop(k); // iPhones run out of video decoders and memory sooner
       this.i = i; for (let k = 1; k <= (IOS ? 2 : 3); k++) this.load(i + k);
     }
     const lt = t - sh.start;
@@ -59,8 +76,14 @@ class VlogPlayer {
     else if (r.v) {
       const exp = Math.min(vSrcAt(sh, lt), Math.max(0, (r.v.duration || 1e9) - 0.04)), rate = clamp(sh.cv ? vCurveRate(sh.cv, (sh.soff + lt) / sh.sdur) * (sh.sp || 1) : sh.sp || 1, 0.1, 8);
       if (live) {
+        if (r.at0 == null) { r.at0 = r.v.paused ? r.v.currentTime : -1; if (r.v.paused && !this.timed) r.p0 = performance.now(); }
         if (r.v.paused && !r.v.ended && !r.v.seeking && !r.noPlay && !this.hold) r.v.play().catch(e => { if (e?.name === 'NotAllowedError') r.noPlay = true; }); // refused: step through the clip by seeking instead
-        if (r.noPlay) { if (Math.abs(r.v.currentTime - exp) > 0.07 && !r.v.seeking) r.v.currentTime = exp; } else vKeepUp(r.v, exp, rate);
+        if (r.noPlay) { if (Math.abs(r.v.currentTime - exp) > 0.07 && !r.v.seeking) r.v.currentTime = exp; } else vKeepUp(r.v, exp, rate * (this.pace || 1));
+        if (!this.timed) {
+          const on = [r];
+          for (const k of [1, 2]) { const n = this.ready.get(i + k), s2 = this.shots[i + k]; if (!n?.v) continue; on.push(n); if (n.pre && n.v.paused && !n.noPlay && !this.hold && s2.start - t <= n.pre) { n.p0 = n.p0 || performance.now(); n.at0 = n.at0 ?? n.v.currentTime; n.v.play().catch(() => { }); } } // the run-up of the next clips (two, when shots are short)
+          for (const q of on) if (q.p0 && q.v.currentTime > q.at0 + 0.01) { const s = (performance.now() - q.p0) / 1000 - (q.v.currentTime - q.at0) / (q.v.playbackRate || 1); VSTART = clamp(VSTART * 0.5 + s * 0.5, 0, 1.5); q.p0 = 0; }
+        }
       }
       else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking) r.v.currentTime = exp;
       if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt); else this.wait = !r.noPlay; // play() stops the sound until the picture is there
@@ -117,12 +140,11 @@ class VlogPlayer {
     if (xf) vDrawXf(ctx, base, xf, W, H);
     else if (!tr) ctx.drawImage(base, 0, 0);
     else if (tr === 'open') { ctx.globalAlpha = e; ctx.drawImage(base, 0, 0); } // first clip with Fade: fades in from black
-    else if (tr === 'swipeup' || tr === 'swipedown' || tr === 'zoomblur') vBlurTr(tr, p, W, H, (dx, dy, k, w) => { const im = w ? base : this.snap; if (k === 1) ctx.drawImage(im, dx, dy); else ctx.drawImage(im, W * (1 - k) / 2 + dx, H * (1 - k) / 2 + dy, W * k, H * k); }, ctx);
+    else if (tr === 'swipeup' || tr === 'swipedown' || tr === 'whip' || tr === 'zoomblur') vBlurTr(tr, p, W, H, (dx, dy, k, w) => { const im = w ? base : this.snap; if (k === 1) ctx.drawImage(im, dx, dy); else ctx.drawImage(im, W * (1 - k) / 2 + dx, H * (1 - k) / 2 + dy, W * k, H * k); }, ctx);
     else if (tr === 'dip') { ctx.globalAlpha = p < 0.5 ? 1 - p * 2 : p * 2 - 1; ctx.drawImage(p < 0.5 ? this.snap : base, 0, 0); } // old shot to black, then the new one up from black
     else if (tr === 'fade') { ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1 - e; ctx.drawImage(this.snap, 0, 0); }
     else if (tr === 'flash') { ctx.drawImage(p < 0.3 ? this.snap : base, 0, 0); ctx.globalAlpha = 1 - Math.abs(p - 0.3) / 0.7; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
-    else if (tr === 'slide') { ctx.drawImage(this.snap, -e * W, 0); ctx.drawImage(base, (1 - e) * W, 0); }
-    else if (tr === 'whip') { if (ctxFilterOK()) ctx.filter = `blur(${Math.round(Math.sin(p * Math.PI) * W * 0.02)}px)`; ctx.drawImage(this.snap, -e * W * 1.1, 0); ctx.drawImage(base, (1 - e) * W * 1.1, 0); ctx.filter = 'none'; }
+    else if (tr === 'slide') { const x = Math.round((1 - e) * W); ctx.drawImage(this.snap, x - W, 0); ctx.drawImage(base, x, 0); }
     else if (tr === 'zoom') { ctx.save(); ctx.globalAlpha = 1 - e; ctx.translate(W / 2, H / 2); ctx.scale(1 + e * 0.6, 1 + e * 0.6); ctx.drawImage(this.snap, -W / 2, -H / 2); ctx.restore(); ctx.save(); ctx.globalAlpha = e; ctx.translate(W / 2, H / 2); const k = 1.4 - 0.4 * e; ctx.scale(k, k); ctx.drawImage(base, -W / 2, -H / 2); ctx.restore(); }
     else if (tr === 'spin') { ctx.drawImage(this.snap, 0, 0); ctx.save(); ctx.globalAlpha = e; ctx.translate(W / 2, H / 2); ctx.rotate((1 - e) * Math.PI * 0.5); const k = 0.4 + 0.6 * e; ctx.scale(k, k); ctx.drawImage(base, -W / 2, -H / 2); ctx.restore(); }
     else if (tr === 'glitch') { const n = 14, hh = H / n; for (let k = 0; k < n; k++) { const r = Math.sin(k * 91.7 + Math.floor(t * 30) * 13.1), src = r * 0.5 + 0.5 < p ? base : this.snap, dx = r * W * 0.08 * (1 - p); ctx.drawImage(src, 0, k * hh, W, hh, dx, k * hh, W, hh); } }
@@ -196,7 +218,7 @@ class VlogPlayer {
     const lt = t - L.t0, inp = clamp(lt / 0.3, 0, 1), ez = 1 - (1 - inp) ** 3;
     if (m.kind !== 'photo') {
       const exp = clamp((L.pin || 0) + lt, 0, Math.max(0, m.dur - 0.05));
-      if (this.playing) { vKeepUp(el, exp, 1, 0.3); if (el.paused && !el.ended && el.readyState >= 2) el.play().catch(() => { }); }
+      if (this.playing) { vKeepUp(el, exp, this.pace || 1, 0.3); if (el.paused && !el.ended && el.readyState >= 2) el.play().catch(() => { }); }
       else if (Math.abs(el.currentTime - exp) > 0.05 && !el.seeking) { el.currentTime = exp; el.addEventListener('seeked', () => { if (!this.playing && this === V.poster) this.frame(V.tlT || 0, false); }, { once: true }); }
       if (el.readyState < 2) return;
     }
@@ -282,23 +304,28 @@ class VlogPlayer {
     const ac = this.ac = takeAC({ sampleRate: this.mix.sampleRate }); ac.resume().catch(() => { });
     let out = null, dest = null;
     if (record) { dest = out = ac.createGain(); } else if (!mute) out = ac.destination; else { out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); }
+    // on iPhones the recorder takes each picture with its own time in the reel, so the export isn't tied to the clock on the wall:
+    // it waits for every clip to be moving before it goes on. Recorded in real time, a 1 s shot was often over before its
+    // video had started (Jan 2027: 70% of the pictures in a 30 s reel of 4 videos were repeats, so it looked like a slideshow).
+    let rec = null; const startRecNow = async timedOnly => { if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
+      rec = await startRec(this.c, ac, dest, { vbr: this.W * this.H > 1.5e6 ? 10e6 : 6e6, abr: 192e3, buf: this.mix, timedOnly }); this.vtrack = rec?.vtrack; };
+    if (record && useWC()) { await startRecNow(true); this.timed = !!rec; }
     this.t = from; this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
     { const sh = this.shots[this.i], v = this.ready.get(this.i)?.v, at = v && vSrcAt(sh, from - sh.start); if (v && Math.abs(v.currentTime - at) > 0.05) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } } // from the middle of a clip: be there before the sound starts
-    if (this.dead) return null; // stopped while it was getting ready
-    if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
-    let rec = null;
-    if (record) { rec = await startRec(this.c, ac, dest, { vbr: this.W * this.H > 1.5e6 ? 10e6 : 6e6, abr: 192e3 }); this.vtrack = rec.vtrack; }
+    if (this.dead) { rec?.stop().catch(() => { }); return null; } // stopped while it was getting ready
+    if (record && !rec) await startRecNow();
     const total = this.plan.total, mx = mirror?.getContext('2d');
     // The soundtrack is the clock. To wait for a slow clip we stop the sound and start it again from the same spot,
     // rather than suspending the audio context: Safari may refuse to resume a suspended context without a new tap.
     let t0 = 0, held = 0;
     const startAt = at => { const src = this.src = ac.createBufferSource(); src.buffer = this.mix; src.connect(out); const when = ac.currentTime + 0.05; src.start(when, at); t0 = when - at; };
-    const hold = () => { if (this.hold) return; this.hold = true; held = clamp(ac.currentTime - t0, 0, total); try { this.src.stop(); } catch (e) { } this.ready.get(this.i)?.v?.pause(); };
+    const hold = () => { if (this.hold) return; this.hold = true; held = clamp(ac.currentTime - t0, 0, total); try { this.src.stop(); } catch (e) { } for (const k of [this.i, this.i + 1, this.i + 2]) this.ready.get(k)?.v?.pause(); };
     const go = () => { if (!this.hold) return; this.hold = false; startAt(held); };
     const vis = () => { if (document.hidden) hold(); };
     document.addEventListener('visibilitychange', vis);
-    this.frame(from, false); startAt(from); this.playing = true; this.hold = false; this.onStart?.();
-    await new Promise(resolve => {
+    this.frame(from, false); if (!this.timed) startAt(from); this.playing = true; this.hold = false; this.onStart?.();
+    if (this.timed) await this.runTimed(rec, { from, total, onTick, mx, mirror });
+    else await new Promise(resolve => {
       const step = () => {
         if (!this.playing) return resolve();
         const now = performance.now();
@@ -324,6 +351,34 @@ class VlogPlayer {
     let blob = null;
     if (rec) { try { blob = await rec.stop(); } catch (e) { this.cleanup(); throw e; } }
     this.cleanup(); if (this.lost) { const e = new Error('canvas lost'); e.lost = true; throw e; } return blob;
+  }
+  /* the timed export: the reel's own clock, which stands still while a clip gets going or the encoder catches up, and runs
+     slower (clips too) on a phone that can't draw 30 pictures a second. None of that shows in the finished video */
+  runTimed(rec, { from, total, onTick, mx, mirror }) {
+    let t = from, last = performance.now(), cost = 33, sent = -1, shot = -1;
+    return new Promise((resolve, reject) => {
+      const step = () => {
+        if (!this.playing) return resolve();
+        if (rec.failed) { this.playing = false; return resolve(); } // stop() reports what went wrong
+        const now = performance.now(), dt = now - last; last = now;
+        try {
+          const at = Math.min(t, total - 0.001), ok = this.frame(at, true); this.t = t;
+          if (this.i !== shot) { shot = this.i; this.pace = cost > 42 ? clamp(Math.round(33 / cost * 10) / 10, 0.4, 1) : 1; }
+          const go = ok && !rec.busy && this.arrived(at, now);
+          if (go) {
+            if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl'); this.drew = true;
+            if (dt < 400) cost += (dt - cost) * 0.1;
+            if (now - (this.lossAt || 0) > 500) { this.lossAt = now; if (canvasLost(this.ctx, IOS)) { this.lost = true; this.playing = false; return resolve(); } }
+            if (sent < 0 || at - sent >= 1 / 30 - 0.004) { rec.frame(at); sent = at; }
+            if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
+            if (t >= total - 0.001) { this.playing = false; onTick && onTick(1); return resolve(); }
+            t = Math.min(total, t + Math.min(dt, 50) / 1000 * this.pace); onTick && onTick(t / total);
+          } else { const v = this.ready.get(this.i)?.v; if (rec.busy && v && !v.paused && v.currentTime - vSrcAt(this.shots[this.i], at - this.shots[this.i].start) > 0.1) v.pause(); } // the encoder is behind: don't let the clip run on
+        } catch (e) { this.playing = false; return reject(e); }
+        this.raf = requestAnimationFrame(step);
+      };
+      this.raf = requestAnimationFrame(step);
+    });
   }
   stopPips() { this.pips?.forEach(giveVideo); this.pips?.clear(); }
   stop() { this.playing = false; cancelAnimationFrame(this.raf); this.cleanup(); }
@@ -514,7 +569,7 @@ function vPaintTL() {
     ${panel}`;
   vStabRun(); vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel)); if (V.ed) vEdMounted();
   const sc = $('#tlS'); sc.scrollLeft = vXAt(V.tlT || 0); vEdCtl();
-  let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { V.tlT = clamp(vTAt(sc.scrollLeft), 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); clearTimeout(vSeekT); vSeekT = setTimeout(() => vSeekPv(V.tlT), 160); }); };
+  let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!V.plan) return; V.tlT = clamp(vTAt(sc.scrollLeft), 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); clearTimeout(vSeekT); vSeekT = setTimeout(() => vSeekPv(V.tlT), 160); }); };
 }
 /* the reel's music on the editor's timeline: without it an added song looked like it hadn't been added. Tap it for the Music panel */
 const vMusOn = () => V.opt.music === 'own' ? !!V.music : !!STYLES[V.opt.music];
