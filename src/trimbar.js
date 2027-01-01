@@ -77,6 +77,7 @@ async function trimFilm(cv, key, src, dur, thumbUrl) {
   const tile = im => { const iw = im.videoWidth || im.naturalWidth || im.width, ih = im.videoHeight || im.naturalHeight || im.height; if (!iw || !ih) return null; const s = Math.max(fw / iw, H / ih), sw = fw / s, sh = H / s; return [(iw - sw) / 2, (ih - sh) / 2, sw, sh]; };
   if (thumbUrl) { const im = new Image(); im.src = thumbUrl; try { await im.decode(); const r = tile(im); if (r) for (let i = 0; i < n; i++) x.drawImage(im, ...r, i * fw, 0, fw, H); } catch (e) { } }
   if (!src || !dur) return;
+  TRIM_FILM.busy = (TRIM_FILM.busy || 0) + 1; // the timeline's own frames (vskin.js) wait for this
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = src;
   const wait = (ev, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); v.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true }); });
   try {
@@ -86,7 +87,7 @@ async function trimFilm(cv, key, src, dur, thumbUrl) {
       const r = tile(v); if (r) x.drawImage(v, ...r, i * fw, 0, fw, H);
     }
     if (cv.isConnected) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(cv, 0, 0); TRIM_FILM.set(key, c); if (TRIM_FILM.size > 30) TRIM_FILM.delete(TRIM_FILM.keys().next().value); }
-  } catch (e) { } finally { v.removeAttribute('src'); v.load(); }
+  } catch (e) { } finally { TRIM_FILM.busy--; v.removeAttribute('src'); v.load(); }
 }
 /* live look at a frame while a handle is dragged: one hidden video per open trim bar, drawn into the preview canvas */
 function trimPeeker(src, cv, crop) {

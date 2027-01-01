@@ -149,15 +149,15 @@ function vClipPanel(tool, s, c) {
     return `<div class="tlopt">${vSld('Clip sound', 'vcVol', 'vClipN', 'vol', 0, 2, 0.05, vol, Math.round(vol * 100) + '%')}
       ${vSld('Fade in', 'vcFi', 'vClipN', 'fi', 0, 3, 0.1, s.fi || 0, (s.fi || 0).toFixed(1) + 's')}${vSld('Fade out', 'vcFo', 'vClipN', 'fo', 0, 3, 0.1, s.fo || 0, (s.fo || 0).toFixed(1) + 's')}
       <span class="small muted">Voice effect</span>${vChips('vSet', 'vfx', VVFX, s.vfx || 'none')}
-      <div class="row"><button class="btn sm" data-act="vMute">${vol > 0 ? '🔇 Mute clip' : '🔊 Turn sound on'}</button><button class="btn sm ghost" data-act="vSetAll" data-k="vol">Same volume on all clips</button></div>
+      <div class="row"><button class="btn sm" data-act="vMute">${vol > 0 ? 'Mute clip' : 'Turn sound on'}</button><button class="btn sm ghost" data-act="vSetAll" data-k="vol">Same volume on all clips</button></div>
       ${s.kind !== 'talk' ? '<p class="small muted">B-roll plays without its own sound unless you turn it up here.</p>' : '<p class="small muted">Music dips under the voice by itself.</p>'}</div>`;
   }
-  if (tool === 'anim') return `<div class="tlopt"><span class="small muted">In (first half second)</span>${vChips('vSet', 'ain', VANIM_IN, s.ain || 'none')}<span class="small muted">Out (last half second)</span>${vChips('vSet', 'aout', VANIM_OUT, s.aout || 'none')}
+  if (tool === 'anim') return `<div class="tlopt"><span class="small muted">In (first half second)</span>${vVis('ain', VANIM_IN, s.ain || 'none', s)}<span class="small muted">Out (last half second)</span>${vVis('aout', VANIM_OUT, s.aout || 'none', s)}
       <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="ain">In on all clips</button><button class="btn sm ghost" data-act="vSetAll" data-k="aout">Out on all clips</button></div></div>`;
   if (tool === 'adj') {
     const j = s.adj || {};
     return `<div class="tlopt adjp">${Object.entries(VADJ).map(([k, [lab, min, max]]) => vSld(lab, 'vcA' + k, 'vAdjN', k, min, max, 1, j[k] || 0, j[k] || 0)).join('')}
-      <div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="adj">Apply to all clips</button>${s.adj ? '<button class="btn sm ghost" data-act="vAdjReset">Reset</button>' : ''}</div></div>`;
+      <div class="row">${V.ed ? '' : '<button class="btn sm ghost" data-act="vSetAll" data-k="adj">Apply to all clips</button>'}${s.adj ? '<button class="btn sm ghost" data-act="vAdjReset">Reset</button>' : ''}</div></div>`;
   }
   return '';
 }
