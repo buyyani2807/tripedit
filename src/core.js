@@ -345,6 +345,26 @@ const recStart = rec => IOS ? rec.start() : rec.start(1000);
    buffer. The player can then wait for a slow clip without the wait showing in the video. */
 let MUXER = null;
 const loadMuxer = () => MUXER = MUXER || new Promise((res, rej) => { if (window.Mp4Muxer) return res(window.Mp4Muxer); const s = document.createElement('script'); s.src = '/vendor/mp4muxer/mp4-muxer.js'; s.onload = () => window.Mp4Muxer ? res(window.Mp4Muxer) : rej(new Error('muxer')); s.onerror = () => { MUXER = null; rej(new Error('muxer')); }; document.head.appendChild(s); });
+/* The AAC settings an MP4 needs (AudioSpecificConfig, 2+ bytes: "AAC-LC, 48 kHz, stereo"). Safari's AudioEncoder hands them over
+   wrapped in a whole ES descriptor (03 .. 04 .. 05 .., twice over). Written into the file like that, no player could tell
+   how to decode the sound: iPhone reels played without music, and iOS dropped the sound track when it converted the
+   video (Jan 2027). So take the inner bytes out, or write them ourselves if they aren't there. */
+function aacConfig(desc, sr, ch) {
+  const b = !desc ? new Uint8Array(0) : ArrayBuffer.isView(desc) ? new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength) : new Uint8Array(desc);
+  const good = u => u && u.length >= 2 && [2, 5, 29].includes(u[0] >> 3); // AAC-LC, or HE-AAC
+  const find = (u, n = 0) => {
+    if (good(u)) return u; if (n > 8) return null;
+    for (let i = 0; i < u.length;) {
+      const tag = u[i++]; let len = 0, k = 0, x; do { x = u[i++]; len = len << 7 | x & 127; } while (x & 128 && ++k < 4); if (x === undefined) return null;
+      const body = u.subarray(i, i + len), skip = tag === 3 ? 3 : tag === 4 ? 13 : tag === 5 ? 0 : -1;
+      if (skip >= 0) { const r = find(body.subarray(skip), n + 1); if (r) return r; } i += len;
+    }
+    return null;
+  };
+  const r = find(b); if (r) return r.slice();
+  const i = Math.max(0, [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(sr)), v = 2 << 11 | i << 7 | ch << 3;
+  return new Uint8Array([v >> 8, v & 255]);
+}
 const useWC = () => (IOS || window.TripEditWC === true) && window.TripEditWC !== false && !!(window.VideoEncoder && window.VideoFrame);
 async function wcRec(canvas, ac, node, opt = {}) {
   const M = await loadMuxer(), W = canvas.width, H = canvas.height, fps = 30;
@@ -399,7 +419,7 @@ async function wcRec(canvas, ac, node, opt = {}) {
         let ab = opt.buf; if (arec) { await sleep(150); await Promise.race([new Promise(r => { arec.onstop = r; arec.stop(); }), sleep(4000)]); try { node.disconnect(arec._node); } catch (e) { }
         ab = await new OfflineAudioContext(2, 1, acfg.sampleRate).decodeAudioData(await new Blob(achunks, { type: arec.mimeType || amime }).arrayBuffer()).catch(() => null); }
         if (!ab) throw new Error('The sound couldn’t be recorded');
-        const aenc = new AudioEncoder({ output: (ch, meta) => { try { mux.addAudioChunk(ch, meta); } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
+        const aenc = new AudioEncoder({ output: (ch, meta) => { try { const d = meta?.decoderConfig; mux.addAudioChunk(ch, d && acfg.mc === 'aac' ? { decoderConfig: { codec: d.codec || acfg.codec, sampleRate: acfg.sampleRate, numberOfChannels: 2, description: aacConfig(d.description, acfg.sampleRate, 2) } } : meta); } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
         aenc.configure((({ mc, ...c }) => c)(acfg));
         const n = ab.length, sr = ab.sampleRate, L = ab.getChannelData(0), R = ab.numberOfChannels > 1 ? ab.getChannelData(1) : L, step = 4096;
         for (let o = 0; o < n && !err; o += step) {
