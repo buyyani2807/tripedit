@@ -20,13 +20,16 @@ const VFILT = { auto: ['Reel look', ''], natural: ['Natural', 'contrast(1.05) sa
   moody: ['Moody', 'saturate(.7) contrast(1.15) brightness(.88)', ['#1f4e5f', 'soft-light', 0.35]], sunset: ['Sunset', 'saturate(1.25) contrast(1.05) brightness(1.03)', ['#ff5e62', 'soft-light', 0.3]], bolly: ['Bollywood', 'saturate(1.5) contrast(1.14) brightness(1.04)', ['#ff9f1c', 'soft-light', 0.18]], neon: ['Neon night', 'saturate(1.45) contrast(1.2) brightness(.95)', ['#b14cff', 'soft-light', 0.32]],
   none: ['Original', 'none'] };
 const VTR = { none: 'Cut', fade: 'Fade', dip: 'Dip to black', flash: 'Flash', slide: 'Slide', zoom: 'Zoom', whip: 'Whip', swipeup: 'Swipe up', swipedown: 'Swipe down', zoomblur: 'Zoom blur', spin: 'Spin', glitch: 'Glitch' };
-/* motion-blurred transitions (Swipe up/down, Zoom blur), drawn as stacked copies so they also blur on iPhone, where canvas
+/* motion-blurred transitions (Whip, Swipe up/down, Zoom blur), drawn as stacked copies so they also blur on iPhone, where canvas
    filters don't work. drawAt(dx, dy, scale, which) draws the old (which 0) or new (which 1) shot moved or scaled. p = 0..1 */
 function vBlurTr(tr, p, W, H, drawAt, ctx) {
   const e = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2, amt = Math.sin(p * Math.PI);
   if (tr === 'swipeup' || tr === 'swipedown') {
     const d = tr === 'swipeup' ? -1 : 1, L = amt * H * 0.13, n = L > 3 ? 10 : 1;
     for (let k = 0; k < n; k++) { const u = n > 1 ? (k / (n - 1) - 0.5) * L : 0; ctx.globalAlpha = 1 / (k + 1); drawAt(0, d * e * H + u, 1, 0); drawAt(0, d * (e - 1) * H + u, 1, 1); }
+  } else if (tr === 'whip') { // the two shots side by side, edge to edge, so no black shows between them
+    const L = amt * W * 0.22, n = L > 3 ? 12 : 1;
+    for (let k = 0; k < n; k++) { const x = -e * W + (n > 1 ? (k / (n - 1) - 0.5) * L : 0); ctx.globalAlpha = 1 / (k + 1); drawAt(clamp(x, -W, 0), 0, 1, 0); drawAt(clamp(x, -W, 0) + W, 0, 1, 1); }
   } else { // zoomblur: the old shot rushes in, the new one lands from the same rush, a soft flash at the swap
     const first = p < 0.5, q = first ? p * 2 : (1 - p) * 2, s = 1 + 0.55 * q * q, b = 0.18 * q, n = b > 0.01 ? 7 : 1;
     for (let k = 0; k < n; k++) { ctx.globalAlpha = 1 / (k + 1); drawAt(0, 0, s * (1 + b * k / Math.max(1, n - 1)), first ? 0 : 1); }
@@ -163,8 +166,8 @@ async function vVisualRead(c, v) {
     sx.drawImage(v, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data, w = sm.width, h = sm.height;
     const g = new Float32Array(w * h); let mean = 0; for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean += g[i]; } mean /= g.length;
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
-    let mot = 0; if (prev) { for (let i = 0; i < g.length; i++) mot += Math.abs(g[i] - prev[i]); mot /= g.length * 255; }
-    prev = g; S2.push({ t, mean, sharp: Math.sqrt(lap), mot });
+    let mot = 0, mx = 0, my = 0, ms = 0; if (prev) { for (let i = 0; i < g.length; i++) { const q = Math.abs(g[i] - prev[i]); mot += q; if (q > 18) { ms += q; mx += q * (i % w); my += q * ((i / w) | 0); } } mot /= g.length * 255; }
+    prev = g; S2.push({ t, mean, sharp: Math.sqrt(lap), mot, x: ms ? mx / ms / w : 0.5, y: ms ? my / ms / h : 0.45 }); // x, y: the middle of what moved, for close-ups (vaction.js)
     if (k === 0 && !c.thumb) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); freeCanvas(tc); vPaintClips(); } // a picture straight away; the middle frame replaces it below
     if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
@@ -177,7 +180,8 @@ async function vVisualRead(c, v) {
   if (!c.m) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   const mx = Math.max(1, ...S2.map(s => s.sharp));
   S2.forEach(s => { s.score = 0.55 * s.sharp / mx + 0.3 * (1 - Math.abs(s.mean - 125) / 125) + 0.25 * Math.min(1, s.mot * 10) - (s.mot > 0.2 ? 0.35 : 0) - (s.mean < 35 ? 0.4 : 0); });
-  c.wins = S2.map(s => ({ t: s.t, score: s.score })).sort((a, b) => b.score - a.score);
+  if (S2.length > 1) { S2[0].mot = S2[1].mot; S2[0].x = S2[1].x; S2[0].y = S2[1].y; }
+  c.wins = S2.map(s => ({ t: s.t, score: s.score, mot: s.mot, x: s.x, y: s.y })).sort((a, b) => b.score - a.score);
   c.motion = Math.round(S2.reduce((a, s) => a + s.mot, 0) / S2.length * 1000) / 1000;
   c.exposure = clamp(Math.sqrt(120 / Math.max(25, S2.reduce((a, s) => a + s.mean, 0) / S2.length)), 0.9, 1.2);
 }
@@ -385,6 +389,9 @@ function vPlan() {
         const e = at(k), d = e.b * beat * slow, w = c.kind === 'photo' ? 0 : clamp((c.wins?.[0]?.t ?? 0) - d / 2, 0, Math.max(0, c.dur - d));
         push({ clip: c.id, in: w, dur: c.kind === 'photo' ? d : Math.min(d, c.dur - w), still: c.kind === 'photo' }, e, k++, 1);
       }
+    } else if (vActionFits(tp, roll, beat)) { // mostly videos: a cut made for moving pictures (vaction.js) instead of the photo beat pattern
+      const ac = vActionCut(roll, tp, { beat, target: target - t, max: pre.max ? pre.max - t : 0, seed: o.seed });
+      for (const g of ac.segs) { g.start += t; segs.push(g); } t += ac.total; if (ac.note) notes.push(ac.note);
     } else if (tp.order === 'time') { // travel templates: the trip in the order it happened (travel.js)
       const slots = []; for (let q = 0, tot = t; tot < target - beat * 0.5 && !(tp.once && q >= seq.length); q++) { slots.push(at(q)); tot += at(q).b * beat; }
       for (const x of vTimeShots(roll, slots, beat)) { if (t >= target - 0.2) break; push(x.r, x.e, k++, x.sp); }
@@ -453,7 +460,7 @@ function vFlatten(plan) {
 }
 /* speed curves (Montage, Hero, Bullet…): the speed changes inside one clip. The clip keeps its length on the reel and the
    same stretch of footage; only how fast it moves through it changes. Points are relative speeds, evenly spaced. */
-const VCURVE = { none: ['None'], montage: ['Montage', [1.8, 1.8, 0.35, 0.35, 1.8, 1.8]], hero: ['Hero', [2, 2, 2, 0.2, 2, 2, 2]], bullet: ['Bullet', [2.6, 2.6, 0.2, 0.2, 0.2, 2.6]], jump: ['Jump cut', [0.5, 0.5, 3, 0.5, 0.5]], flashin: ['Flash in', [3.5, 2.5, 1, 0.8, 0.8]], flashout: ['Flash out', [0.8, 0.8, 1, 2.5, 3.5]] };
+const VCURVE = { none: ['None'], ramp: ['Ramp', [1.9, 1.5, 0.8, 0.7, 0.8, 1.5]], montage: ['Montage', [1.8, 1.8, 0.35, 0.35, 1.8, 1.8]], hero: ['Hero', [2, 2, 2, 0.2, 2, 2, 2]], bullet: ['Bullet', [2.6, 2.6, 0.2, 0.2, 0.2, 2.6]], jump: ['Jump cut', [0.5, 0.5, 3, 0.5, 0.5]], flashin: ['Flash in', [3.5, 2.5, 1, 0.8, 0.8]], flashout: ['Flash out', [0.8, 0.8, 1, 2.5, 3.5]] };
 const vCurveTabs = new Map(), VCN = 128;
 function vCurveTab(id) { // cumulative position (0..1) through the footage at VCN+1 points, and the speed there (mean 1)
   if (vCurveTabs.has(id)) return vCurveTabs.get(id);

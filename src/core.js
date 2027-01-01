@@ -339,7 +339,10 @@ const recStart = rec => IOS ? rec.start() : rec.start(1000);
    both Reel Studio and Trip highlights, Dec 2026. So on iPhones the picture and sound are encoded with WebCodecs
    (VideoEncoder H.264 + AudioEncoder AAC, Safari/iOS 26+) and put into an MP4 here (mp4-muxer, MIT, public/vendor/mp4muxer).
    Elsewhere, or if that can't start, MediaRecorder as before. startRec(canvas, ac, node, opt) -> { frame(), stop() -> Blob }:
-   call frame() after each drawn picture; node is the audio node whose sound goes into the video (or null). */
+   call frame() after each drawn picture; node is the audio node whose sound goes into the video (or null).
+   With opt.buf (the finished soundtrack as an AudioBuffer) the WebCodecs recorder needs no real-time clock: it returns
+   timed: true, frame(t) takes the picture's own time in the reel (seconds), and the sound is encoded straight from the
+   buffer. The player can then wait for a slow clip without the wait showing in the video. */
 let MUXER = null;
 const loadMuxer = () => MUXER = MUXER || new Promise((res, rej) => { if (window.Mp4Muxer) return res(window.Mp4Muxer); const s = document.createElement('script'); s.src = '/vendor/mp4muxer/mp4-muxer.js'; s.onload = () => window.Mp4Muxer ? res(window.Mp4Muxer) : rej(new Error('muxer')); s.onerror = () => { MUXER = null; rej(new Error('muxer')); }; document.head.appendChild(s); });
 const useWC = () => (IOS || window.TripEditWC === true) && window.TripEditWC !== false && !!(window.VideoEncoder && window.VideoFrame);
@@ -351,13 +354,14 @@ async function wcRec(canvas, ac, node, opt = {}) {
     try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; break; } } catch (e) { }
   }
   if (!vcfg) throw new Error('no H.264 encoder');
+  if (opt.timedOnly && !(node && opt.buf)) throw new Error('no soundtrack');
   let acfg = null;
   // iPhones on iOS 16.4–18 have the video encoder but no AudioEncoder (iOS 26+): a WebCodecs reel would come out
   // silent, so a reel with sound is recorded with MediaRecorder there instead
   if (node && !(window.AudioEncoder && window.AudioData)) throw new Error('no audio encoder');
   if (node) {
     for (const [codec, mc] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
-      const c = { codec, sampleRate: ac.sampleRate, numberOfChannels: 2, bitrate: opt.abr || 160e3 };
+      const c = { codec, sampleRate: opt.buf ? opt.buf.sampleRate : ac.sampleRate, numberOfChannels: 2, bitrate: opt.abr || 160e3 };
       try { if ((await AudioEncoder.isConfigSupported(c)).supported) { acfg = c; acfg.mc = mc; break; } } catch (e) { }
     }
     if (!acfg) throw new Error('no audio encoder');
@@ -370,7 +374,7 @@ async function wcRec(canvas, ac, node, opt = {}) {
   // The sound: a ScriptProcessor tap gave iPhone exports no music (Dec 17), so the sound is recorded on its own with
   // MediaRecorder (sound-only recording works on iPhones; Voice-over uses it), then decoded and encoded to AAC at the end.
   let arec = null, achunks = [], amime = '';
-  if (acfg) {
+  if (acfg && !opt.buf) {
     const d = ac.createMediaStreamDestination(); node.connect(d); const astream = d.stream;
     amime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
     arec = keepRec(new MediaRecorder(astream, amime ? { mimeType: amime, audioBitsPerSecond: 256e3 } : {}), astream);
@@ -378,9 +382,11 @@ async function wcRec(canvas, ac, node, opt = {}) {
   }
   const t0 = performance.now(); let lastTs = -1e9, lastKey = -1e9;
   return {
-    wc: true,
-    frame() {
-      if (err || venc.state !== 'configured') return; const ts = Math.round((performance.now() - t0) * 1000);
+    wc: true, timed: !!(acfg && opt.buf),
+    get busy() { return !err && venc.state === 'configured' && venc.encodeQueueSize > 4; },
+    get failed() { return !!err || venc.state !== 'configured'; },
+    frame(at) {
+      if (err || venc.state !== 'configured') return; const ts = Math.round(at != null ? at * 1e6 : (performance.now() - t0) * 1000);
       if (ts - lastTs < 1e6 / fps - 4000) return; // at most 30 pictures a second
       if (venc.encodeQueueSize > 6) return; // the encoder is behind: skip this picture rather than pile them up
       const vf = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) }), key = ts - lastKey >= 2e6; if (key) lastKey = ts; lastTs = ts;
@@ -389,9 +395,9 @@ async function wcRec(canvas, ac, node, opt = {}) {
     async stop() {
       try { await venc.flush(); } catch (e) { err = err || e; } try { venc.close(); } catch (e) { }
       if (err || !frames) throw new Error('The video encoder stopped: ' + (err?.message || err || 'no pictures'));
-      if (arec) {
-        await sleep(150); await Promise.race([new Promise(r => { arec.onstop = r; arec.stop(); }), sleep(4000)]); try { node.disconnect(arec._node); } catch (e) { }
-        const ab = await new OfflineAudioContext(2, 1, acfg.sampleRate).decodeAudioData(await new Blob(achunks, { type: arec.mimeType || amime }).arrayBuffer()).catch(() => null);
+      if (acfg) {
+        let ab = opt.buf; if (arec) { await sleep(150); await Promise.race([new Promise(r => { arec.onstop = r; arec.stop(); }), sleep(4000)]); try { node.disconnect(arec._node); } catch (e) { }
+        ab = await new OfflineAudioContext(2, 1, acfg.sampleRate).decodeAudioData(await new Blob(achunks, { type: arec.mimeType || amime }).arrayBuffer()).catch(() => null); }
         if (!ab) throw new Error('The sound couldn’t be recorded');
         const aenc = new AudioEncoder({ output: (ch, meta) => { try { mux.addAudioChunk(ch, meta); } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
         aenc.configure((({ mc, ...c }) => c)(acfg));
@@ -434,6 +440,7 @@ function keepAwake() {
 async function startRec(canvas, ac, node, opt) {
   let r = null;
   if (useWC()) try { r = await wcRec(canvas, ac, node, opt); } catch (e) { console.warn('WebCodecs recording unavailable, using MediaRecorder', e); }
+  if (!r && opt.timedOnly) return null;
   r = r || await mrRec(canvas, ac, node, opt);
   // a phone whose recorder has no encoder for this video hands back a file of a few hundred bytes that no app opens:
   // say the export failed instead of offering it as the video
