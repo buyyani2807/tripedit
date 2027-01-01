@@ -209,6 +209,7 @@ async function readMovMeta(file) {
 }
 function parseMoov(b, out) {
   const txt = new TextDecoder('latin1').decode(b);
+  if (txt.includes('mp4-muxer-hdlr')) out.reel = true; // a video TripEdit exported itself (the name mp4-muxer gives its tracks)
   const cd = /creationdate[\s\S]{0,80}?(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(txt); // Apple: local time with offset
   if (cd) { const [y, mo, d, hh, mi, s] = cd.slice(1).map(Number); out.time = Date.UTC(y, mo - 1, d, hh, mi, s); out.src = 'video'; }
   const i = txt.indexOf('mvhd');

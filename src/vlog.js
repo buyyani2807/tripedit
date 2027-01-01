@@ -108,7 +108,7 @@ async function vAnalyzeOne(c) {
       c.wins = [{ t: 0, score: 0.6 }]; c.role = 'broll'; c.status = 'done'; return;
     }
     const meta = await readMovMeta(c.file).catch(() => ({})); if (meta.time) { c.time = meta.time; c.dated = true; } if (meta.lat != null) { c.lat = meta.lat; c.lon = meta.lon; }
-    await vVisual(c, meta);
+    c.reel = !!meta.reel; await vVisual(c, meta);
     c.pcm = await vDecodePcm(c.file).catch(() => null);
     c.speech = c.pcm ? vFindSpeech(c.pcm, 16000) : { ranges: [], frac: 0, talk: false };
     if (!c.role) c.role = c.speech.talk ? 'talk' : 'broll';
@@ -157,12 +157,13 @@ async function vVisualRead(c, v) {
   if (!v.videoWidth || !isFinite(v.duration)) throw new Error('This video can’t be played in this browser. Try MP4 (H.264).');
   c.w = v.videoWidth; c.h = v.videoHeight; c.dur = v.duration;
   const K = clamp(Math.round(c.dur / (IOS ? 1.5 : 1.1)), 3, IOS ? 14 : 20) /* each sample is a seek, the slow part (most of all on 4K phone video): about one every 1-1.5 s is enough to rank moments */, sm = canvasOf(96, Math.round(96 * c.h / c.w)), sx = sm.getContext('2d', { willReadFrequently: true });
-  const S2 = []; let prev = null, miss = 0;
+  const S2 = []; let prev = null, miss = 0, tag = null; if (!c.reel) try { await document.fonts.load(`700 20px ${FONT_UI}`, 'Made with TripEdit').catch(() => { }); tag = vTagFinder(c.w, c.h); } catch (e) { }
   for (let k = 0; k < K; k++) {
     const t = (k + 0.5) / K * c.dur;
     // a frame that doesn't come in time is skipped rather than failing the whole clip; two in a row and the clip is ranked on what was read
     if (!woke) break; // its pictures never loaded: don't wait on seeks too
     try { await seekFrame(v, t, S2.length ? 6000 : 8000); miss = 0; } catch (e) { if (/format/.test(e.message) || !S2.length || ++miss >= 2) break; continue; }
+    if (tag && tag.got.length < 6) tag.see(v);
     sx.drawImage(v, 0, 0, sm.width, sm.height); const d = sx.getImageData(0, 0, sm.width, sm.height).data, w = sm.width, h = sm.height;
     const g = new Float32Array(w * h); let mean = 0; for (let i = 0; i < g.length; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; mean += g[i]; } mean /= g.length;
     let lap = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; lap += L * L; } lap /= (w - 2) * (h - 2);
@@ -171,6 +172,7 @@ async function vVisualRead(c, v) {
     if (k === 0 && !c.thumb) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); freeCanvas(tc); vPaintClips(); } // a picture straight away; the middle frame replaces it below
     if (k === Math.floor(K / 2)) { const tc = scaled(v, 360); c.thumb = tc.toDataURL('image/jpeg', 0.7); const sm2 = scaled(tc, 256); c.m = analyzeCanvas(sm2); freeCanvas(sm2); freeCanvas(tc); }
   }
+  if (tag) { c.reel = tag.sure(); tag.end(); }
   if (!S2.length) {
     // no frame came in time (big videos on iPhones): keep the clip anyway, with evenly spread moments instead of ranked ones,
     // so a slow phone never leaves a video out of the reel
@@ -330,7 +332,8 @@ async function vLoadSong(file, buf) {
 function vPlan() {
   const o = V.opt, st = VSTYLE[o.style] || VSTYLE.vlog, ok = V.clips.filter(c => c.status === 'done');
   if (st.plain) return vPlainPlan(ok);
-  const talk = ok.filter(c => c.role === 'talk' && c.kind === 'video'); let roll = ok.filter(c => c.role !== 'talk');
+  const old = vReelOut(ok), use = ok.filter(c => !old.includes(c)); // finished TripEdit reels among the picks (vaction.js)
+  const talk = use.filter(c => c.role === 'talk' && c.kind === 'video'); let roll = use.filter(c => c.role !== 'talk');
   // photos where someone's eyes are closed stay out, as long as two or more other photos or clips are left
   const shut = roll.filter(c => c.kind === 'photo' && c.shut && !c.useShut), shutNote = shut.length && roll.length - shut.length >= 2 ? `Left out ${plural(shut.length, 'photo')} where eyes are closed.` : '';
   if (shutNote) roll = roll.filter(c => !shut.includes(c));
@@ -352,7 +355,7 @@ function vPlan() {
     if (best) { const l = used.get(best.clip) || []; l.push([best.in, best.in + best.dur]); used.set(best.clip, l); }
     return best;
   }
-  const segs = []; let t = 0, story = null, words = null; const notes = [];
+  const segs = []; let t = 0, story = null, words = null; const notes = old.length ? [vReelNote(old.length)] : [];
   const montage = !talk.length || (st.montage && !talk.length), tp = montage ? vTpl() : null;
   // 1) optional cold open: quick beat-cut B-roll before the first line
   if (talk.length && o.intro && roll.length) {
