@@ -17,7 +17,7 @@ const OUT = process.env.OUT || '/tmp/story-out', URL = 'http://localhost:8091/in
     await page.goto(URL); await page.waitForSelector('#vpick', { state: 'attached' });
     const dir = set === 'talk' ? TALK : path.join(DIR, 'studio-' + set);
     await page.evaluate(() => { TripEdit.V.opt.cap = 'off'; TripEdit.V.opt.tpl = ''; TripEdit.V.opt.len = 30; TripEdit.V.opt.style = 'vlog'; TripEdit.V.opt.music = 'sunny'; });
-    await page.setInputFiles('#vpick', fs.readdirSync(dir).filter(f => /\.(webm|mp4|jpg)$/.test(f)).map(f => path.join(dir, f)));
+    await page.setInputFiles('#vpick', fs.readdirSync(dir).filter(f => /\.(webm|mp4|jpg)$/.test(f)).filter((f, i, all) => set === 'talk' || /jpg$/.test(f) || all.filter(x => !/jpg$/.test(x)).indexOf(f) < 2) /* mostly photos: mostly videos play in long takes, see e2e-video-reel.cjs */.map(f => path.join(dir, f)));
     await page.click('#vMakeBtn');
     await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 180000 }); await page.click('[data-act=vEdClose]'); // these checks use the classic layout; test/e2e-editor.cjs covers the full-screen editor
     const a = await info(page); first[set] = a;

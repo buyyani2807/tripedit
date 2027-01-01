@@ -143,7 +143,8 @@ function vNextCut() {
   const talk = ok.filter(c => c.role === 'talk' && c.kind === 'video'), roll = ok.filter(c => c.role !== 'talk');
   const seed0 = Math.max(...cuts.map(c => c.opt.seed || 1)) + 1, avoidOpen = cuts.map(c => c.plan.story?.open).filter(Boolean).concat(cuts.map(c => c.plan.story?.openClip).filter(Boolean));
   const tries = [];
-  if (!talk.length) {
+  if (!talk.length && vTakesFit(roll)) for (let k = 0; k < 12; k++) tries.push({ edit: null, seed: seed0 + k * 17, tpl: '', avoid: avoidOpen.length ? avoidOpen : [cuts[0].plan.segs[0]?.clip] });
+  else if (!talk.length) {
     const pr = vProfile(roll), used = new Set(cuts.map(c => c.plan.story?.edit).filter(Boolean)), ranked = rankEdits(pr).map(r => r.k).filter(k => editSuits(k, pr));
     for (const k of [...ranked.filter(k => !used.has(k)), ...ranked.filter(k => used.has(k))]) for (let s = 0; s < 2; s++) tries.push({ edit: k, seed: seed0 + s * 17, tpl: '', avoid: avoidOpen });
   } else {
