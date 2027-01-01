@@ -43,7 +43,13 @@ function vUseTpl(id) {
 }
 A.vTpl = d => { if (!vUseTpl(d.id)) return; vPaintStyles(); vPaintOpts(); if (V.plan) vRebuild(); else if (V.clips.length) vNote('Template set. Tap “Make my reel”.'); vqPicked(); };
 A.vTplTab = d => { V.tplTab = d.t; vPaintStyles(); };
-A.vTplOff = () => { V.opt.tpl = ''; vSaveOpt(); V.layers = V.layers.filter(L => !L.tpl); vPaintStyles(); vRebuild(); };
+/* no template: its words, stickers and hook go; the music and length stay as set and can be changed under Fine-tune */
+function vNoTpl() {
+  const t = vTpl(); if ((t && (V.opt.hook === V.tplHook || V.opt.hook === tplFill(t.hook))) || V.opt.hook === VSTYLE[V.opt.style]?.hook) V.opt.hook = '';
+  V.opt.tpl = ''; V.tplHook = null; V.layers = V.layers.filter(L => !L.tpl); vSaveOpt();
+}
+A.vTplOff = () => { vNoTpl(); vPaintStyles(); vPaintOpts(); if (V.plan) vRebuild(); else if (V.clips.length) vNote('No template. Tap “Make my reel”.'); vqPicked(); };
+const tplNoneCard = () => `<button class="tcard vt tnone" data-act="vTplOff" aria-pressed="${!vTpl()}" title="Just your clips and music"><span class="vtp" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg></span><b>No template</b><span class="vtd">Just your clips and music</span></button>`;
 /* from the home screen: open Reel Studio with a template picked */
 A.tplOpen = async d => { await vLoadTemplates(); vUseTpl(d.id); V.tplTab = 'week'; A.studio(); };
 
@@ -83,7 +89,7 @@ function vPaintStyles() {
   el.innerHTML = `<div class="ttabs" role="tablist">${Object.entries(TPL_TABS).map(([k, n]) => `<button role="tab" data-act="vTplTab" data-t="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}</div>
     ${tab !== 'styles' && tplUsesPlace(cur) ? `<label class="tplace small"><span>Where was this trip?</span><input type="text" maxlength="40" data-chg="vTripPlace" value="${esc(V.tripPlace || '')}" placeholder="${esc(tplFill('{place}') || 'Goa, Manali, Dubai…')}"></label>` : ''}
     ${tab === 'styles' ? `<h4 class="tsub">Auto-edit styles</h4><div class="tgrid tgal">${Object.entries(VSTYLE).filter(([, s]) => !s.plain).map(([k, s]) => `<button class="tcard vt" data-act="vStyle" data-s="${k}" aria-pressed="${!cur && V.opt.style === k}">${tpHTML(TP_STYLES['style-' + k])}<b>${s.name}</b><span class="vtd">${s.desc}</span></button>`).join('')}${row ? '' : '</div><h4 class="tsub">Templates for creators</h4><div class="tgrid tgal">'}${a.packs.creator.map(card).join('')}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}`
-      : `<div class="tgrid tgal">${list.map(card).join('') || '<p class="small muted">Nothing here right now.</p>'}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}${tab === 'week' ? `<p class="small muted">New picks every Monday, plus festival packs as they come up.</p>` : ''}`}
+      : `<div class="tgrid tgal">${tplNoneCard()}${list.map(card).join('') || '<p class="small muted">Nothing here right now.</p>'}</div>${tpOwn() ? '' : '<p class="small muted">Shown with sample photos. Add yours and the previews use them.</p>'}${tab === 'week' ? `<p class="small muted">New picks every Monday, plus festival packs as they come up.</p>` : ''}`}
     ${cur ? `<div class="tnow small"><span><span>Template:</span> <b data-noi18n>${esc(tplName(cur))}</b><br><span class="muted">${cur.dump ? 'Every photo once, cut on the beat. ' : 'Cuts land on the beat. '}</span><span class="muted">Change anything under Fine-tune.</span></span><button class="btn sm ghost" data-act="vTplOff">No template</button></div>
       ${tplUsesShots(cur) ? '<p class="small muted">Days, times and places come from your photos. If a photo has no date or location saved, that part is left out.</p>' : ''}
       ${V.clips.some(c => c.role === 'talk') ? '<p class="small muted vtalk">You have talking clips, so the reel keeps your speech and jump cuts and takes this template’s look and text. Mark clips as B-roll for the full beat pattern.</p>' : ''}` : ''}`;

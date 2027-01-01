@@ -21,7 +21,7 @@ const ok = (c, m) => { console.log(c ? 'ok:' : 'FAIL', m); if (!c) process.exitC
     ok(f.y === 0 && f.tiles <= f.cta && f.over <= 0, `${w}x${h}: Fine-tune is on the first screen ${JSON.stringify(f)}`); if (h !== 844) await p.context().close(); else var page = p;
   }
   const p = page, tile = k => p.$eval(`#vopts [data-k="${k}"] b`, e => e.textContent), opt = k => p.evaluate(k => TripEdit.V.opt[k], k), hidden = () => p.$eval('#sheet', e => e.hidden);
-  await p.click('#vstyles .tcard >> nth=1'); const id = await opt('tpl');
+  await p.click('#vstyles .tcard >> nth=2'); const id = await opt('tpl');
   ok(id && await tile('music') !== 'No music' && await tile('hook') !== 'None', `picking a template fills the tiles: ${await tile('music')}, ${await tile('hook')}`);
   await p.click('#vopts [data-k=len]'); await p.click('.vqo[data-v="30"]');
   ok(await opt('len') === 30 && await hidden() && await tile('len') === '30 seconds', 'length: one tap sets it and closes the sheet');
