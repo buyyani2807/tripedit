@@ -51,4 +51,29 @@ function vTakes(roll, tp, { beat: B, target, lead = 0, seed = 1, alt = false, av
   return { segs, total: t, words, note: target - t > 3 ? `Your videos are ${Math.round(t)} seconds long in all, so the reel stops there instead of repeating.` : '',
     story: tp ? null : { edit: 'takes', name: alt ? 'Another take' : 'Real video', story: 'takes', pace: 'takes', open: o ? o.clip + '@' + Math.round(o.in) : '', openClip: oc?.id, summary: `Long, unbroken stretches of your ${vids.length === 1 ? 'video' : 'videos'} · plain cuts on the beat` } };
 }
-Object.assign(window.TripEdit, { vPlan, vNextCut }); // handy for testing
+/* ---------- finished TripEdit reels among the picks ----------
+   An old reel is already cut up. It is also the newest video, so it played last: a 1-minute reel ended in 15 s of an earlier
+   slideshow (Jan 2027). It is known by the name our exporter leaves in the file (readMovMeta) or, once Instagram or the phone
+   has converted the file, by the "Made with TripEdit" tag in the picture, and stays out while there is other footage. */
+const vReelOut = list => {
+  const out = list.filter(c => c.reel && !c.useShut); if (!out.length) return [];
+  const rest = list.filter(c => !out.includes(c)), secs = rest.reduce((a, c) => a + (c.kind === 'video' ? c.dur : 0), 0);
+  return secs >= 3 || rest.length >= 3 ? out : [];
+};
+const vReelNote = n => `Left out ${n === 1 ? '1 video that is already a finished TripEdit reel' : n + ' videos that are already finished TripEdit reels'}. To use ${n === 1 ? 'it' : 'them'} anyway, tap “Use it” in your clips.`;
+/* looks for the tag where exports carry it. see(v) is called on a few sampled frames; sure() says whether it was there on most */
+function vTagFinder(w, h) {
+  const TW = 200, TH = 34, R = 3, s = Math.min(w, h), fs = Math.max(11, Math.round(s * 0.026)), m = s * 0.035, x0 = m, y0 = h * 0.085;
+  const full = canvasOf(Math.ceil(m + fs * 14), Math.ceil(y0 + fs * 3)), fx = full.getContext('2d'); fx.fillStyle = '#888'; fx.fillRect(0, 0, full.width, full.height); drawMark(fx, w, h, 'tl');
+  fx.font = `700 ${fs}px ${FONT_UI}`; const bw = fs * 2.43 + fx.measureText('Made with TripEdit').width, bh = fs * 1.9, kx = TW / bw, ky = TH / bh;
+  const c = canvasOf(TW + 2 * R, TH + 2 * R), x = c.getContext('2d', { willReadFrequently: true });
+  const grab = src => { x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, x0 - R / kx, y0 - R / ky, bw + 2 * R / kx, bh + 2 * R / ky, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height).data, g = new Float32Array(c.width * c.height); for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; return g; };
+  const X0 = Math.round(TW * 0.15), X1 = TW - 8, Y0 = 6, Y1 = TH - 6, n = (X1 - X0) * (Y1 - Y0); // the words only
+  const part = (g, dx, dy) => { const o = new Float32Array(n); let k = 0, a = 0, q = 0; for (let y = Y0; y < Y1; y++) for (let i = X0; i < X1; i++) a += o[k++] = g[(y + R + dy) * c.width + i + R + dx]; a /= n; for (k = 0; k < n; k++) { o[k] -= a; q += o[k] * o[k]; } q = Math.sqrt(q) || 1; for (k = 0; k < n; k++) o[k] /= q; return o; };
+  const tpl = part(grab(full), 0, 0), got = []; freeCanvas(full);
+  return {
+    got, see(v) { const g = grab(v); let b = 0; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const p = part(g, dx, dy); let r = 0; for (let k = 0; k < n; k++) r += p[k] * tpl[k]; b = Math.max(b, r); } got.push(b); },
+    sure: () => got.length >= 2 && got.filter(r => r > 0.6).length >= got.length * 0.6, end: () => freeCanvas(c),
+  };
+}
+Object.assign(window.TripEdit, { vPlan, vNextCut, vTagFinder }); // handy for testing

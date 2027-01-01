@@ -17,7 +17,7 @@ const VQ_ALL = { // one-choice sheets: title and what can be picked
 const VQ_TITLE = { clips: 'Your clips', music: 'Music', hook: 'Hook text', cap: 'Captions', all: 'All settings' };
 const vqMusic = () => V.opt.music === 'own' ? V.music?.name || 'My songs' : STYLES[V.opt.music]?.name || 'No music';
 function vqClips() {
-  return `<div class="vstrip"><button class="vsadd" data-act="vPick" aria-label="Add more">+</button>${V.clips.map(c => `<button class="vsth ${c.status}" data-act="vqOpen" data-k="clips" aria-label="${esc(c.name)}">${c.thumb ? `<img src="${c.thumb}" alt="">` : '<i></i>'}${c.kind === 'video' ? `<b>${c.status === 'done' ? fmtDur(c.dur) : '▶'}</b>` : ''}${c.status === 'error' ? '<em>!</em>' : ''}${c.shut && !c.useShut ? '<s class="vshut" title="Eyes closed: left out of the reel">Eyes shut</s>' : ''}</button>`).join('')}</div>`;
+  return `<div class="vstrip"><button class="vsadd" data-act="vPick" aria-label="Add more">+</button>${V.clips.map(c => `<button class="vsth ${c.status}" data-act="vqOpen" data-k="clips" aria-label="${esc(c.name)}">${c.thumb ? `<img src="${c.thumb}" alt="">` : '<i></i>'}${c.kind === 'video' ? `<b>${c.status === 'done' ? fmtDur(c.dur) : '▶'}</b>` : ''}${c.status === 'error' ? '<em>!</em>' : ''}${c.reel && vReelOut(V.clips.filter(x => x.status === 'done')).includes(c) ? '<s class="vshut" title="A finished TripEdit reel: left out">Old reel</s>' : ''}${c.shut && !c.useShut ? '<s class="vshut" title="Eyes closed: left out of the reel">Eyes shut</s>' : ''}</button>`).join('')}</div>`;
 }
 function vqTiles() {
   const o = V.opt, one = k => VQ_ALL[k][1]()[o[k]] || (k === 'len' ? `${o.len} seconds` : '');

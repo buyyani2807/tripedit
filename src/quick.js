@@ -105,7 +105,7 @@ async function qMake(first) {
     const cv = $('#qkcv'), shown = { on: false };
     const o = await vRecordReel({ mirror: cv, note: m => run === Q.run && qNote(m.startsWith('Exporting') ? 'Making your reel… it plays here while it’s saved.' : m), onTick: f => { if (run !== Q.run) return; if (!shown.on) { shown.on = true; const w = $('#qkWait'); if (w) w.hidden = true; } qBar(0.3 + 0.7 * f); } });
     if (run !== Q.run) return;
-    qBar(1); qNote(`Ready · ${Math.round(V.plan.total)} seconds · ${(o.blob.size / 1e6).toFixed(1)} MB`);
+    qBar(1); qNote(`Ready · ${Math.round(V.plan.total)} seconds · ${(o.blob.size / 1e6).toFixed(1)} MB${vReelOut(V.clips.filter(c => c.status === 'done')).length ? '. Left out a finished TripEdit reel, to keep this one a real video' : ''}`);
     qUrl(URL.createObjectURL(o.blob)); qActs('ready'); growAfterExport(); remixWarm();
     if (Q.fromLink) { buzz('remix:done', Q.fromLink); Q.fromLink = null; }
   } catch (e) {
