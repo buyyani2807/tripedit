@@ -65,7 +65,7 @@ const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish'
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.music === 'own') V.opt.music = pickStyle(VSTYLE[V.opt.style] ? V.opt.style : 'vlog').music; // your own song isn't kept across a reload, and Music would be stuck on it
-if (V.opt.hook === undefined) V.opt.hook = VSTYLE[V.opt.style]?.hook || '';
+V.opt.hook = V.tplHook = ''; // hook words come from a template or style someone picks (a saved template fills its own in again), never by themselves
 const vSaveOpt = () => { try { const { hook, seed, edit, avoid, ...keep } = V.opt; localStorage.setItem('tripedit:studio', JSON.stringify(keep)); } catch (e) { } };
 
 /* ---------- import and analysis ---------- */
