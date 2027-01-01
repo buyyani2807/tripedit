@@ -62,7 +62,7 @@ function tplLayers(t, plan, env) {
     env.push({ kind, text, t0, t1, x: l.x ?? (kind === 'sticker' ? 0.78 : 0.5), y: l.y ?? (kind === 'sticker' ? 0.3 : 0.4), size: l.size ?? 1, rot: l.rot || 0, anim: l.anim || (kind === 'sticker' ? 'bounce' : 'pop'), style: l.style || 'box', font: l.font || 'sans', color: l.color || '#ffffff' }); };
   // text that belongs to shots in the cut pattern (POV lines, countdowns, "Reality 😅"): one layer per run of shots with the same text
   let run = null;
-  for (const s of plan.segs) {
+  for (const s of plan.words || plan.segs) {
     if (s.txt && run && run.t === s.txt && Math.abs(run.end - s.start) < 0.05) { run.end = s.start + s.dur; continue; }
     if (run) add({ ...tx, t: run.t, at: run.at, dur: run.end - run.at }, 'text');
     run = s.txt ? { t: s.txt, at: s.start, end: s.start + s.dur } : null;

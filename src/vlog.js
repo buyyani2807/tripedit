@@ -352,7 +352,7 @@ function vPlan() {
     if (best) { const l = used.get(best.clip) || []; l.push([best.in, best.in + best.dur]); used.set(best.clip, l); }
     return best;
   }
-  const segs = []; let t = 0, story = null; const notes = [];
+  const segs = []; let t = 0, story = null, words = null; const notes = [];
   const montage = !talk.length || (st.montage && !talk.length), tp = montage ? vTpl() : null;
   // 1) optional cold open: quick beat-cut B-roll before the first line
   if (talk.length && o.intro && roll.length) {
@@ -375,6 +375,9 @@ function vPlan() {
       b = off + Math.floor((b - off) / beat) * beat; if (b - a < 1.2) continue;
       const r = takeRoll(b - a, itemTime(s.clip), null); if (r) s.cuts.push({ ...r, start: a, dur: b - a });
     }
+  } else if (vTakesFit(roll)) { // mostly videos: long unbroken takes, whatever the template or edit (vaction.js)
+    const lead = off > 0.05 ? off : 0, len = tp?.once ? tp.seq.reduce((a, e) => a + e.b, 0) * beat : o.len - lead, tk = vTakes(roll, tp, { beat, lead, target: pre.max ? Math.min(len, pre.max - lead) : len, seed: o.seed, alt: !!o.avoid?.length, avoid: o.avoid || [] });
+    segs.push(...tk.segs); t = tk.total; words = tk.words; story = tk.story; if (tk.note) notes.push(tk.note);
   } else if (tp) { // a trend template: its own cut pattern, in beats of the music
     if (!roll.length) return { segs: [], shots: [], total: 0, notes: ['Add at least one clip or photo.'] };
     const seq = tp.seq, loop = tp.loop || 0, len = tp.once ? seq.reduce((a, e) => a + e.b, 0) * beat + (off > 0.05 ? off : 0) : o.len, target = pre.max ? Math.min(len, pre.max) : len; // once: the pattern plays one time (countdowns)
@@ -389,9 +392,6 @@ function vPlan() {
         const e = at(k), d = e.b * beat * slow, w = c.kind === 'photo' ? 0 : clamp((c.wins?.[0]?.t ?? 0) - d / 2, 0, Math.max(0, c.dur - d));
         push({ clip: c.id, in: w, dur: c.kind === 'photo' ? d : Math.min(d, c.dur - w), still: c.kind === 'photo' }, e, k++, 1);
       }
-    } else if (vActionFits(tp, roll, beat)) { // mostly videos: a cut made for moving pictures (vaction.js) instead of the photo beat pattern
-      const ac = vActionCut(roll, tp, { beat, target: target - t, max: pre.max ? pre.max - t : 0, seed: o.seed });
-      for (const g of ac.segs) { g.start += t; segs.push(g); } t += ac.total; if (ac.note) notes.push(ac.note);
     } else if (tp.order === 'time') { // travel templates: the trip in the order it happened (travel.js)
       const slots = []; for (let q = 0, tot = t; tot < target - beat * 0.5 && !(tp.once && q >= seq.length); q++) { slots.push(at(q)); tot += at(q).b * beat; }
       for (const x of vTimeShots(roll, slots, beat)) { if (t >= target - 0.2) break; push(x.r, x.e, k++, x.sp); }
@@ -422,7 +422,7 @@ function vPlan() {
   const tpt = !montage && vTpl(); if (tpt?.look) for (const s of segs) s.look = s.look || tpt.look; // talking reels keep their cuts and take the template's look
   const raw = talk.reduce((a, c) => a + c.dur, 0);
   if (shutNote) notes.push(shutNote);
-  return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0, story, tpl: montage && tp ? tp.id : '' });
+  return vFlatten({ segs, notes, raw, montage, beat, off, max: pre.max || 0, story, words, tpl: montage && tp ? tp.id : '' });
 }
 function vPlainPlan(ok) {
   const { beat, off } = vBeatGrid(), segs = []; let t = 0;

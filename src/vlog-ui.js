@@ -355,7 +355,7 @@ class VlogPlayer {
   /* the timed export: the reel's own clock, which stands still while a clip gets going or the encoder catches up, and runs
      slower (clips too) on a phone that can't draw 30 pictures a second. None of that shows in the finished video */
   runTimed(rec, { from, total, onTick, mx, mirror }) {
-    let t = from, last = performance.now(), cost = 33, sent = -1, shot = -1;
+    let t = from, last = performance.now(), paced = last, cost = 33, sent = -1, shot = -1, mt = -1; this.pace = 1;
     return new Promise((resolve, reject) => {
       const step = () => {
         if (!this.playing) return resolve();
@@ -363,13 +363,17 @@ class VlogPlayer {
         const now = performance.now(), dt = now - last; last = now;
         try {
           const at = Math.min(t, total - 0.001), ok = this.frame(at, true); this.t = t;
-          if (this.i !== shot) { shot = this.i; this.pace = cost > 42 ? clamp(Math.round(33 / cost * 10) / 10, 0.4, 1) : 1; }
+          if (this.i !== shot) { shot = this.i; mt = -1; }
+          if (now - paced > 1000) { paced = now; const k = cost > 40 ? clamp(Math.round(30 / cost * 10) / 10, 0.4, 1) : 1; if (Math.abs(k - this.pace) > 0.14) this.pace = k; }
           const go = ok && !rec.busy && this.arrived(at, now);
           if (go) {
             if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl'); this.drew = true;
             if (dt < 400) cost += (dt - cost) * 0.1;
             if (now - (this.lossAt || 0) > 500) { this.lossAt = now; if (canvasLost(this.ctx, IOS)) { this.lost = true; this.playing = false; return resolve(); } }
-            if (sent < 0 || at - sent >= 1 / 30 - 0.004) { rec.frame(at); sent = at; }
+            // a playing clip is recorded picture by picture, each at the clip's own time, so its motion stays as even as it was filmed
+            const sh = this.shots[this.i], r = this.ready.get(this.i), own = r?.v && r.cn && !r.noPlay && !r.give && !sh.cv && !r.v.ended && r.v.currentTime - r.mt < 0.5;
+            if (own) { const ts = clamp(sh.start + (r.mt - sh.in) / (sh.sp || 1), Math.max(0, at - 0.15), at + 0.15); if (sent < 0 || (r.mt !== mt && ts - sent >= 1 / 30 - 0.006) || at - sent > 0.12) { const u = sent < 0 ? 0 : Math.max(sent + 0.01, Math.min(ts, total - 0.001)); rec.frame(u); sent = u; mt = r.mt; } }
+            else if (sent < 0 || at - sent >= 1 / 30 - 0.004) { rec.frame(at); sent = at; }
             if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
             if (t >= total - 0.001) { this.playing = false; onTick && onTick(1); return resolve(); }
             t = Math.min(total, t + Math.min(dt, 50) / 1000 * this.pace); onTick && onTick(t / total);

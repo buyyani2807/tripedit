@@ -23,8 +23,9 @@ const fail = m => { console.log('FAIL', m); process.exitCode = 1; }, ok = m => c
   for (const t of ['fest', 'trend', 'college', 'dump', 'styles', 'week']) { await page.click(`.ttabs [data-t="${t}"]`); }
   ok('tabs: ' + (await page.$$eval('.ttabs button', b => b.map(x => x.textContent).join(' | '))));
 
-  // 1) beat drop on B-roll only: 4 slow shots on 4 beats, then fast cuts from the drop (bar 4 of the "Drop it" track)
-  const broll = fs.readdirSync(DIR).filter(f => /^(broll|photo)/.test(f)).map(f => path.join(DIR, f));
+  // 1) beat drop on photos and a clip: 4 slow shots on 4 beats, then fast cuts from the drop (bar 4 of the "Drop it" track)
+  // (mostly photos: reels made mostly from videos play in long takes instead, see e2e-video-reel.cjs)
+  const broll = [...fs.readdirSync(DIR).filter(f => /^(broll1|photo)/.test(f)).map(f => path.join(DIR, f)), ...fs.readdirSync(DUMP).filter(f => /\.jpe?g$/i.test(f)).map(f => path.join(DUMP, f))];
   await page.setInputFiles('#vpick', broll);
   await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
   const bd = await page.evaluate(() => { const P = TripEdit.V.plan; return { beat: P.beat, total: P.total, music: TripEdit.V.opt.music, hook: TripEdit.V.opt.hook, segs: P.segs.map(s => [+s.dur.toFixed(3), s.tr || '', s.fx || '', s.kf || '', s.look]) }; });
