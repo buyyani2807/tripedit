@@ -23,6 +23,11 @@ async function run(b, W, H, name) {
     ck(f[0] <= f[1] && f[1] < f[2] && f[3] <= f[4], 'with text open the whole picture is clear of the panel ' + f.map(Math.round)); await p.click('.vsok'); const b2 = await p.evaluate(() => { const r = document.querySelector('#vPlayBtn').getBoundingClientRect(); return r.width; }); ck(b2 <= 44, 'Play moves off the text');
     await p.evaluate(() => TripEdit.A.vTool({ t: 'draw' })); await p.waitForTimeout(800); const d = await p.evaluate(() => [document.querySelector('#vpv').getBoundingClientRect().bottom, document.querySelector('.vsheet').getBoundingClientRect().top]); ck(d[0] < d[1], 'Draw: the whole picture is above the panel ' + d.map(Math.round)); await p.click('.vsok');
     await p.click('#vPlayBtn'); await p.waitForFunction(() => TripEdit.V.player, null, { timeout: 15000 }); await p.waitForTimeout(500); await p.mouse.click(120, 300); await p.waitForTimeout(300); ck(!await p.evaluate(() => !!TripEdit.V.player), 'a tap on the picture stops it');
+    // Stickers stays in sight on a short iPhone screen (Safari's bars showing): with texts on the timeline, and after a tap on a clip
+    await p.setViewportSize({ width: W, height: 664 }); await p.evaluate(() => { for (let i = 0; i < 3; i++) TripEdit.A.vAddBadge({ v: 'Goa ' + i }); TripEdit.A.vSheetDone(); });
+    const inSight = () => p.evaluate(() => { const b = document.querySelector('.vedbar [data-t=stk]').getBoundingClientRect(), r = document.querySelector('.vedrl').getBoundingClientRect(); return b.width > 0 && b.top >= r.top && b.bottom <= r.bottom - 18; });
+    await p.waitForTimeout(300); ck(await inSight(), 'Stickers in sight with texts on the timeline'); await p.click('.tlc[data-i="0"]'); await p.waitForTimeout(300); ck(await inSight(), 'Stickers in sight with a clip open');
+    const n = await p.evaluate(() => TripEdit.V.layers.length); await p.click('.vedbar [data-t=stk]'); await p.click('.vsheet [data-act=vAddStk]'); ck(await p.evaluate(n => TripEdit.V.layers.length === n + 1, n), 'and it adds one'); await p.click('.vsok'); await p.setViewportSize({ width: W, height: H });
     await p.evaluate(() => { TripEdit.V.layers.length = 0; TripEdit.A.vEdBack(); });
   }
   const film = await p.evaluate(() => [...document.querySelectorAll('.tlc .tlf')].map(f => new Set([...f.children].map(s => s.style.backgroundPosition)).size));
