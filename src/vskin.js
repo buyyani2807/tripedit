@@ -92,7 +92,7 @@ const vPanelKey = () => [V.tool, V.sel, V.lsel, V.asel, V.bar].join('|');
 function vSkinKeep() { const el = $('#vtl'); vKept = el ? { key: el.dataset.key, name: $('.vsheet', el)?.getAttribute('aria-label'), top: $('.vsbd', el)?.scrollTop || 0, x: [...el.querySelectorAll('.vvis,.chips,.vart')].map(x => x.scrollLeft), bar: $('.vedbar', el)?.scrollLeft || 0 } : null; }
 function vSkinPaint() {
   const el = $('#vtl'); if (!el) return; const key = vPanelKey(), k = vKept, same = k?.key === key, sh = $('.vsheet', el), rows = [...el.querySelectorAll('.vvis,.chips,.vart')]; el.dataset.key = key;
-  el.querySelectorAll('input[type=range]').forEach(vSldFill); vVisDraw();
+  el.querySelectorAll('input[type=range]').forEach(vSldFill); vVisDraw(); if (V.ed) vEdFitNow();
   if (sh && k?.name === sh.getAttribute('aria-label')) sh.classList.add('still');
   if (same) { if ($('.vsbd', el)) $('.vsbd', el).scrollTop = k.top; rows.forEach((r, i) => { r.scrollLeft = k.x[i] || 0; }); if ($('.vedbar', el)) $('.vedbar', el).scrollLeft = k.bar; }
   else rows.forEach(r => { const on = r.querySelector('[aria-pressed=true]'); if (on && on.offsetLeft + on.offsetWidth > r.clientWidth) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); // opens at what is set

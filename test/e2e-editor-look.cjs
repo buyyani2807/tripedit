@@ -14,6 +14,16 @@ async function run(b, W, H, name) {
   ck(await p.$$eval('.vpc', l => l.length) === 3 && !/B-roll|Make my reel/.test(await p.$eval('#vsgrid', e => e.innerText)), 'picked videos shown as pictures, no reel words');
   await p.click('#vMakeBtn'); await p.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 60000 });
   await p.waitForFunction(() => document.querySelectorAll('.tlc .tlf').length === 3, null, { timeout: 30000 }).catch(() => { });
+  if (W < 900) { // "Video first": the picture fills the screen, tools float over its right edge, More shows them all
+    const g = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), pv = r('#vpv'), rail = r('.vedbar'), tl = r('.tlwrap'), pl = r('#vPlayBtn'); return { pv: pv.width, rl: rail.left, rb: rail.bottom, tt: tl.top, tb: tl.bottom, px: pl.x + pl.width / 2, H: innerHeight }; });
+    ck(g.pv >= W - 1 && g.rl > W * 0.75 && g.rb <= g.tt && g.tb <= g.H && Math.abs(g.px - W / 2) < 2, 'the video fills the width, tools on its right edge ' + JSON.stringify(g));
+    await p.click('.vedmore'); const all = await p.$$eval('.vedbar.all button', l => l.filter(b => { const r = b.getBoundingClientRect(); return r.width && r.top >= 0 && r.bottom <= innerHeight; }).map(b => b.textContent.trim())); await p.screenshot({ path: `${OUT}/look-${name}-more.png` });
+    ck(all.length >= 13 && all.includes('Captions') && all.includes('Save frame'), 'More shows every tool: ' + all); await p.click('.vedmore'); ck(!await p.$('.vedbar.all'), 'Close puts the rail back');
+    await p.evaluate(() => TripEdit.A.vAddBadge({ v: 'Goa' })); await p.waitForTimeout(300); const f = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return [r('#vpv').bottom, r('.vedt').top, r('.vsheet').top, r('.vsheet').bottom, innerHeight]; });
+    ck(f[0] <= f[1] && f[1] < f[2] && f[3] <= f[4], 'with text open the whole picture is clear of the panel ' + f.map(Math.round)); await p.click('.vsok'); const b2 = await p.evaluate(() => { const r = document.querySelector('#vPlayBtn').getBoundingClientRect(); return r.width; }); ck(b2 <= 44, 'Play moves off the text');
+    await p.click('#vPlayBtn'); await p.waitForFunction(() => TripEdit.V.player, null, { timeout: 15000 }); await p.waitForTimeout(500); await p.mouse.click(120, 300); await p.waitForTimeout(300); ck(!await p.evaluate(() => !!TripEdit.V.player), 'a tap on the picture stops it');
+    await p.evaluate(() => { TripEdit.V.layers.length = 0; TripEdit.A.vEdBack(); });
+  }
   const film = await p.evaluate(() => [...document.querySelectorAll('.tlc .tlf')].map(f => new Set([...f.children].map(s => s.style.backgroundPosition)).size));
   ck(film.length === 3 && film.every(n => n >= 3), `real frames along each clip: ${film}`); ck(await p.$$eval('.tlrul b', l => l.length) > 5, 'time ruler');
   const over = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth); ck(over, 'nothing wider than the screen');

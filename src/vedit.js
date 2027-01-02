@@ -7,6 +7,7 @@
    ✕ goes back to the clips and settings page (the reel is kept); Export opens the export panel. */
 const VEI = Object.fromEntries(Object.entries({
   x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', edit: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
   audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', addtext: '<path d="M4 6V4h12v2M10 4v14M7 18h6"/><path d="M19 14v6M16 17h6"/>',
@@ -30,14 +31,17 @@ function vEdHtml(pre, cw, ch) {
 }
 /* the preview keeps its shape inside the space left over (a wide 16:9 video on a desktop was taller than that space and
    covered the top bar); sized again whenever that space changes (panels, timeline, window) */
-let vEdRO = null;
+let vEdRO = null, vEdFitNow = () => { };
+const VED_PH = matchMedia('(max-width:899px)'); // the phone layout: the video behind, tools floating over its right edge
 function vEdFit() {
   const box = $('.vedpv'); if (!box) return;
   const fit = () => {
-    const pl = box.querySelector('.player'); if (!pl || !box.isConnected) return; const pre = VPRESET[V.opt.preset], ar = pre.w / pre.h, W = box.clientWidth - 24, H = box.clientHeight - 8; if (W < 40 || H < 40) return;
-    const w = Math.floor(Math.min(W, H * ar)); Object.assign(pl.style, { top: '50%', left: '50%', right: 'auto', bottom: 'auto', transform: 'translate(-50%,-50%)', width: w + 'px', height: Math.floor(w / ar) + 'px', maxWidth: 'none' });
+    const pl = box.querySelector('.player'); if (!pl || !box.isConnected) return; const pre = VPRESET[V.opt.preset], ar = pre.w / pre.h, ph = VED_PH.matches; let W = box.clientWidth - (ph ? 0 : 24), H = box.clientHeight - (ph ? 0 : 8), mid = '50%'; if (W < 40 || H < 40) return;
+    // on a phone an upright video fills the screen behind the tools; other shapes, and anything placed by hand, go in the part nothing covers
+    if (ph && (ar > 0.6 || $('#vright')?.classList.contains('fitpv'))) { const b = box.getBoundingClientRect(), t = ($('.vedtop')?.getBoundingClientRect().bottom || b.top) - b.top + 4, e = ($('.vedt')?.getBoundingClientRect().top || b.bottom) - b.top - 8; if (e - t > 80) { H = e - t; mid = Math.round((t + e) / 2) + 'px'; } }
+    const w = Math.floor(Math.min(W, H * ar)); Object.assign(pl.style, { top: mid, left: '50%', right: 'auto', bottom: 'auto', transform: 'translate(-50%,-50%)', width: w + 'px', height: Math.floor(w / ar) + 'px', maxWidth: 'none' });
   };
-  vEdRO?.disconnect(); fit(); if (window.ResizeObserver) { vEdRO = new ResizeObserver(fit); vEdRO.observe(box); }
+  vEdFitNow = fit; vEdRO?.disconnect(); fit(); if (window.ResizeObserver) { vEdRO = new ResizeObserver(fit); vEdRO.observe(box); }
 }
 function vEdCtl() { const u = $('#vUndoBtn'), r = $('#vRedoBtn'), tot = $('#vEdTot'); if (tot && V.plan) tot.textContent = fmtT(V.plan.total); if (u) u.disabled = !V.hist?.length; if (r) r.disabled = !V.fut?.length; }
 const vEdBtn = (act, icon, label, extra = '') => `<button data-act="${act}" ${extra}>${icon}${label}</button>`;
@@ -53,21 +57,28 @@ function vEdBar(s, sel, P, isPhoto) {
   if (V.bar === 'audio') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Audio</span>${T('music', VEI.audio, 'Music')}${T('voice', TLI.mic, 'Record')}${T('sfx', TLI.sfx, 'Sound FX')}${vEdBtn('vAudFile', VEI.file, 'Sound file')}`;
   if (V.bar === 'text') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Text</span>${vEdBtn('vAddText', VEI.addtext, 'Add text')}${T('hook', VEI.hook, 'Hook text')}${T('caps', VEI.cc, 'Captions')}${T('stk', TLI.stk, 'Stickers')}`;
   return `${vEdBtn('vEdPick', VEI.edit, 'Edit')}${vEdBtn('vEdBar', VEI.audio, 'Audio', 'data-b="audio"')}${vEdBtn('vEdBar', TLI.text, 'Text', 'data-b="text"')}${T('stk', TLI.stk, 'Stickers')}${vEdBtn('vAddPip', TLI.pip, 'Overlay')}
-    ${vEdBtn('vToolAt', TLI.fx, 'Effects', 'data-t="fx"')}${vEdBtn('vToolAt', TLI.look, 'Filters', 'data-t="look"')}${vEdBtn('vToolAt', TLI.adj, 'Adjust', 'data-t="adj"')}${T('caps', VEI.cc, 'Captions')}${T('canvas', TLI.canvas, 'Format')}${T('edits', VEI.auto, V.plan?.plain ? 'More' : 'Auto edit')}`;
+    ${vEdBtn('vToolAt', TLI.fx, 'Effects', 'data-t="fx"')}${vEdBtn('vToolAt', TLI.look, 'Filters', 'data-t="look"')}${vEdBtn('vToolAt', TLI.adj, 'Adjust', 'data-t="adj"')}${T('caps', VEI.cc, 'Captions')}${T('canvas', TLI.canvas, 'Format')}${T('edits', VEI.auto, V.plan?.plain ? 'Options' : 'Auto edit')}${vEdBtn('vSnap', VEI.cam, 'Save frame', 'class="phonly"')}`;
 }
+/* phones: panels that lie over the picture (only looked at or listened to); any other panel moves the picture clear of it, so text,
+   stickers and the crop can be placed by hand. And the panels that don't need the timeline. */
+const VED_OVER = ['look', 'fx', 'adj', 'tr', 'kf', 'anim', 'speed', 'vol', 'nr', 'stab', 'music', 'voice', 'sfx', 'sound', 'exp', 'edits'];
+const VED_NOTL = ['look', 'fx', 'adj', 'crop', 'canvas', 'stk', 'hook', 'caps', 'music', 'edits', 'exp'];
+A.vEdMore = (d, el) => { V.barAll = el?.getAttribute('aria-expanded') !== 'true'; vPaintTL(); };
 /* the timeline area of the editor: timeline, then either a tool panel (sheet) or the clip's trim bar + tool row */
 function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
   const sheet = V.asel && vAud(V.asel) ? 'sound' : V.lsel && vLayer(V.lsel) ? 'layer' : V.tool && V.tool !== 'trim' && (s || VED_GLOBAL.includes(V.tool)) ? V.tool : null;
-  $('#vright')?.classList.toggle('hasSheet', !!sheet);
+  const vr = $('#vright'); if (vr) { vr.classList.toggle('hasSheet', !!sheet); vr.classList.toggle('hasClip', !!s); vr.classList.toggle('hasLay', !!V.layers.length || !!(V.opt.hook || '').trim()); vr.classList.toggle('fitpv', !!sheet && !VED_OVER.includes(sheet)); vr.classList.toggle('noTl', VED_NOTL.includes(sheet)); vr.classList.toggle('allTools', !!V.barAll && !sheet); }
   const addSound = !V.audio.length && !vMusOn() && !sheet ? `<button class="vedaddsnd" data-act="vEdBar" data-b="audio">♪ Add music, voice or sound</button>` : '';
   const tl = `<div class="tlwrap ved">${tlBox}${addSound}</div>`;
-  const bar = `<div class="tlbar vedbar" role="toolbar" aria-label="${s ? 'Clip tools' : 'Tools'}">${vEdBar(s, sel, P, isPhoto)}</div>`;
+  const all = V.barAll && !sheet; V.barAll = false; // the next tap closes the full list
+  const more = `<button class="vedmore" data-act="vEdMore" aria-expanded="${!!all}">${all ? VEI.x : VEI.more}${all ? 'Close' : 'More'}</button>`;
+  const bar = `<div class="tlbar vedbar${all ? ' all' : ''}" role="toolbar" aria-label="${s ? 'Clip tools' : 'Tools'}"><div class="vedrl">${vEdBar(s, sel, P, isPhoto)}</div>${s || !V.bar ? more : ''}</div>`;
   if (sheet) {
-    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? L.cut ? 'Sticker' : 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
+    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? L.cut ? 'Sticker' : 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'Options' : VED_TITLE[sheet] || 'Edit';
     const body = ['music', 'hook', 'caps', 'edits', 'exp'].includes(sheet) && !V.asel && !V.lsel ? vEdPanel(sheet) : panel;
-    const all = ['look', 'fx', 'kf', 'tr', 'adj', 'crop'].includes(sheet) && P.segs.length > 1 ? `<button class="vsall" data-act="vSetAll" data-k="${sheet}">Apply to all clips</button>` : '';
+    const every = ['look', 'fx', 'kf', 'tr', 'adj', 'crop'].includes(sheet) && P.segs.length > 1 ? `<button class="vsall" data-act="vSetAll" data-k="${sheet}">Apply to all clips</button>` : '';
     // on a wide screen the tools stay on the left while a panel is open; on a phone the panel takes their place (CSS)
-    return `${tl}<section class="vsheet${L ? ' lay' : ''}" aria-label="${esc(title)}"><div class="vshd"><b>${esc(title)}${s && !VED_GLOBAL.includes(sheet) && !V.asel && !V.lsel ? ` <span class="muted">· clip ${sel + 1}</span>` : ''}</b>${all}<button class="vsok" data-act="vSheetDone" aria-label="Done">${ico('check', 20)}</button></div><div class="vsbd">${body}</div></section>${bar}`;
+    return `${tl}<section class="vsheet${L ? ' lay' : ''}" aria-label="${esc(title)}"><div class="vshd"><b>${esc(title)}${s && !VED_GLOBAL.includes(sheet) && !V.asel && !V.lsel ? ` <span class="muted">· clip ${sel + 1}</span>` : ''}</b>${every}<button class="vsok" data-act="vSheetDone" aria-label="Done">${ico('check', 20)}</button></div><div class="vsbd">${body}</div></section>${bar}`;
   }
   return `${tl}${s ? `<div class="vedtrim">${panel}</div>` : vEdAside(P)}${bar}`;
 }
@@ -103,7 +114,7 @@ A.vEdPick = () => { vEdAt(); V.tool = null; vPaintTL(); vSeekPv(V.tlT || 0); };
 A.vToolAt = d => { vEdAt(); V.tool = d.t; vPaintTL(); vSeekPv(V.tlT || 0); };
 A.vSheetDone = () => { if (V.asel) V.asel = null; else if (V.lsel) V.lsel = null; else V.tool = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); };
 A.vExpOpen = () => { vEdStop(); V.sel = -1; V.lsel = null; V.asel = null; V.bar = null; V.tool = 'exp'; vPaintTL(); };
-function vPlayIcon(on) { const b = $('#vPlayBtn'); if (!b) return; b.classList.toggle('on', on); if (V.ed) { b.innerHTML = on ? VEI.pause : VEI.play; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); } else b.textContent = on ? 'Stop' : 'Play'; }
+function vPlayIcon(on) { const b = $('#vPlayBtn'); if (!b) return; b.classList.toggle('on', on); $('#vright')?.classList.toggle('playing', !!on && !!V.ed); if (V.ed) { b.innerHTML = on ? VEI.pause : VEI.play; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); } else b.textContent = on ? 'Stop' : 'Play'; }
 // redo: what undo took back, until the next change
 function vEdState() { return JSON.stringify({ segs: V.plan.segs, layers: V.layers, audio: V.audio }); }
 A.vRedo = () => { const h = V.fut?.pop(); if (!h) return; (V.hist = V.hist || []).push(vEdState()); vApplyState(h); };
