@@ -980,7 +980,24 @@
   "Swing": "ஊஞ்சல்",
   "Looking for the people…": "ஆட்களைத் தேடுகிறது…",
   "Bright part stays. Tap something else in the photo to keep that instead.": "பிரகாசமான பகுதி இருக்கும். வேறொன்றை வைக்க போட்டோவில் அதைத் தட்டவும்.",
-  "Tap the thing you want to keep: a plate, a car, a building.": "வைக்க வேண்டியதைத் தட்டவும்: தட்டு, கார், கட்டிடம்."
+  "Tap the thing you want to keep: a plate, a car, a building.": "வைக்க வேண்டியதைத் தட்டவும்: தட்டு, கார், கட்டிடம்.",
+  "Shape & edges": "வடிவம் & ஓரங்கள்",
+  "Save & share": "சேமி & பகிர்",
+  "Open in Video editor": "வீடியோ எடிட்டரில் திற",
+  "Behind the person": "நபருக்குப் பின்னால்",
+  "Drawn": "வரைந்தவை",
+  "Trip stamps": "பயண முத்திரைகள்",
+  "Shapes": "வடிவங்கள்",
+  "More": "மேலும்",
+  "Film": "ஃபிலிம்",
+  "Frame": "சட்டகம்",
+  "Developing video": "உருவாகும் வீடியோ",
+  "Add photos": "படங்களைச் சேர்",
+  "Add text and stickers": "எழுத்தும் ஸ்டிக்கரும் சேர்",
+  "Copy it": "நகலெடு",
+  "Bring to front": "முன்னால் கொண்டு வா",
+  "Size": "அளவு",
+  "Turn": "திருப்பு"
  },
  "prefixes": [
   [
@@ -1041,8 +1058,14 @@
   ]
  ],
  "patterns": [
-  ["^Use (\\d+) takes$", "$1 டேக்குகளைப் பயன்படுத்து"],
-  ["^About (.+) at this speed$", "இந்த வேகத்தில் சுமார் $1"],
+  [
+   "^Use (\\d+) takes$",
+   "$1 டேக்குகளைப் பயன்படுத்து"
+  ],
+  [
+   "^About (.+) at this speed$",
+   "இந்த வேகத்தில் சுமார் $1"
+  ],
   [
    "^Day (\\d+)$",
    "நாள் $1"

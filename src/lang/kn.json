@@ -980,7 +980,24 @@
   "Swing": "ತೂಗು",
   "Looking for the people…": "ಜನರನ್ನು ಹುಡುಕುತ್ತಿದೆ…",
   "Bright part stays. Tap something else in the photo to keep that instead.": "ಹೊಳೆಯುವ ಭಾಗ ಉಳಿಯುತ್ತದೆ. ಬೇರೆಯದನ್ನು ಇರಿಸಲು ಫೋಟೋದಲ್ಲಿ ಅದನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ.",
-  "Tap the thing you want to keep: a plate, a car, a building.": "ಇರಿಸಬೇಕಾದುದನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ: ತಟ್ಟೆ, ಕಾರು, ಕಟ್ಟಡ."
+  "Tap the thing you want to keep: a plate, a car, a building.": "ಇರಿಸಬೇಕಾದುದನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ: ತಟ್ಟೆ, ಕಾರು, ಕಟ್ಟಡ.",
+  "Shape & edges": "ಆಕಾರ ಮತ್ತು ಅಂಚುಗಳು",
+  "Save & share": "ಸೇವ್ ಮತ್ತು ಶೇರ್",
+  "Open in Video editor": "ವೀಡಿಯೊ ಎಡಿಟರ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ",
+  "Behind the person": "ವ್ಯಕ್ತಿಯ ಹಿಂದೆ",
+  "Drawn": "ಚಿತ್ರಿಸಿದವು",
+  "Trip stamps": "ಟ್ರಿಪ್ ಸ್ಟ್ಯಾಂಪ್‌ಗಳು",
+  "Shapes": "ಆಕಾರಗಳು",
+  "More": "ಇನ್ನಷ್ಟು",
+  "Film": "ಫಿಲ್ಮ್",
+  "Frame": "ಫ್ರೇಮ್",
+  "Developing video": "ಡೆವಲಪ್ ಆಗುವ ವೀಡಿಯೊ",
+  "Add photos": "ಫೋಟೋಗಳನ್ನು ಸೇರಿಸಿ",
+  "Add text and stickers": "ಪಠ್ಯ ಮತ್ತು ಸ್ಟಿಕ್ಕರ್ ಸೇರಿಸಿ",
+  "Copy it": "ಕಾಪಿ ಮಾಡಿ",
+  "Bring to front": "ಮುಂದೆ ತನ್ನಿ",
+  "Size": "ಗಾತ್ರ",
+  "Turn": "ತಿರುಗಿಸಿ"
  },
  "prefixes": [
   [
@@ -1041,8 +1058,14 @@
   ]
  ],
  "patterns": [
-  ["^Use (\\d+) takes$", "$1 ಟೇಕ್‌ಗಳನ್ನು ಬಳಸಿ"],
-  ["^About (.+) at this speed$", "ಈ ವೇಗದಲ್ಲಿ ಸುಮಾರು $1"],
+  [
+   "^Use (\\d+) takes$",
+   "$1 ಟೇಕ್‌ಗಳನ್ನು ಬಳಸಿ"
+  ],
+  [
+   "^About (.+) at this speed$",
+   "ಈ ವೇಗದಲ್ಲಿ ಸುಮಾರು $1"
+  ],
   [
    "^Day (\\d+)$",
    "ದಿನ $1"

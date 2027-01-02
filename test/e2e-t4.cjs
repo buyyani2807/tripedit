@@ -1,4 +1,5 @@
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const PT = require('./_tools.cjs');
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/prof', { executablePath: '/usr/bin/google-chrome', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, acceptDownloads: true });
   const page = await ctx.newPage(); const errs = [];
@@ -16,21 +17,21 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   const shot = async n => { await page.waitForTimeout(700); await page.screenshot({ path: `ed_${n}.png` }); };
   await shot('0open');
   await page.click('[data-act=eAuto]'); await shot('1auto');
-  await page.click('[data-act=tool][data-t=adjust]'); await page.locator('[data-k="adj.temp"]').fill('0.3'); await page.locator('[data-k="adj.sh"]').fill('0.4'); await shot('2adjust');
-  await page.click('[data-act=tool][data-t=style]'); await page.click('[data-act=eStyle][data-s=film]'); await shot('3style');
-  await page.click('[data-act=tool][data-t=portrait]'); await page.click("[data-act=eSkin][data-k=natural]"); await page.locator('[data-k="skin.med"]').fill('0.7'); await page.locator('[data-k="retouch.glow"]').fill('0.4'); await shot('4portrait');
-  await page.click('[data-act=tool][data-t=restore]'); await page.check('[data-chg=eRestore]'); await page.waitForTimeout(1500); await shot('5restore');
-  await page.click('[data-act=tool][data-t=remove]');
+  await PT.open(page, 'adjust'); await page.locator('[data-k="adj.temp"]').fill('0.3'); await page.locator('[data-k="adj.sh"]').fill('0.4'); await shot('2adjust');
+  await PT.open(page, 'style'); await page.click('[data-act=eStyle][data-s=film]'); await shot('3style');
+  await PT.open(page, 'portrait'); await page.click("[data-act=eSkin][data-k=natural]"); await page.locator('[data-k="skin.med"]').fill('0.7'); await page.locator('[data-k="retouch.glow"]').fill('0.4'); await shot('4portrait');
+  await PT.open(page, 'restore'); await page.check('[data-chg=eRestore]'); await page.waitForTimeout(1500); await shot('5restore');
+  await PT.open(page, 'remove');
   await page.evaluate(() => scrollTo(0, 0)); let b = await page.locator('#em').boundingBox();
   // brush across the face of the right-most person
   await page.mouse.move(b.x + b.width * 0.72, b.y + b.height * 0.40); await page.mouse.down();
   for (let k = 0; k <= 10; k++) await page.mouse.move(b.x + b.width * (0.72 + k * 0.012), b.y + b.height * (0.40 + k * 0.012));
   await page.mouse.up(); await shot('6mask');
   await page.click('#healBtn'); await page.waitForTimeout(1500); await shot('7removed');
-  await page.click('[data-act=tool][data-t=text]'); await page.fill('#txIn', 'Big Sur, day 1'); await page.click('[data-act=eFont][data-f=script]'); await page.click('[data-act=eAddText]'); await shot('8text');
-  await page.click('[data-act=tool][data-t=stickers]'); await page.click('[data-act=eSticker][data-k=heart]'); await page.click('[data-act=eColor][data-c="#ffd23f"]'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); b = await page.locator('#em').boundingBox();
+  await PT.open(page, 'text'); await page.fill('#txIn', 'Big Sur, day 1'); await page.click('[data-act=eFont][data-f=script]'); await page.click('[data-act=eAddText]'); await shot('8text');
+  await PT.open(page, 'stickers'); await page.click('[data-act=eSTab][data-v=shapes]'); await page.click('[data-act=eSticker][data-k=heart]'); await page.click('[data-act=eColor][data-c="#ffd23f"]'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); b = await page.locator('#em').boundingBox();
   await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.2, { steps: 5 }); await page.mouse.up(); await shot('9sticker');
-  await page.click('[data-act=tool][data-t=size]'); await page.click('[data-act=eScale][data-s="2"]'); await page.locator('[data-k="up.sharp"]').fill('0.5'); await shot('10size');
+  await PT.open(page, 'size'); await page.click('[data-act=eScale][data-s="2"]'); await page.locator('[data-k="up.sharp"]').fill('0.5'); await shot('10size');
   const editJson = await page.evaluate(id => JSON.stringify(TripEdit.itemById(id).edit), id); console.log('EDIT', editJson.slice(0, 400));
   await page.click('[data-act=editDone]'); await page.waitForTimeout(1000); await shot('11sheet');
   await page.click('#sheet [data-act=closeSheet]');

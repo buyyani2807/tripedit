@@ -81,7 +81,8 @@ async function saveMask(it, canvas) { const k = maskKey(it); MASKS.set(k, canvas
 async function dropMask(it) { const k = maskKey(it); MASKS.delete(k); await DB.del('blobs', k).catch(() => { }); }
 /* everything the pipeline needs that has to be fetched first; call before editPipeline */
 async function prepEdit(it) {
-  const bg = it.edit?.bg; if (!bg || bg.mode === 'none') return;
+  if (it.edit?.over?.length) await prepOver(it.edit.over);
+  const bg = it.edit?.bg; if (!bg || (bg.mode === 'none' && !it.edit.over?.some(o => o.beh))) return;
   await loadMask(it);
   if (bg.mode === 'photo' && bg.photo && !BGIMGS.has(bg.photo)) { const o = itemById(bg.photo); if (o) { const bmp = await decodeImage(await getSource(o)); BGIMGS.set(bg.photo, scaled(bmp, 2048)); if (bmp.close) bmp.close(); } }
 }

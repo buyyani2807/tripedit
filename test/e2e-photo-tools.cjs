@@ -2,6 +2,7 @@
 // Needs the 8091 server (python3 -m http.server 8091 -d public) and in PHOTOS (default /tmp/ptest): beach.jpg (any landscape photo)
 // and obama.jpg (a face; see make_bestshot.py for where it comes from). Writes images to OUT.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const PT = require('./_tools.cjs');
 const path = require('path'), OUT = process.env.OUT || '/tmp', PH = process.env.PHOTOS || '/tmp/ptest';
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -14,7 +15,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   const size = () => page.evaluate(async () => { const T = TripEdit, it = T.S.project.items[0], r = await T.renderPhoto(it, T.S.project, 0, false), bm = await createImageBitmap(r.blob); return [bm.width, bm.height]; });
   const s0 = await size(); console.log('original', s0);
   const shot = n => page.locator('#stage').screenshot({ path: `${OUT}/pt-${n}.png` });
-  const tool = async t => { await page.click(`[data-act=tool][data-t=${t}]`); await page.waitForTimeout(300); };
+  const tool = async t => { await PT.open(page, t); await page.waitForTimeout(300); };
   // Fit & frame
   await tool('fit'); await page.click('[data-act=fitAsp][data-v="9:16"]'); await page.waitForTimeout(300);
   let s = await size(); ok(Math.abs(s[0] / s[1] - 9 / 16) < 0.01 && s[0] === s0[0], 'fit 9:16 keeps the whole photo ' + s); await shot('fit-blur');
@@ -35,11 +36,11 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   let ed = await page.evaluate(() => TripEdit.S.project.items[0].edit.draw); ok(ed.length === 1 && ed[0].pts.length > 8 && ed[0].pen === 'neon' && Math.abs(ed[0].pts[0][0] - 0.2) < 0.02, 'one neon line drawn at the finger ' + ed[0]?.pts.length);
   await shot('draw');
   // stickers: a stamp with the place filled in, and an emoji
-  await tool('stickers'); await page.waitForSelector('[data-act=eStamp][data-k=passport]'); await page.fill('#stTxt', 'Goa'); await page.click('[data-act=eStamp][data-k=passport]');
+  await tool('stickers'); await page.click('[data-act=eSTab][data-v=stamps]'); await page.waitForSelector('[data-act=eStamp][data-k=passport]'); await page.fill('#stTxt', 'Goa'); await page.click('[data-act=eStamp][data-k=passport]');
   await page.click('[data-act=eSTab][data-v=emoji]'); await page.click('[data-act=eEmoji] >> nth=13');
   const ov = await page.evaluate(() => TripEdit.S.project.items[0].edit.over.map(o => [o.type, o.kind, o.text || ''])); ok(ov.length === 2 && ov[0][0] === 'stamp' && ov[0][2] === 'Goa' && ov[1][0] === 'emoji', 'stamp and emoji ' + JSON.stringify(ov));
   await page.click('[data-act=eSTab][data-v=stamps]'); await page.waitForTimeout(200); await page.locator('.tpanel').screenshot({ path: `${OUT}/pt-stamps-panel.png` });
-  for (const k of ['postcard', 'ticket', 'pin']) await page.click(`[data-act=eStamp][data-k=${k}]`);
+  await page.click('[data-act=eSTab][data-v=stamps]'); for (const k of ['postcard', 'ticket', 'pin']) await page.click(`[data-act=eStamp][data-k=${k}]`);
   await page.evaluate(() => { const o = TripEdit.S.project.items[0].edit.over; o[0].x = 0.22; o[0].y = 0.25; o[1].x = 0.85; o[1].y = 0.2; o[2].x = 0.7; o[2].y = 0.45; o[3].x = 0.3; o[3].y = 0.62; o[4].y = 0.9; TripEdit.renderEdit(); });
   await page.waitForTimeout(300); await shot('stickers');
   // text looks

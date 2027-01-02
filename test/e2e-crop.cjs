@@ -1,6 +1,7 @@
 // Crop & rotate: the photo editor's Crop & rotate tool and the Reel Studio clip crop.
 // Needs the 8091 server and clips in /home/user/vtest. Writes images to OUT.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const PT = require('./_tools.cjs');
 const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp', V = '/home/user/vtest';
 const ok = (c, m) => console.log((c ? 'ok: ' : 'FAIL: ') + m);
 (async () => {
@@ -11,7 +12,7 @@ const ok = (c, m) => console.log((c ? 'ok: ' : 'FAIL: ') + m);
   await page.setInputFiles('#photoPicker', path.join(V, 'photo1.jpg')); await page.waitForSelector('[data-act=tool][data-t=crop]', { timeout: 60000 });
   const size = () => page.evaluate(async () => { const T = TripEdit, it = T.S.project.items[0], r = await T.renderPhoto(it, T.S.project, 0, false), bm = await createImageBitmap(r.blob); return [bm.width, bm.height]; });
   const s0 = await size(); console.log('original', s0);
-  await page.click('[data-act=tool][data-t=crop]'); await page.click('[data-act=geoAsp][data-v="1:1"]'); await page.waitForTimeout(400);
+  await PT.open(page, 'crop'); await page.click('[data-act=geoAsp][data-v="1:1"]'); await page.waitForTimeout(400);
   await page.locator('#stage').screenshot({ path: `${OUT}/crop-photo-box.png` });
   let s1 = await size(); ok(Math.abs(s1[0] - s1[1]) <= 2 && s1[1] === s0[1], '1:1 crop ' + s1);
   // drag the bottom-right corner inwards, then move the box
@@ -28,7 +29,7 @@ const ok = (c, m) => console.log((c ? 'ok: ' : 'FAIL: ') + m);
   await page.$eval('[data-inp=geoA]', el => { el.value = '6'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForTimeout(400); g = await geo(); ok(g.a === 6 && g.fh && g.r === 90, 'straighten and flip ' + JSON.stringify(g));
   await page.locator('#stage').screenshot({ path: `${OUT}/crop-photo-straighten.png` });
-  await page.click('[data-act=geoAsp][data-v="4:5"]'); await page.click('[data-act=tool][data-t=adjust]'); await page.waitForTimeout(500);
+  await page.click('[data-act=geoAsp][data-v="4:5"]'); await PT.open(page, 'adjust'); await page.waitForTimeout(500);
   const ec = await page.$eval('#ec', c => [c.width, c.height]); ok(Math.abs(ec[0] / ec[1] - 0.8) < 0.01, 'stage shows the 4:5 crop ' + ec);
   await page.screenshot({ path: `${OUT}/crop-photo-done.png` });
   // undo goes back

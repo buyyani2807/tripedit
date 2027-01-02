@@ -980,7 +980,24 @@
   "Swing": "झुलणे",
   "Looking for the people…": "लोकांना शोधत आहे…",
   "Bright part stays. Tap something else in the photo to keep that instead.": "उजळ भाग राहील. दुसरे काही ठेवायचे असल्यास फोटोमध्ये त्यावर टॅप करा.",
-  "Tap the thing you want to keep: a plate, a car, a building.": "जे ठेवायचे आहे त्यावर टॅप करा: प्लेट, गाडी, इमारत."
+  "Tap the thing you want to keep: a plate, a car, a building.": "जे ठेवायचे आहे त्यावर टॅप करा: प्लेट, गाडी, इमारत.",
+  "Shape & edges": "आकार आणि कडा",
+  "Save & share": "सेव्ह आणि शेअर",
+  "Open in Video editor": "व्हिडिओ एडिटरमध्ये उघडा",
+  "Behind the person": "व्यक्तीच्या मागे",
+  "Drawn": "रेखाटलेले",
+  "Trip stamps": "ट्रिप स्टॅम्प",
+  "Shapes": "आकृत्या",
+  "More": "आणखी",
+  "Film": "फिल्म",
+  "Frame": "फ्रेम",
+  "Developing video": "डेव्हलप होणारा व्हिडिओ",
+  "Add photos": "फोटो जोडा",
+  "Add text and stickers": "मजकूर आणि स्टिकर जोडा",
+  "Copy it": "कॉपी करा",
+  "Bring to front": "पुढे आणा",
+  "Size": "आकार",
+  "Turn": "फिरवा"
  },
  "prefixes": [
   [
@@ -1041,8 +1058,14 @@
   ]
  ],
  "patterns": [
-  ["^Use (\\d+) takes$", "$1 टेक वापरा"],
-  ["^About (.+) at this speed$", "या वेगाने सुमारे $1"],
+  [
+   "^Use (\\d+) takes$",
+   "$1 टेक वापरा"
+  ],
+  [
+   "^About (.+) at this speed$",
+   "या वेगाने सुमारे $1"
+  ],
   [
    "^Day (\\d+)$",
    "दिवस $1"

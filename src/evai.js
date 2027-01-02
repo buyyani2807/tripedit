@@ -130,8 +130,8 @@ function evStarPhoto(P) {
   const ph = (P._picks || []).filter(i => i.type === 'photo'), sc = i => (i._q || 0) + (allStars(P, i) ? 1 : 0) + (evAi(i)?.mo === 'couple_portrait' ? 0.6 : 0) + 0.1 * (evAi(i)?.em || 0);
   return ph.sort((a, b) => sc(b) - sc(a))[0] || null;
 }
-A.evEnhanceCover = () => { const P = S.project; if (!P?._cover) return toast('Pick a cover first'); A.edit({ id: P._cover }); S.edit.tool = 'ai'; viewEdit(); toast('Tap “Enhance with AI” to redraw the cover’s faces and detail.', 5000); };
-A.evPortrait = () => { const it = evStarPhoto(S.project); if (!it) return; A.edit({ id: it.id }); S.edit.tool = 'ai'; S.edit.aiStyle = 'oilportrait'; viewEdit(); toast('Pick a painting style, then tap “Make it…”. The painting goes in the album like any photo.', 6000); };
+A.evEnhanceCover = () => { const P = S.project; if (!P?._cover) return toast('Pick a cover first'); A.edit({ id: P._cover }); A.tool({ t: 'ai' }); toast('Tap “Enhance with AI” to redraw the cover’s faces and detail.', 5000); };
+A.evPortrait = () => { const it = evStarPhoto(S.project); if (!it) return; A.edit({ id: it.id }); S.edit.aiStyle = 'oilportrait'; A.tool({ t: 'ai' }); toast('Pick a painting style, then tap “Make it…”. The painting goes in the album like any photo.', 6000); };
 A.evAlive = async () => {
   const it = evStarPhoto(S.project); if (!it) return;
   const b = await getSource(it).catch(() => null); if (!b) return toast('That photo isn’t on this device');

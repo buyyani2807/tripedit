@@ -37,7 +37,7 @@ function avtPhotosHTML() {
 function avtCard(a) {
   const when = new Date(a.created).toLocaleDateString([], { day: 'numeric', month: 'short' });
   return `<li class="avtc" data-id="${a.id}"><img data-avt="${a.id}" alt="${esc(AVT_STYLES[a.style]?.[0] || 'AI avatar')}"><div class="aivm"><b>${esc(AVT_STYLES[a.style]?.[0] || 'Avatar')}${a.place ? ' · ' + esc(a.place) : ''}</b><span class="small muted">${when} · ${plural(a.people || 1, 'photo')}</span>
-    <div class="row"><button class="btn sm primary" data-act="avtShare" data-id="${a.id}">Share</button><button class="btn sm" data-act="avtDl" data-id="${a.id}">Save</button><button class="btn sm" data-act="avtTrip" data-id="${a.id}">Add to a trip</button><button class="btn sm ghost" data-act="avtDel" data-id="${a.id}" aria-label="Delete this avatar">✕</button></div></div></li>`;
+    <div class="row"><button class="btn sm primary" data-act="avtShare" data-id="${a.id}">Share</button><button class="btn sm" data-act="avtDl" data-id="${a.id}">Save</button><button class="btn sm" data-act="avtEdit" data-id="${a.id}">Edit: text, stickers…</button><button class="btn sm" data-act="avtTrip" data-id="${a.id}">Add to a trip</button><button class="btn sm ghost" data-act="avtDel" data-id="${a.id}" aria-label="Delete this avatar">✕</button></div></div></li>`;
 }
 function avtPaintList() {
   const el = $('#avtlist'); if (!el) return;

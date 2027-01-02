@@ -409,12 +409,13 @@ const STICKERS = {
 };
 const FONTS = { bold: '800 {s}px ' + FONT_DISPLAY, serif: '700 {s}px Georgia,"Times New Roman",serif', script: 'italic 600 {s}px "Brush Script MT","Segoe Script","Snell Roundhand",cursive', hand: '600 {s}px "Bradley Hand","Segoe Print","Marker Felt","Chalkboard SE",cursive' };
 const FONT_NAMES = { bold: 'Bold', serif: 'Classic', script: 'Script', hand: 'Handwritten' };
+const FX_STILL_T = 1.3; // the moment of a moving effect that is drawn on a photo
 const TEXT_LOOKS = { plain: 'Plain', label: 'Label', outline: 'Outline', neon: 'Neon' };
 const EMOJI_FONT = '{s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-function drawOverlays(c, over, boxes) {
+function drawOverlays(c, over, boxes, only) {
   if (!over?.length) return; const x = c.getContext('2d'), W = c.width, Hh = c.height;
   over.forEach((o, i) => {
-    const s = o.s * W, cx = o.x * W, cy = o.y * Hh; x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = s * 0.12; x.fillStyle = o.color || '#fff';
+    if (only && !only(o)) return; const s = o.s * W, cx = 0, cy = 0; x.save(); x.translate(o.x * W, o.y * Hh); if (o.rot) x.rotate(o.rot * Math.PI / 180); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = s * 0.12; x.fillStyle = o.color || '#fff';
     let bw, bh;
     if (o.type === 'text') {
       x.font = FONTS[o.font || 'bold'].replace('{s}', s.toFixed(1)); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -426,12 +427,14 @@ function drawOverlays(c, over, boxes) {
       lines.forEach((l, k) => x.fillText(l, cx, ly(k)));
     } else if (o.type === 'emoji') {
       x.font = EMOJI_FONT.replace('{s}', s.toFixed(1)); x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowBlur = s * 0.08; bw = bh = s * 1.1; x.fillText(o.kind, cx, cy + s * 0.05);
+    } else if (o.type === 'art' || o.type === 'cut') { // a drawn sticker or your own photo cut out (phover.js)
+      [bw, bh] = drawOverArt(x, o, W);
     } else if (o.type === 'stamp') {
       x.shadowBlur = s * 0.03; x.translate(cx, cy); bw = s; bh = drawStamp(x, o, s);
     } else {
       const p = new Path2D(STICKERS[o.kind] || STICKERS.heart); bw = bh = s; x.translate(cx - s / 2, cy - s / 2); x.scale(s / 24, s / 24); x.fill(p, 'evenodd');
     }
-    x.restore(); if (boxes) boxes[i] = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+    x.restore(); if (boxes) boxes[i] = { x: o.x * W - bw / 2, y: o.y * Hh - bh / 2, w: bw, h: bh };
   });
 }
 /* the whole recipe, applied to a copy; the original file is never touched */
@@ -463,9 +466,11 @@ function editPipeline(c, it, P, opt = {}) {
   if (bwOn(e.bw)) bwPass(c, e.bw, fxSeed(it.id));
   if (opt.sharpen !== false && e.up.sharp && e.up.scale === 1) sharpenPass(c, e.up.sharp);
   if (e.art && e.art.k !== 'none') artPass(c, e.art, opt.artKey);
-  if (e.fx && e.fx.k && e.fx.k !== 'none') drawFx(c.getContext('2d'), c.width, c.height, e.fx.k, { still: true, amt: e.fx.amt ?? 1, date: it.time, seed: fxSeed(it.id) });
+  if (e.fx && e.fx.k && e.fx.k !== 'none') drawFx(c.getContext('2d'), c.width, c.height, e.fx.k, { still: true, t: FX_STILL_T, amt: e.fx.amt ?? 1, date: it.time, seed: fxSeed(it.id) });
   drawPass(c, e.draw);
-  drawOverlays(c, e.over, opt.boxes);
+  const pm = e.over.some(o => o.beh) && e.bg?.mask ? MASKS.get(maskKey(it)) : null; // text behind the person: first those, then the person again, then the rest
+  if (pm) { const who = vCutLayer(c, pm), beh = o => !!o.beh; drawOverlays(c, e.over, opt.boxes, beh); c.getContext('2d').drawImage(who, 0, 0); freeCanvas(who); drawOverlays(c, e.over, opt.boxes, o => !o.beh); }
+  else drawOverlays(c, e.over, opt.boxes);
   if (!opt.noFit) fitPass(c, e.fit, opt.opaque);
   return c;
 }

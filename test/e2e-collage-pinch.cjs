@@ -2,6 +2,7 @@
 // one finger still drags, a tap selects; and the "Done. Make another?" card after saving a collage.
 // Needs the 8091 server (python3 -m http.server 8091 -d public) and photos in PHOTOS (default /tmp/ptest/p*.jpg).
 const { chromium } = require('playwright');
+const PT = require('./_tools.cjs');
 const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp', DIR = process.env.PHOTOS || '/tmp/ptest';
 (async () => {
   const b = await chromium.launch();
@@ -19,7 +20,7 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   const box = async () => page.evaluate(() => { const c = document.querySelector('#colc'), r = c.getBoundingClientRect(), T = TripEdit, cells = T.collageCellsFor ? T.collageCellsFor() : null; return { x: r.left, y: r.top, w: r.width, h: r.height, W: c.width, H: c.height, cells }; });
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const st = () => page.evaluate(() => { const T = TripEdit, c = T.S.project.collage; return { sel: T.S.colSel, cells: JSON.parse(JSON.stringify(c.cells)), ids: c.ids.slice() }; });
-  let B = await box(); const cx = B.x + B.w * 0.27, cy = B.y + B.h * 0.27; // first photo of the 2×2 grid
+  let B = await box(); let cx = B.x + B.w * 0.27, cy = B.y + B.h * 0.27; // first photo of the 2×2 grid
   // 1) pinch straight away on a photo that is not selected
   await touch('touchStart', [[cx - 10, cy]]); await page.waitForTimeout(30);
   await touch('touchStart', [[cx - 10, cy], [cx + 10, cy]]);
@@ -28,10 +29,12 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   let s = await st(); let z1 = s.cells[s.ids[0]]?.z || 1;
   console.log('after pinch on unselected photo: sel', s.sel, 'zoom', z1);
   if (s.sel !== 0 || !(z1 > 2)) fail('pinch on an unselected photo should select it and zoom in');
+  await page.click('.phfoot [data-act=tool][data-t=photo]'); await page.waitForTimeout(200);
   const slider = await page.$eval('input[data-inp="colZoom"]', el => +el.value).catch(() => null);
   if (slider == null || Math.abs(slider - z1) > 0.05) fail('zoom slider should match the pinch: ' + slider);
-  const dbg = await page.$eval('#colDbg', e => e.textContent); console.log('build line:', dbg); if (!/2 fingers/.test(dbg)) fail('build line should report 2 fingers');
+  await PT.close(page);
   const zl = await page.$eval('#colZv', e => e.textContent); console.log('zoom label', zl); if (zl !== z1.toFixed(1) + '×') fail('zoom label should follow the pinch');
+  B = await box();
   // 1b) the − / + buttons on the photo
   await page.click('[data-act=colZ][data-d="-1"]'); await page.waitForTimeout(150);
   s = await st(); console.log('after − button', s.cells[s.ids[0]].z, await page.$eval('#colZv', e => e.textContent)); if (!(s.cells[s.ids[0]].z < z1)) fail('− button should zoom out');
@@ -41,14 +44,14 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await page.waitForTimeout(200); s = await st(); console.log('zoomed out to', s.cells[s.ids[0]].z, await page.$eval('#colZv', e => e.textContent)); if (s.cells[s.ids[0]].z !== 0.5) fail('− should zoom out to 0.5×');
   await page.screenshot({ path: `${OUT}/collage-zoom-out.png` });
   // Blur / Colour switch for the space around a zoomed-out photo (blur is the default)
-  { const def = await page.evaluate(() => TripEdit.S.project.collage.zfill || 'blur'); await page.click('[data-act=colFill][data-v=plain]'); await page.waitForTimeout(300);
+  { const def = await page.evaluate(() => TripEdit.S.project.collage.zfill || 'blur'); await page.click('.phfoot [data-act=tool][data-t=photo]'); await page.click('[data-act=colFill][data-v=plain]'); await page.waitForTimeout(300);
     const pl = await page.evaluate(() => TripEdit.S.project.collage.zfill); await page.screenshot({ path: `${OUT}/collage-zoom-out-plain.png` });
     await page.click('[data-act=colFill][data-v=blur]'); await page.waitForTimeout(300);
-    const bl = await page.evaluate(() => TripEdit.S.project.collage.zfill); console.log('fill switch', def, pl, bl); if (def !== 'blur' || pl !== 'plain' || bl !== 'blur') fail('Blur / Colour switch'); }
+    const bl = await page.evaluate(() => TripEdit.S.project.collage.zfill); console.log('fill switch', def, pl, bl); if (def !== 'blur' || pl !== 'plain' || bl !== 'blur') fail('Blur / Colour switch'); await PT.close(page); }
   for (let i = 0; i < 8; i++) await page.click('[data-act=colZ][data-d="1"]');
   await page.waitForTimeout(200);
   // 2) pinch in again on the now-selected photo
-  B = await box();
+  B = await box(); cx = B.x + B.w * 0.27; cy = B.y + B.h * 0.27;
   await touch('touchStart', [[cx - 50, cy], [cx + 50, cy]]);
   for (let k = 1; k <= 6; k++) { await touch('touchMove', [[cx - 50 + k * 6, cy], [cx + 50 - k * 6, cy]]); await page.waitForTimeout(16); }
   await touch('touchEnd', []); await page.waitForTimeout(300);
@@ -62,6 +65,9 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   // 4) a tap on another photo selects it
   await touch('touchStart', [[B.x + B.w * 0.75, B.y + B.h * 0.75]]); await touch('touchEnd', []); await page.waitForTimeout(400);
   s = await st(); console.log('tap selects', s.sel); if (s.sel !== 3) fail('tap should select photo 4');
+  await PT.open(page, 'save');
+  const dbg = await page.$eval('#colDbg', e => e.textContent); console.log('build line:', dbg); if (!/2 fingers/.test(dbg)) fail('build line should report 2 fingers'); await PT.close(page);
+  B = await box(); await touch('touchStart', [[B.x + B.w * 0.75, B.y + B.h * 0.75]]); await touch('touchEnd', []); await page.waitForTimeout(400);
   // the page itself must not have zoomed or scrolled sideways
   const vv = await page.evaluate(() => visualViewport.scale); if (vv !== 1) fail('page zoomed: ' + vv);
   await page.screenshot({ path: `${OUT}/collage-pinch.png` });

@@ -980,7 +980,24 @@
   "Swing": "ఊయల",
   "Looking for the people…": "మనుషుల కోసం వెతుకుతోంది…",
   "Bright part stays. Tap something else in the photo to keep that instead.": "ప్రకాశవంతమైన భాగం ఉంటుంది. వేరేది ఉంచాలంటే ఫోటోలో దానిపై నొక్కండి.",
-  "Tap the thing you want to keep: a plate, a car, a building.": "ఉంచాలనుకున్న దానిపై నొక్కండి: ప్లేట్, కారు, భవనం."
+  "Tap the thing you want to keep: a plate, a car, a building.": "ఉంచాలనుకున్న దానిపై నొక్కండి: ప్లేట్, కారు, భవనం.",
+  "Shape & edges": "ఆకారం & అంచులు",
+  "Save & share": "సేవ్ & షేర్",
+  "Open in Video editor": "వీడియో ఎడిటర్‌లో తెరవండి",
+  "Behind the person": "వ్యక్తి వెనుక",
+  "Drawn": "గీసినవి",
+  "Trip stamps": "ట్రిప్ స్టాంపులు",
+  "Shapes": "ఆకారాలు",
+  "More": "మరిన్ని",
+  "Film": "ఫిల్మ్",
+  "Frame": "ఫ్రేమ్",
+  "Developing video": "డెవలప్ అయ్యే వీడియో",
+  "Add photos": "ఫోటోలు జోడించండి",
+  "Add text and stickers": "టెక్స్ట్, స్టిక్కర్లు జోడించండి",
+  "Copy it": "కాపీ చేయండి",
+  "Bring to front": "ముందుకు తీసుకురండి",
+  "Size": "సైజు",
+  "Turn": "తిప్పండి"
  },
  "prefixes": [
   [
@@ -1041,8 +1058,14 @@
   ]
  ],
  "patterns": [
-  ["^Use (\\d+) takes$", "$1 టేక్‌లు వాడు"],
-  ["^About (.+) at this speed$", "ఈ వేగంతో సుమారు $1"],
+  [
+   "^Use (\\d+) takes$",
+   "$1 టేక్‌లు వాడు"
+  ],
+  [
+   "^About (.+) at this speed$",
+   "ఈ వేగంతో సుమారు $1"
+  ],
   [
    "^Day (\\d+)$",
    "రోజు $1"

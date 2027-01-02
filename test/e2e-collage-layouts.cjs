@@ -4,6 +4,7 @@
 // OUT (default /tmp) gets layouts-phone.png and a sheet of collages, layouts-sheet-<n>.jpg.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp', DIR = process.env.PHOTOS || '/tmp/ptest';
+const PT = require('./_tools.cjs');
 (async () => {
   const b = await chromium.launch(), errs = [], fail = m => { console.log('FAIL ' + m); process.exitCode = 1; };
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -44,13 +45,13 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   s = await tapIn('Round inset', 0.75, 0.75); console.log('Round inset, tap the circle ->', s); if (s !== 1) fail('tap on the round inset should pick photo 2');
   await useN(5); s = await tapIn('Circle in the middle', 0.5, 0.5); console.log('Circle in the middle, tap centre ->', s); if (s !== 0) fail('tap on the middle circle should pick photo 1');
   // the picker is two rows that scroll sideways
-  await page.evaluate(() => { TripEdit.S.colSel = -1; TripEdit.A.go({ v: 'collage' }); }); await page.waitForSelector('.colLayouts');
+  await page.evaluate(() => { TripEdit.S.colSel = -1; TripEdit.A.go({ v: 'collage' }); }); await page.waitForTimeout(500); await PT.open(page, 'layout'); await page.waitForSelector('.colLayouts');
   const sc = await page.$eval('.colLayouts', e => ({ sw: e.scrollWidth, cw: e.clientWidth, h: e.getBoundingClientRect().height })); console.log('picker', sc);
   if (!(sc.sw > sc.cw) || sc.h > 260) fail('layout picker should be a short strip that scrolls sideways');
   await page.evaluate(() => TripEdit.A.colLayout({ k: 20 })); await page.waitForSelector('.colLayouts');
   const vis = await page.$eval('.colLayouts', e => { const on = e.querySelector('[aria-pressed="true"]').getBoundingClientRect(), b = e.getBoundingClientRect(); return on.left >= b.left - 1 && on.right <= b.right + 1; });
   console.log('picked layout 21 is in view after the redraw:', vis); if (!vis) fail('the picked layout should stay in view in the strip');
-  await page.$eval('.colLayouts', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300); await page.screenshot({ path: path.join(OUT, 'layouts-phone.png') });
+   await page.waitForTimeout(300); await page.screenshot({ path: path.join(OUT, 'layouts-phone.png') });
   console.log(errs.length ? 'errors: ' + errs.join(' | ') : 'no page errors'); if (errs.length) process.exitCode = 1;
   await b.close();
 })();

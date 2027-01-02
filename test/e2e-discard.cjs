@@ -2,6 +2,7 @@
 // ✓ throws the work away and goes back to where you start something new; ✕ (or a tap elsewhere) keeps everything.
 // Needs the 8091 server (python3 -m http.server 8091 -d public) and photos in PHOTOS (default /tmp/ptest/p*.jpg).
 const { chromium } = require('playwright');
+const PT = require('./_tools.cjs');
 const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp/discard-out', DIR = process.env.PHOTOS || '/tmp/ptest';
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -23,7 +24,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   await ev(() => TripEdit.A.colLayout({ k: 3 }));
   await open('1-collage-ask');
   await page.tap('[data-act=dscNo]'); ok(!(await page.$('.dscq')) && await view() === 'collage', 'collage: ✕ closes the question and keeps the collage');
-  await open(); await page.tap('.edit p.small.muted'); await page.waitForTimeout(200);
+  await open(); await page.tap('.phfoot .small.muted'); await page.waitForTimeout(200);
   ok(!(await page.$('.dscq')), 'collage: a tap elsewhere closes the question');
   const n0 = await projects(); await open(); await yes();
   ok(await view() === 'home' && await projects() === n0 - 1, 'collage: ✓ removes the collage and goes Home');
@@ -34,7 +35,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   if (await view() !== 'photos') await ev(() => TripEdit.A.go({ v: 'photos' }));
   const id = await ev(() => TripEdit.S.project.items[0].id);
   await ev(id => TripEdit.A.edit({ id }), id); await page.waitForSelector('#ec', { state: 'attached' }); await page.waitForTimeout(500);
-  await page.tap('[data-act=eAuto]'); await page.waitForTimeout(400);
+  await PT.open(page, 'auto'); await page.tap('[data-act=eAuto]'); await PT.close(page); await page.waitForTimeout(400);
   ok(await ev(() => !!TripEdit.S.project.items[0].edit?.auto), 'editor: enhance applied');
   await open('3-editor-ask'); await yes();
   ok(await view() === 'photos', 'editor: back on the photos grid');
@@ -48,7 +49,7 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   // 3) One photo opened to edit: Discard goes straight Home and leaves nothing behind
   await ev(() => TripEdit.A.photoEdit()); await page.setInputFiles('#photoPicker', photos.slice(0, 1)); await imported();
   if (await view() !== 'edit') await ev(() => TripEdit.A.edit({ id: TripEdit.S.project.items[0].id }));
-  await page.waitForSelector('#ec', { state: 'attached' }); await page.tap('[data-act=eAuto]'); await page.waitForTimeout(300);
+  await page.waitForSelector('#ec', { state: 'attached' }); await page.waitForTimeout(800); await PT.open(page, 'auto'); await page.tap('[data-act=eAuto]'); await PT.close(page); await page.waitForTimeout(300);
   const n2 = await projects(); await open(); await yes();
   ok(await view() === 'home' && await projects() === n2 - 1, 'single photo: ✓ goes Home and drops the project');
 
