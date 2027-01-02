@@ -26,22 +26,24 @@ function cfMat([k, v]) {
 /* draws a picture or video frame through the filter on the graphics chip and returns the canvas to use in its place
    (one shared canvas, so use it before the next call). Null when it can't: the plain picture is drawn, as before. */
 const CGL = { gl: null, bad: 0 };
-function gradeGL(src, f) {
-  const steps = cfParse(f).slice(0, 10), sw = srcW(src), sh = srcH(src); if (!steps.length || !sw || CGL.bad > 2) return null;
+function gradeGL(src, f, lut) {
+  const steps = cfParse(f).slice(0, 10), sw = srcW(src), sh = srcH(src); if (!steps.length && !lut || !sw || CGL.bad > 2) return null;
   try {
     let { gl } = CGL;
     if (!gl || gl.isContextLost()) {
       const c = CGL.c = document.createElement('canvas'); gl = CGL.gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); if (!gl) throw new Error('no webgl');
       const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, p = gl.createProgram();
       gl.attachShader(p, mk(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'));
-      gl.attachShader(p, mk(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 u;uniform sampler2D s;uniform mat3 m[10];uniform float o[10];uniform int n;void main(){vec4 p=texture2D(s,u);vec3 c=p.rgb;for(int i=0;i<10;i++){if(i>=n)break;c=clamp(m[i]*c+o[i],0.,1.);}gl_FragColor=vec4(c*p.a,p.a);}'));
+      gl.attachShader(p, mk(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 u;uniform sampler2D s;uniform mat3 m[10];uniform float o[10];uniform int n;uniform sampler2D l;uniform float la;vec3 L(vec3 c,float b){return texture2D(l,vec2((c.r*16.+.5)/17.,(b*17.+c.g*16.+.5)/289.)).rgb;}void main(){vec4 p=texture2D(s,u);vec3 c=p.rgb;if(la>0.){float z=c.b*16.,b=min(floor(z),15.);c=mix(c,mix(L(c,b),L(c,b+1.),z-b),la);}for(int i=0;i<10;i++){if(i>=n)break;c=clamp(m[i]*c+o[i],0.,1.);}gl_FragColor=vec4(c*p.a,p.a);}'));
       gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('shader'); gl.useProgram(p);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      CGL.u = { m: gl.getUniformLocation(p, 'm'), o: gl.getUniformLocation(p, 'o'), n: gl.getUniformLocation(p, 'n') };
+      for (const unit of [gl.TEXTURE1, gl.TEXTURE0]) { gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+      CGL.lut = null; gl.uniform1i(gl.getUniformLocation(p, 'l'), 1);
+      CGL.u = { m: gl.getUniformLocation(p, 'm'), o: gl.getUniformLocation(p, 'o'), n: gl.getUniformLocation(p, 'n'), la: gl.getUniformLocation(p, 'la') };
     }
     const k = Math.min(1, (CGL.max || 1920) / Math.max(sw, sh)), w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k)), c = CGL.c; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } gl.viewport(0, 0, w, h);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    if (lut && CGL.lut !== lut.l.d) { gl.activeTexture(gl.TEXTURE1); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, LOOK_N, LOOK_N * LOOK_N, 0, gl.RGB, gl.UNSIGNED_BYTE, lookBytes(lut.l)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0); CGL.lut = lut.l.d; }
+    gl.uniform1f(CGL.u.la, lut ? lut.a : 0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     const M = new Float32Array(90), O = new Float32Array(10); steps.forEach((st, i) => { const [m, o] = cfMat(st); O[i] = o; for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) M[i * 9 + q * 3 + r] = m[r * 3 + q]; });
     gl.uniformMatrix3fv(CGL.u.m, false, M); gl.uniform1fv(CGL.u.o, O); gl.uniform1i(CGL.u.n, steps.length); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (gl.getError()) throw new Error('draw'); return c;
@@ -49,7 +51,8 @@ function gradeGL(src, f) {
 }
 /* what to draw and which canvas filter to ask for: [src, f] where the canvas can filter, else the filtered picture and 'none'.
    The picture may be the shared canvas above, so draw it before the next call, and measure crops on it (it can be smaller). */
-function gradeFor(src, f) { const g = f && f !== 'none' && !ctxFilterOK() && gradeGL(src, f); return g ? [g, 'none'] : [src, f || 'none']; }
+/* lut: {l: a .cube colour look, a: strength}; always drawn here, as no canvas filter can do it */
+function gradeFor(src, f, lut) { if (lut) { const g = gradeGL(src, f, lut); return g ? [g, 'none'] : [lutCPU(src, lut), ctxFilterOK() && f || 'none']; } const g = f && f !== 'none' && !ctxFilterOK() && gradeGL(src, f); return g ? [g, 'none'] : [src, f || 'none']; }
 const vLookAmt = s => clamp(s?.lookAmt ?? 1, 0, 1);
 const vLookSld = s => s.look && s.look !== 'auto' && s.look !== 'none' ? vSld('Strength', 'vcLook', 'vLookN', 'lookAmt', 0, 1, 0.05, vLookAmt(s), Math.round(vLookAmt(s) * 100) + '%') : '';
 A.vLookN = (d, el) => { const s = vCur(); if (!s) return; vLive(el); s.lookAmt = +el.value; const l = $('#vcLook'); if (l) l.textContent = Math.round(s.lookAmt * 100) + '%'; V.poster?.frame(V.tlT || 0, false); };
