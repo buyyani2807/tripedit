@@ -52,7 +52,7 @@ function vEdBar(s, sel, P, isPhoto) {
       ${vEdBtn('vDup', TLI.dup, 'Copy')}${vEdBtn('vMove', TLI.left, 'Left', `data-d="-1" ${sel > 0 ? '' : 'disabled'}`)}${vEdBtn('vMove', TLI.right, 'Right', `data-d="1" ${sel < P.segs.length - 1 ? '' : 'disabled'}`)}`;
   if (V.bar === 'audio') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Audio</span>${T('music', VEI.audio, 'Music')}${T('voice', TLI.mic, 'Record')}${T('sfx', TLI.sfx, 'Sound FX')}${vEdBtn('vAudFile', VEI.file, 'Sound file')}`;
   if (V.bar === 'text') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Text</span>${vEdBtn('vAddText', VEI.addtext, 'Add text')}${T('hook', VEI.hook, 'Hook text')}${T('caps', VEI.cc, 'Captions')}${T('stk', TLI.stk, 'Stickers')}`;
-  return `${vEdBtn('vEdPick', VEI.edit, 'Edit')}${vEdBtn('vEdBar', VEI.audio, 'Audio', 'data-b="audio"')}${vEdBtn('vEdBar', TLI.text, 'Text', 'data-b="text"')}${T('stk', TLI.stk, 'Stickers')}${vEdBtn('vAddPip', TLI.pip, 'Overlay')}
+  return `${vEdBtn('vEdPick', VEI.edit, 'Edit')}${vEdBtn('vEdBar', VEI.audio, 'Audio', 'data-b="audio"')}${vEdBtn('vEdBar', TLI.text, 'Text', 'data-b="text"')}${T('stk', TLI.stk, 'Stickers')}${vEdBtn('vAddPip', TLI.pip, 'Overlay')}${V.plan?.plain ? vEdBtn('camOpen', ico('cam'), 'Camera') : ''}
     ${vEdBtn('vToolAt', TLI.fx, 'Effects', 'data-t="fx"')}${vEdBtn('vToolAt', TLI.look, 'Filters', 'data-t="look"')}${vEdBtn('vToolAt', TLI.adj, 'Adjust', 'data-t="adj"')}${T('caps', VEI.cc, 'Captions')}${T('canvas', TLI.canvas, 'Format')}${T('edits', VEI.auto, V.plan?.plain ? 'More' : 'Auto edit')}`;
 }
 /* the timeline area of the editor: timeline, then either a tool panel (sheet) or the clip's trim bar + tool row */
