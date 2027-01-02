@@ -32,6 +32,10 @@ const ICON = {
   rings: '<circle cx="9" cy="14" r="5.5"/><circle cx="15" cy="14" r="5.5"/><path d="M7.5 5.5 9 3h6l1.5 2.5L12 8z"/>',
   cake: '<path d="M4 21h16v-8H4zM4 16c2 1.4 4 1.4 6 0s4-1.4 6 0 3 1.4 4 0M12 13V9M12 6.5c-.8-.9-.8-2 0-3 .8 1 .8 2.1 0 3z"/>',
   instant: '<rect x="5" y="2.5" width="14" height="19" rx="1.5"/><rect x="7.5" y="5" width="9" height="9.5" rx=".5"/><path d="M9 18h6"/>',
+  cam: '<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/>',
+  flip: '<path d="M4 9a8.5 8.5 0 0 1 15-2M20 15a8.5 8.5 0 0 1-15 2"/><path d="M19.5 3v4.5H15M4.5 21v-4.5H9"/>',
+  torch: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  script: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
 };
 const ico = (k, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -134,7 +138,7 @@ async function viewHome() {
   ${tplHomeHTML()}
   <section class="band" style="padding-top:0"><div class="wrap">
     <h2 style="margin:0 0 10px;font-size:18px">Tools</h2>
-    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cut', 'Edit video', 'vPlainOpen'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['instant', 'Instant photo', 'instant']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
+    <div class="toolrow">${[['ai', 'All AI tools', 'aiHub'], ['cut', 'Edit video', 'vPlainOpen'], ['cam', 'Teleprompter', 'camOpen'], ['cc', 'Captions', 'studio'], ['cut', 'Cut silences', 'studio'], ['beat', 'Beat sync', 'studio'], ['tag', 'Hashtags', 'studio'], ['wand', 'Enhance', 'photoEdit'], ['erase', 'Remove', 'photoEdit'], ['bg', 'Background', 'photoEdit'], ['instant', 'Instant photo', 'instant']].map(([i, l, a]) => `<button data-act="${a}"><span>${ico(i)}</span>${l}</button>`).join('')}</div>
   </div></section>
   ${ftHomeHTML()}${wallHomeHTML()}
   ${spotHTML()}
@@ -859,7 +863,7 @@ A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);
 /* ---------- event wiring ---------- */
 const MEDIA_ACTS = new Set(['wgPick', 'wgCam', 'quick', 'qNext', 'qNone', 'playPv', 'voRec', 'makeReel', 'sndPlay', 'vPlay', 'vExport', 'vRec', 'ftPick', 'ftRetry', 'insFilm']); // Friends trip: clips are re-recorded with their sound, which needs the tap's unlock on iPhone
 // picking and making taps bless a few video elements, so an iPhone lets the clips be opened and read right after (openVideo)
-const PICK_ACTS = new Set(['pick', 'pickPhotos', 'pickVideos', 'repick', 'vPick', 'vMake', 'retry', 'retryAll']);
+const PICK_ACTS = new Set(['pick', 'pickPhotos', 'pickVideos', 'repick', 'vPick', 'vMake', 'camUse', 'retry', 'retryAll']);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (MEDIA_ACTS.has(el.dataset.act)) mediaUnlock(); else if (IOS && PICK_ACTS.has(el.dataset.act)) blessVideos(); const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el, e); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && A[el.dataset.chg]) A[el.dataset.chg](el.dataset, el, e); });
 document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && A[el.dataset.inp]) A[el.dataset.inp](el.dataset, el, e); });
