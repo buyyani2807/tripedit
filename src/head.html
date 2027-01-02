@@ -760,11 +760,12 @@ body.ved .vedpv .player{border-radius:16px;box-shadow:0 0 0 1px rgba(255,255,255
   /* while it plays the tools step aside, and a tap anywhere on the picture stops it */
   .vedtop,.vedr,.tlbar.vedbar{transition:opacity .25s}.playing .vedtop,.playing .vedr,.playing .vedbar{opacity:0;pointer-events:none}.playing::after{opacity:0!important}
   .tlwrap.ved{order:4;padding:0 0 max(14px,env(safe-area-inset-bottom))}.hasSheet .tlwrap.ved,.hasClip .tlwrap.ved{padding-bottom:10px}.noTl .tlwrap.ved{display:none}
-  .tlrul,.vedaddsnd{display:none}.tlwrap.ved .tl{max-height:166px;overflow-y:auto}.tlwrap.ved .tlin{height:50px}.tlwrap.ved .tlf s{height:64px;margin-top:-7px}
+  .tlrul,.vedaddsnd{display:none}.tlwrap.ved .tl{max-height:136px;overflow-y:auto}.hasClip:not(.hasSheet) .tlwrap.ved .tl{max-height:80px}.tlwrap.ved .tlin{height:50px}.tlwrap.ved .tlf s{height:64px;margin-top:-7px}
   .tlwrap.ved .tlph{top:-5px;bottom:-5px;width:3px;margin-left:-1.5px}.tlwrap.ved .tlph::before{display:none}
   /* the rail */
   .tlbar.vedbar{order:2;flex:1 1 0;min-height:0;align-self:flex-end;width:70px;flex-direction:column;align-items:center;gap:0;margin:2px 2px 6px 0;padding:0;border:0;background:none;overflow:visible;-webkit-mask-image:none;mask-image:none}
   .vedrl{display:flex;flex-direction:column;align-items:center;gap:9px;flex:0 1 auto;min-height:0;width:100%;padding:6px 0 22px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}.vedrl::-webkit-scrollbar{display:none}
+  @media(max-height:740px){.vedrl{gap:4px;padding-bottom:18px}.vedrl button svg{width:38px;height:38px;padding:9px}.vedbar .vedback{height:38px}.vedbar .vedback svg{width:38px;height:38px;padding:9px}.vedbar:not(.all) .vedmore svg{width:38px;height:38px;padding:9px}} /* room for more tools on a short screen */
   .vedbar.all .vedrl{display:contents}
   .vedbar button{min-width:0;width:68px;padding:0;gap:3px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.5)}
   .vedbar button svg{border-radius:50%;background:rgba(14,14,18,.5);color:#fff}
@@ -774,7 +775,7 @@ body.ved .vedpv .player{border-radius:16px;box-shadow:0 0 0 1px rgba(255,255,255
   .vedmore{display:grid!important}
   /* More: every tool at once */
   body.ved .allTools .vedctl,.allTools .tlwrap.ved,.allTools .vedtrim{display:none}body.ved .allTools::before{background:rgba(0,0,0,.35)}
-  .tlbar.vedbar.all{order:6;flex:none;align-self:stretch;width:auto;max-height:70vh;margin:auto 10px max(12px,env(safe-area-inset-bottom));padding:18px 8px 14px;border-radius:26px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px 0;justify-items:center;background:rgba(20,20,25,.86);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+  .tlbar.vedbar.all{order:6;flex:none;align-self:stretch;width:auto;max-height:80vh;overflow-y:auto;margin:auto 10px max(12px,env(safe-area-inset-bottom));padding:18px 8px 14px;border-radius:26px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px 0;justify-items:center;background:rgba(20,20,25,.86);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
   .vedbar.all button{text-shadow:none;position:static}.vedbar.all button svg,.vedbar.all .vedmore svg{background:rgba(255,255,255,.1)!important}.vedbar.all .vedback,.vedbar.all .vedlbl{display:none}.vedbar.all .vedmore{margin:0}
   /* panels */
   .vedtrim{order:5;margin:0 10px max(12px,env(safe-area-inset-bottom));padding:8px 12px 10px;border-radius:20px;background:rgba(20,20,25,.72)}
