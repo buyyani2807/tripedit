@@ -562,6 +562,7 @@ function vReverseBuf(ab, from, len) {
   return out;
 }
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
+const vDeafMsg = () => `This phone couldn’t read the sound of ${V.deaf.length > 1 ? plural(V.deaf.length, 'clip') : 'your clip'}, so that part has no sound.`;
 async function vMixAudio(plan, onProg, level = 1) {
   const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx, s.nr]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo, a.ss, a.len]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
@@ -574,10 +575,10 @@ async function vMixAudio(plan, onProg, level = 1) {
   // talking clips go through the voice clean-up; B-roll and photos are silent unless their volume was turned up (Volume tool)
   const talkSegs = plan.segs.filter(s => s.kind === 'talk' && !s.frz), rollSegs = plan.segs.filter(s => s.kind !== 'talk' && !s.frz && (s.vol || 0) > 0 && vClip(s.clip)?.kind === 'video');
   const clips = [...new Set([...talkSegs, ...rollSegs].map(s => s.clip))];
-  let k = 0;
+  let k = 0; V.deaf = [];
   for (const id of clips) {
-    const c = vClip(id); onProg && onProg(`Cleaning up the voice (${++k} of ${clips.length})…`);
-    let ab; try { ab = await new OfflineAudioContext(1, sr, sr).decodeAudioData(await c.file.arrayBuffer()); } catch (e) { continue; }
+    const c = vClip(id); onProg && onProg(plan.plain ? `Reading the sound (${++k} of ${clips.length})…` : `Cleaning up the voice (${++k} of ${clips.length})…`);
+    let ab = null; try { ab = await clipSound(c.file, sr); } catch (e) { console.warn('no sound from ' + c.name, e); if (/\.(mov|mp4|m4v)$/i.test(c.name) || /mp4|quicktime/.test(c.file.type)) V.deaf.push(c.name); } if (!ab) continue; // V.deaf: clips whose sound this phone couldn't read
     for (const s of [...talkSegs, ...rollSegs].filter(x => x.clip === id)) {
       if (s.start >= plan.total) continue;
       const sp = s.sp || 1, span = s.dur * sp, src = oc.createBufferSource(), g = oc.createGain(); src.connect(g); g.connect(s.kind === 'talk' ? hp : oc.destination);
@@ -618,8 +619,10 @@ async function vMixAudio(plan, onProg, level = 1) {
   const buf = await oc.startRendering();
   let peak = 0; for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } }
   // a quiet-music export with no voice stays quiet instead of being turned back up
-  const g = (peak > 0 ? Math.min(plan.plain ? 1 : 4, 0.93 / peak) : 1) * (level < 1 && !ducks.length ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
-  V.mix = buf; V.mixKey = key; return buf;
+  // (only when music is all there is: with no music, level is 0, and multiplying by it wiped out the clips' own sound, Jan 2027)
+  const own = rollSegs.length || V.audio.length, quiet = level > 0 && level < 1 && !ducks.length && V.opt.music !== 'none';
+  const g = (peak > 0 ? Math.min(plan.plain || (quiet && own) ? 1 : 4, 0.93 / peak) : 1) * (quiet && !own ? level : 1); for (let ch = 0; ch < 2; ch++) { const a = buf.getChannelData(ch); for (let i = 0; i < a.length; i++) a[i] *= g; }
+  V.mix = buf; V.mixKey = key; if (V.deaf.length) toast(vDeafMsg(), 6000); return buf;
 }
 
 /* ---------- post copy: a caption and a few hashtags, made from the transcript on the device ---------- */
