@@ -9,7 +9,7 @@ const VD = { id: null, key: '', kept: new Set(), saving: null, gone: new Set(), 
 const VD_CLIP = ['id', 'name', 'kind', 'time', 'dated', 'lat', 'lon', 'w', 'h', 'dur', 'thumb', 'm', 'wins', 'role', 'motion', 'exposure', 'blind', 'note', 'speech', 'stab', 'shut', 'useShut', 'reel', 'cam'];
 const vdPlan = () => { const { shots, ...p } = V.plan; return p; };
 // what a change is measured by: everything the creator can edit, without the bulky parts read from the clips
-const vdKey = () => JSON.stringify([V.opt, V.plan.segs, V.layers, V.audio, V.edits, V.words.size, V.music?.name, V.tripPlace, V.clips.map(c => [c.id, c.role, c.stab?.t1])]);
+const vdKey = () => JSON.stringify([V.opt, V.plan.segs, V.layers, V.audio, V.edits, V.words.size, V.music?.name, V.tripPlace, V.clips.map(c => [c.id, c.role, c.stab?.t1]), PSN.run ? '' : [...V.clips, ...V.pipSrc.values()].map(o => o.psn?.n || 0)]);
 function vdMusicFile() { return V.opt.music === 'own' ? V.music?.file : null; }
 /* a sound kept as 16-bit samples: half the size of what it is played from */
 function vdPack(ab) { return { sr: ab.sampleRate, ch: Array.from({ length: ab.numberOfChannels }, (_, c) => Int16Array.from(ab.getChannelData(c), x => Math.round(clamp(x, -1, 1) * 32767))) }; }
@@ -27,11 +27,13 @@ async function vdWrite(key) {
   const fresh = !VD.id, id = VD.id = VD.id || uid(), kept = VD.kept, base = 'vdf:' + id + ':', clips = V.clips.filter(c => c.status === 'done');
   // the edit as it is at this moment; the files can take a while to copy
   const st = { ...JSON.parse(JSON.stringify({ v: 1, id, t: Date.now(), plain: vIsPlain(), total: V.plan.total, tlT: V.tlT || 0, manual: !!V.manual, opt: V.opt, plan: vdPlan(), layers: V.layers, audio: V.audio, edits: V.edits, words: [...V.words], subs: [...V.subs], tripPlace: V.tripPlace || '', tplHook: V.tplHook, luts: vLutsUsed() })),
-    clips: clips.map(c => Object.fromEntries(VD_CLIP.map(k => [k, c[k]]).concat([['snd', !!c.pcm]]))), pips: [...V.pipSrc].filter(([k]) => V.layers.some(L => L.src === k)).map(([k, m]) => [k, { kind: m.kind, dur: m.dur }]),
+    clips: clips.map(c => Object.fromEntries(VD_CLIP.map(k => [k, c[k]]).concat([['snd', !!c.pcm]]))), pips: [...V.pipSrc].filter(([k]) => V.layers.some(L => L.src === k) || V.plan.segs.some(s => s.cbp === k)).map(([k, m]) => [k, { kind: m.kind, dur: m.dur }]),
     music: vdMusicFile() ? { name: V.music.name, lib: V.music.lib || null, file: V.music.file.name } : null };
   const files = clips.map(c => ['c:' + c.id, c.file]);
   for (const a of V.audio) { const b = V.abuf.get(a.id); if (b) files.push(['a:' + a.id, b]); }
   for (const [k] of st.pips) { const f = V.pipSrc.get(k).file; if (f) files.push(['p:' + k, f]); }
+  // who is in the clips (vperson.js); saved again when more of a clip has been looked at
+  for (const [k, o] of [...clips.map(c => ['k:' + c.id, c]), ...st.pips.map(([k]) => ['q:' + k, V.pipSrc.get(k)])]) if (o.psn?.n && !PSN.run) { if (o.psn.saved !== o.psn.n) kept.delete(k); files.push([k, psnBlob(o.psn)]); o.psn.saved = o.psn.n; }
   if (vdMusicFile()) files.push(['m:' + st.music.name, V.music.file]);
   if (fresh) requestPersist();
   for (const [k, f] of files) {
@@ -43,7 +45,7 @@ async function vdWrite(key) {
   if (VD.gone.has(id)) return vdErase(id); // thrown away while it was being saved
   if (VD.id === id) VD.key = key;
   camUsed(clips.map(c => c.cam)); // takes from the camera (camera.js) are safe in this edit now
-  for (const k of [...kept]) if (k[0] === 'c' && !clips.some(c => 'c:' + c.id === k)) { kept.delete(k); DB.del('blobs', base + k).catch(() => { }); } // clips taken out of the edit
+  for (const k of [...kept]) if (k[0] === 'c' && !clips.some(c => 'c:' + c.id === k)) { DB.del('blobs', base + 'k' + k.slice(1)).catch(() => { }); kept.delete(k); DB.del('blobs', base + k).catch(() => { }); } // clips taken out of the edit
 }
 async function vdErase(id) { VD.gone.add(id); await DB.del('blobs', 'vdraft:' + id).catch(() => { }); await DB.delPrefix('blobs', 'vdf:' + id + ':').catch(() => { }); }
 // the Studio moves on to something else and the saved edit stays / the open edit was thrown away on purpose
@@ -84,10 +86,11 @@ A.vdOpen = async d => {
       const f = await file('c:' + m.id); if (!f) throw new Error(`“${m.name}” is missing`);
       const { snd, ...c } = m; Object.assign(c, { file: f, url: URL.createObjectURL(f), status: 'done', _snd: snd }); clips.push(c);
       if (c.kind === 'photo') { const im = await decodeImage(f); c.still = await vStillOf(im); im.close?.(); }
+      const pk = await file('k:' + m.id).catch(() => null); if (pk) { c.psn = await psnLoad(pk).catch(() => null); kept.add('k:' + m.id); }
       kept.add('c:' + m.id);
     }
     for (const a of st.audio) { const o = await file('a:' + a.id).catch(() => null); if (o) { abuf.push([a.id, vdUnpack(o)]); kept.add('a:' + a.id); } else lost.push(a.name); }
-    for (const [k, m] of st.pips) { const f = await file('p:' + k).catch(() => null); if (!f) { lost.push('overlay'); continue; } const p = { ...m, file: f, url: URL.createObjectURL(f) }; if (m.kind === 'photo') { p.img = new Image(); p.img.src = p.url; await p.img.decode(); } pips.push([k, p]); kept.add('p:' + k); }
+    for (const [k, m] of st.pips) { const f = await file('p:' + k).catch(() => null); if (!f) { lost.push('overlay'); continue; } const p = { ...m, file: f, url: URL.createObjectURL(f) }; if (m.kind === 'photo') { p.img = new Image(); p.img.src = p.url; await p.img.decode(); } const pk = await file('q:' + k).catch(() => null); if (pk) { p.psn = await psnLoad(pk).catch(() => null); kept.add('q:' + k); } pips.push([k, p]); kept.add('p:' + k); }
     const song = st.music && await file('m:' + st.music.name).catch(() => null);
     A.vClear(); // empties the Studio; the edit that was open stays saved
     vLutsKeep(st.luts); Object.assign(V, { clips, layers: st.layers, audio: st.audio.filter(a => abuf.some(b => b[0] === a.id)), edits: st.edits || {}, tripPlace: st.tripPlace, tplHook: st.tplHook, opt: { ...vDefaults(), ...st.opt }, words: new Map(st.words), subs: new Map(st.subs), manual: st.manual, hist: [], fut: [], sel: -1, tool: null, bar: null });
