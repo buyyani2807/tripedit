@@ -372,7 +372,8 @@ const useWC = timed => (IOS || window.TripEditWC === true || !!timed) && window.
 const wcSounds = () => IOS || window.TripEditWC === true ? [['mp4a.40.2', 'aac'], ['opus', 'opus']] : [['mp4a.40.2', 'aac']];
 const WC_H264 = ['avc1.640033', 'avc1.4d0033', 'avc1.42e033', 'avc1.64002a', 'avc1.640028', 'avc1.42e028'];
 async function wcVideoCfg(width, height, framerate, bitrate) {
-  for (const codec of WC_H264) { const c = { codec, width, height, bitrate, framerate, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch (e) { } }
+  const fast = Math.ceil(width / 16) * Math.ceil(height / 16) * framerate > 983040; // 4K at 60 needs a higher H.264 level
+  for (const codec of fast ? ['avc1.640034', 'avc1.4d0034', 'avc1.42e034', ...WC_H264] : WC_H264) { const c = { codec, width, height, bitrate, framerate, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch (e) { } }
   return null;
 }
 /* can this browser make a timed video of this size and speed? */
@@ -407,7 +408,7 @@ async function wcRec(canvas, ac, node, opt = {}) {
   const M = await loadMuxer(), W = canvas.width, H = canvas.height, fps = opt.fps || 30;
   const vcfg = await wcVideoCfg(W, H, fps, opt.vbr || 8e6);
   if (!vcfg) throw new Error('no H.264 encoder');
-  if (opt.timedOnly && !(node && opt.buf)) throw new Error('no soundtrack');
+  if (opt.timedOnly && node && !opt.buf) throw new Error('no soundtrack');
   let acfg = null;
   // iPhones on iOS 16.4–18 have the video encoder but no AudioEncoder (iOS 26+): a WebCodecs reel would come out
   // silent, so a reel with sound is recorded with MediaRecorder there instead
@@ -419,7 +420,7 @@ async function wcRec(canvas, ac, node, opt = {}) {
     }
     if (!acfg) throw new Error('no audio encoder');
   }
-  const big = (opt.buf?.duration || 0) * (opt.vbr || 8e6) / 8 > 60e6 || window.TripEditPieces === true ? blobTarget(M) : null, target = big?.target || new M.ArrayBufferTarget();
+  const big = (opt.buf?.duration || opt.secs || 0) * (opt.vbr || 8e6) / 8 > 60e6 || window.TripEditPieces === true ? blobTarget(M) : null, target = big?.target || new M.ArrayBufferTarget();
   const mux = new M.Muxer({ target, fastStart: big ? false : 'in-memory', firstTimestampBehavior: 'offset', video: { codec: 'avc', width: W, height: H, frameRate: fps }, ...(acfg ? { audio: { codec: acfg.mc, sampleRate: acfg.sampleRate, numberOfChannels: 2 } } : {}) });
   let err = null, frames = 0;
   const venc = new VideoEncoder({ output: (ch, meta) => { try { mux.addVideoChunk(ch, meta); frames++; } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
@@ -433,16 +434,17 @@ async function wcRec(canvas, ac, node, opt = {}) {
     arec = keepRec(new MediaRecorder(astream, amime ? { mimeType: amime, audioBitsPerSecond: 256e3 } : {}), astream);
     arec.ondataavailable = e => e.data.size && achunks.push(e.data); arec.start(1000); arec._node = d; // timed chunks, as Voice-over records
   }
-  const t0 = performance.now(); let lastTs = -1e9, lastKey = -1e9;
+  const t0 = performance.now(); let lastTs = -1e9, lastKey = -1e9, lastNo = -1;
   return {
-    wc: true, fps, timed: !!(acfg && opt.buf),
+    wc: true, fps, timed: !!opt.timedOnly || !!(acfg && opt.buf),
     get busy() { return !err && venc.state === 'configured' && venc.encodeQueueSize > 4; },
     get failed() { return !!err || venc.state !== 'configured'; },
     frame(at) {
       if (err || venc.state !== 'configured') return; const ts = Math.round(at != null ? at * 1e6 : (performance.now() - t0) * 1000);
       if (ts - lastTs < 1e6 / fps - 4000) return; // at most 30 (or 60) pictures a second
+      const no = Math.round(ts * fps / 1e6); if (no === lastNo) return; // the file counts whole pictures: two in one place would show neither properly
       if (venc.encodeQueueSize > 6) return; // the encoder is behind: skip this picture rather than pile them up
-      const vf = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) }), key = ts - lastKey >= 2e6; if (key) lastKey = ts; lastTs = ts;
+      const vf = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) }), key = ts - lastKey >= 2e6; if (key) lastKey = ts; lastTs = ts; lastNo = no;
       try { venc.encode(vf, { keyFrame: key }); } finally { vf.close(); }
     },
     async stop() {

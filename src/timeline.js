@@ -5,7 +5,7 @@
    From one story, preview Reels, Stories, Shorts, landscape and a photo carousel: each frame is cut around the main
    subject (the focus point found on import, or the person's own crop), with each app's buttons shown as a guide. */
 const FMT_KEYS = ['reels', 'story', 'shorts', 'land', 'carousel'];
-const EXPQ = { best: { name: 'Best', p: 1080, vb: 9e6 }, mid: { name: 'Smaller', p: 720, vb: 4.5e6 }, low: { name: 'Smallest', p: 540, vb: 2.2e6 } };
+const EXPQ = { k4: { name: '4K', p: 2160 }, k2: { name: '2K', p: 1440 }, best: { name: 'Standard', p: 1080, vb: 9e6 }, mid: { name: 'Smaller', p: 720, vb: 4.5e6 }, low: { name: 'Smallest', p: 540, vb: 2.2e6 } };
 const fmtName = k => k === 'carousel' ? 'Carousel' : fmtOf(k).name;
 
 function fmtPreviewHTML(P) {
@@ -68,14 +68,34 @@ A.tlCrop = d => { S.cropAspect = S.fmt === 'land' ? 16 / 9 : 9 / 16; cropEditor(
 A.musVol = (d, el) => { const P = S.project; P.settings.musVol = +el.value / 100; dropRendered(); tlDone(P); };
 
 /* ---------- export: which format and how big a file ---------- */
+/* one size and speed to make: w, h, the short side p, pictures a second, bits a second */
+function expSize(p, fps = 30) { const F = fmtOf(expFmt()), k = p / Math.min(F.w, F.h), w = Math.round(F.w * k / 2) * 2, h = Math.round(F.h * k / 2) * 2, e = Object.values(EXPQ).find(q => q.p === p); return { w, h, p, fps, vb: e?.vb ? Math.round(e.vb * (fps > 30 ? 1.5 : 1)) : vidRate(w, h, fps) }; }
+const expFps = () => S.expFps === 60 ? 60 : 30;
+/* what to make, best first: the picked size and speed if this browser can, then the steps down if the phone gives up */
+async function expTries() {
+  const p = EXPQ[S.expQ || 'best'].p, fps = expFps(), ask = [[p, fps], [p, 30], ...(p > 1440 ? [[1440, fps], [1440, 30]] : []), ...(p > 1080 ? [[1080, fps]] : [])]; let want = null;
+  for (const [a, f] of ask) if (a <= 1080 && f === 30 || await wcCan(...(s => [s.w, s.h])(expSize(a)), f)) { want = expSize(a, f); break; }
+  want = want || expSize(Math.min(p, 1080)); const base = Math.min(want.p, 1080);
+  return [want, ...(want.p > 1440 ? [expSize(1440)] : []), ...(want.p > 1080 || want.fps > 30 ? [expSize(base)] : []), ...[720, 540].filter(x => x < base).map(x => expSize(x))];
+}
+/* choices this browser can't make are switched off, once it has answered */
+async function expQCheck() {
+  const ok = {}, s = (p, f) => { const e = expSize(p); return wcCan(e.w, e.h, f); }; ok.k4 = await s(2160, 30); ok.k2 = await s(1440, 30); ok[60] = await s(Math.min(1080, EXPQ[S.expQ || 'best'].p), 60);
+  if (!$('#expq')) return; if (S.expQ in ok && !ok[S.expQ] || S.expFps === 60 && !ok[60]) { if (S.expQ in ok && !ok[S.expQ]) S.expQ = 'best'; if (!ok[60]) S.expFps = 30; return refresh(); }
+  for (const b of $$('#expq button, #expf button')) if (b.dataset.v in ok && !ok[b.dataset.v]) b.disabled = true;
+  const n = $('#expNote'); if (!n) return; if (!ok.k2 && !ok[60]) n.textContent = 'This browser makes 1080p at 30 frames a second.'; else if (S.expFps === 60 && ok[60] && EXPQ[S.expQ || 'best'].p > 1080 && !await s(EXPQ[S.expQ].p, 60)) n.textContent = `This phone can’t do ${EXPQ[S.expQ].name} and 60 together, so it will make ${EXPQ[S.expQ].name} at 30.`;
+}
 const expFmt = () => ['reels', 'story', 'shorts', 'land'].includes(S.expFmt || S.fmt) ? (S.expFmt || S.fmt) : 'reels';
 function expDims() { const F = fmtOf(expFmt()), q = EXPQ[S.expQ || 'best'], k = q.p / Math.min(F.w, F.h); return { w: Math.round(F.w * k / 2) * 2, h: Math.round(F.h * k / 2) * 2, wide: F.w > F.h }; }
 function expChoiceHTML(P) {
-  const xf = expFmt(), len = reelLength(P), mb = k => Math.max(1, Math.round((EXPQ[k].vb + (EXPQ[k].vb < 3e6 ? 128e3 : 160e3)) * Math.min(len, fmtOf(xf).max) / 8 / 1e6));
+  const xf = expFmt(), len = reelLength(P), secs = Math.min(len, fmtOf(xf).max), mb = k => { const vb = fitRate(expSize(EXPQ[k].p, expFps()).vb, secs); return Math.max(1, Math.round((vb + (vb < 3e6 ? 128e3 : 192e3)) * secs / 8 / 1e6)); }, big = EXPQ[S.expQ || 'best'].p > 1080;
   return `<div class="seg3 fmts" role="group" aria-label="Video format">${['reels', 'story', 'shorts', 'land'].map(k => `<button data-act="expFmtPick" data-v="${k}" aria-pressed="${k === xf}">${fmtName(k)}</button>`).join('')}</div>
-    <div class="seg3 fmts" role="group" aria-label="Quality and file size">${Object.entries(EXPQ).map(([k, q]) => `<button data-act="expQPick" data-v="${k}" aria-pressed="${k === (S.expQ || 'best')}">${q.name} · ${q.p}p · up to ${mb(k)} MB</button>`).join('')}</div>
+    <div class="seg3 fmts" id="expq" role="group" aria-label="Quality and file size">${Object.entries(EXPQ).map(([k, q]) => `<button data-act="expQPick" data-v="${k}" aria-pressed="${k === (S.expQ || 'best')}">${q.vb ? `${q.name} · ${q.p}p` : q.name} · up to ${mb(k)} MB</button>`).join('')}</div>
+    <div class="seg3 fmts" id="expf" role="group" aria-label="Smoothness">${[30, 60].map(f => `<button data-act="expFpsPick" data-v="${f}" aria-pressed="${f === expFps()}">${f} fps</button>`).join('')}</div>
+    <p class="small muted" id="expNote">${S.expQ === 'k4' ? 'The biggest file and the longest export. Only clips filmed in 4K and large photos look sharper. Instagram and WhatsApp shrink it again.' : big || expFps() > 30 ? 'A bigger file and a longer export. Clips look sharper or smoother only if they were filmed that way.' : 'Right for Instagram and WhatsApp.'}</p>
     ${len > fmtOf(xf).max ? `<p class="small"><b>Your reel is ${Math.round(len)} s. ${fmtName(xf)} allow ${fmtOf(xf).max} s, so the video stops there.</b></p>` : ''}`;
 }
 A.expFmtPick = d => { S.expFmt = d.v; dropRendered(); refresh(); };
+A.expFpsPick = d => { S.expFps = +d.v; dropRendered(); refresh(); };
 A.expQPick = d => { S.expQ = d.v; dropRendered(); refresh(); };
-Object.assign(window.TripEdit, { remakeReel, tlSnap, FORMATS, saveProjectSoon: () => saveProject() }); // handy for testing
+Object.assign(window.TripEdit, { viewShare, tripVideo, remakeReel, tlSnap, FORMATS, saveProjectSoon: () => saveProject() }); // handy for testing

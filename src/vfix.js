@@ -34,13 +34,13 @@ function gradeGL(src, f) {
       const c = CGL.c = document.createElement('canvas'); gl = CGL.gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); if (!gl) throw new Error('no webgl');
       const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, p = gl.createProgram();
       gl.attachShader(p, mk(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'));
-      gl.attachShader(p, mk(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;uniform sampler2D s;uniform mat3 m[10];uniform float o[10];uniform int n;void main(){vec4 p=texture2D(s,u);vec3 c=p.rgb;for(int i=0;i<10;i++){if(i>=n)break;c=clamp(m[i]*c+o[i],0.,1.);}gl_FragColor=vec4(c*p.a,p.a);}'));
+      gl.attachShader(p, mk(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 u;uniform sampler2D s;uniform mat3 m[10];uniform float o[10];uniform int n;void main(){vec4 p=texture2D(s,u);vec3 c=p.rgb;for(int i=0;i<10;i++){if(i>=n)break;c=clamp(m[i]*c+o[i],0.,1.);}gl_FragColor=vec4(c*p.a,p.a);}'));
       gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('shader'); gl.useProgram(p);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       CGL.u = { m: gl.getUniformLocation(p, 'm'), o: gl.getUniformLocation(p, 'o'), n: gl.getUniformLocation(p, 'n') };
     }
-    const k = Math.min(1, 1920 / Math.max(sw, sh)), w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k)), c = CGL.c; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } gl.viewport(0, 0, w, h);
+    const k = Math.min(1, (CGL.max || 1920) / Math.max(sw, sh)), w = Math.max(2, Math.round(sw * k)), h = Math.max(2, Math.round(sh * k)), c = CGL.c; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } gl.viewport(0, 0, w, h);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     const M = new Float32Array(90), O = new Float32Array(10); steps.forEach((st, i) => { const [m, o] = cfMat(st); O[i] = o; for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) M[i * 9 + q * 3 + r] = m[r * 3 + q]; });
     gl.uniformMatrix3fv(CGL.u.m, false, M); gl.uniform1fv(CGL.u.o, O); gl.uniform1i(CGL.u.n, steps.length); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

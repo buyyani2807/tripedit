@@ -39,10 +39,10 @@ function splitLL(P, it, r) {
   if (haversine(it.lat, it.lon, r.lat, r.lon) > 60) return null;
   return [Math.round(it.lat * SPLIT_GRID) / SPLIT_GRID, Math.round(it.lon * SPLIT_GRID) / SPLIT_GRID];
 }
-/* the still map, drawn once at twice the size so it stays sharp when the camera leans in; each shot's spot on it */
+/* the still map, drawn once at twice the size (less in a 2K or 4K video, which is sharp already) so it stays sharp when the camera leans in; each shot's spot on it */
 function splitPrep(sp) {
   if (sp.r) return sp.r;
-  const MW = sp.map.w * 2, MH = sp.map.h * 2, tall = MH > MW * 1.15;
+  const ss = sp.ss = clamp(2160 / Math.min(sp.OW, sp.OH), 1, 2), MW = Math.round(sp.map.w * ss), MH = Math.round(sp.map.h * ss), tall = MH > MW * 1.15;
   sp.r = mapPrep(MW, MH, sp.route, [0.12, tall ? 0.16 : 0.14, 0.88, tall ? 0.7 : 0.72], MW < MH * 0.6 ? 1.6 : 1.25); // bigger place names in a narrow half
   sp.MW = MW; sp.MH = MH;
   for (const m of sp.marks) m.xy = m.ll ? sp.r.proj(m.ll[1], m.ll[0]) : sp.r.stops[m.s];
@@ -80,7 +80,7 @@ function splitMapFrame(ctx, sp, t, total) {
   if (wide) { z = z + (1 - z) * wide; cx = cx + (MW / 2 - cx) * wide; cy = cy + (MH / 2 - cy) * wide; }
   cx = clamp(cx, MW / 2 / z, MW - MW / 2 / z); cy = clamp(cy, MH / 2 / z, MH - MH / 2 / z);
   ctx.save(); ctx.beginPath(); ctx.rect(sp.map.x, sp.map.y, sp.map.w, sp.map.h); ctx.clip();
-  ctx.translate(sp.map.x, sp.map.y); ctx.scale(0.5, 0.5);
+  ctx.translate(sp.map.x, sp.map.y); ctx.scale(1 / sp.ss, 1 / sp.ss);
   ctx.save(); ctx.translate(MW / 2, MH / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
   ctx.drawImage(r.fg, 0, 0);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';

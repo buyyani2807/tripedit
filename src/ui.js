@@ -728,7 +728,7 @@ function songTip(open) {
 /* ---------- share ---------- */
 function viewShare() {
   const P = S.project; if (!P._picks) curate(P); const o = S.out, st = P.settings;
-  const withMus = st.sound === 'music' || st.sound === 'mix', mus = withMus ? S.reelMus || 'full' : 'none';
+  const withMus = st.sound === 'music' || st.sound === 'mix', mus = withMus ? S.reelMus || 'full' : 'none', rcS = expSize(Math.min(1080, EXPQ[S.expQ || 'best'].p));
   const scope = S.scope || 'album', aspect = S.aspect ?? 4 / 5;
   const ids = scope === 'carousel' ? P._carousel : scope === 'cover' ? [P._cover].filter(Boolean) : albumSections(P).flatMap(s => s.items.map(i => i.id));
   const asp = [[4 / 5, 'Portrait 4:5'], [1, 'Square 1:1'], [STORY, 'Story 9:16'], [0, 'Original']];
@@ -738,9 +738,9 @@ function viewShare() {
    ${P.reel?.segs?.length ? `<div class="card wacard${waBack(P) ? ' tb' : ''}" id="waCard">${waCardHTML(P)}</div>` : ''}
    <div class="card"><h2>Highlight reel</h2>${(P.cuts?.length || 0) > 1 ? `<div class="cuts" role="tablist" aria-label="Edit to export">${reelCuts(P).map((c, i) => `<button role="tab" class="chip" data-act="cutPick" data-i="${i}" aria-selected="${i === P.cutAt}">${i + 1} · ${esc(c.name || 'Classic')}</button>`).join('')}</div>` : ''}
      ${expChoiceHTML(P)}
-     <p class="small muted">${expDims().w}×${expDims().h}, ${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
-     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button><button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
-      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because the screen locked or TripEdit was closed. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${expDims().w}" height="${expDims().h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Rendering plays the reel once in real time. Keep this screen open.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
+     <p class="small muted">${expDims().w}×${expDims().h}, ${expFps() > 30 ? '60 frames a second, ' : ''}${Math.round(reelLength(P))} seconds, ${st.sound !== 'none' && st.moments !== false && (P.reel?.segs || []).some(g => sndLevelAt(P, g.id, g.in || 0, (g.in || 0) + g.dur)) ? 'sound moments kept, ' : ''}${mus === 'quiet' ? (st.sound === 'mix' ? 'clip sound with quiet music' : 'quiet music') : withMus && mus === 'none' ? (st.sound === 'mix' ? 'clip sound, no music' : 'no music') : { music: 'music', mix: 'music and clip sound', clip: 'original clip sound', none: 'no sound' }[st.sound]}. ${recordsH264() ? 'Exports as MP4 (H.264).' : canRecordMp4() ? 'Exports as MP4, but this browser can’t encode H.264, so some phones may not play it. Chrome, Edge or Safari give the most compatible file.' : '<strong>This browser can only record WebM, not MP4.</strong> Use Chrome, Edge or Safari for MP4.'}</p>
+     ${o.reel ? `<video class="out" controls playsinline preload="metadata" src="${o.reel.url}#t=0.5"></video><div class="row" style="margin-top:10px"><button class="btn primary" data-act="saveReel">Save video</button>${IOS && !bkStandalone() && o.reel.blob.size <= SHARE_MAX ? '<button class="btn ghost" data-act="saveReelFiles">Save to Files</button>' : ''}<button class="btn" data-act="makeReel">Render again</button></div><p class="small muted">${(o.reel.blob.size / 1048576).toFixed(1)} MB · ${esc(o.reel.name)}</p>${o.reel.note ? `<p class="small">${esc(o.reel.note)}</p>` : ''}${postRow('reel')}${markToggle()}${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${songTip(mus !== 'full')}`
+      : `${(P.renderAt && !S.rendering) || o.reelInt ? '<p class="note">Your last video didn’t finish because the screen locked or TripEdit was closed. Your edit is safe. Tap Create video and keep this screen open until it’s done.</p>' : ''}<div class="player ${expDims().wide ? 'wide' : ''}" style="max-height:52vh"><canvas id="rc" width="${rcS.w}" height="${rcS.h}"></canvas></div><div class="prog"><div class="bar coral"><span id="rbar" style="width:0%"></span></div><span class="small muted" id="rtxt">Keep this screen open until your video is ready.</span></div>${withMus ? musChoice('reelMus', mus, st.sound === 'mix') : ''}${markToggle()}<button class="btn primary big" data-act="makeReel" id="mkReel" style="margin-top:10px" ${S.waBusy ? 'disabled' : ''}>Create video</button>${songTip(false)}`}
    </div>
    <div class="card"><h2>Photo book or calendar</h2><p class="small muted">Lay out this trip’s album as a hardcover photo book or a 12-month wall calendar, then download a print-ready PDF.</p><button class="btn teal" data-act="printOpen">${ico('book', 18)} Make a book or calendar</button></div>
    <div class="card"><h2>Instant prints</h2><p class="small muted">This trip’s best photos as retro instant-film prints with handwritten captions, a photo dump, or a video of them developing.</p><button class="btn teal" data-act="tripInstant">${ico('instant', 18)} Make instant prints</button></div>
@@ -761,7 +761,7 @@ function viewShare() {
   ${inviteCard()}
   <div class="card" style="margin-top:18px"><h2>Privacy and data</h2>${PRIV}<p class="small muted">This trip uses ${S.persist ? 'persistent ' : ''}storage on this device only.</p><p class="small muted">Back up this trip to iCloud Drive, Google Drive or Files, so you can get it back on another phone or if the browser clears it.</p><div class="row"><button class="btn" data-act="bkMake" data-id="${P.id}">Back up this trip</button><button class="btn danger" data-act="delProject" data-id="${P.id}">Delete this trip from this device</button></div></div>
   </div></section>`;
-  paintCrops(ids, aspect);
+  paintCrops(ids, aspect); setTimeout(expQCheck, 0);
   if (!o.reel && $('#rc')) { const c = $('#rc'), x = c.getContext('2d'), u = Math.min(c.width, c.height); x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `700 ${Math.round(u * 0.06)}px ` + FONT_DISPLAY; x.fillText('Ready to render', u * 0.08, c.height / 2); }
 }
 function paintCrops(ids, aspect) {
@@ -795,13 +795,14 @@ async function makeReel0() {
   // person is told; a take cut short by the app being closed is noticed on the next visit (P.renderAt)
   S.rendering = true; S.renderHidden = false; P.renderAt = Date.now(); saveProject(true);
   try {
-    const xf = expFmt(), pl = new ReelPlayer($('#rc'), P, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: fmtOf(xf).ty, vbr: EXPQ[S.expQ || 'best'].vb, maxLen: fmtOf(xf).max });
-    const blob = await pl.play({ record: true, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
-    if (S.renderHidden) { S.out.reelInt = true; throw new Error('The screen locked or TripEdit went to the background, so the video stopped. Your edit is saved: tap Create video and keep this screen open until it finishes.'); }
+    const xf = expFmt(), tries = await expTries(), ask = EXPQ[S.expQ || 'best'].p, askF = expFps();
+    const { blob, q, timed, deaf } = await tripVideo(P, tries, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: fmtOf(xf).ty, maxLen: fmtOf(xf).max }, { near: $('#rc'), note: m => { const t = $('#rtxt'); if (t) t.textContent = m; }, onTick: p => { const b = $('#rbar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#rtxt'); if (t) t.textContent = `Rendering ${Math.round(p * 100)}% · keep this screen open`; } });
+    if (S.renderHidden && !timed) { S.out.reelInt = true; throw new Error('The screen locked or TripEdit went to the background, so the video stopped. Your edit is saved: tap Create video and keep this screen open until it finishes.'); }
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    S.out.reel = { blob, url: URL.createObjectURL(blob), name: `${slug(P.title)}-${xf === 'land' ? 'landscape' : xf}${S.expQ && S.expQ !== 'best' ? '-' + EXPQ[S.expQ].p + 'p' : ''}${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
+    const note = [q.p < ask || q.fps < askF ? `Made in ${q.p > 1440 ? '4K' : q.p > 1080 ? '2K' : q.p + 'p'} at ${q.fps} frames a second. This phone couldn’t make the quality you picked.` : '', deaf.length ? vDeafMsg(deaf.length) : ''].filter(Boolean).join(' ');
+    S.out.reel = { blob, note, url: URL.createObjectURL(blob), name: `${slug(P.title)}-${xf === 'land' ? 'landscape' : xf}${q.p !== 1080 ? '-' + q.p + 'p' : ''}${q.fps > 30 ? '-60fps' : ''}${(S.reelMus || 'full') === 'none' && (P.settings.sound === 'music' || P.settings.sound === 'mix') ? '-no-music' : ''}.${ext}` };
     toast('Video ready'); growAfterExport();
-  } catch (e) { if (S.renderHidden) { toast(e.message, 9000); console.warn(e); } else { toast('Rendering failed: ' + e.message); console.error(e); } }
+  } catch (e) { if (S.renderHidden && S.out.reelInt) { toast(e.message, 9000); console.warn(e); } else { toast('Rendering failed: ' + e.message); console.error(e); } }
   finally { S.rendering = false; delete P.renderAt; saveProject(true); }
   refresh();
 }
@@ -850,6 +851,7 @@ function saveDownload(blob, name) {
 }
 async function shareFiles(files, title) { try { await navigator.share({ files: files.map(f => new File([f.blob], f.name, { type: f.blob.type })), title }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing isn’t available for these files here. Use Save instead.'); } }
 A.saveReel = () => saveFile(S.out.reel.blob, S.out.reel.name);
+A.saveReelFiles = () => saveDownload(S.out.reel.blob, S.out.reel.name);
 A.shareReel = () => shareFiles([{ blob: S.out.reel.blob, name: S.out.reel.name }], S.project.title);
 A.savePhotos = async () => { const f = S.out.photos.files; if (f.length === 1) return saveFile(f[0].blob, f[0].name); toast('Packing ZIP…'); saveFile(await makeZip(f), `${slug(S.project.title)}-${S.out.photos.scope}-${S.out.photos.tag}.zip`); };
 A.sharePhotos = () => shareFiles(S.out.photos.files, S.project.title);

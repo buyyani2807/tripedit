@@ -1,8 +1,8 @@
-// Export quality (Video editor and Reel Studio): 1080p / 2K, 30 / 60 pictures a second, made picture by picture on every
+// Export quality (Video editor and Reel Studio): 1080p / 2K / 4K, 30 / 60 pictures a second, made picture by picture on every
 // browser with the encoders, in pieces when the file is big, and stepping down when the phone can't.
 // Chromium here has no AAC encoder, so the path is forced (TripEditWC = true, Opus sound).
 // Needs: python3 -m http.server 8091 -d public; ffmpeg; in CLIPS (default /tmp/q): s60.webm (60 a second, ~4 s), s30.webm (30), big.jpg (3000x4000).
-// CASE=name runs one case: ui, std, sixty, mid, two, photo, down, live, save.
+// CASE=name runs one case: ui, std, sixty, mid, two, four, photo, down, live, save.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const CLIPS = process.env.CLIPS || '/tmp/q', OUT = process.env.OUT || '/tmp/q-out', URL = (process.env.BASE || 'http://localhost:8091') + '/index.html?nosw#studio', ONLY = process.env.CASE;
@@ -28,18 +28,19 @@ const probe = f => {
     const f = path.join(OUT, name + (r.type.includes('mp4') ? '.mp4' : '.webm')); fs.writeFileSync(f, Buffer.from(r.b64, 'base64')); const p = probe(f); console.log(name, ((Date.now() - t0) / 1000).toFixed(0) + ' s', r.made, r.type, (fs.statSync(f).size / 1e6).toFixed(1) + ' MB', JSON.stringify(p), 'plan', r.total.toFixed(2));
     errs.length && fail(name + ' page errors ' + errs.join(' | ')); await page.close(); return { ...r, ...p };
   };
-  const whole = (n, r) => { is(Math.abs(r.end - r.total) < 0.15 && Math.abs(r.aend - r.total) < 0.15, `${n}: picture and sound run to the end`); is(!r.dup && r.gap < 0.13, `${n}: no doubled or missing stretch (longest gap ${r.gap.toFixed(3)} s)`); };
+  const whole = (n, r) => { is(Math.abs(r.end - r.total) < 0.15 && Math.abs(r.aend - r.total) < 0.15, `${n}: picture and sound run to the end`); is(!r.dup && r.gap < (n === 'four' ? 0.25 : 0.13), `${n}: no doubled or missing stretch (longest gap ${r.gap.toFixed(3)} s)`); };
   let r;
   if (r = await run('ui', ['s30.webm'], {})) { const { page, errs } = r;
     await page.evaluate(() => TripEdit.A.vExpOpen()); await page.waitForSelector('#vqual'); await page.waitForTimeout(400); await page.click('#vqual [data-v="2k"]'); await page.click('#vqual [data-v="60"]'); await page.waitForTimeout(300);
     const s = await page.evaluate(() => ({ q: TripEdit.V.opt.expQ, f: TripEdit.V.opt.expFps, on: [...document.querySelectorAll('#vqual [aria-pressed=true]')].map(x => x.textContent), kept: JSON.parse(localStorage.getItem('tripedit:studio')).expFps }));
     is(s.q === '2k' && s.f === 60 && s.on.join() === '2K,60 fps' && s.kept === 60, 'choices work and are remembered ' + JSON.stringify(s)); await page.locator('#vqual').scrollIntoViewIfNeeded(); await page.screenshot({ path: OUT + '/panel.png' });
     await page.evaluate(() => { window.TripEditWC = false; TripEdit.A.vExpQual({ k: 'expQ', v: '2k' }); }); await page.waitForTimeout(300);
-    const off = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#vqual button:disabled')].map(x => x.textContent), on: [...document.querySelectorAll('#vqual [aria-pressed=true]')].map(x => x.textContent), n: document.querySelector('#vqualNote').textContent })); is(off.dis.join() === '2K,60 fps' && off.on.join() === '1080p,30 fps', 'switched off where the browser can’t ' + JSON.stringify(off)); errs.length && fail(errs.join()); await page.close(); }
+    const off = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#vqual button:disabled')].map(x => x.textContent), on: [...document.querySelectorAll('#vqual [aria-pressed=true]')].map(x => x.textContent), n: document.querySelector('#vqualNote').textContent })); is(off.dis.join() === '2K,4K,60 fps' && off.on.join() === '1080p,30 fps', 'switched off where the browser can’t ' + JSON.stringify(off)); errs.length && fail(errs.join()); await page.close(); }
   if (r = await run('std', ['s30.webm'], {})) { whole('std', r); is(r.w === 1080 && r.h === 1920 && r.rate > 27 && r.rate < 31 && r.same < r.n * 0.1, '1080p at 30'); }
   if (r = await run('sixty', ['s60.webm'], { expFps: 60 })) { whole('sixty', r); is(r.rate > 54 && r.same < r.n * 0.1, `a clip filmed at 60 stays at 60 (${r.rate.toFixed(1)} a second, ${r.same} repeats)`); }
   if (r = await run('mid', ['s30.webm'], { expFps: 60 })) { whole('mid', r); is(r.rate > 52, `60 a second from a clip filmed at 30 (${r.rate.toFixed(1)})`); }
   if (r = await run('two', ['s30.webm'], { expQ: '2k' }, () => { window.TripEditPieces = true; })) { whole('two', r); is(r.w === 1440 && r.h === 2560, '2K, file written in pieces'); }
+  if (r = await run('four', ['s30.webm'], { expQ: '4k' })) { whole('four', r); is(r.w === 2160 && r.h === 3840 && r.made === '4K' && !r.less, '4K'); }
   if (r = await run('photo', ['big.jpg'], { expQ: '2k' }, () => { window._im = 0; const d = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (s, ...a) { window._im = Math.max(window._im, s.naturalHeight || 0); return d.call(this, s, ...a); }; })) is(r.w === 1440 && r.frames > 80, 'photo at 2K');
   if (r = await run('down', ['s30.webm'], { expQ: '2k', expFps: 60 }, () => { const e = VideoEncoder.prototype.encode; let n = 0; VideoEncoder.prototype.encode = function (f, o) { if (f.codedWidth > 1100 && ++n > 20) { this.close(); throw new Error('encoder gone'); } return e.call(this, f, o); }; })) { whole('down', r); is(r.w === 1080 && r.less, 'steps down to 1080p when 2K fails'); }
   if (r = await run('live', ['s30.webm'], { expQ: '2k' }, '', false)) is(r.w === 1080 && !r.less, 'a browser without AAC records as before, 1080p');
