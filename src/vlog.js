@@ -57,7 +57,18 @@ const VPRESET = {
   feed: { name: 'Instagram post (4:5)', w: 1080, h: 1350, max: 90, tags: ['#instagood'] },
   square: { name: 'Square post (1:1)', w: 1080, h: 1080, max: 90, tags: ['#instagood'] },
   youtube: { name: 'YouTube video (16:9)', w: 1920, h: 1080, max: 0, tags: ['#vlog'] },
+  tall34: { name: 'Tall (3:4)', w: 1080, h: 1440, max: 0, tags: [] },
+  tall23: { name: 'Tall (2:3)', w: 1080, h: 1620, max: 0, tags: [] },
+  wide43: { name: 'Classic (4:3)', w: 1440, h: 1080, max: 0, tags: [] },
+  wide21: { name: 'Cinema (21:9)', w: 1920, h: 824, max: 0, tags: [] },
+  orig: { name: 'Original shape', get w() { return vOrigSize()[0]; }, get h() { return vOrigSize()[1]; }, max: 0, tags: [] },
 };
+const VSHAPES = { orig: 'Original', reels: '9:16', feed: '4:5', tall34: '3:4', tall23: '2:3', square: '1:1', youtube: '16:9', wide43: '4:3', wide21: '21:9' };
+/* the first video's own shape, as large as fits 1080p, in even numbers (the video encoder needs them) */
+function vOrigSize() {
+  const id = V.plan?.segs?.[0]?.clip, c = V.clips.find(c => c.id === id && c.w) || V.clips.find(c => c.w && c.h); if (!c) return [1080, 1920];
+  const r = clamp(c.w / c.h, 0.4, 2.5), k = Math.min(1080 / Math.min(r, 1), 1920 / Math.max(r, 1)); return [r * k, k].map(x => Math.round(x / 2) * 2);
+}
 /* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
 const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
 const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };

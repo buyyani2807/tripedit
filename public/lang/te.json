@@ -855,7 +855,24 @@
   "Light effects": "లైట్ ఎఫెక్ట్స్",
   "Noise & blur": "నాయిస్ & మసక",
   "Dress & backdrop": "దుస్తులు & బ్యాక్‌డ్రాప్",
-  "Use on all photos": "అన్ని ఫోటోలకు వాడండి"
+  "Use on all photos": "అన్ని ఫోటోలకు వాడండి",
+  "Turn a photo into a sticker": "ఫోటోను స్టిక్కర్‌గా మార్చండి",
+  "Photo sticker": "ఫోటో స్టిక్కర్",
+  "White edge": "తెల్ల అంచు",
+  "Add sticker": "స్టిక్కర్ జోడించండి",
+  "Keep the whole photo": "మొత్తం ఫోటో ఉంచండి",
+  "Keeps moving": "కదులుతూ ఉంటుంది",
+  "Places": "ప్రదేశాలు",
+  "Food": "ఆహారం",
+  "Friends": "స్నేహితులు",
+  "Wobble": "ఊగిసలాట",
+  "Spin": "తిరుగు",
+  "Float": "తేలు",
+  "Pulse": "స్పందన",
+  "Swing": "ఊయల",
+  "Looking for the people…": "మనుషుల కోసం వెతుకుతోంది…",
+  "Bright part stays. Tap something else in the photo to keep that instead.": "ప్రకాశవంతమైన భాగం ఉంటుంది. వేరేది ఉంచాలంటే ఫోటోలో దానిపై నొక్కండి.",
+  "Tap the thing you want to keep: a plate, a car, a building.": "ఉంచాలనుకున్న దానిపై నొక్కండి: ప్లేట్, కారు, భవనం."
  },
  "prefixes": [
   [

@@ -855,7 +855,24 @@
   "Light effects": "লাইট এফেক্ট",
   "Noise & blur": "নয়েজ ও ঝাপসা",
   "Dress & backdrop": "পোশাক ও ব্যাকড্রপ",
-  "Use on all photos": "সব ছবিতে লাগান"
+  "Use on all photos": "সব ছবিতে লাগান",
+  "Turn a photo into a sticker": "ছবিকে স্টিকার বানান",
+  "Photo sticker": "ছবির স্টিকার",
+  "White edge": "সাদা কিনারা",
+  "Add sticker": "স্টিকার যোগ করুন",
+  "Keep the whole photo": "পুরো ছবি রাখুন",
+  "Keeps moving": "নড়তে থাকবে",
+  "Places": "জায়গা",
+  "Food": "খাবার",
+  "Friends": "বন্ধুরা",
+  "Wobble": "টলমল",
+  "Spin": "ঘোরা",
+  "Float": "ভাসা",
+  "Pulse": "স্পন্দন",
+  "Swing": "দোলা",
+  "Looking for the people…": "মানুষ খোঁজা হচ্ছে…",
+  "Bright part stays. Tap something else in the photo to keep that instead.": "উজ্জ্বল অংশ থাকবে। অন্য কিছু রাখতে ছবিতে সেটায় ট্যাপ করুন।",
+  "Tap the thing you want to keep: a plate, a car, a building.": "যা রাখতে চান তাতে ট্যাপ করুন: প্লেট, গাড়ি, বাড়ি।"
  },
  "prefixes": [
   [
