@@ -71,9 +71,8 @@ async function waMake0() {
   try {
     // a throwback is the same reel with "N years ago" in its opening title; the saved trip is not changed
     const src = waBack(P) ? { ...P, title: waTitle(P) } : P;
-    const pl = new ReelPlayer(c, src, { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: F.ty, vbr: WA.vb, maxLen: WA.max });
-    const blob = await pl.play({ record: true, onTick: p => { const b = $('#wabar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#watxt'); if (t) t.textContent = `Making the WhatsApp video ${Math.round(p * 100)}% · keep this screen open`; } });
-    if (S.renderHidden) throw new Error('The screen locked or TripEdit went to the background, so the video stopped. Tap the button again and keep this screen open until it finishes.');
+    const { blob, timed } = await tripVideo(src, [{ w: c.width, h: c.height, p: WA.p, fps: 30, vb: WA.vb }], { strip, musicLevel: MUSLVL[S.reelMus || 'full'], mark: markOn(), ty: F.ty, maxLen: WA.max }, { near: c, onTick: p => { const b = $('#wabar'); if (b) b.style.width = Math.round(p * 100) + '%'; const t = $('#watxt'); if (t) t.textContent = `Making the WhatsApp video ${Math.round(p * 100)}% · keep this screen open`; } });
+    if (S.renderHidden && !timed) throw new Error('The screen locked or TripEdit went to the background, so the video stopped. Tap the button again and keep this screen open until it finishes.');
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', tb = waBack(P);
     S.out.wa = { blob, url: URL.createObjectURL(blob), sig, name: `${slug(P.title)}-${tb ? tb.years + 'y-throwback' : 'whatsapp'}.${ext}` };
     if (tb) memoMark(P.id);

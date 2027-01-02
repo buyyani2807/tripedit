@@ -562,7 +562,7 @@ function vReverseBuf(ab, from, len) {
   return out;
 }
 /* ---------- audio: the reel's whole soundtrack, mixed offline (voice clean-up, music ducking under speech) ---------- */
-const vDeafMsg = () => `This phone couldn’t read the sound of ${V.deaf.length > 1 ? plural(V.deaf.length, 'clip') : 'your clip'}, so that part has no sound.`;
+const vDeafMsg = (n = V.deaf.length) => `This phone couldn’t read the sound of ${n > 1 ? plural(n, 'clip') : 'your clip'}, so that part has no sound.`;
 async function vMixAudio(plan, onProg, level = 1) {
   const key = JSON.stringify([plan.segs.map(s => [s.kind, s.clip, s.in, s.dur, s.start, s.sp, s.rev, s.vol, s.fi, s.fo, s.cv, s.frz, s.vfx, s.nr]), V.audio.map(a => [a.id, a.t0, a.vol, a.fx, a.fi, a.fo, a.ss, a.len]), level, V.opt.music, V.opt.mvol, V.opt.duck, V.opt.songAt, V.music?.name, plan.total]);
   if (V.mixKey === key && V.mix) return V.mix;
