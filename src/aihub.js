@@ -43,6 +43,7 @@ const AI_HUB = [
   ] },
   { sec: 'video', h: 'AI for reels and trips', sub: 'Also on your phone and free.', tools: [
     { k: 'captions', i: 'cc', n: 'Captions in 12 languages', d: 'Word-by-word captions in Hindi, Hinglish, Tamil, Telugu and more, with English subtitles.', go: 'studio', kind: 'go' },
+    { k: 'vcutout', i: 'bg', n: 'Cut people out of videos', d: 'Put text behind a moving person, or blur, recolour or swap what’s behind them. In the Video editor, tap a clip, then Cutout.', go: 'vPlainOpen', kind: 'go', isNew: true },
     { k: 'cuts', i: 'cut', n: 'Cut pauses and “umm”s', d: 'Talking clips in, a tight reel out, with music cut on the beat.', go: 'studio', kind: 'go' },
     { k: 'best', i: 'album', n: 'Best shots and trip reel', d: 'Picks the best take of every moment, then builds an album and a 30–60s reel.', go: 'newTrip', kind: 'go' },
     { k: 'tpl', i: 'beat', n: 'Trend templates', d: 'This week’s reel formats, cut to the beat with your clips.', go: 'studio', kind: 'go' },
