@@ -51,8 +51,8 @@ const DSC = {
   studio: {
     busy: () => V.busy, empty: () => !V.clips.length && !V.plan,
     ask: () => 'Discard this reel and its clips?',
-    note: () => 'The clips, the reel, captions, text, stickers and cuts are removed from the studio so you can start a new one. Videos in your library aren’t touched.',
-    run() { vdForget(); A.vClear(); scrollTo(0, 0); toast('Discarded. Add clips for a new reel.'); },
+    note: () => V.clips.some(c => c.cam) ? 'The reel, its cuts and the takes you recorded in TripEdit are removed. Save a take to your phone first if you want to keep it.' : 'The clips, the reel, captions, text, stickers and cuts are removed from the studio so you can start a new one. Videos in your library aren’t touched.',
+    run() { const own = V.clips.map(c => c.cam); vdForget(); camUsed(own); A.vClear(); scrollTo(0, 0); toast('Discarded. Add clips for a new reel.'); },
   },
   // Instant photos: the picked photos, prints, photo dump and video go; the look starts from the defaults again
   instant: {

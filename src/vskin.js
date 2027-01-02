@@ -9,8 +9,8 @@ const VFILM_H = 64;
 const vFilmW = c => clamp(Math.round(VFILM_H * ((c.w && c.h ? c.w / c.h : 0) || 0.5625)), 34, 114);
 /* the pictures for one piece of the timeline: each tile shows the frame nearest to its own moment (speed and reverse included) */
 function vFilmTiles(g, w) {
-  const f = VFILM.m.get(g.clip), c = vClip(g.clip); if (!f?.url || !c?.dur) return ''; const k = Math.min(400, Math.ceil(w / f.w)), span = g.frz ? 0 : g.dur * (g.sp || 1); let h = '';
-  for (let j = 0; j < k; j++) { const q = clamp((j + 0.5) * f.w / w, 0, 1), t = g.in + (g.rev ? 1 - q : q) * span; h += `<s style="background-position:${-f.w * clamp(Math.floor(t / c.dur * f.n), 0, f.n - 1)}px 0"></s>`; }
+  const f = VFILM.m.get(g.clip), c = vClip(g.clip); if (!f?.url || !c?.dur) return ''; const k = Math.min(400, Math.ceil(w / f.w)), span = g.frz ? 0 : g.dur * (g.sp || 1), cv = g.frz ? '' : vCv(g); let h = '';
+  for (let j = 0; j < k; j++) { const q = clamp((j + 0.5) * f.w / w, 0, 1), t = g.in + (g.rev ? 1 - q : cv ? vCurvePos(cv, q) : q) * span; h += `<s style="background-position:${-f.w * clamp(Math.floor(t / c.dur * f.n), 0, f.n - 1)}px 0"></s>`; }
   return `<span class="tlf" aria-hidden="true" style="--f:url('${f.url}');--fw:${f.w}px;--fs:${f.w * f.n}px ${VFILM_H}px">${h}</span>`;
 }
 const vFilmIdle = () => V.ed && V.plan && !V.player && !V.recording && !V.busy && !TRIM_FILM.busy && !document.hidden;
@@ -58,7 +58,7 @@ const VMK = {
   on: vMini('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/>'), off: vMini('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 10l4 4M21 10l-4 4"/>'),
 };
 function vMarks(g, plain) {
-  const m = [(g.sp || 1) !== 1 && `${g.sp}×`, g.rev && VMK.rev, g.cv && VMK.cv, g.frz && VMK.frz, g.vol === 0 ? VMK.off : !plain && (g.vol || 0) > 0 && g.kind !== 'talk' && VMK.on, g.fx && g.fx !== 'none' && VMK.fx].filter(Boolean);
+  const m = [(g.sp || 1) !== 1 && !vCvHand(g.cv) && `${+(+g.sp).toFixed(2)}×`, g.rev && VMK.rev, g.cv && VMK.cv, g.frz && VMK.frz, g.vol === 0 ? VMK.off : !plain && (g.vol || 0) > 0 && g.kind !== 'talk' && VMK.on, g.fx && g.fx !== 'none' && VMK.fx].filter(Boolean);
   return m.length ? `<span class="tlm" data-noi18n>${m.map(x => `<b>${x}</b>`).join('')}</span>` : '';
 }
 
@@ -121,5 +121,5 @@ Object.assign(window.TripEdit, { VFILM });
 function vPlainClips() {
   return `<div class="vpg">${V.clips.map((c, i) => `<div class="vpc ${c.status}"><span class="vpt"${c.thumb ? ` style="background-image:url('${c.thumb}')"` : ''}>${c.thumb ? '' : `<small>${c.status === 'error' ? 'Can’t read' : c._job ? 'Reading…' : 'Next in line…'}</small>`}<b data-noi18n>${i + 1}</b>${c.status === 'done' ? `<u data-noi18n>${c.kind === 'photo' ? 'Photo' : fmtDur(c.dur)}</u>` : ''}</span>
       <button class="vpx" data-act="vDel" data-id="${c.id}" aria-label="Remove ${esc(c.name)}">${VEI.x}</button>${c.status === 'error' ? `<small class="muted">${esc(c.error)}</small>` : c.kind === 'video' && c.status === 'done' && c.pcm ? `<button class="vptalk" data-act="vRole" data-id="${c.id}" data-r="${c.role === 'talk' ? 'broll' : 'talk'}" aria-pressed="${c.role === 'talk'}" title="Someone talks in this video, so captions can be written for it">${TLI.mic}Talking</button>` : ''}</div>`).join('')}
-    <button class="vpadd" data-act="vPick">${ico('plus', 24)}Add more</button></div><div class="row vpr"><span class="small muted">Joined in the order you shot them, at full length.</span><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`;
+    <button class="vpadd" data-act="vPick">${ico('plus', 24)}Add more</button>${camBtn('vpadd')}</div><div class="row vpr"><span class="small muted">Joined in the order you shot them, at full length.</span><button class="btn sm ghost" data-act="vClear">Clear all</button></div>`;
 }

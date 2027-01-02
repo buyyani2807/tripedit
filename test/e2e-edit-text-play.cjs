@@ -13,8 +13,9 @@ async function open(b) {
   await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 60000 }); await page.waitForTimeout(800); return page;
 }
 const seek = async (page, t) => { await page.evaluate(t => { document.querySelector('#tlS').scrollLeft = t * 56; }, t); await page.waitForTimeout(1500); };
-const sticker = async page => { await page.click('.vedbar [data-t=stk]'); await page.click('[data-act=vAddStk]'); };
-const text = async page => { await page.click('.vedbar [data-b=text]'); await page.click('.vedbar [data-act=vAddText]'); await page.fill('#dlgIn', 'Goa trip'); await page.click('#dlgOk'); };
+// phones hide the tools while playing (a tap stops it first), but a key or a desktop click can still add mid-play, so these skip the visibility check
+const sticker = async page => { await page.dispatchEvent('.vedbar [data-t=stk]', 'click'); await page.click('[data-act=vAddStk]'); };
+const text = async page => { await page.dispatchEvent('.vedbar [data-b=text]', 'click'); await page.dispatchEvent('.vedbar [data-act=vAddText]', 'click'); await page.fill('#dlgIn', 'Goa trip'); await page.click('#dlgOk'); };
 const playing = page => page.waitForFunction(() => TripEdit.V.player?.playing, null, { timeout: 15000 });
 // longest time (ms) the sound clock ran while the picture stood still; lag = how far behind the picture is at the end
 const watch = (page, ms, late = 0) => page.evaluate(async ([ms, late]) => {
