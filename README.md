@@ -199,3 +199,7 @@ Every AI call is checked against a daily spending cap before it reaches Stabilit
 - Rendering the reel takes as long as it plays; Chrome can't decode HEIC.
 - Reel Studio keeps clips in memory only: a reload starts over. Clips over 700 MB are not analysed for speech (treated as B-roll).
 - Captions need the jsDelivr and Hugging Face downloads to be reachable the first time; the real Whisper path has not been run in CI (the e2e test uses a stand-in).
+
+## Camera with teleprompter
+
+`src/camera.js`. **Record with teleprompter** (Home tools, the Video editor's start page and tool row, Reel Studio) opens a camera with the script scrolling near the lens: tap the text to pause it, drag to move it. The camera stream goes straight into `MediaRecorder`; the camera is always asked for a landscape picture because portrait requests give sideways files on iPhone (WebKit bug 323550). Takes (up to 3 minutes each on iPhone, 10 elsewhere) stay on the device in `blobs` as `camtake:<id>` until an edit that uses them is saved. Test: serve `public/` on :8091, `node test/e2e-camera.cjs`.

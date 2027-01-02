@@ -6,7 +6,7 @@
    vdf:<id>:c:<clip> / :a:<sound> / :p:<overlay> / :m = the files it needs. Discard, "Clear all", deleting the reel and
    starting a new one after it delete the copy; nothing else does, so work is never dropped without being asked. */
 const VD = { id: null, key: '', kept: new Set(), saving: null, gone: new Set(), warned: false, pcm: null };
-const VD_CLIP = ['id', 'name', 'kind', 'time', 'dated', 'lat', 'lon', 'w', 'h', 'dur', 'thumb', 'm', 'wins', 'role', 'motion', 'exposure', 'blind', 'note', 'speech', 'stab', 'shut', 'useShut', 'reel'];
+const VD_CLIP = ['id', 'name', 'kind', 'time', 'dated', 'lat', 'lon', 'w', 'h', 'dur', 'thumb', 'm', 'wins', 'role', 'motion', 'exposure', 'blind', 'note', 'speech', 'stab', 'shut', 'useShut', 'reel', 'cam'];
 const vdPlan = () => { const { shots, ...p } = V.plan; return p; };
 // what a change is measured by: everything the creator can edit, without the bulky parts read from the clips
 const vdKey = () => JSON.stringify([V.opt, V.plan.segs, V.layers, V.audio, V.edits, V.words.size, V.music?.name, V.tripPlace, V.clips.map(c => [c.id, c.role, c.stab?.t1]), PSN.run ? '' : [...V.clips, ...V.pipSrc.values()].map(o => o.psn?.n || 0)]);
@@ -44,6 +44,7 @@ async function vdWrite(key) {
   if (!VD.gone.has(id)) await DB.put('blobs', 'vdraft:' + id, st);
   if (VD.gone.has(id)) return vdErase(id); // thrown away while it was being saved
   if (VD.id === id) VD.key = key;
+  camUsed(clips.map(c => c.cam)); // takes from the camera (camera.js) are safe in this edit now
   for (const k of [...kept]) if (k[0] === 'c' && !clips.some(c => 'c:' + c.id === k)) { DB.del('blobs', base + 'k' + k.slice(1)).catch(() => { }); kept.delete(k); DB.del('blobs', base + k).catch(() => { }); } // clips taken out of the edit
 }
 async function vdErase(id) { VD.gone.add(id); await DB.del('blobs', 'vdraft:' + id).catch(() => { }); await DB.delPrefix('blobs', 'vdf:' + id + ':').catch(() => { }); }
@@ -69,7 +70,8 @@ async function vdPaint() {
   el.innerHTML = vdHTML(list.filter(d => d.id !== VD.id || !V.plan)); el.hidden = !el.innerHTML;
 }
 A.vdDel = async d => {
-  if (!await confirmDlg('Delete this unfinished video?', 'Its cuts, text, stickers and the copies of its clips in TripEdit are removed. Videos in your photo library stay.', 'Delete')) return;
+  const own = (await DB.get('blobs', 'vdraft:' + d.id).catch(() => null))?.clips?.some(c => c.cam);
+  if (!await confirmDlg('Delete this unfinished video?', own ? 'Its cuts, text and stickers are removed, and so are the takes you recorded in TripEdit, unless you saved them to your phone.' : 'Its cuts, text, stickers and the copies of its clips in TripEdit are removed. Videos in your photo library stay.', 'Delete')) return;
   if (VD.id === d.id) vdLeave(); await vdErase(d.id); vdPaint(); toast('Deleted');
 };
 A.vdOpen = async d => {
