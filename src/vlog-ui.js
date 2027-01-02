@@ -34,7 +34,10 @@ class VlogPlayer {
   }
   async _load(sh) {
     const c = vClip(sh.clip); if (!c) throw new Error('missing clip');
-    if (c.kind === 'photo') return { kind: 'photo', img: c.still, c };
+    if (c.kind === 'photo') { // a 2K export reads the photo again in more detail than its working copy
+      const fine = this.opt.fine && c.file && Math.max(c.w, c.h) > 2200 ? await decodeImage(c.file).then(async im => { const q = await vStillOf(im, 3000); im.close?.(); return q; }).catch(() => null) : null;
+      return { kind: 'photo', img: fine || c.still, fine, c };
+    }
     const v = takeVideo(); v.src = c.url;
     // playing live, the next clip is started a moment before its cut (the run-up), so it is already moving when it comes on
     const sp0 = sh.cv ? vCurveRate(sh.cv, sh.soff / sh.sdur) * (sh.sp || 1) : sh.sp || 1, pre = this.timed || sh.frz || sh.rev ? 0 : Math.min(clamp(VSTART + 0.1, 0.25, 1.2), sh.in / sp0);
@@ -44,7 +47,7 @@ class VlogPlayer {
     v.playbackRate = v.defaultPlaybackRate = clamp(sp0, 0.1, 8);
     const r = { kind: 'video', v, c, pre };
     // the time of the picture that is really on show: currentTime can run ahead of it while a phone's decoder starts up
-    if (this.timed && v.requestVideoFrameCallback) { const cb = (n, m) => { r.mt = m.mediaTime; r.cn = (r.cn || 0) + 1; r.cb = v.requestVideoFrameCallback(cb); }; r.cb = v.requestVideoFrameCallback(cb); }
+    if (this.timed && v.requestVideoFrameCallback) { const cb = (n, m) => { const d = (m.mediaTime - r.mt) / (m.presentedFrames - r.pf); if (d > 0.004 && d < 0.2) r.gap = Math.min(r.gap || 1, d); /* seconds between the clip's own pictures */ r.pf = m.presentedFrames; r.mt = m.mediaTime; r.cn = (r.cn || 0) + 1; r.cb = v.requestVideoFrameCallback(cb); }; r.cb = v.requestVideoFrameCallback(cb); }
     return r;
   }
   /* timed export: may the reel's clock go on at time t? Only when the clip on show has really got there. A clip that won't
@@ -57,7 +60,7 @@ class VlogPlayer {
     r.late = r.late || now; if (now - r.late > 10000) r.give = true; else if (now - r.late > 4000 && !r.noPlay) { r.noPlay = true; v.pause(); }
     return false;
   }
-  drop(i) { const r = this.ready.get(i); r?.frames?.forEach(f => f.close?.()); if (r?.frz) r.img?.close?.(); if (r?.v) { if (r.cb) try { r.v.cancelVideoFrameCallback(r.cb); } catch (e) { } giveVideo(r.v); } this.ready.delete(i); this.prep.delete(i); }
+  drop(i) { const r = this.ready.get(i); if (r?.fine) { if (r.fine.src) URL.revokeObjectURL(r.fine.src); else freeCanvas(r.fine); } r?.frames?.forEach(f => f.close?.()); if (r?.frz) r.img?.close?.(); if (r?.v) { if (r.cb) try { r.v.cancelVideoFrameCallback(r.cb); } catch (e) { } giveVideo(r.v); } this.ready.delete(i); this.prep.delete(i); }
   shotAt(t) { let i = Math.max(0, this.i); const s = this.shots; while (i < s.length - 1 && t >= s[i].start + s[i].dur) i++; while (i > 0 && t < s[i].start) i--; return i; }
   frame(t, live) {
     if (this.dead || this === V.poster && V.player) return false; // the still preview shares its canvas with the playing one
@@ -314,8 +317,8 @@ class VlogPlayer {
     // it waits for every clip to be moving before it goes on. Recorded in real time, a 1 s shot was often over before its
     // video had started (Jan 2027: 70% of the pictures in a 30 s reel of 4 videos were repeats, so it looked like a slideshow).
     let rec = null; const startRecNow = async timedOnly => { if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
-      rec = await startRec(this.c, ac, dest, { vbr: this.W * this.H > 1.5e6 ? 10e6 : 6e6, abr: 192e3, buf: this.mix, timedOnly }); this.vtrack = rec?.vtrack; };
-    if (record && useWC()) { await startRecNow(true); this.timed = !!rec; }
+      rec = await startRec(this.c, ac, dest, { vbr: vidRate(this.W, this.H, timedOnly ? this.opt.fps : 30), fps: timedOnly ? this.opt.fps : 30, abr: 192e3, buf: this.mix, timedOnly }); this.vtrack = rec?.vtrack; };
+    if (record && !this.opt.live && useWC(true)) { await startRecNow(true); this.timed = !!rec; }
     this.t = from; this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
     { const sh = this.shots[this.i], v = this.ready.get(this.i)?.v, at = v && vSrcAt(sh, from - sh.start); if (v && Math.abs(v.currentTime - at) > 0.05) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } } // from the middle of a clip: be there before the sound starts
     if (this.dead) { rec?.stop().catch(() => { }); return null; } // stopped while it was getting ready
@@ -327,7 +330,7 @@ class VlogPlayer {
     const startAt = at => { const src = this.src = ac.createBufferSource(); src.buffer = this.mix; src.connect(out); const when = ac.currentTime + 0.05; src.start(when, at); t0 = when - at; };
     const hold = () => { if (this.hold) return; this.hold = true; held = clamp(ac.currentTime - t0, 0, total); try { this.src.stop(); } catch (e) { } for (const k of [this.i, this.i + 1, this.i + 2]) this.ready.get(k)?.v?.pause(); };
     const go = () => { if (!this.hold) return; this.hold = false; startAt(held); };
-    const vis = () => { if (document.hidden) hold(); };
+    const vis = () => { if (!document.hidden) return; if (this.timed) this.ready.forEach(r => r.v?.pause()); /* the export stands still and goes on when you come back */ else hold(); };
     document.addEventListener('visibilitychange', vis);
     this.frame(from, false); if (!this.timed) startAt(from); this.playing = true; this.hold = false; this.onStart?.();
     if (this.timed) await this.runTimed(rec, { from, total, onTick, mx, mirror });
@@ -361,7 +364,8 @@ class VlogPlayer {
   /* the timed export: the reel's own clock, which stands still while a clip gets going or the encoder catches up, and runs
      slower (clips too) on a phone that can't draw 30 pictures a second. None of that shows in the finished video */
   runTimed(rec, { from, total, onTick, mx, mirror }) {
-    let t = from, last = performance.now(), paced = last, cost = 33, sent = -1, shot = -1, mt = -1; this.pace = 1;
+    const F = rec.fps || 30, one = 1 / F, ms = 1000 / F;
+    let t = from, last = performance.now(), paced = last, cost = ms, sent = -1, shot = -1, mt = -1, mid = false, drawn = 0; this.pace = 1;
     return new Promise((resolve, reject) => {
       const step = () => {
         if (!this.playing) return resolve();
@@ -370,7 +374,9 @@ class VlogPlayer {
         try {
           const at = Math.min(t, total - 0.001), ok = this.frame(at, true); this.t = t;
           if (this.i !== shot) { shot = this.i; mt = -1; }
-          if (now - paced > 1000) { paced = now; const k = cost > 40 ? clamp(Math.round(30 / cost * 10) / 10, 0.4, 1) : 1; if (Math.abs(k - this.pace) > 0.14) this.pace = k; }
+          // a clip filmed at 60 plays at half speed for a 60 a second export: a 60 Hz screen then shows each of its pictures twice, and none is missed
+          const g = this.ready.get(this.i), top = F > 30 && g?.v && g.gap / (this.shots[this.i].sp || 1) < 0.022 ? 0.5 : 1; if (this.pace > top) this.pace = top;
+          if (now - paced > 1000) { paced = now; const k = cost > ms * 1.2 ? clamp(Math.round(top * ms * 0.9 / cost * 10) / 10, F > 30 ? 0.2 : 0.4, top) : top; if (Math.abs(k - this.pace) > 0.14) this.pace = k; }
           const go = ok && !rec.busy && this.arrived(at, now);
           if (go) {
             if (this.opt.mark) drawMark(this.ctx, this.W, this.H, 'tl'); this.drew = true;
@@ -378,11 +384,14 @@ class VlogPlayer {
             if (now - (this.lossAt || 0) > 500) { this.lossAt = now; if (canvasLost(this.ctx, IOS)) { this.lost = true; this.playing = false; return resolve(); } }
             // a playing clip is recorded picture by picture, each at the clip's own time, so its motion stays as even as it was filmed
             const sh = this.shots[this.i], r = this.ready.get(this.i), own = r?.v && r.cn && !r.noPlay && !r.give && !sh.cv && !r.v.ended && r.v.currentTime - r.mt < 0.5;
-            if (own) { const ts = clamp(sh.start + (r.mt - sh.in) / (sh.sp || 1), Math.max(0, at - 0.15), at + 0.15); if (sent < 0 || (r.mt !== mt && ts - sent >= 1 / 30 - 0.006) || at - sent > 0.12) { const u = sent < 0 ? 0 : Math.max(sent + 0.01, Math.min(ts, total - 0.001)); rec.frame(u); sent = u; mt = r.mt; } }
-            else if (sent < 0 || at - sent >= 1 / 30 - 0.004) { rec.frame(at); sent = at; }
+            if (own) { const ts = clamp(sh.start + (r.mt - sh.in) / (sh.sp || 1), Math.max(0, at - 0.15), at + 0.15); if (sent < 0 || (r.mt !== mt && ts - sent >= one - (F > 30 ? 0.0035 : 0.006)) || at - sent > 0.12) { const u = sent < 0 ? 0 : Math.max(sent + 0.01, Math.min(ts, total - 0.001)); rec.frame(u); sent = u; mt = r.mt; mid = false; drawn = at; }
+              // 60 a second from a clip filmed at 30: one more picture in between, so text, stickers and zooms move at 60
+              else if (F > 30 && r.gap / (sh.sp || 1) > 0.022 && !mid && at - drawn >= one * 0.6 && sent + one < total) { sent += one; rec.frame(sent); mid = true; } }
+            else if (sent < 0 || at - sent >= one - 0.004) { rec.frame(at); sent = at; }
             if (mx) mx.drawImage(this.c, 0, 0, mirror.width, mirror.height);
             if (t >= total - 0.001) { this.playing = false; onTick && onTick(1); return resolve(); }
-            t = Math.min(total, t + Math.min(dt, 50) / 1000 * this.pace); onTick && onTick(t / total);
+            // photos, frozen and reversed shots don't play in real time: step exactly one picture at a time
+            t = Math.min(total, t + (r?.v || this.pips?.size ? Math.min(dt, 50) / 1000 * this.pace : one)); onTick && onTick(t / total);
           } else { const v = this.ready.get(this.i)?.v; if (rec.busy && v && !v.paused && v.currentTime - vSrcAt(this.shots[this.i], at - this.shots[this.i].start) > 0.1) v.pause(); } // the encoder is behind: don't let the clip run on
         } catch (e) { this.playing = false; return reject(e); }
         this.raf = requestAnimationFrame(step);
@@ -504,7 +513,7 @@ function vPaintRight() {
   const k = 640 / Math.max(pre.w, pre.h), cw = Math.round(pre.w * k), ch = Math.round(pre.h * k);
   const stats = P ? P.plain ? `<p class="small"><b>${fmtDur(P.total)}</b> video · ${plural(P.segs.length, 'part')} · full length, nothing cut</p>` : (() => { const talk = P.segs.filter(s => s.kind === 'talk').length, cuts = P.segs.reduce((a, s) => a + (s.cuts?.length || 0), 0); const raw = V.clips.filter(c => c.status === 'done' && c.kind === 'video').reduce((a, c) => a + c.dur, 0); return `<p class="small"><b>${fmtDur(P.total)}</b> reel from ${fmtDur(raw)} of footage${talk ? ` · ${plural(talk, 'jump cut')}` : ''}${cuts ? ` · ${plural(cuts, 'B-roll cutaway')}` : ''}${!talk ? ` · ${plural(P.shots.length, 'shot')} on the beat` : ''}${V.cap?.lines.length ? ` · ${plural(V.cap.lines.length, 'caption line')}` : ''}</p>${P.notes.map(n => `<p class="note warn small">${esc(n)}</p>`).join('')}`; })() : '';
   vEdBody(P && V.ed); V.stats = stats;
-  if (P && V.ed) { el.innerHTML = vEdHtml(pre, cw, ch); vEdFit(); vPoster(); vPaintTL(); vMountSongTrim(); return; }
+  if (P && V.ed) { el.innerHTML = vEdHtml(pre, cw, ch); vEdFit(); vPoster(); vPaintTL(); vMountSongTrim(); if (!V.quse) vQualCheck(); return; }
   el.innerHTML = `<div class="player ${wide ? 'wide' : ''}" style="aspect-ratio:${pre.w}/${pre.h};width:min(100%,calc(62vh * ${(pre.w / pre.h).toFixed(4)}))"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas>${P ? `<button class="btn sm pp" data-act="vPlay" id="vPlayBtn">Play</button>` : ''}</div>
     ${P ? `<div class="row vreelact"><button class="btn sm primary" data-act="vEdOpen" id="vEdOpen">${ico('studio', 16)} Open the editor</button><button class="btn sm ghost" data-act="vDelReel" id="vDelReel">${ico('trash', 16)} Delete this reel</button><button class="btn sm ghost" data-act="vAgainNew">${ico('plus', 16)} New reel, other clips</button></div>${vCutsBar()}${stats}<div id="vtl"></div><div class="row"><button class="btn" data-act="vRemix">New B-roll picks</button><label class="ck small"><input type="checkbox" id="vGuides" ${V.guides ? 'checked' : ''} data-chg="vGuides"> Show app button areas</label></div>
     <div class="card vexp">${vExpBody(pre)}</div>${tplCarouselCard()}
@@ -513,10 +522,11 @@ function vPaintRight() {
   vPoster(); vPaintTL(); vMountSongTrim();
 }
 function vExpBody(pre) {
+  setTimeout(vQualCheck, 0);
   const plain = V.plan?.plain, long = plain && pre.max && V.plan.total > pre.max;
-  return `<h3>${plain ? 'Export video' : `Export for ${esc(pre.name)}`}</h3><p class="small muted">${pre.w}×${pre.h}${plain ? ` · full length, ${fmtDur(V.plan.total)}` : pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes as long as the ${plain ? 'video' : 'reel'} plays; keep this tab open.</p>${long ? `<p class="small muted">Longer than ${fmtDur(pre.max)}, so ${esc(pre.name)} may not take it as a reel. WhatsApp, YouTube and Google Photos take any length.</p>` : ''}
+  return `<h3>${plain ? 'Export video' : `Export for ${esc(pre.name)}`}</h3><p class="small muted"><span id="vexpSize">${vExpSize(pre, V.quse?.k || 1).join('×')}</span>${plain ? ` · full length, ${fmtDur(V.plan.total)}` : pre.max ? ` · up to ${fmtDur(pre.max)}` : ''} · ${recordsH264() ? 'MP4 (H.264)' : 'WebM: Chrome or Safari make MP4'} · takes about as long as the ${plain ? 'video' : 'reel'} plays; keep this tab open.</p>${long ? `<p class="small muted">Longer than ${fmtDur(pre.max)}, so ${esc(pre.name)} may not take it as a reel. WhatsApp, YouTube and Google Photos take any length.</p>` : ''}
       ${V.opt.music !== 'none' ? musChoice('vExpMus', V.opt.expMus || 'full', V.clips.some(c => c.role === 'talk')) : '<p class="small muted">No music is set, so you can add a trending song in Instagram.</p>'}
-      ${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">${plain ? 'Export video' : 'Export reel'}</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div>`;
+      ${vQualHTML()}${markToggle()}<button class="btn primary" data-act="vExport" id="vExpBtn" style="margin-top:10px">${plain ? 'Export video' : 'Export reel'}</button><div class="bar" id="vbar" hidden><span style="width:0%"></span></div><div id="vout"></div>`;
 }
 const vCapLines = () => `<p class="small muted">Fix any word. Leave a line empty to hide it.</p>${V.cap.lines.map(l => `<label><span class="small muted">${l.t0.toFixed(1)}s</span><input type="text" value="${esc(l.text)}" data-chg="vCapEdit" data-key="${esc(l.key)}"></label>`).join('')}`;
 /* ---------- timeline: scroll to scrub, tap a clip to trim, split, change speed, reverse, copy, move or delete ---------- */
@@ -965,22 +975,48 @@ A.vPlay = async () => {
 };
 // after playing in the editor, the white line stays where the reel stopped
 function vPlayAt(t) { V.tlT = t; const sc = $('#tlS'); if (sc) sc.scrollLeft = vXAt(t); const l = $('#tlT'); if (l) l.textContent = fmtT(t); vSeekPv(t); }
+/* Export quality: 1080p or 2K (1440 pixels across), 30 or 60 pictures a second. 1080p at 30 unless the person picks more; the choices
+   only work where the browser can make them picture by picture (wcCan in core.js). */
+const vExpSize = (pre, k) => [pre.w, pre.h].map(x => Math.round(x * k / 2) * 2);
+async function vExpPick(pre) {
+  const k = V.opt.expQ === '2k' ? 4 / 3 : 1, fps = V.opt.expFps === 60 ? 60 : 30;
+  for (const q of [{ k, fps }, { k, fps: 30 }, { k: 1, fps }]) if ((q.k > 1 || q.fps > 30) && await wcCan(...vExpSize(pre, q.k), q.fps)) return q;
+  return { k: 1, fps: 30 };
+}
+function vQualHTML() {
+  const q = V.opt.expQ === '2k' ? '2k' : 'hd', f = V.opt.expFps === 60 ? 60 : 30, b = (k, v, l, on) => `<button data-act="vExpQual" data-k="${k}" data-v="${v}" aria-pressed="${on}" style="white-space:nowrap">${l}</button>`;
+  return `<div id="vqual"><p class="small muted" style="margin:10px 0 4px">Video quality</p><div class="row" style="gap:8px;margin:0"><div class="seg3 mus" role="group" aria-label="Sharpness" style="flex:1 1 130px">${b('expQ', 'hd', '1080p', q === 'hd')}${b('expQ', '2k', '2K', q === '2k')}</div><div class="seg3 mus" role="group" aria-label="Smoothness" style="flex:1 1 150px">${b('expFps', 30, '30 fps', f === 30)}${b('expFps', 60, '60 fps', f === 60)}</div></div><p class="small muted" id="vqualNote">${q === '2k' || f === 60 ? 'A bigger file and a longer export. Clips look sharper or smoother only if they were filmed that way.' : 'Right for Instagram and WhatsApp.'}</p></div>`;
+}
+/* choices this browser can't make are switched off, once it has answered */
+async function vQualCheck() {
+  const pre = VPRESET[V.opt.preset], two = vExpSize(pre, 4 / 3), ok = { '2k': await wcCan(...two, 30), 60: await wcCan(pre.w, pre.h, 60) }, both = await wcCan(...two, 60), el = $('#vqual');
+  V.quse = await vExpPick(pre); const f = $('#vEdFmt'), sz = $('#vexpSize'); if (f) f.textContent = vEdFmt(); if (sz) sz.textContent = vExpSize(pre, V.quse.k).join('×'); if (!el) return;
+  for (const b of el.querySelectorAll('button')) { const v = b.dataset.v; if (v in ok) { b.disabled = !ok[v]; if (!ok[v]) b.setAttribute('aria-pressed', 'false'); } if ((v === 'hd' && !ok['2k']) || (v === '30' && !ok[60])) b.setAttribute('aria-pressed', 'true'); }
+  const n = $('#vqualNote'); if (!ok['2k'] && !ok[60]) n.textContent = 'This browser makes 1080p at 30 frames a second.'; else if (V.opt.expQ === '2k' && V.opt.expFps === 60 && ok['2k'] && ok[60] && !both) n.textContent = 'This phone can’t do 2K and 60 together, so it will make 2K at 30.';
+}
+A.vExpQual = d => { V.opt[d.k] = d.k === 'expFps' ? +d.v : d.v; vSaveOpt(); const el = $('#vqual'); if (el) { el.outerHTML = vQualHTML(); vQualCheck(); } };
 /* records the current plan into a video file; used by Export here and by the one-tap trend reel (src/quick.js) */
 async function vRecordReel({ mirror, onTick, note = vNote } = {}) {
   const pre = VPRESET[V.opt.preset], lvl = V.opt.music === 'none' ? 0 : MUSLVL[V.opt.expMus || 'full'] ?? 1;
   if (VST.run) { note('Steadying your clips first…'); await VST.run; }
   const mix = await vMixAudio(V.plan, m => note(m), lvl); note('Exporting… keep this tab open.');
-  // a phone that runs short of memory loses the big canvas mid-export; try again smaller (720p for a 1080p reel) rather than hand back a frozen video
-  let blob = null;
-  const ks = [1, 2 / 3, 1 / 2];
-  for (const [n, k] of ks.entries()) {
-    const cv = canvasOf(Math.round(pre.w * k / 2) * 2, Math.round(pre.h * k / 2) * 2), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn() });
+  // The size and speed picked in the Export panel first. If the phone can't (it ran short of memory and lost the big canvas, or its
+  // encoder gave up), step down: 1080p at 30, then 720p and 540p for memory, rather than hand back a frozen video or nothing.
+  const want = await vExpPick(pre), plain = { k: 1, fps: 30 }, tries = [want, ...(want.k > 1 || want.fps > 30 ? [plain] : []), { k: 2 / 3, fps: 30 }, { k: 1 / 2, fps: 30 }], name_ = q => q.k > 1 ? "2K" : `${Math.round(Math.min(pre.w, pre.h) * q.k)}p`;
+  let blob = null, made = want;
+  for (let n = 0, live = false; n < tries.length;) {
+    const q = made = tries[n], cv = canvasOf(...vExpSize(pre, q.k)), p = V.player = new VlogPlayer(cv, V.plan, V.cap, mix, { mark: markOn(), fps: q.fps, fine: q.k > 1, live });
     try { blob = await p.play({ record: true, mirror, onTick }); break; }
-    catch (e) { if (!e.lost) throw e; if (n === ks.length - 1) throw new Error('your phone ran out of memory. Close other apps and tabs, then try again'); note(`Your phone ran short of memory. Exporting again at ${Math.round(Math.min(pre.w, pre.h) * ks[n + 1])}p…`); await sleep(400); }
+    catch (e) {
+      const extra = q.k > 1 || q.fps > 30, next = tries[n + 1];
+      if (!e.lost && !extra) { if (IOS || live || !p.timed) throw e; live = true; console.warn('timed export failed, recording in real time', e); note('Trying another way…'); await sleep(400); continue; } // the old way: recorded as it plays
+      if (!next) throw new Error('your phone ran out of memory. Close other apps and tabs, then try again');
+      note(e.lost ? `Your phone ran short of memory. Exporting again at ${name_(next)}…` : `This phone couldn’t make that quality. Exporting again at ${name_(next)}…`); n++; await sleep(400);
+    }
     finally { if (V.player === p) V.player = null; freeCanvas(cv); }
   } if (!blob || !blob.size) throw new Error('The recorder produced no video');
   const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = V.plan.plain ? `${slug(V.opt.hook || 'my-video')}-edited.${ext}` : `${slug(V.opt.hook || vTpl()?.name || VSTYLE[V.opt.style].name)}-${V.opt.preset}${lvl === 0 && V.opt.music !== 'none' ? '-no-music' : ''}.${ext}`;
-  return V.out = { blob, name, lvl, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
+  return V.out = { blob, name, lvl, made: `${name_(made)}${made.fps > 30 ? ', 60 frames a second' : ''}`, less: made !== want, plat: VPLAT[V.opt.preset] || 'instagram', post: vPostCopy(V.plan, V.cap), srt: V.cap?.lines.length ? vSrt(V.cap) : '' };
 }
 A.vExport = async () => {
   if (V.busy || !V.plan?.shots.length) return; if (V.player) { V.player.stop(); V.player = null; }
@@ -989,7 +1025,7 @@ A.vExport = async () => {
   const lock = keepAwake(); // a phone that locks its screen mid-export stops the recording
   try {
     const o = await vRecordReel({ mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
-    vPaintOut(); vNote(`Exported ${(o.blob.size / 1e6).toFixed(1)} MB.`); growAfterExport();
+    vPaintOut(); vNote(`Exported in ${o.made}, ${(o.blob.size / 1e6).toFixed(1)} MB.${o.less ? ' This phone couldn’t make the quality you picked.' : ''}`); growAfterExport();
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; try { lock?.release(); } catch (e) { } }
 };

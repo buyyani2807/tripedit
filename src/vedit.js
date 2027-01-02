@@ -16,11 +16,11 @@ const VEI = Object.fromEntries(Object.entries({
 const VED_TITLE = { voice: 'Voiceover', sfx: 'Sound FX', stk: 'Stickers', canvas: 'Format', tr: 'Transition', look: 'Filter', fx: 'Effects', kf: 'Zoom', vol: 'Volume', anim: 'Animation', adj: 'Adjust', nr: 'Remove noise', stab: 'Steady', crop: 'Crop', speed: 'Speed', music: 'Music', hook: 'Hook text', caps: 'Captions', edits: 'Auto edit', exp: 'Export' };
 const VED_GLOBAL = ['voice', 'sfx', 'stk', 'canvas', 'music', 'hook', 'caps', 'edits', 'exp']; // tools that aren't about one clip
 function vEdBody(on) { document.body.classList.toggle('ved', !!on); }
-const vEdFmt = () => { const p = VPRESET[V.opt.preset]; const shape = VSHAPES[V.opt.preset] || '9:16'; return `${shape} · ${Math.min(p.w, p.h)}p`; };
+const vEdFmt = () => { const p = VPRESET[V.opt.preset]; const shape = VSHAPES[V.opt.preset] || '9:16'; const q = V.quse; return `${shape} · ${q?.k > 1 ? '2K' : Math.min(p.w, p.h) + 'p'}${q?.fps > 30 ? ' · 60' : ''}`; };
 function vEdHtml(pre, cw, ch) {
   const wide = pre.w > pre.h;
   return `<div class="vedtop"><button class="vedx" data-act="vEdClose" aria-label="Close the editor: back to clips and settings">${VEI.x}</button>
-      <button class="vedfmt" data-act="vTool" data-t="canvas" aria-label="Format: ${vEdFmt()}">${vEdFmt()}</button>
+      <button class="vedfmt" id="vEdFmt" data-act="vTool" data-t="canvas" aria-label="Format: ${vEdFmt()}">${vEdFmt()}</button>
       <button class="btn primary vedexp" data-act="vExpOpen" id="vExpOpen">Export</button></div>
     <div class="vedpv"><div class="player ${wide ? 'wide' : ''}" style="aspect-ratio:${pre.w}/${pre.h}"><canvas id="vpv" width="${cw}" height="${ch}" aria-label="Reel preview"></canvas></div></div>
     <div class="vedctl"><span class="vedt"><b id="tlT">${fmtT(V.tlT || 0)}</b> / <span id="vEdTot">${fmtT(V.plan.total)}</span></span>

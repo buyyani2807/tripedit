@@ -1,6 +1,10 @@
 {
  "title": "TripEdit: ট্রিপের ছবি ও ভিডিও থেকে রিল আর অ্যালবাম",
  "phrases": {
+  "Video quality": "ভিডিও কোয়ালিটি",
+  "Right for Instagram and WhatsApp.": "Instagram ও WhatsApp-এর জন্য ঠিক।",
+  "A bigger file and a longer export. Clips look sharper or smoother only if they were filmed that way.": "ফাইল বড় হবে আর এক্সপোর্টে বেশি সময় লাগবে। ক্লিপ সেভাবে শুট করা থাকলেই বেশি স্পষ্ট বা স্মুথ দেখাবে।",
+  "This browser makes 1080p at 30 frames a second.": "এই ব্রাউজার 1080p, সেকেন্ডে 30 ফ্রেমে ভিডিও বানায়।",
   "Unfinished videos": "অসমাপ্ত ভিডিও",
   "Continue": "চালিয়ে যান",
   "Video edit": "ভিডিও এডিট",

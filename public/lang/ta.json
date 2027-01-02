@@ -1,6 +1,10 @@
 {
  "title": "TripEdit: பயணப் புகைப்படங்கள், வீடியோக்களில் இருந்து ரீல் மற்றும் ஆல்பம்",
  "phrases": {
+  "Video quality": "வீடியோ தரம்",
+  "Right for Instagram and WhatsApp.": "Instagram, WhatsApp-க்கு ஏற்றது.",
+  "A bigger file and a longer export. Clips look sharper or smoother only if they were filmed that way.": "ஃபைல் பெரிதாகும், ஏற்றுமதிக்கு அதிக நேரம் ஆகும். அப்படி படமெடுத்த கிளிப்கள் மட்டுமே கூடுதல் தெளிவாக அல்லது சீராகத் தெரியும்.",
+  "This browser makes 1080p at 30 frames a second.": "இந்த பிரவுசர் 1080p, நொடிக்கு 30 ஃப்ரேமில் வீடியோ உருவாக்கும்.",
   "Unfinished videos": "முடிக்காத வீடியோக்கள்",
   "Continue": "தொடரவும்",
   "Video edit": "வீடியோ எடிட்",
