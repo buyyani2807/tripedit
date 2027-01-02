@@ -72,7 +72,7 @@ function vOrigSize() {
 /* Whisper speaks these; "hinglish" is Hindi speech written in Roman letters */
 const VLANG = { hinglish: ['Hinglish (Roman letters)', 'hi'], hi: ['हिन्दी Hindi', 'hi'], en: ['English', 'en'], ta: ['தமிழ் Tamil', 'ta'], te: ['తెలుగు Telugu', 'te'], bn: ['বাংলা Bengali', 'bn'], mr: ['मराठी Marathi', 'mr'], gu: ['ગુજરાતી Gujarati', 'gu'], kn: ['ಕನ್ನಡ Kannada', 'kn'], ml: ['മലയാളം Malayalam', 'ml'], pa: ['ਪੰਜਾਬੀ Punjabi', 'pa'], ur: ['اردو Urdu', 'ur'] };
 const VCAP = { pop: 'Pop (word by word)', bold: 'Bold (one word)', clean: 'Clean (sentence)', off: 'No captions' };
-const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full', bg: '' });
+const vDefaults = () => ({ style: 'vlog', ...pickStyle('vlog'), lang: 'hinglish', fillers: true, subsEn: false, preset: 'reels', len: 30, duck: 0.16, mvol: 0.8, songAt: 0, fit: false, seed: 1, model: 'base', hookX: 0.5, hookY: 0.22, hookDur: 2.6, expMus: 'full', expQ: 'hd', expFps: 30, bg: '' });
 function pickStyle(k) { const s = VSTYLE[k]; return { pace: s.pace, cap: s.cap, music: s.music, look: s.look, cut: s.cut, punch: s.punch, intro: s.intro, hook: s.hook }; }
 V.opt = (() => { try { return { ...vDefaults(), ...JSON.parse(localStorage.getItem('tripedit:studio') || '{}'), hook: undefined } } catch (e) { return vDefaults(); } })();
 if (V.opt.music === 'own') V.opt.music = pickStyle(VSTYLE[V.opt.style] ? V.opt.style : 'vlog').music; // your own song isn't kept across a reload, and Music would be stuck on it
@@ -138,10 +138,10 @@ async function vEyes(c, im) {
 }
 /* a photo's working copy (up to 2200 px) is kept as a JPEG picture, not a canvas: Safari caps the memory of all canvases
    together, and two dozen photo canvases used it up, after which iPhone videos stopped giving frames */
-async function vStillOf(im) {
-  const cv = scaled(im, 2200);
+async function vStillOf(im, max = 2200) {
+  const cv = scaled(im, max);
   try { const b = await toBlob(cv, 'image/jpeg', 0.92), img = new Image(); img.src = URL.createObjectURL(b); await img.decode(); return img; }
-  catch (e) { return scaled(im, 2200); }
+  catch (e) { return scaled(im, max); }
   finally { freeCanvas(cv); }
 }
 /* samples frames for sharpness, exposure and motion, then ranks short windows for B-roll */

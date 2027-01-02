@@ -366,14 +366,40 @@ function aacConfig(desc, sr, ch) {
   const i = Math.max(0, [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(sr)), v = 2 << 11 | i << 7 | ch << 3;
   return new Uint8Array([v >> 8, v & 255]);
 }
-const useWC = () => (IOS || window.TripEditWC === true) && window.TripEditWC !== false && !!(window.VideoEncoder && window.VideoFrame);
+const useWC = timed => (IOS || window.TripEditWC === true || !!timed) && window.TripEditWC !== false && !!(window.VideoEncoder && window.VideoFrame);
+/* Android and computers use the same encoder for timed exports (Reel Studio, Video editor), but only with AAC sound: a browser
+   that can only make Opus sound keeps MediaRecorder, because many apps don't play an MP4 with Opus */
+const wcSounds = () => IOS || window.TripEditWC === true ? [['mp4a.40.2', 'aac'], ['opus', 'opus']] : [['mp4a.40.2', 'aac']];
+const WC_H264 = ['avc1.640033', 'avc1.4d0033', 'avc1.42e033', 'avc1.64002a', 'avc1.640028', 'avc1.42e028'];
+async function wcVideoCfg(width, height, framerate, bitrate) {
+  for (const codec of WC_H264) { const c = { codec, width, height, bitrate, framerate, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch (e) { } }
+  return null;
+}
+/* can this browser make a timed video of this size and speed? */
+const WC_CAN = new Map();
+function wcCan(w, h, fps) {
+  const k = [w, h, fps, window.TripEditWC].join(); if (WC_CAN.has(k)) return WC_CAN.get(k);
+  const p = (async () => {
+    if (!useWC(true) || !window.AudioEncoder || !window.AudioData || !await wcVideoCfg(w, h, fps, vidRate(w, h, fps))) return false;
+    for (const [codec] of wcSounds()) try { if ((await AudioEncoder.isConfigSupported({ codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 192e3 })).supported) return true; } catch (e) { }
+    return false;
+  })(); WC_CAN.set(k, p); return p;
+}
+/* bits a second for a video: 10 Mbps at 1080p and 30 a second, more for bigger or smoother ones */
+const vidRate = (w, h, fps = 30) => Math.round((w * h > 1.5e6 ? 10e6 * Math.max(1, w * h / 2073600) ** 0.85 : 6e6) * (fps > 30 ? 1.5 : 1));
+/* a long or sharp video is handed over in pieces while it is made, so the whole file never sits in the page's memory */
+function blobTarget(M) {
+  const parts = []; // [position, Blob], in the order written; the muxer goes back once, to fill in a size near the start
+  return { target: new M.StreamTarget({ chunked: true, chunkSize: 8 * 2 ** 20, onData: (data, pos) => { parts.push([pos, new Blob([data])]); } }),
+    blob() {
+      let b = new Blob([], { type: 'video/mp4' });
+      for (const [pos, d] of parts) { if (pos > b.size) throw new Error('a piece of the video is missing'); b = new Blob(pos === b.size ? [b, d] : [b.slice(0, pos), d, b.slice(pos + d.size)], { type: 'video/mp4' }); }
+      return b;
+    } };
+}
 async function wcRec(canvas, ac, node, opt = {}) {
-  const M = await loadMuxer(), W = canvas.width, H = canvas.height, fps = 30;
-  let vcfg = null;
-  for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42e033', 'avc1.640028', 'avc1.42e028']) {
-    const c = { codec, width: W, height: H, bitrate: opt.vbr || 8e6, framerate: fps, avc: { format: 'avc' } };
-    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; break; } } catch (e) { }
-  }
+  const M = await loadMuxer(), W = canvas.width, H = canvas.height, fps = opt.fps || 30;
+  const vcfg = await wcVideoCfg(W, H, fps, opt.vbr || 8e6);
   if (!vcfg) throw new Error('no H.264 encoder');
   if (opt.timedOnly && !(node && opt.buf)) throw new Error('no soundtrack');
   let acfg = null;
@@ -381,14 +407,14 @@ async function wcRec(canvas, ac, node, opt = {}) {
   // silent, so a reel with sound is recorded with MediaRecorder there instead
   if (node && !(window.AudioEncoder && window.AudioData)) throw new Error('no audio encoder');
   if (node) {
-    for (const [codec, mc] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    for (const [codec, mc] of wcSounds()) {
       const c = { codec, sampleRate: opt.buf ? opt.buf.sampleRate : ac.sampleRate, numberOfChannels: 2, bitrate: opt.abr || 160e3 };
       try { if ((await AudioEncoder.isConfigSupported(c)).supported) { acfg = c; acfg.mc = mc; break; } } catch (e) { }
     }
     if (!acfg) throw new Error('no audio encoder');
   }
-  const target = new M.ArrayBufferTarget();
-  const mux = new M.Muxer({ target, fastStart: 'in-memory', firstTimestampBehavior: 'offset', video: { codec: 'avc', width: W, height: H, frameRate: fps }, ...(acfg ? { audio: { codec: acfg.mc, sampleRate: acfg.sampleRate, numberOfChannels: 2 } } : {}) });
+  const big = (opt.buf?.duration || 0) * (opt.vbr || 8e6) / 8 > 60e6 || window.TripEditPieces === true ? blobTarget(M) : null, target = big?.target || new M.ArrayBufferTarget();
+  const mux = new M.Muxer({ target, fastStart: big ? false : 'in-memory', firstTimestampBehavior: 'offset', video: { codec: 'avc', width: W, height: H, frameRate: fps }, ...(acfg ? { audio: { codec: acfg.mc, sampleRate: acfg.sampleRate, numberOfChannels: 2 } } : {}) });
   let err = null, frames = 0;
   const venc = new VideoEncoder({ output: (ch, meta) => { try { mux.addVideoChunk(ch, meta); frames++; } catch (e) { err = err || e; } }, error: e => { err = err || e; } });
   venc.configure((({ mc, ...c }) => c)(vcfg));
@@ -403,12 +429,12 @@ async function wcRec(canvas, ac, node, opt = {}) {
   }
   const t0 = performance.now(); let lastTs = -1e9, lastKey = -1e9;
   return {
-    wc: true, timed: !!(acfg && opt.buf),
+    wc: true, fps, timed: !!(acfg && opt.buf),
     get busy() { return !err && venc.state === 'configured' && venc.encodeQueueSize > 4; },
     get failed() { return !!err || venc.state !== 'configured'; },
     frame(at) {
       if (err || venc.state !== 'configured') return; const ts = Math.round(at != null ? at * 1e6 : (performance.now() - t0) * 1000);
-      if (ts - lastTs < 1e6 / fps - 4000) return; // at most 30 pictures a second
+      if (ts - lastTs < 1e6 / fps - 4000) return; // at most 30 (or 60) pictures a second
       if (venc.encodeQueueSize > 6) return; // the encoder is behind: skip this picture rather than pile them up
       const vf = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) }), key = ts - lastKey >= 2e6; if (key) lastKey = ts; lastTs = ts;
       try { venc.encode(vf, { keyFrame: key }); } finally { vf.close(); }
@@ -432,7 +458,7 @@ async function wcRec(canvas, ac, node, opt = {}) {
         try { await aenc.flush(); } catch (e) { err = err || e; } try { aenc.close(); } catch (e) { }
         if (err) throw new Error('The sound couldn’t be encoded: ' + (err.message || err));
       }
-      mux.finalize(); return new Blob([target.buffer], { type: 'video/mp4' });
+      mux.finalize(); return big ? big.blob() : new Blob([target.buffer], { type: 'video/mp4' });
     },
   };
 }
@@ -460,7 +486,7 @@ function keepAwake() {
 }
 async function startRec(canvas, ac, node, opt) {
   let r = null;
-  if (useWC()) try { r = await wcRec(canvas, ac, node, opt); } catch (e) { console.warn('WebCodecs recording unavailable, using MediaRecorder', e); }
+  if (useWC(opt.timedOnly)) try { r = await wcRec(canvas, ac, node, opt); } catch (e) { console.warn('WebCodecs recording unavailable, using MediaRecorder', e); }
   if (!r && opt.timedOnly) return null;
   r = r || await mrRec(canvas, ac, node, opt);
   // a phone whose recorder has no encoder for this video hands back a file of a few hundred bytes that no app opens:

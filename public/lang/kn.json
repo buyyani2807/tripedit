@@ -1,6 +1,10 @@
 {
  "title": "TripEdit: ಟ್ರಿಪ್ ಫೋಟೋ ಮತ್ತು ವಿಡಿಯೋಗಳಿಂದ ರೀಲ್ ಮತ್ತು ಆಲ್ಬಮ್",
  "phrases": {
+  "Video quality": "ವೀಡಿಯೊ ಗುಣಮಟ್ಟ",
+  "Right for Instagram and WhatsApp.": "Instagram ಮತ್ತು WhatsAppಗೆ ಸರಿಯಾಗಿದೆ.",
+  "A bigger file and a longer export. Clips look sharper or smoother only if they were filmed that way.": "ಫೈಲ್ ದೊಡ್ಡದಾಗುತ್ತದೆ, ಎಕ್ಸ್‌ಪೋರ್ಟ್‌ಗೆ ಹೆಚ್ಚು ಸಮಯ ಬೇಕು. ಹಾಗೆ ಚಿತ್ರೀಕರಿಸಿದ ಕ್ಲಿಪ್‌ಗಳು ಮಾತ್ರ ಹೆಚ್ಚು ಸ್ಪಷ್ಟವಾಗಿ ಅಥವಾ ಸ್ಮೂತ್ ಆಗಿ ಕಾಣುತ್ತವೆ.",
+  "This browser makes 1080p at 30 frames a second.": "ಈ ಬ್ರೌಸರ್ 1080p, ಸೆಕೆಂಡಿಗೆ 30 ಫ್ರೇಮ್‌ಗಳಲ್ಲಿ ವೀಡಿಯೊ ಮಾಡುತ್ತದೆ.",
   "Unfinished videos": "ಪೂರ್ಣಗೊಳ್ಳದ ವೀಡಿಯೊಗಳು",
   "Continue": "ಮುಂದುವರಿಸಿ",
   "Video edit": "ವೀಡಿಯೊ ಎಡಿಟ್",
