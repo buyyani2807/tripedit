@@ -173,4 +173,4 @@ function aiLeftLine() {
   return (parts.join(' · ') || 'No AI credits left') + '.';
 }
 function inviteNudge() { return S.cfg?.invites ? `<p class="small">Or get free AI edits: invite friends and you both get credits. <button class="btn sm teal" data-act="invite" data-p="${onPhone() ? 'share' : 'whatsapp'}">Invite a friend</button></p>` : ''; }
-Object.assign(window.TripEdit, { nextCard, drawMark, inviteWelcomeHTML, VlogPlayer, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing
+Object.assign(window.TripEdit, { clipSound, aacTrack, aacToM4a, nextCard, drawMark, inviteWelcomeHTML, VlogPlayer, storyCanvas, markOn, postCaption, growAfterExport }); // handy for testing

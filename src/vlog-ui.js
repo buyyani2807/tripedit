@@ -1025,7 +1025,7 @@ A.vExport = async () => {
   const lock = keepAwake(); // a phone that locks its screen mid-export stops the recording
   try {
     const o = await vRecordReel({ mirror: $('#vpv'), onTick: f => { bar.firstElementChild.style.width = Math.round(f * 100) + '%'; } });
-    vPaintOut(); vNote(`Exported in ${o.made}, ${(o.blob.size / 1e6).toFixed(1)} MB.${o.less ? ' This phone couldn’t make the quality you picked.' : ''}`); growAfterExport();
+    vPaintOut(); vNote(`Exported in ${o.made}, ${(o.blob.size / 1e6).toFixed(1)} MB.${o.less ? ' This phone couldn’t make the quality you picked.' : ''}${V.deaf?.length ? ' ' + vDeafMsg() : ''}`); growAfterExport();
   } catch (e) { toast('Export failed: ' + e.message); console.error(e); }
   finally { V.busy = false; btn.disabled = false; bar.hidden = true; try { lock?.release(); } catch (e) { } }
 };
