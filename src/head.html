@@ -548,6 +548,7 @@ details.ppl{margin:0 0 14px;padding:4px 12px}details.ppl summary{cursor:pointer;
 .tlin{display:flex;gap:2px;width:max-content;height:58px;align-items:stretch}
 .tll{position:relative;height:28px}
 .tly{position:absolute;top:0;height:26px;border:0;border-radius:7px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;cursor:pointer;background:rgba(163,91,255,.35);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.tly{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tly.on[data-act=vLSel]{touch-action:none;cursor:grab}.tly.drag{cursor:grabbing;opacity:.85}#vpv{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tly .kfd{position:absolute;top:9px;width:8px;height:8px;background:#fff;transform:rotate(45deg);border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
 .kfrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.adjp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));column-gap:14px}.adjp .row{grid-column:1/-1}
 .tly.scene{background:rgba(255,79,123,.35)}.tly.sticker{background:rgba(255,176,58,.3)}.tly.pip{background:rgba(122,184,255,.35)}.tly.aud{background:rgba(47,224,194,.28)}.tly.aud.voice{background:rgba(47,224,194,.45)}.tly.on{box-shadow:inset 0 0 0 2px #fff;background:var(--grad)}
@@ -632,6 +633,7 @@ body.ved .vedpv .player{border-radius:16px;box-shadow:0 0 0 1px rgba(255,255,255
 .vedbar .vedback{min-width:34px;width:34px;height:42px;margin-top:2px;padding:0;place-items:center;align-self:flex-start;background:none}.vedbar .vedback svg{width:34px;padding:7px}
 .vedlbl{align-self:flex-start;line-height:46px}.vedgap{flex:none;width:1px;height:30px;margin:8px 6px 0;background:rgba(255,255,255,.1)}
 .vsheet{max-height:min(42vh,360px);background:#141722;border-radius:22px 22px 0 0}.vsheet.still{animation:none}
+@media(max-width:899px){.vsheet.lay{max-height:min(33vh,300px)}} /* text and stickers are dragged on the picture, so it keeps more room */
 .vshd{padding:12px 12px 8px 18px}.vshd b{font-size:16px;font-family:var(--font-display)}.vshd .muted{font-size:13px;font-weight:500;font-family:var(--font-ui)}
 .vsall{border:0;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink);font-size:12.5px;font-weight:600;min-height:36px;padding:0 14px;cursor:pointer}.vsall:hover{background:rgba(255,255,255,.14)}
 .vsok{width:38px;height:38px}.vsbd{padding:2px 18px 16px}.vsheet .vexp h3{display:none}.vsheet .vexp .btn.primary{width:100%}

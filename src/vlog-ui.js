@@ -637,7 +637,7 @@ function vLayerPanel(L) {
     ${vLayerExtra(L)}`}
     <label class="sld"><span>Shows for <b>${len.toFixed(1)}s</b> from ${fmtT(L.t0)}</span><input type="range" min="0.5" max="${Math.max(1, P.total - L.t0).toFixed(1)}" step="0.1" value="${Math.min(len, P.total - L.t0).toFixed(1)}" data-chg="vLNum" data-k="len"></label>
     <div class="row"><button class="btn sm" data-act="vLStart">Start at white line</button><button class="btn sm" data-act="vLEnd">Until the end</button><button class="btn sm" data-act="vLDup">Copy</button><button class="btn sm danger" data-act="vLDel">Delete</button><button class="btn sm ghost" data-act="vLSel" data-id="">Done</button></div>
-    ${full ? '' : '<p class="small muted">Drag it on the preview to move it.</p>'}</div>`;
+    ${full ? '' : '<p class="small muted">Drag it on the picture to move it. Drag its bar on the timeline to change when it shows.</p>'}</div>`;
 }
 function lEdit(fn) { vPushHist(); fn(vLayer(V.lsel)); V.out = null; vPaintTL(); V.poster?.frame(V.tlT || 0, false); }
 function vNewLayer(L) {
@@ -774,29 +774,74 @@ async function vPoster() {
   const c = $('#vpv'); if (!c) return; const x = c.getContext('2d');
   if (!V.plan) { x.fillStyle = '#141722'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#9db7bd'; x.font = `600 ${c.width * 0.05}px ${VFONT}`; x.textAlign = 'center'; x.fillText('Your reel appears here', c.width / 2, c.height / 2); return; }
   if (V.poster) V.poster.cleanup();
-  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); try { await p.poster(); if (V.tlT > 0.05) { const i = p.shotAt(V.tlT); await p.load(i); const r = p.ready.get(i); if (r?.v) { r.v.currentTime = vSrcAt(p.shots[i], V.tlT - p.shots[i].start); await once(r.v, 'seeked', 3000).catch(() => { }); } p.frame(V.tlT, false); } } catch (e) { }
-  vBindHookDrag(c);
+  const p = V.poster = new VlogPlayer(c, V.plan, V.cap, null, { guides: V.guides }); vBindHookDrag(c); try { await p.poster(); if (V.tlT > 0.05) { const i = p.shotAt(V.tlT); await p.load(i); const r = p.ready.get(i); if (r?.v) { r.v.currentTime = vSrcAt(p.shots[i], V.tlT - p.shots[i].start); await once(r.v, 'seeked', 3000).catch(() => { }); } p.frame(V.tlT, false); } } catch (e) { }
 }
-/* drag the hook anywhere on the preview (when it isn't playing) */
+/* drag text, stickers and overlays (or the hook, or a clip's framing in Crop) on the preview.
+   On a phone with a panel open the preview is small and a line of text on it is thinner than a fingertip, so a near miss still
+   takes the nearest one, and the selected one can be dragged from anywhere on the picture. Nothing on the page is redrawn until the
+   finger lifts: opening the panel shrinks the preview, which used to fling the text away mid-drag. */
+function vHitLayer(boxes, p, r) {
+  const list = [...(boxes || [])].reverse(), inside = (b, px, py) => p.x >= b.x - px && p.x <= b.x + b.w + px && p.y >= b.y - py && p.y <= b.y + b.h + py, far = b => Math.hypot((b.x + b.w / 2 - p.x) * r.width, (b.y + b.h / 2 - p.y) * r.height);
+  const sel = list.find(b => b.id === V.lsel), FINGER = 48; if (sel && inside(sel, 0.02, 0.02)) return sel;
+  return list.find(b => inside(b, 0.02, 0.02)) || list.filter(b => inside(b, Math.max(0.02, (FINGER / r.width - b.w) / 2), Math.max(0.02, (FINGER / r.height - b.h) / 2))).sort((a, b) => far(a) - far(b))[0] || sel;
+}
 function vBindHookDrag(c) {
-  if (c._drag) return; c._drag = 1; c.style.touchAction = 'none'; c.title = 'Drag the hook text to move it';
+  if (c._drag) return; c._drag = 1; c.style.touchAction = 'none'; c.title = 'Drag text or stickers to move them';
   let drag = null;
   const pos = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   c.addEventListener('pointerdown', e => {
-    if (V.player || !V.poster) return; const p = pos(e);
-    if (V.tool === 'crop' && V.sel >= 0 && V.plan.segs[V.sel]) { const s = V.plan.segs[V.sel]; vPushHist(); s.crop = { ...(s.crop || {}) }; drag = { crop: s, p, fx: s.crop.fx ?? 0.5, fy: s.crop.fy ?? 0.5 }; c.setPointerCapture(e.pointerId); return; }
-    const lb = [...(V.poster.lboxes || [])].reverse().find(b => p.x >= b.x - 0.02 && p.x <= b.x + b.w + 0.02 && p.y >= b.y - 0.02 && p.y <= b.y + b.h + 0.02);
-    if (lb) { const L = vLayer(lb.id); if (L) { if (V.lsel !== L.id) { V.lsel = L.id; V.sel = -1; V.tool = null; vPaintTL(); } vPushHist(); const C = vKfAt(L, V.tlT || 0); drag = { L, dx: C.x - p.x, dy: C.y - p.y }; c.setPointerCapture(e.pointerId); return; } }
+    if (drag || !V.poster || V.recording || V.busy) return; const p = pos(e), id = e.pointerId, hold = () => { try { c.setPointerCapture(id); } catch (err) { } };
+    const L = vLayer(vHitLayer((V.player || V.poster).lboxes, p, c.getBoundingClientRect())?.id);
+    if (V.player) { if (!L) return; vPause(); } // touching a text while it plays stops there, ready to drag
+    if (V.tool === 'crop' && V.sel >= 0 && V.plan.segs[V.sel]) { const s = V.plan.segs[V.sel]; vPushHist(); s.crop = { ...(s.crop || {}) }; drag = { id, crop: s, p, fx: s.crop.fx ?? 0.5, fy: s.crop.fy ?? 0.5 }; hold(); return; }
+    if (L) { const C = vKfAt(L, V.tlT || 0); drag = { id, L, was: V.lsel, cx: e.clientX, cy: e.clientY, dx: C.x - p.x, dy: C.y - p.y }; V.lsel = L.id; V.poster.frame(V.tlT || 0, false); hold(); return; }
     if (!(V.opt.hook || '').trim() || (V.tlT || 0) > (+V.opt.hookDur || 2.6) && +V.opt.hookDur < 999) return; const b = V.poster.hookBox || { x: 0, y: 0, w: 1, h: 1 };
     const hit = p.x >= b.x - 0.04 && p.x <= b.x + b.w + 0.04 && p.y >= b.y - 0.04 && p.y <= b.y + b.h + 0.04;
-    drag = { dx: (V.opt.hookX ?? 0.5) - p.x, dy: (V.opt.hookY ?? 0.22) - p.y, jump: !hit }; if (drag.jump) { drag.dx = 0; drag.dy = 0; }
-    c.setPointerCapture(e.pointerId); move(e);
+    drag = { id, dx: (V.opt.hookX ?? 0.5) - p.x, dy: (V.opt.hookY ?? 0.22) - p.y, jump: !hit }; if (drag.jump) { drag.dx = 0; drag.dy = 0; }
+    hold(); move(e);
   });
-  const move = e => { if (!drag) return; const p = pos(e); if (drag.crop) { const z = drag.crop.crop.z || 1; drag.crop.crop.fx = clamp(drag.fx - (p.x - drag.p.x) / z, 0, 1); drag.crop.crop.fy = clamp(drag.fy - (p.y - drag.p.y) / z, 0, 1); V.poster.frame(V.tlT || 0, false); return; } if (drag.L) { const L = drag.L, x = clamp(p.x + drag.dx, 0, 1), y = clamp(p.y + drag.dy, 0, 1); if (L.kf?.length) { vKfSet(L, V.tlT || 0, { x, y }); drag.kf = 1; } else { L.x = x; L.y = y; } V.out = null; V.poster.frame(V.tlT || 0, false); return; } V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false); };
+  const move = e => {
+    if (!drag || e.pointerId !== drag.id) return; const p = pos(e);
+    if (drag.crop) { const z = drag.crop.crop.z || 1; drag.crop.crop.fx = clamp(drag.fx - (p.x - drag.p.x) / z, 0, 1); drag.crop.crop.fy = clamp(drag.fy - (p.y - drag.p.y) / z, 0, 1); V.poster.frame(V.tlT || 0, false); return; }
+    if (drag.L) {
+      if (!drag.moved) { if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 4) return; drag.moved = 1; vPushHist(); }
+      const L = drag.L, x = clamp(p.x + drag.dx, 0, 1), y = clamp(p.y + drag.dy, 0, 1); if (L.kf?.length) vKfSet(L, V.tlT || 0, { x, y }); else { L.x = x; L.y = y; }
+      V.out = null; V.poster?.frame(V.tlT || 0, false); return;
+    }
+    V.opt.hookX = clamp(p.x + drag.dx, 0, 1); V.opt.hookY = clamp(p.y + drag.dy, 0, 1); const t = Math.min(0.7, V.plan.shots[0]?.dur * 0.5 || 0.7); V.poster.frame(t, false);
+  };
   c.addEventListener('pointermove', move);
-  const up = () => { if (!drag) return; const wasL = drag.L || drag.crop; if (drag.kf) vPaintTL(); if (drag.crop) { V.out = null; V.manual = true; } drag = null; if (!wasL) vSaveOpt(); };
+  const up = e => {
+    if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
+    if (d.crop) { V.out = null; V.manual = true; return; }
+    if (!d.L) { vSaveOpt(); return; }
+    // a tap opens its panel; moving one with no panel open leaves the preview big
+    if (d.moved && !d.was && V.ed) V.lsel = null; else if (d.was !== d.L.id) { V.sel = -1; V.asel = null; V.tool = null; }
+    vPaintTL(); V.poster?.frame(V.tlT || 0, false);
+  };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  // no click after a touch: a tap shrinks the preview, and the click then landed on the Play button that had moved under the finger
+  c.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
+/* drag a text, sticker or overlay along the timeline to change when it shows. By touch only the selected one moves (the others
+   still scroll the timeline); with a mouse any of them does. Pushed past the end of the video, it gets shorter. */
+let vBarDrag = null;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest?.('.tly[data-act=vLSel]'), L = el && vLayer(el.dataset.id); if (!L || vBarDrag || e.button > 0 || V.recording || V.busy || e.pointerType !== 'mouse' && V.lsel !== L.id) return;
+  vBarDrag = { id: e.pointerId, el, L, x: e.clientX, x0: vXAt(L.t0), t0: L.t0, len: L.t1 - L.t0 };
+});
+document.addEventListener('pointermove', e => {
+  const d = vBarDrag; if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x;
+  if (!d.moved) { if (Math.abs(dx) < 5) return; vPushHist(); d.moved = 1; d.el.classList.add('drag'); try { d.el.setPointerCapture(d.id); } catch (err) { } }
+  const T = V.plan.total, L = d.L; L.t0 = clamp(vTAt(Math.max(0, d.x0 + dx)), 0, Math.max(0, T - 0.5)); L.t1 = Math.min(T + 0.01, L.t0 + d.len); V.out = null;
+  d.el.style.left = vXAt(L.t0) + 'px'; d.el.style.width = Math.max(24, vXAt(Math.min(L.t1, T)) - vXAt(L.t0)) + 'px'; V.poster?.frame(V.tlT || 0, false);
+});
+const vBarUp = e => {
+  const d = vBarDrag; if (!d || e.pointerId !== d.id) return; vBarDrag = null; if (!d.moved) return; const L = d.L;
+  if ((V.tlT || 0) < L.t0 || (V.tlT || 0) >= L.t1) V.tlT = Math.min(L.t1 - 0.05, L.t0 + 0.5); // the white line follows, so it stays on the picture
+  vPaintTL(); vSeekPv(V.tlT || 0);
+};
+document.addEventListener('pointerup', vBarUp); document.addEventListener('pointercancel', vBarUp);
 A.studio = () => { closeSheet(); S.project = null; vSwitch(false); go('vlog'); };
 /* Home's "Edit a video": the separate Video editor (plain edit), straight to picking the video */
 A.vPlainOpen = () => { closeSheet(); S.project = null; vSwitch(true); go('vlog'); if (!V.clips.length) A.vPick(); };

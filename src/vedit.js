@@ -67,7 +67,7 @@ function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
     const body = ['music', 'hook', 'caps', 'edits', 'exp'].includes(sheet) && !V.asel && !V.lsel ? vEdPanel(sheet) : panel;
     const all = ['look', 'fx', 'kf', 'tr', 'adj', 'crop'].includes(sheet) && P.segs.length > 1 ? `<button class="vsall" data-act="vSetAll" data-k="${sheet}">Apply to all clips</button>` : '';
     // on a wide screen the tools stay on the left while a panel is open; on a phone the panel takes their place (CSS)
-    return `${tl}<section class="vsheet" aria-label="${esc(title)}"><div class="vshd"><b>${esc(title)}${s && !VED_GLOBAL.includes(sheet) && !V.asel && !V.lsel ? ` <span class="muted">· clip ${sel + 1}</span>` : ''}</b>${all}<button class="vsok" data-act="vSheetDone" aria-label="Done">${ico('check', 20)}</button></div><div class="vsbd">${body}</div></section>${bar}`;
+    return `${tl}<section class="vsheet${L ? ' lay' : ''}" aria-label="${esc(title)}"><div class="vshd"><b>${esc(title)}${s && !VED_GLOBAL.includes(sheet) && !V.asel && !V.lsel ? ` <span class="muted">· clip ${sel + 1}</span>` : ''}</b>${all}<button class="vsok" data-act="vSheetDone" aria-label="Done">${ico('check', 20)}</button></div><div class="vsbd">${body}</div></section>${bar}`;
   }
   return `${tl}${s ? `<div class="vedtrim">${panel}</div>` : vEdAside(P)}${bar}`;
 }
