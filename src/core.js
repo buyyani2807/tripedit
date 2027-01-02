@@ -387,15 +387,21 @@ function wcCan(w, h, fps) {
 }
 /* bits a second for a video: 10 Mbps at 1080p and 30 a second, more for bigger or smoother ones */
 const vidRate = (w, h, fps = 30) => Math.round((w * h > 1.5e6 ? 10e6 * Math.max(1, w * h / 2073600) ** 0.85 : 6e6) * (fps > 30 ? 1.5 : 1));
+/* iPhone Safari copies a whole file into the page's memory to open the share list ("Save Video"); past some size nothing opens
+   or the page reloads. So a timed export there is kept under SHARE_MAX by using fewer bits for a long video, as far as it still
+   looks good; a bigger file is saved as a download instead (saveFile in ui.js). */
+const SHARE_MAX = 120e6;
+const fitRate = (rate, secs) => !IOS || !secs ? rate : Math.min(rate, Math.max(SHARE_MAX * 0.9 * 8 / secs - 192e3, rate * 0.5));
 /* a long or sharp video is handed over in pieces while it is made, so the whole file never sits in the page's memory */
 function blobTarget(M) {
-  const parts = []; // [position, Blob], in the order written; the muxer goes back once, to fill in a size near the start
-  return { target: new M.StreamTarget({ chunked: true, chunkSize: 8 * 2 ** 20, onData: (data, pos) => { parts.push([pos, new Blob([data])]); } }),
-    blob() {
-      let b = new Blob([], { type: 'video/mp4' });
-      for (const [pos, d] of parts) { if (pos > b.size) throw new Error('a piece of the video is missing'); b = new Blob(pos === b.size ? [b, d] : [b.slice(0, pos), d, b.slice(pos + d.size)], { type: 'video/mp4' }); }
-      return b;
-    } };
+  let first = null, end = 0, bad = false; const parts = []; // the first piece stays as bytes: the muxer goes back once, to fill in a size near the start
+  return { target: new M.StreamTarget({ chunked: true, chunkSize: 8 * 2 ** 20, onData: (data, pos) => {
+      if (!first && pos === 0) { first = data.slice(); end = first.length; }
+      else if (first && pos + data.length <= first.length) first.set(data, pos);
+      else if (pos === end) { parts.push(new Blob([data])); end += data.length; }
+      else bad = true;
+    } }),
+    blob() { if (bad || !first) throw new Error('a piece of the video is missing'); return new Blob([first, ...parts], { type: 'video/mp4' }); } };
 }
 async function wcRec(canvas, ac, node, opt = {}) {
   const M = await loadMuxer(), W = canvas.width, H = canvas.height, fps = opt.fps || 30;

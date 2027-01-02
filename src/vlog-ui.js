@@ -317,7 +317,7 @@ class VlogPlayer {
     // it waits for every clip to be moving before it goes on. Recorded in real time, a 1 s shot was often over before its
     // video had started (Jan 2027: 70% of the pictures in a 30 s reel of 4 videos were repeats, so it looked like a slideshow).
     let rec = null; const startRecNow = async timedOnly => { if (!this.c.isConnected) { this.c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; document.body.appendChild(this.c); this.attached = true; } // Safari only records canvases that are on the page
-      rec = await startRec(this.c, ac, dest, { vbr: vidRate(this.W, this.H, timedOnly ? this.opt.fps : 30), fps: timedOnly ? this.opt.fps : 30, abr: 192e3, buf: this.mix, timedOnly }); this.vtrack = rec?.vtrack; };
+      rec = await startRec(this.c, ac, dest, { vbr: timedOnly ? fitRate(vidRate(this.W, this.H, this.opt.fps), this.plan.total) : vidRate(this.W, this.H), fps: timedOnly ? this.opt.fps : 30, abr: 192e3, buf: this.mix, timedOnly }); this.vtrack = rec?.vtrack; };
     if (record && !this.opt.live && useWC(true)) { await startRecNow(true); this.timed = !!rec; }
     this.t = from; this.i = this.shotAt(from); await Promise.all([0, 1, 2].map(k => this.load(this.i + k)));
     { const sh = this.shots[this.i], v = this.ready.get(this.i)?.v, at = v && vSrcAt(sh, from - sh.start); if (v && Math.abs(v.currentTime - at) > 0.05) { v.currentTime = at; await once(v, 'seeked', 5000).catch(() => { }); } } // from the middle of a clip: be there before the sound starts
@@ -1031,7 +1031,7 @@ A.vExport = async () => {
 };
 function vPaintOut() {
   const el = $('#vout'); if (!el || !V.out) return; const o = V.out;
-  el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
+  el.innerHTML = `<div class="row" style="margin-top:10px"><button class="btn teal" data-act="vSave">Save video</button>${IOS && !bkStandalone() && o.blob.size <= SHARE_MAX ? '<button class="btn sm ghost" data-act="vSaveFiles">Save to Files</button>' : ''}${o.srt ? `<button class="btn sm ghost" data-act="vSrt">Captions file (.srt)</button>` : ''}</div>
     <div class="nextc vagain"><b>${ico('check', 18)} Done. Make another?</b><div class="row"><button class="btn primary" data-act="vAgainSame">${ico('studio', 18)} New reel, same clips</button><button class="btn sm" data-act="vAgainNew">${ico('plus', 16)} New reel, new clips</button></div><span class="small muted">This video stays here until you start the next one. Save it first if you want to keep it.</span></div>
     <p class="small muted" style="margin:12px 0 4px">Post to</p><div class="row vshare">${Object.entries(VSHARE).map(([k, v]) => `<button class="btn sm" data-act="vTo" data-p="${k}" style="--c:${v.c}"><i aria-hidden="true"></i>${v.n}</button>`).join('')}${canShareFiles() ? `<button class="btn sm ghost" data-act="vShare">More…</button>` : ''}</div>
     <p class="small muted">${vMobile() ? 'Opens your phone’s share list with the video. The caption is copied, so paste it in the app.' : 'Saves the video, copies the caption and opens the upload page. On a phone it goes straight to the app.'}</p>
@@ -1039,7 +1039,12 @@ function vPaintOut() {
     <div class="vpost"><label class="small muted" for="vPostTxt">Caption and hashtags for <select id="vPlat" data-chg="vPlat">${Object.entries(VPLAT_NAME).map(([k, n]) => `<option value="${k}" ${o.plat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><textarea id="vPostTxt" rows="5">${esc(o.post)}</textarea><span class="small muted" id="vWhy">${vWhyLine(o.plat)}</span></div><button class="btn sm" data-act="vCopy">Copy caption</button>${songTip(o.lvl < 1)}${nextCard('reel', true)}${inviteCard()}`;
 }
 A.vExpMus = d => { V.opt.expMus = d.v; vSaveOpt(); vPaintRight(); vPaintOut(); };
-A.vSave = () => { V.out.saved = true; return saveFile(V.out.blob, V.out.name); };
+A.vSave = async () => {
+  const o = V.out, big = IOS && o.blob.size > 40e6; o.saved = true;
+  if (big && V.poster) { V.poster.cleanup(); V.poster = null; } // the share list needs the memory the preview's video holds
+  try { await saveFile(o.blob, o.name); } finally { if (big && $('#vpv') && !V.player && V.plan) vPoster(); }
+};
+A.vSaveFiles = () => { V.out.saved = true; saveDownload(V.out.blob, V.out.name); };
 /* throw away the made reel (edit, text, stickers, sounds, exported file) but keep the clips, so a new one can be made */
 function vDropReel() {
   if (V.player) { V.player.stop(); V.player = null; } if (V.poster) { V.poster.cleanup(); V.poster = null; }

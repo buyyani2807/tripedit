@@ -832,12 +832,21 @@ const canShareFiles = () => { try { return !!navigator.canShare && navigator.can
 let dl = null; (async () => { try { if (window.claude?.use) dl = await window.claude.use('downloads'); } catch (e) { } })();
 async function saveFile(blob, name) {
   // iPhones and iPads: Safari's downloads don't reach Photos, and in the home-screen app they don't work at all, so use the share sheet ("Save Video")
-  if (IOS && navigator.canShare && blob.type !== 'application/x-subrip') {
+  const video = blob.type.startsWith('video');
+  if (IOS && navigator.canShare && blob.type !== 'application/x-subrip' && (blob.size <= SHARE_MAX || bkStandalone())) {
     const f = new File([blob], name, { type: blob.type || 'application/octet-stream' });
-    if (navigator.canShare({ files: [f] })) { try { toast(blob.type.startsWith('video') ? 'Tap “Save Video” to put it in Photos' : 'Tap “Save to Files” or “Save Image”', 4000); await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    if (navigator.canShare({ files: [f] })) {
+      try { toast(!video ? 'Tap “Save to Files” or “Save Image”' : blob.size > 30e6 ? 'Getting your video ready. In the list that opens, tap “Save Video”.' : 'Tap “Save Video” to put it in Photos', blob.size > 30e6 ? 9000 : 4000); await navigator.share({ files: [f] }); return; }
+      catch (e) { if (e.name === 'AbortError') return; if (e.name === 'InvalidStateError') return toast('The list is still opening. Give it a few seconds.', 4000); console.warn('share failed', e); if (bkStandalone()) return toast('Your iPhone couldn’t open the list for this video. Open mytripedit.com in Safari, or export it smaller.', 7000); }
+    }
   }
   if (dl) { try { await dl.save({ filename: name, data: blob }); toast('Saved'); return; } catch (e) { if (e?.code === 'declined') return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+  saveDownload(blob, name);
+}
+/* a plain browser download. On an iPhone it lands in the Files app, so say how it gets from there to Photos */
+function saveDownload(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), IOS ? 600e3 : 60e3);
+  if (IOS && blob.type.startsWith('video')) toast('Tap Download. Then open the Files app, Downloads, hold the video, and tap Share, Save Video.', 9000);
 }
 async function shareFiles(files, title) { try { await navigator.share({ files: files.map(f => new File([f.blob], f.name, { type: f.blob.type })), title }); } catch (e) { if (e.name !== 'AbortError') toast('Sharing isn’t available for these files here. Use Save instead.'); } }
 A.saveReel = () => saveFile(S.out.reel.blob, S.out.reel.name);
