@@ -835,6 +835,7 @@ function vHitLayer(boxes, p, r) {
 }
 function vBindHookDrag(c) {
   if (c._drag) return; c._drag = 1; c.style.touchAction = 'none'; c.title = 'Drag text or stickers to move them';
+  c.closest('.vedpv')?.addEventListener('click', () => { if (V.player && VED_PH.matches && !V.recording && !V.busy) vPause(); }); // phones: the tools fade while it plays, a tap on the picture brings them back
   let drag = null;
   const pos = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   c.addEventListener('pointerdown', e => {

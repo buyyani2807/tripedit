@@ -22,8 +22,8 @@ async function run(b, tag, device, old) {
     const level = () => page.evaluate(async () => { const a = (await TripEdit.vMixAudio(TripEdit.V.plan)).getChannelData(0); let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / a.length); });
     const l0 = await level();
     // Audio > Music > song from the phone
-    await page.click('.vedaddsnd'); await page.click('.vedbar [data-t=music]'); await page.click('.vsheet [data-act=vMySongs]'); await pick('/tmp/msfx/song.wav');
-    await page.waitForSelector('.tly.mus'); await page.waitForTimeout(600); await page.click('.vsok'); let s = await st(); await page.screenshot({ path: `${OUT}/edit-song-${tag}-lane.png` });
+    await page.click('.vedbar [data-act=vEdBar][data-b=audio]'); await page.click('.vedbar [data-t=music]'); await page.click('.vsheet [data-act=vMySongs]'); await pick('/tmp/msfx/song.wav');
+    await page.waitForSelector('.tly.mus', { state: 'attached' }); await page.waitForTimeout(600); await page.click('.vsok'); let s = await st(); await page.screenshot({ path: `${OUT}/edit-song-${tag}-lane.png` });
     check(s.music === 'own' && /song/.test(s.lane) && !s.prompt, 'the added song shows on the timeline', s);
     const l1 = await level(); check(l1 > l0 * 1.05, 'the song is in the sound mix', [l0, l1]);
     // tap the song, remove it
