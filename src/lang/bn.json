@@ -980,7 +980,24 @@
   "Swing": "দোলা",
   "Looking for the people…": "মানুষ খোঁজা হচ্ছে…",
   "Bright part stays. Tap something else in the photo to keep that instead.": "উজ্জ্বল অংশ থাকবে। অন্য কিছু রাখতে ছবিতে সেটায় ট্যাপ করুন।",
-  "Tap the thing you want to keep: a plate, a car, a building.": "যা রাখতে চান তাতে ট্যাপ করুন: প্লেট, গাড়ি, বাড়ি।"
+  "Tap the thing you want to keep: a plate, a car, a building.": "যা রাখতে চান তাতে ট্যাপ করুন: প্লেট, গাড়ি, বাড়ি।",
+  "Shape & edges": "আকার ও কিনারা",
+  "Save & share": "সেভ ও শেয়ার",
+  "Open in Video editor": "ভিডিও এডিটরে খুলুন",
+  "Behind the person": "মানুষের পিছনে",
+  "Drawn": "আঁকা",
+  "Trip stamps": "ট্রিপ স্ট্যাম্প",
+  "Shapes": "আকৃতি",
+  "More": "আরও",
+  "Film": "ফিল্ম",
+  "Frame": "ফ্রেম",
+  "Developing video": "ডেভেলপ হওয়ার ভিডিও",
+  "Add photos": "ছবি যোগ করুন",
+  "Add text and stickers": "লেখা ও স্টিকার যোগ করুন",
+  "Copy it": "কপি করুন",
+  "Bring to front": "সামনে আনুন",
+  "Size": "সাইজ",
+  "Turn": "ঘোরান"
  },
  "prefixes": [
   [
@@ -1041,8 +1058,14 @@
   ]
  ],
  "patterns": [
-  ["^Use (\\d+) takes$", "$1টি টেক নিন"],
-  ["^About (.+) at this speed$", "এই গতিতে প্রায় $1"],
+  [
+   "^Use (\\d+) takes$",
+   "$1টি টেক নিন"
+  ],
+  [
+   "^About (.+) at this speed$",
+   "এই গতিতে প্রায় $1"
+  ],
   [
    "^Day (\\d+)$",
    "দিন $1"

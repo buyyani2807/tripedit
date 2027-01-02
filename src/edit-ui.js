@@ -1,49 +1,34 @@
 /* ---------- editor screen ---------- */
-const TOOLS = [['auto', 'Auto', 0], ['crop', 'Crop & rotate', 0], ['fit', 'Fit & frame', 0], ['adjust', 'Adjust', 0], ['style', 'Filters', 0], ['looks', 'Colour looks', 1], ['pro', 'Colour & light', 1], ['bw', 'B&W', 1], ['fx', 'Effects', 0], ['lights', 'Light effects', 1], ['art', 'Art', 0], ['portrait', 'Portrait', 1], ['noise', 'Noise & blur', 1], ['restore', 'Restore', 1], ['remove', 'Remove', 1], ['bg', 'Background', 1], ['expand', 'Expand', 1], ['text', 'Text', 1], ['stickers', 'Stickers', 1], ['draw', 'Draw', 1], ['size', 'Upscale', 1], ['ai', 'AI magic', 2]];
+const TOOLS = [['auto', 'Auto', 0], ['style', 'Filters', 0], ['stickers', 'Stickers', 1], ['text', 'Text', 1], ['crop', 'Crop & rotate', 0], ['adjust', 'Adjust', 0], ['fx', 'Effects', 0], ['draw', 'Draw', 1], ['bg', 'Background', 1], ['portrait', 'Portrait', 1], ['remove', 'Remove', 1], ['ai', 'AI magic', 2], ['fit', 'Fit & frame', 0], ['art', 'Art', 0], ['looks', 'Colour looks', 1], ['pro', 'Colour & light', 1], ['bw', 'B&W', 1], ['lights', 'Light effects', 1], ['expand', 'Expand', 1], ['restore', 'Restore', 1], ['noise', 'Noise & blur', 1], ['size', 'Upscale', 1]]; // the most used first: on a phone these are in sight without scrolling
 const LIVE_TOOLS = ['remove', 'bg', 'text', 'stickers', 'draw']; // tools you use on the photo itself: Fit & frame is hidden while they are open so taps land on the photo
-{ const tb = document.querySelector('.top'), set = () => document.documentElement.style.setProperty('--toph', (tb?.offsetHeight || 56) + 'px'); // header height for the pinned photo (head.html)
-  if (tb && window.ResizeObserver) new ResizeObserver(set).observe(tb); else addEventListener('resize', set); set(); }
 const PBADGE = '<span class="pb">Premium</span>';
-A.edit = d => { closeSheet(); const p = takeAiPick(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [], ...p?.e }; go('edit'); aiPickFocus(p); }; // p: a tool picked on the AI tools screen (aihub.js)
+A.edit = d => { closeSheet(); const p = takeAiPick(); S.edit = { id: d.id, tool: 'auto', sel: -1, undo: [], shut: !p && phPhone(), ...p?.e }; go('edit'); aiPickFocus(p); }; // p: a tool picked on the AI tools screen (aihub.js)
 function viewEdit() {
   const P = S.project, it = itemById(S.edit?.id); if (!it) return go(P?.kind === 'photos' ? 'photos' : 'review');
   if (!it.edit) it.edit = defEdit(); if (!it.edit.bg) it.edit.bg = defEdit().bg; if (!it.edit.fx) it.edit.fx = defEdit().fx; if (!it.edit.geo) it.edit.geo = defEdit().geo; { const d0 = defEdit(); if (!it.edit.draw) it.edit.draw = []; if (!it.edit.art) it.edit.art = d0.art; if (!it.edit.fit) it.edit.fit = d0.fit; if (it.edit.seg === undefined) it.edit.seg = null; for (const k of ['retouch', 'skin', 'fin', 'nr', 'look', 'pro', 'lite', 'bw', 'fab', 'deb']) it.edit[k] = { ...d0[k], ...it.edit[k] }; }
-  const ed = S.edit, e = it.edit, used = premiumUsed(e);
-  main.innerHTML = `<section class="band edit"><div class="wrap">
-   <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row"><button class="btn sm" data-act="editDone">← Done</button>${dscBtn('photo')}</div><strong class="etitle">Edit photo</strong><div class="row"><button class="btn sm ghost" data-act="editUndo" ${ed.undo.length ? '' : 'disabled'}>Undo</button><button class="btn sm ghost" data-act="editReset">Reset</button></div></div>
-   <div class="estage"><div class="stage" id="stage"><canvas id="ec"></canvas><canvas id="em"></canvas><div class="busy" id="busy" hidden>Working…</div></div>
-    <div class="eside">
-     <div class="row" style="justify-content:space-between"><button class="btn sm" id="cmpBtn">Hold to compare</button><span class="small muted">Edits apply to a copy. The original stays untouched.</span></div>
-     <div class="row eacts"><button class="btn primary" data-act="editSave">${ico('down', 18)} Save photo</button><button class="btn" data-act="editAnother">${ico('plus', 18)} Edit another photo</button></div>
-     ${used.length && !isPremium() ? `<p class="note warn small">Preview only: ${esc(used.map(k => PREMIUM_LABELS[k]).join(', '))} ${used.length > 1 ? 'are' : 'is'} Premium. <button class="btn sm" data-act="plans">See Premium</button></p>` : ''}
-     <div class="tools" role="tablist">${TOOLS.map(([k, l, p]) => `<button role="tab" data-act="tool" data-t="${k}" aria-selected="${ed.tool === k}">${l}${p === 1 && !isPremium() ? '<i>★</i>' : p === 2 && !aiReady() ? '<i>AI</i>' : ''}</button>`).join('')}</div>
-     <div class="tpanel">${toolPanel(it, e)}</div>
-    </div></div>
-  </div></section>`;
-  setupStage(it);
+  const ed = S.edit, e = it.edit, used = premiumUsed(e), tl = TOOLS.find(t => t[0] === ed.tool) || TOOLS[0];
+  phPaint({
+    key: 'photo:' + it.id, title: 'Edit photo', x: 'data-act="editDone" aria-label="Done: keep the edits and go back"', save: '<button class="btn primary vedexp" data-act="editSave">Save</button>',
+    tl: dscBtn('photo'), tr: `<button class="vedx" data-act="editUndo" aria-label="Undo" ${ed.undo.length ? '' : 'disabled'}>${VEI.undo}</button><button class="phrs" data-act="editReset">Reset</button>`,
+    stage: '<canvas id="ec"></canvas><canvas id="em"></canvas><button class="phcmp" id="cmpBtn">Hold to compare</button>',
+    tools: TOOLS.map(([k, l, p]) => [k, l, p === 1 && !isPremium() ? '<i>★</i>' : p === 2 && !aiReady() ? '<i>AI</i>' : '']), tool: ed.tool, shut: ed.shut, sheetTitle: tl[1], sheet: toolPanel(it, e),
+    foot: `${used.length && !isPremium() ? `<p class="note warn small">Preview only: ${esc(used.map(k => PREMIUM_LABELS[k]).join(', '))} ${used.length > 1 ? 'are' : 'is'} Premium. <button class="btn sm" data-act="plans">See Premium</button></p>` : ''}<button class="btn sm" data-act="editAnother">${ico('plus', 16)} Edit another photo</button><span class="small muted">Edits apply to a copy. The original stays untouched.</span>`,
+  });
+  ovThumbs(); setupStage(it);
 }
 const sl = (k, label, v, min, max, step, prem) => `<label class="sld"><span>${label}${prem && !isPremium() ? ' <i class="pbi">★</i>' : ''}<b>${Math.round(v * 100)}</b></span><input type="range" data-inp="esl" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
-/* stickers: shapes, emoji and trip stamps that fill in the place and date */
-function stickerPanel(it) {
-  const tab = S.edit.stab || 'stamps', w = stampWords(it, S.project);
-  return `<div class="seg3" style="margin-bottom:8px">${[['stamps', 'Trip stamps'], ['emoji', 'Emoji'], ['shapes', 'Shapes']].map(([k, l]) => `<button data-act="eSTab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>
-  ${tab === 'shapes' ? `<div class="stk">${Object.keys(STICKERS).map(k => `<button data-act="eSticker" data-k="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" width="36" height="36"><path d="${STICKERS[k]}" fill="currentColor" fill-rule="evenodd"/></svg></button>`).join('')}</div>`
-    : tab === 'emoji' ? Object.entries(VSTK).map(([g, l]) => `<p class="small muted" style="margin:6px 0 2px">${esc(g)}</p><div class="chips stk2 colchips">${l.map(k => `<button data-act="eEmoji" data-v="${k}" aria-label="Add ${k}">${k}</button>`).join('')}</div>`).join('')
-    : `<div class="row" style="margin-bottom:6px"><input type="text" id="stTxt" maxlength="28" value="${esc(w.text)}" style="flex:1" aria-label="Place on the stamp"><input type="text" id="stSub" maxlength="20" value="${esc(w.sub)}" style="width:110px" aria-label="Date on the stamp"></div><div class="styles">${Object.entries(STAMPS).map(([k, l]) => `<button data-act="eStamp" data-k="${k}"><canvas data-stamp="${k}" width="120" height="120"></canvas><span>${l}</span></button>`).join('')}</div>`}`;
-}
 function toolPanel(it, e) {
   const t = S.edit.tool, P = S.project;
-  if (t === 'auto') return `<p>One tap fixes exposure, white balance and colour, then adds local contrast. Skin tones are protected.</p>
-    <button class="btn ${e.auto ? 'teal' : 'primary'} big" data-act="eAuto">${e.auto ? '✓ Enhanced · tap to undo' : 'Enhance photo'}</button>
-    <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label>`;
-  if (t === 'adjust') return `${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
-    ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}`;
+  if (t === 'auto') return `<button class="btn ${e.auto ? 'teal' : 'primary'} big" data-act="eAuto">${e.auto ? '✓ Enhanced · tap to undo' : 'Enhance photo'}</button>
+    <label class="sw"><input type="checkbox" data-chg="enh" data-id="${it.id}" ${it.enhOff ? '' : 'checked'}> Basic auto-fix for this photo (on by default for the album)</label><p class="small muted">Fixes exposure, white balance and colour, then adds local contrast. Skin tones are protected.</p>`;
+  if (t === 'adjust') return `<div class="ph2">${sl('adj.exp', 'Exposure', e.adj.exp, -1.5, 1.5, 0.05)}${sl('adj.con', 'Contrast', e.adj.con, -0.5, 0.6, 0.02)}${sl('adj.sat', 'Saturation', e.adj.sat, -1, 0.8, 0.02)}
+    ${sl('adj.hi', 'Highlights', e.adj.hi, -1, 1, 0.02, 1)}${sl('adj.sh', 'Shadows', e.adj.sh, -1, 1, 0.02, 1)}${sl('adj.temp', 'Temperature', e.adj.temp, -1, 1, 0.02, 1)}${sl('adj.tint', 'Tint', e.adj.tint, -1, 1, 0.02, 1)}${sl('adj.vib', 'Vibrance', e.adj.vib, -0.5, 1, 0.02, 1)}</div>`;
   if (t === 'crop') { const g = e.geo || defEdit().geo, ib = (act, l, k) => `<button class="btn sm" data-act="${act}" ${k ? `data-k="${k}"` : ''}>${l}</button>`;
     return `<p class="small muted">Drag the box or its corners on the photo. Pick a shape for Instagram, Reels or YouTube.</p>
     <div class="chips colchips">${Object.entries(GEO_ASP).map(([k, [l]]) => `<button data-act="geoAsp" data-v="${k}" aria-pressed="${(g.asp || 'free') === k}">${l}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin:10px 0">${ib('geoTurn', '⟲ Rotate left', '-90')}${ib('geoTurn', '⟳ Rotate right', '90')}${ib('geoFlip', '⇋ Flip', 'h')}${ib('geoFlip', '⇵ Flip vertical', 'v')}</div>
     <label class="sld"><span>Straighten<b id="geoAv">${(g.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="geoA" min="-15" max="15" step="0.5" value="${g.a || 0}"></label>
-    <div class="row">${geoIdle(g) ? '' : '<button class="btn sm ghost" data-act="geoReset">Reset crop and rotation</button>'}<button class="btn sm primary" data-act="tool" data-t="adjust">Done</button></div>`; }
+    <div class="row">${geoIdle(g) ? '' : '<button class="btn sm ghost" data-act="geoReset">Reset crop and rotation</button>'}<button class="btn sm primary" data-act="phOk">Done</button></div>`; }
   if (t === 'fx') return `<div class="styles">${Object.entries(PFX).map(([k, n]) => `<button data-act="eFx" data-f="${k}" aria-pressed="${(e.fx?.k || 'none') === k}"><canvas data-fx="${k}" width="120" height="120"></canvas><span>${n}</span></button>`).join('')}</div>${e.fx && e.fx.k !== 'none' ? sl('fx.amt', 'Strength', e.fx.amt ?? 1, 0.1, 1, 0.05) : '<p class="small muted">Film, retro and glitch effects on top of your filter. Free.</p>'}`;
   if (t === 'style') return `<div class="styles">${Object.entries(STYLES_P).map(([k, s]) => `<button data-act="eStyle" data-s="${k}" aria-pressed="${e.style === k}"><canvas data-style="${k}" width="120" height="120"></canvas><span>${s.name}${!FREE_STYLES.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.style !== 'none' ? sl('styleAmt', 'Strength', e.styleAmt, 0, 1, 0.05) : ''}`;
   if (t === 'portrait') return portraitPanel(e);
@@ -60,12 +45,7 @@ function toolPanel(it, e) {
     <p class="small" style="margin:12px 0 6px"><b>Frame</b></p><div class="chips colchips">${Object.entries(FIT_FRAMES).map(([k, l]) => `<button data-act="fitFrame" data-v="${k}" aria-pressed="${(f.frame || 'none') === k}">${l}</button>`).join('')}</div>
     ${f.frame === 'polaroid' ? `<div class="row" style="margin-top:8px"><input type="text" id="fitCap" maxlength="40" placeholder="Write a caption" value="${esc(f.cap || '')}" style="flex:1"><button class="btn" data-act="fitCap">Add</button></div>` : ''}`; }
   if (t === 'art') return `<p class="small muted">Turns the photo into a drawing or painting, made on this device.</p>${S.cfg?.ai ? '<p class="small muted">Want anime, a 3D cartoon or a comic look? <button class="btn sm" data-act="tool" data-t="ai">AI art styles</button></p>' : ''}<div class="styles">${Object.entries(ART).map(([k, n]) => `<button data-act="eArt" data-k="${k}" aria-pressed="${(e.art?.k || 'none') === k}"><canvas data-art="${k}" width="120" height="120"></canvas><span>${n}${!FREE_ART.includes(k) && !isPremium() ? ' ★' : ''}</span></button>`).join('')}</div>${e.art && e.art.k !== 'none' ? sl('art.amt', 'Strength', e.art.amt ?? 1, 0.1, 1, 0.05) : ''}`;
-  if (t === 'draw') { const pen = S.edit.pen || 'pen', col = S.edit.dcolor || '#ffffff';
-    return `<p class="small muted">Draw with your finger on the photo.</p>
-    <div class="seg3" style="margin:8px 0">${Object.entries(PENS).map(([k, l]) => `<button data-act="ePen" data-v="${k}" aria-pressed="${pen === k}">${l}</button>`).join('')}</div>
-    <div class="row swr" style="flex-wrap:wrap;margin:8px 0">${['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389', '#ff4fd8', '#8a7dff'].map(c => `<button class="sw8" data-act="eDColor" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${col === c}"></button>`).join('')}</div>
-    ${sl('pen', 'Pen size', S.edit.pw ?? 0.012, 0.003, 0.05, 0.001)}
-    <div class="row">${e.draw.length ? '<button class="btn sm" data-act="eDrawUndo">Undo last line</button><button class="btn sm ghost" data-act="eDrawClear">Clear drawing</button>' : ''}</div>`; }
+  if (t === 'draw') return drawPanel();
   if (t === 'restore') return `<p>For scanned prints and old photos: removes dust and scratches, repairs faded colour and casts, and reduces grain.</p><label class="sw"><input type="checkbox" data-chg="eRestore" ${e.restore.on ? 'checked' : ''}> Restore this photo</label>${e.restore.on ? sl('restore.str', 'Strength', e.restore.str, 0.2, 1, 0.05) : ''}`;
   if (t === 'remove') return `<p>Brush over a small object, person in the background, or blemish, then tap Remove. Works best on simple backgrounds like sky, sand, water or walls.</p>
     ${sl('brush', 'Brush size', S.edit.brush ?? 0.03, 0.008, 0.12, 0.002)}
@@ -93,17 +73,8 @@ function toolPanel(it, e) {
     ${aiReady() ? `<div class="aibox"><p class="small"><b>AI (cloud)</b> paints in new scenery that matches, for busy scenes.</p><input type="text" id="aiExpPrompt" placeholder="Optional: what should be there"><button class="btn teal" data-act="aiExpand">Expand with AI · ${aiCostLabel('expand')}</button></div>` : ''}
     ${it.aiLayer ? '<button class="btn sm danger" data-act="aiUndo" style="margin-top:8px">Back to the original photo</button>' : ''}`;
   }
-  if (t === 'text' || t === 'stickers') {
-    const sel = e.over[S.edit.sel];
-    const colors = ['#ffffff', '#111111', '#ff6a4d', '#ffd23f', '#3ec1d3', '#7bd389'];
-    return `${t === 'text' ? `<div class="row"><input type="text" id="txIn" placeholder="Type a caption" value="${sel?.type === 'text' ? esc(sel.text) : ''}" style="flex:1"><button class="btn primary" data-act="eAddText">${sel?.type === 'text' ? 'Update' : 'Add text'}</button></div>
-      <div class="chips colchips" style="margin:8px 0">${Object.keys(FONTS).map(f => `<button data-act="eFont" data-f="${f}" aria-pressed="${(sel?.font || S.edit.font || 'bold') === f}">${FONT_NAMES[f]}</button>`).join('')}</div>
-      <div class="chips colchips" style="margin:8px 0">${Object.entries(TEXT_LOOKS).map(([k, l]) => `<button data-act="eLook" data-v="${k}" aria-pressed="${(sel?.type === 'text' ? sel.st || (sel.bg ? 'label' : 'plain') : S.edit.look || 'plain') === k}">${l}</button>`).join('')}</div>`
-      : stickerPanel(it)}
-     <div class="row" style="margin:8px 0">${colors.map(c => `<button class="sw8" data-act="eColor" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>
-     ${sel ? `${sl('over.s', 'Size', sel.s, 0.03, 0.4, 0.005)}<button class="btn sm danger" data-act="eDelOver">Delete selected</button>` : ''}
-     <p class="small muted">Drag on the photo to move ${sel ? 'the selected item' : 'an item'}. Tap one to select it.</p>`;
-  }
+  if (t === 'text') return textPanel();
+  if (t === 'stickers') return stickerPanel(it);
   if (t === 'ai') {
     if (!aiReady()) return `<p>Premium AI uses a cloud model for edits a phone can’t do well: AI art styles (anime, 3D cartoon, comic), sky swap, new backgrounds, removing or replacing large objects, expanding into new scenery, restoring faces and AI upscaling. Every use asks you first, and only that one photo is sent, resized and with location removed.</p>
       ${S.cfg?.aiTest ? '<div class="row"><input type="text" id="aiCodeIn" placeholder="Tester code" style="flex:1"><button class="btn" data-act="aiCode">Use code</button></div>' : ''}
@@ -137,17 +108,19 @@ async function setupStage(it) {
   else if (!ed.orig || ed.origId !== it.id) { ed.orig = null; try { const ob = await decodeImage(await getBlob(it)); ed.orig = scaled(ob, 1400); ed.origId = it.id; if (ob.close) ob.close(); } catch (x) { console.warn(x); } }
   await prepEdit(it).catch(e => console.warn(e));
   if (S.edit !== ed || !em?.isConnected) return; // the page changed while the photo was loading
-  ec.width = em.width = ed.base.width; ec.height = em.height = ed.base.height;
   renderEdit(); paintStyleThumbs(it);
   const cmp = $('#cmpBtn'); const showO = () => { const src = (it.aiLayer && ed.orig) || ed.base, o = canvasOf(src.width, src.height); o.getContext('2d').drawImage(src, 0, 0);
     // same shape as the layer (AI restore, upscale, remove, background): crop the same way; a different shape (expand): show the whole original, centred
     const same = Math.abs(src.width / src.height - ed.base.width / ed.base.height) < 0.02, x = ec.getContext('2d');
     if (same) { if (ed.tool !== 'crop') applyGeo(o, it.edit.geo); x.drawImage(o, 0, 0, ec.width, ec.height); }
-    else { const k = Math.min(ec.width / o.width, ec.height / o.height), w = o.width * k, h = o.height * k; x.fillStyle = '#111'; x.fillRect(0, 0, ec.width, ec.height); x.drawImage(o, (ec.width - w) / 2, (ec.height - h) / 2, w, h); } }; cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
+    else { const k = Math.min(ec.width / o.width, ec.height / o.height), w = o.width * k, h = o.height * k; x.fillStyle = '#111'; x.fillRect(0, 0, ec.width, ec.height); x.drawImage(o, (ec.width - w) / 2, (ec.height - h) / 2, w, h); } }; cmp.oncontextmenu = e => e.preventDefault(); cmp.onpointerdown = showO; cmp.onpointerup = cmp.onpointerleave = () => renderEdit(); cmp.onkeydown = e => { if (e.key === ' ') showO(); }; cmp.onkeyup = () => renderEdit();
   let drag = null;
+  // text, stickers and lines (phover.js): while one of their tools is open, and with no tool open unless a frame has moved the picture
+  const OVT = () => ['text', 'stickers', 'draw'].includes(ed.tool) || (ed.shut && fitIdle(it.edit.fit)), ovo = () => ({ boxes: ed.boxes, W: em.width, H: em.height, line: () => paintDraw(it), draw: renderEdit });
   const pos = e => { const b = em.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
   em.onpointerdown = e => {
-    em.setPointerCapture(e.pointerId); const [u, v] = pos(e);
+    try { em.setPointerCapture(e.pointerId); } catch (x) { } const [u, v] = pos(e);
+    if (OVT() && ovDown(e.pointerId, u, v, ovo())) return; if (OVT() && ed.sel >= 0) { ed.sel = -1; refreshPanel(); renderEdit(); return; } if (ed.shut) return;
     if (ed.tool === 'crop') { const g = it.edit.geo, b = g.c || { x: 0, y: 0, w: 1, h: 1 }, near = (a, z) => Math.abs(a - z) < 0.06; let corner = null;
       for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (near(u, b.x + b.w * cx) && near(v, b.y + b.h * cy)) corner = [cx, cy];
       if (!corner && !(u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h)) return;
@@ -155,22 +128,14 @@ async function setupStage(it) {
     if (ed.tool === 'bg' && ed.tapMode) { pushUndo(); it.edit.bg.taps.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]); A.bgFind(); return; }
     if (ed.tool === 'lights' && it.edit.lite.k === 'rays') { pushUndo(); it.edit.lite.x = Math.round(u * 1e3) / 1e3; it.edit.lite.y = Math.round(v * 1e3) / 1e3; editChanged(); return; }
     if (ed.tool === 'noise') { ed.nrAt = [u, v]; nrLoupe(it); return; }
-    if (ed.tool === 'draw') { pushUndo(); it.edit.draw.push({ pts: [[u, v]], w: ed.pw ?? 0.012, c: ed.dcolor || '#ffffff', pen: ed.pen || 'pen' }); drag = { mode: 'draw' }; paintDraw(it); return; }
     if (ed.tool === 'remove') { ed.stroke = ed.stroke || []; ed.stroke.push({ pts: [[u, v]], r: ed.brush ?? 0.03 }); drag = { mode: 'paint' }; paintMask(); return; }
-    if (ed.tool === 'text' || ed.tool === 'stickers') {
-      const X = u * em.width, Y = v * em.height; const hit = (ed.boxes || []).findIndex(b => b && X >= b.x && X <= b.x + b.w && Y >= b.y && Y <= b.y + b.h);
-      if (hit !== ed.sel) { ed.sel = hit; refreshPanel(); renderEdit(); }
-      if (hit >= 0) { pushUndo(); drag = { mode: 'move', u, v, o: { ...it.edit.over[hit] } }; }
-    }
   };
   em.onpointermove = e => {
-    if (!drag) return; const [u, v] = pos(e);
+    const [u, v] = pos(e); if (ovMove(e.pointerId, u, v, ovo())) return; if (!drag) return;
     if (drag.mode === 'crop') { cropDrag(it, drag, u, v); return; }
     if (drag.mode === 'paint') { ed.stroke[ed.stroke.length - 1].pts.push([u, v]); paintMask(); }
-    else if (drag.mode === 'draw') { const st = it.edit.draw[it.edit.draw.length - 1], q = st.pts[st.pts.length - 1]; if (Math.hypot(u - q[0], v - q[1]) > 0.002) { st.pts.push([Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]); paintDraw(it); } }
-    else { const o = it.edit.over[ed.sel]; o.x = clamp(drag.o.x + u - drag.u, 0, 1); o.y = clamp(drag.o.y + v - drag.v, 0, 1); renderEdit(); }
   };
-  em.onpointerup = () => { if (drag?.mode === 'crop') geoDone(it, drag.g0); if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } const drew = drag?.mode === 'draw'; drag = null; saveProject(); if (drew) { renderEdit(); if (it.edit.draw.length === 1) refreshPanel(); } };
+  em.onpointerup = em.onpointercancel = e => { if (ovUp(e.pointerId, ovo())) return; if (drag?.mode === 'crop') geoDone(it, drag.g0); if (drag?.mode === 'paint') { for (const id of ['#healBtn', '#aiRemBtn']) { const b = $(id); if (b) b.disabled = false; } } drag = null; saveProject(); };
   em.style.cursor = ed.tool === 'crop' ? 'move' : ed.tool === 'noise' || ed.tool === 'remove' || ed.tool === 'draw' || (ed.tool === 'bg' && ed.tapMode) ? 'crosshair' : (ed.tool === 'text' || ed.tool === 'stickers') ? 'move' : 'default';
 }
 /* ---------- crop and rotate ---------- */
@@ -198,7 +163,7 @@ function cropDrag(it, d, u, v) {
 /* after any crop or turn: keep brush strokes and text in place; a background cut-out has to be found again */
 function geoDone(it, g0) {
   const e = it.edit, ed = S.edit; geoRemap(e, g0, e.geo, ed.base.width, ed.base.height);
-  if (e.bg?.mask && JSON.stringify(g0) !== JSON.stringify(e.geo)) { e.bg = defEdit().bg; toast('Crop changed: tap Find the subject again for the background'); }
+  if (e.bg?.mask && JSON.stringify(g0) !== JSON.stringify(e.geo)) { e.bg = defEdit().bg; if (e.over.some(o => o.beh)) ovMask(it).then(() => renderEdit()); else toast('Crop changed: tap Find the subject again for the background'); }
   saveProject();
 }
 function geoChange(fn) { const it = itemById(S.edit.id), e = it.edit; pushUndo(); const g0 = JSON.parse(JSON.stringify(e.geo)); fn(e.geo); geoDone(it, g0); refreshPanel(); renderEdit(); }
@@ -219,19 +184,20 @@ function paintMask() {
 function markedShare(strokes) { let a = 0; for (const s of strokes) { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [u, v] of s.pts) { x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); } a += (x1 - x0 + 2 * s.r) * (y1 - y0 + 2 * s.r); } return a; }
 let edRaf = 0;
 function renderEdit() {
+  if (S.view === 'collage') return colRedraw();
   cancelAnimationFrame(edRaf); edRaf = requestAnimationFrame(() => {
     const ed = S.edit, it = itemById(ed?.id), ec = $('#ec'); if (!it || !ec || !ed.base) return;
     if (ed.tool === 'noise' && ed.sliding) { nrLoupe(it); return; } // only the close-up while a noise slider moves, the whole photo when it is let go
     const c = canvasOf(ed.base.width, ed.base.height); c.getContext('2d').drawImage(ed.base, 0, 0);
-    ed.boxes = []; if (ed.tool === 'crop') { const e = it.edit; applyGeo(c, e.geo, true); colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt); } else editPipeline(c, it, S.project, { boxes: ed.boxes, noFit: LIVE_TOOLS.includes(ed.tool) || ed.tool === 'lights' || skinView(), artKey: artKeyOf(it), live: `${it.id}:${it.aiLayer?.t || ''}:${c.width}x${c.height}` });
+    ed.boxes = []; if (ed.tool === 'crop') { const e = it.edit; applyGeo(c, e.geo, true); colorPass(c, e.adj, STYLES_P[e.style], e.styleAmt); } else editPipeline(c, it, S.project, { boxes: ed.boxes, noFit: (!ed.shut && LIVE_TOOLS.includes(ed.tool)) || ed.tool === 'lights' || skinView(), artKey: artKeyOf(it), live: `${it.id}:${it.aiLayer?.t || ''}:${c.width}x${c.height}` });
     if (skinView()) paintSkinArea(c); if (ed.tool === 'noise') nrLoupe(it);
-    const em = $('#em'); if (ec.width !== c.width || ec.height !== c.height) { ec.width = em.width = c.width; ec.height = em.height = c.height; }
-    if (ed.tool === 'crop') paintCrop(); else if (em && !(ed.stroke || []).length) em.getContext('2d').clearRect(0, 0, em.width, em.height);
+    const em = $('#em'); if (ec.width !== c.width || ec.height !== c.height) { ec.width = em.width = c.width; ec.height = em.height = c.height; phFit(); }
+    if (ed.tool === 'crop') paintCrop(); else if (em && !(ed.stroke || []).length && OVH.d?.mode !== 'draw') em.getContext('2d').clearRect(0, 0, em.width, em.height);
     if (LIVE_TOOLS.includes(ed.tool) && !fitIdle(it.edit?.fit)) { const n = $('#fitHid'); if (!n) $('#stage')?.insertAdjacentHTML('beforeend', '<span class="small fithid" id="fitHid">Frame hidden while you edit</span>'); } else $('#fitHid')?.remove();
     const x = ec.getContext('2d'); x.clearRect(0, 0, ec.width, ec.height);
     if (it.edit?.bg?.mode === 'remove' && it.edit.bg.mask) { const k = Math.max(12, Math.round(ec.width / 40)); for (let yy = 0; yy < ec.height; yy += k) for (let xx = 0; xx < ec.width; xx += k) { x.fillStyle = ((xx + yy) / k) % 2 ? '#d9d9d9' : '#f5f5f5'; x.fillRect(xx, yy, k, k); } } // see-through background
     x.drawImage(c, 0, 0);
-    if (ed.sel >= 0 && ed.boxes[ed.sel] && (ed.tool === 'text' || ed.tool === 'stickers')) { const b = ed.boxes[ed.sel]; x.save(); x.setLineDash([10, 8]); x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); x.restore(); }
+    phBack(c); if (ed.sel >= 0) ovFrame(x, ed.boxes[ed.sel], it.edit.over[ed.sel]?.rot, c.width);
     const bz = $('#busy'); if (bz) bz.hidden = true;
   });
 }
@@ -239,13 +205,14 @@ function paintStyleThumbs(it) {
   const ed = S.edit, r = cropRect(ed.base.width, ed.base.height, 1, { fx: it.m.fx, fy: it.m.fy });
   for (const c of $$('canvas[data-style]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); colorPass(c, defEdit().adj, STYLES_P[c.dataset.style], 1); }
   for (const c of $$('canvas[data-art]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); artPass(c, { k: c.dataset.art, amt: 1 }); }
-  const w = stampWords(it, S.project); for (const c of $$('canvas[data-stamp]')) { const x = c.getContext('2d'); x.fillStyle = '#3a4a57'; x.fillRect(0, 0, 120, 120); x.save(); x.translate(60, 60); drawStamp(x, { kind: c.dataset.stamp, text: w.text, sub: w.sub, color: c.dataset.stamp === 'pin' ? '#ff6a4d' : '#ffd23f' }, 100); x.restore(); }
-  for (const c of $$('canvas[data-fx]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); drawFx(x, 120, 120, c.dataset.fx, { still: true, amt: 1, date: it.time, seed: fxSeed(it.id) }); }
+  for (const c of $$('canvas[data-fx]')) { const x = c.getContext('2d'); x.drawImage(ed.base, r.x, r.y, r.w, r.h, 0, 0, 120, 120); drawFx(x, 120, 120, c.dataset.fx, { still: true, t: FX_STILL_T, amt: 1, date: it.time, seed: fxSeed(it.id) }); }
 }
-function refreshPanel() { const it = itemById(S.edit.id); const p = $('.tpanel'); if (p) { p.innerHTML = toolPanel(it, it.edit); if (['style', 'fx', 'art', 'stickers'].includes(S.edit.tool)) paintStyleThumbs(it); } }
-function pushUndo() { const it = itemById(S.edit.id); S.edit.undo.push(JSON.stringify(it.edit)); if (S.edit.undo.length > 40) S.edit.undo.shift(); }
-function editChanged(full) { saveProject(); if (full) viewEdit(); else renderEdit(); }
-A.tool = d => { S.edit.tool = d.t; S.edit.sel = -1; S.edit.stroke = null; S.edit.tapMode = false; viewEdit(); };
+function refreshPanel() {
+  const ed = edS(), p = $('.phx .tpanel'); if (!p || !ed) return; const pk = ed.tool + ':' + ed.sel, top = p.dataset.k === pk ? p.scrollTop : 0, rows = [...p.querySelectorAll(PH_ROWS)].map(x => x.scrollLeft), it = edIt(); p.innerHTML = S.view === 'collage' ? colPanel(ed.tool) : toolPanel(it, it.edit);
+  p.dataset.k = pk; p.scrollTop = top; p.querySelectorAll(PH_ROWS).forEach((x, i) => { if (rows[i]) x.scrollLeft = rows[i]; }); ovThumbs(); if (S.view === 'collage') colThumbs(); else if (['style', 'fx', 'art'].includes(ed.tool) && ed.base) paintStyleThumbs(it); phUndoBtn();
+}
+function pushUndo() { if (S.view === 'collage') return; const it = itemById(S.edit.id); S.edit.undo.push(JSON.stringify(it.edit)); if (S.edit.undo.length > 40) S.edit.undo.shift(); phUndoBtn(); } // the collage notes its own steps (colMark)
+function editChanged(full) { saveProject(); if (full) phView(); else renderEdit(); }
 /* background */
 A.bgFind = async () => {
   const it = itemById(S.edit.id), e = it.edit, bz = $('#busy'); if (e.bg.people === false && !e.bg.taps.length) return toast('Turn on People or tap an object first');
@@ -286,16 +253,6 @@ A.fitColor = d => fitSet(f => { f.bg = 'color'; f.color = d.c; });
 A.fitFrame = d => fitSet(f => { f.frame = d.v; if (d.v === 'polaroid' && !f.cap) { const w = stampWords(itemById(S.edit.id), S.project); f.cap = w.text === 'Our trip' ? '' : `${w.text} · ${w.sub}`; } });
 A.fitCap = () => fitSet(f => { f.cap = ($('#fitCap')?.value || '').trim(); });
 A.eArt = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.art = { k: d.k, amt: e.art?.k && e.art.k !== 'none' ? e.art.amt ?? 1 : 1 }; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
-A.ePen = d => { S.edit.pen = d.v; refreshPanel(); };
-A.eDColor = d => { S.edit.dcolor = d.c; refreshPanel(); };
-A.eDrawUndo = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.draw.pop(); editChanged(true); };
-A.eDrawClear = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.draw = []; editChanged(true); };
-A.eSTab = d => { S.edit.stab = d.v; refreshPanel(); };
-A.eEmoji = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.over.push({ type: 'emoji', kind: d.v, x: 0.5, y: 0.5, s: 0.14 }); S.edit.sel = e.over.length - 1; editChanged(true); };
-A.eStamp = d => { const it = itemById(S.edit.id), e = it.edit, w = stampWords(it, S.project); pushUndo();
-  e.over.push({ type: 'stamp', kind: d.k, text: ($('#stTxt')?.value || w.text).trim() || w.text, sub: ($('#stSub')?.value ?? w.sub).trim(), x: 0.5, y: d.k === 'pin' ? 0.88 : 0.5, s: d.k === 'pin' ? 0.42 : 0.34, color: S.edit.color && S.edit.color !== '#111111' ? S.edit.color : d.k === 'pin' ? '#ff6a4d' : '#ffffff' });
-  S.edit.sel = e.over.length - 1; editChanged(true); };
-A.eLook = d => { const e = itemById(S.edit.id).edit; S.edit.look = d.v; const o = e.over[S.edit.sel]; if (o?.type === 'text') { pushUndo(); o.st = d.v; delete o.bg; editChanged(); } $$('[data-act=eLook]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); };
 A.eFaces = async () => {
   const it = itemById(S.edit.id), e = it.edit, bz = $('#busy'); bz.hidden = false; bz.textContent = MP ? 'Finding faces…' : 'Loading the on-device model…';
   try {
@@ -372,10 +329,8 @@ A.eAuto = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.auto = !e.au
 A.esl = (d, el) => {
   const it = itemById(S.edit.id), e = it.edit, v = +el.value; const lab = el.closest('.sld')?.querySelector('b'); if (lab) lab.textContent = Math.round(v * 100);
   if (d.k === 'brush') { S.edit.brush = v; return; }
-  if (d.k === 'pen') { S.edit.pw = v; return; }
   if (!S.edit.sliding) { pushUndo(); S.edit.sliding = true; el.addEventListener('change', () => { S.edit.sliding = false; viewEdit(); }, { once: true }); }
-  if (d.k === 'over.s') { const o = e.over[S.edit.sel]; if (o) o.s = v; }
-  else { const [a, b] = d.k.split('.'); if (b) e[a][b] = v; else e[a] = v; }
+  { const [a, b] = d.k.split('.'); if (b) e[a][b] = v; else e[a] = v; }
   saveProject(); renderEdit();
 };
 A.eFx = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.fx = { k: d.f, amt: e.fx?.amt && e.fx.k !== 'none' ? e.fx.amt : 1 }; editChanged(true); };
@@ -383,16 +338,6 @@ A.eStyle = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.style = d.s;
 A.eRestore = (d, el) => { const e = itemById(S.edit.id).edit; pushUndo(); e.restore.on = el.checked; $('#busy').hidden = false; setTimeout(() => editChanged(true), 30); };
 A.eClearMask = () => { S.edit.stroke = null; paintMask(); refreshPanel(); };
 A.eHeal = () => { const e = itemById(S.edit.id).edit; if (!S.edit.stroke?.length) return; pushUndo(); const big = markedShare(S.edit.stroke) > 0.06; e.heal.push(...S.edit.stroke.map(s => ({ r: s.r, pts: s.pts.filter((p, i) => i % 2 === 0 || i === s.pts.length - 1).map(([u, v]) => [Math.round(u * 1e4) / 1e4, Math.round(v * 1e4) / 1e4]) }))); S.edit.stroke = null; $('#busy').hidden = false; setTimeout(() => { paintMask(); editChanged(true); if (big) toast(aiReady() ? 'Big area: if it doesn’t look right, undo and try Remove with AI' : 'Big areas and busy scenes look best with Remove with AI, part of Premium AI'); }, 30); };
-A.eAddText = () => {
-  const e = itemById(S.edit.id).edit, t = $('#txIn').value.trim(); if (!t) return toast('Type some text first'); pushUndo();
-  const sel = e.over[S.edit.sel]; if (sel?.type === 'text') sel.text = t; else { e.over.push({ type: 'text', text: t, x: 0.5, y: 0.82, s: 0.08, color: S.edit.color || '#ffffff', font: S.edit.font || 'bold', st: S.edit.look || 'plain' }); S.edit.sel = e.over.length - 1; }
-  editChanged(true);
-};
-A.eSticker = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.over.push({ type: 'sticker', kind: d.k, x: 0.5, y: 0.5, s: 0.16, color: S.edit.color || '#ff6a4d' }); S.edit.sel = e.over.length - 1; editChanged(true); };
-A.eColor = d => { const e = itemById(S.edit.id).edit; S.edit.color = d.c; const o = e.over[S.edit.sel]; if (o) { pushUndo(); o.color = d.c; editChanged(); } };
-A.eFont = d => { const e = itemById(S.edit.id).edit; S.edit.font = d.f; const o = e.over[S.edit.sel]; if (o?.type === 'text') { pushUndo(); o.font = d.f; renderEdit(); saveProject(); } $$('[data-act=eFont]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === d.f)); };
-A.eBg = (d, el) => { const o = itemById(S.edit.id).edit.over[S.edit.sel]; if (o) { pushUndo(); o.bg = el.checked; editChanged(); } };
-A.eDelOver = () => { const e = itemById(S.edit.id).edit; pushUndo(); e.over.splice(S.edit.sel, 1); S.edit.sel = -1; editChanged(true); };
 A.eScale = d => { const e = itemById(S.edit.id).edit; pushUndo(); e.up.scale = +d.s; editChanged(true); };
 A.editUndo = () => { const it = itemById(S.edit.id), u = S.edit.undo.pop(); if (u) { it.edit = JSON.parse(u); S.edit.sel = -1; editChanged(true); } };
 A.editReset = () => { const it = itemById(S.edit.id); pushUndo(); it.edit = defEdit(); S.edit.sel = -1; S.edit.stroke = null; editChanged(true); };

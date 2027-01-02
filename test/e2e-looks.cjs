@@ -1,6 +1,7 @@
 // New filters and effects: Reel Studio frames, the photo editor's Effects tab and the collage filter/effect.
 // Needs the 8091 server and clips in /home/user/vtest. Writes images to OUT.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const PT = require('./_tools.cjs');
 const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp', V = '/home/user/vtest';
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -11,7 +12,7 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await page.setInputFiles('#vpick', ['broll1.webm', 'broll2.webm', 'photo1.jpg'].map(f => path.join(V, f)));
   await page.click('#vMakeBtn'); await page.waitForFunction(() => TripEdit.V.plan && !TripEdit.V.busy, null, { timeout: 120000 });
   await page.click('.tlc[data-i="0"]'); await page.click('[data-act=vTool][data-t=fx]'); await page.click('[data-act=vSet][data-k=fx][data-v=dust]');
-  await page.click('[data-act=vTool][data-t=look]'); await page.click('[data-act=vSet][data-k=look][data-v=gold]');
+  await page.locator('.vsok:visible').first().click(); await page.waitForTimeout(250); await page.click('[data-act=vTool][data-t=look]'); await page.click('[data-act=vSet][data-k=look][data-v=gold]');
   const combos = [['gold', 'dust'], ['green', 'date'], ['instant', 'glow'], ['y2k', 'prism'], ['moody', 'strobe'], ['sunset', 'leak'], ['bolly', 'grain'], ['neon', 'glitch']];
   const frames = await page.evaluate(async combos => {
     const T = TripEdit, P = T.V.plan; P.segs.forEach((g, i) => { const [l, f] = combos[i % combos.length]; g.look = l; g.fx = f; g.tr = 'none'; }); T.vFlatten(P);
@@ -24,11 +25,11 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   // photo editor
   await page.goto('http://localhost:8091/index.html#home'); await page.waitForSelector('#photoPicker', { state: 'attached' });
   await page.setInputFiles('#photoPicker', path.join(V, 'photo1.jpg')); await page.waitForSelector('[data-act=tool][data-t=fx]', { timeout: 60000 });
-  await page.click('[data-act=tool][data-t=fx]'); await page.waitForSelector('canvas[data-fx=vhs]'); await page.waitForTimeout(500);
+  await PT.open(page, 'fx'); await page.waitForSelector('canvas[data-fx=vhs]'); await page.waitForTimeout(500);
   await page.click('[data-act=eFx][data-f=date]'); await page.waitForTimeout(800);
   const fx = await page.evaluate(() => { const it = TripEdit.S.project.items[0]; return it.edit.fx; }); console.log('photo fx', JSON.stringify(fx));
   await page.screenshot({ path: `${OUT}/photo-fx-panel.png`, fullPage: false });
-  await page.click('[data-act=tool][data-t=style]'); await page.click('[data-act=eStyle][data-s=teal]'); await page.waitForTimeout(800);
+  await PT.open(page, 'style'); await page.click('[data-act=eStyle][data-s=teal]'); await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/photo-filter-panel.png` });
   const saved = await page.evaluate(async () => { const T = TripEdit, it = T.S.project.items[0]; const r = await T.renderPhoto(it, T.S.project, 0, false); return r.blob.size; }); console.log(saved > 10000 ? 'ok: photo render ' + saved : 'FAIL photo render');
   const full = await page.evaluate(async () => { const T = TripEdit, it = T.S.project.items[0]; const r = await T.renderPhoto(it, T.S.project, 0, false); const fr = new FileReader(); return await new Promise(res => { fr.onload = () => res(fr.result); fr.readAsDataURL(r.blob); }); });
@@ -36,8 +37,8 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   // collage
   await page.evaluate(() => TripEdit.A.editDone && TripEdit.A.editDone()); await page.waitForTimeout(500);
   await page.setInputFiles('#photoPicker', [path.join(V, 'photo1.jpg'), path.join(V, 'photo1.jpg')]); await page.waitForTimeout(3000);
-  await page.evaluate(() => TripEdit.A.go({ v: 'collage' })); await page.waitForSelector('[data-act=colFx]', { timeout: 20000 });
-  await page.click('[data-act=colLook][data-v=instant]'); await page.click('[data-act=colFx][data-v=dust]'); await page.waitForTimeout(2500);
+  await page.evaluate(() => TripEdit.A.go({ v: 'collage' })); await page.waitForSelector('#colc', { timeout: 20000 });
+  await PT.open(page, 'style'); await page.click('[data-act=colLook][data-v=instant]'); await PT.open(page, 'fx'); await page.click('[data-act=colFx][data-v=dust]'); await page.waitForTimeout(2500);
   await page.locator('#colc').screenshot({ path: `${OUT}/collage-fx.png` });
   // a Premium filter on the collage asks first (test mode: Start Premium unlocks it)
   await page.evaluate(() => { window._cb = TripEdit.collageRender(); }); await page.waitForSelector('#pwBuy', { timeout: 10000 }); console.log('ok: paywall for a Premium filter'); await page.click('#pwBuy');

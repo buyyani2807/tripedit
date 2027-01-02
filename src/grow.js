@@ -67,7 +67,8 @@ function nextCard(kind, others) { // others: the kind just made has its own butt
   return `<div class="nextc" data-next="${kind}"><b>${others ? 'Or make something else' : `${ico('check', 18)} Done. Make another?`}</b><div class="row">${order.map((k, i) => `<button class="btn ${i || others ? 'sm' : 'primary'}" data-act="${NEXT[k][0]}">${ico(NEXT[k][1], i || others ? 16 : 18)} ${NEXT[k][2]}</button>`).join('')}</div>${fbAskHTML(kind)}</div>`;
 }
 /* show it in a page's #doneNext slot (collage, photo editor) */
-function showNext(kind) { const el = $('#doneNext'); if (!el) return; el.innerHTML = nextCard(kind); el.hidden = false; }
+function showNext(kind) { const el = $('#doneNext'); if (!el) return; el.innerHTML = nextCard(kind) + (el.closest('.phx') ? '<button class="dnx" data-act="dnClose" aria-label="Close">✕</button>' : ''); el.hidden = false; }
+A.dnClose = () => { const el = $('#doneNext'); if (el) el.hidden = true; };
 A.vNewReel = () => { if (S.view !== 'vlog') A.studio(); A.vClear(); scrollTo({ top: 0, behavior: 'smooth' }); };
 const inviteUrl = () => location.origin + '/' + (S.ref?.code ? '?ref=' + S.ref.code : '');
 function postCaption(p) {

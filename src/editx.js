@@ -55,8 +55,9 @@ function fitPass(c, f, opaque) {
 }
 
 /* ----- Draw: freehand strokes, kept as points in the photo's fractions so they follow crops and saves at any size ----- */
-const PENS = { pen: 'Pen', marker: 'Marker', neon: 'Neon' };
+const PENS = { pen: 'Pen', marker: 'Marker', neon: 'Neon', dots: 'Dots', arrow: 'Arrow' };
 function drawStroke(x, s, W, H) {
+  if (s.pen === 'dots' || s.pen === 'arrow') { const S1 = Math.max(W, H); return vDrawLine(x, { k: s.pen, c: s.c || '#ffffff', w: s.w, p: s.pts.flatMap(([u, v]) => [u * W / S1, v * H / S1]) }, S1); } // the Video editor's pens (vdraw.js)
   const S0 = Math.max(W, H), lw = Math.max(1, s.w * S0); x.save(); x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = s.c || '#ffffff';
   if (s.pen === 'marker') x.globalAlpha = 0.55;
   if (s.pen === 'neon') { x.shadowColor = s.c || '#fff'; x.shadowBlur = lw * 2.2; }

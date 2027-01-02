@@ -239,55 +239,63 @@ async function insFilmMake(canvas, onTick) {
 }
 
 /* ----- the screen ----- */
-function insOptsHTML() {
-  return `<div class="aivl">Film</div>
-    <div class="avtst insfmt" role="group" aria-label="Film">${Object.entries(INS_FORMATS).map(([k, f]) => `<button class="avts" data-act="insFmt" data-k="${k}" aria-pressed="${INS.fmt === k}"><i class="insico f-${k}" aria-hidden="true"></i><b>${f.name}</b><span class="small">${f.sub}</span></button>`).join('')}</div>
-    <div class="aivl">Frame colour</div>
-    <div class="insfr" role="group" aria-label="Frame colour">${Object.entries(INS_FRAMES).map(([k, [n, c]]) => `<button data-act="insFrame" data-k="${k}" aria-pressed="${INS.frame === k}" aria-label="${n}" title="${n}" style="--c:${c}"></button>`).join('')}</div>
-    <div class="aivl">Look</div>
-    <div class="chips colchips" role="group" aria-label="Look">${Object.entries(INS_LOOKS).map(([k, [n, d]]) => `<button data-act="insLook" data-k="${k}" aria-pressed="${INS.look === k}" title="${d}">${n}</button>`).join('')}</div>
-    <p class="small muted" id="insLookD" style="margin:-4px 0 0">${INS_LOOKS[INS.look][1]}</p>
-    <label class="sw"><input type="checkbox" data-act="insCaps" ${INS.caps ? 'checked' : ''}> Handwritten caption (place and date, tap to change)</label>`;
-}
+const insFmtHTML = () => `<div class="avtst insfmt" role="group" aria-label="Film">${Object.entries(INS_FORMATS).map(([k, f]) => `<button class="avts" data-act="insFmt" data-k="${k}" aria-pressed="${INS.fmt === k}"><i class="insico f-${k}" aria-hidden="true"></i><b>${f.name}</b><span class="small">${f.sub}</span></button>`).join('')}</div>`;
+const insFrameHTML = () => `<div class="insfr" role="group" aria-label="Frame colour">${Object.entries(INS_FRAMES).map(([k, [n, c]]) => `<button data-act="insFrame" data-k="${k}" aria-pressed="${INS.frame === k}" aria-label="${n}" title="${n}" style="--c:${c}"></button>`).join('')}</div>`;
+const insLookHTML = () => `<div class="chips colchips" role="group" aria-label="Look">${Object.entries(INS_LOOKS).map(([k, [n, d]]) => `<button data-act="insLook" data-k="${k}" aria-pressed="${INS.look === k}" title="${d}">${n}</button>`).join('')}</div>
+    <p class="small muted" id="insLookD" style="margin:-4px 0 0">${INS_LOOKS[INS.look][1]}</p>`;
+const insCapsHTML = () => `<label class="sw"><input type="checkbox" data-act="insCaps" ${INS.caps ? 'checked' : ''}> Handwritten caption (place and date, tap to change)</label>`;
+const insOptsHTML = () => `<div class="aivl">Film</div>${insFmtHTML()}<div class="aivl">Frame colour</div>${insFrameHTML()}<div class="aivl">Look</div>${insLookHTML()}${insCapsHTML()}`;
 function insPrintsHTML() {
   const n = INS.photos.length;
   if (!n) return `<div class="drop insdrop"><button class="btn primary big" data-act="insPick">Choose photos</button><p class="muted small">Up to ${INS_MAX}. Group shots, friends, food, the view: anything looks better on instant film.</p></div>`;
-  return `<p class="small muted">Drag a print to move the photo inside it.${INS.caps ? ' Tap the caption to change it.' : ''}</p>
-    <ul class="inslist">${INS.photos.map((p, i) => `<li class="insc"><canvas data-insi="${i}" aria-label="Instant print ${i + 1}"></canvas>
+  return `<ul class="inslist">${INS.photos.map((p, i) => `<li class="insc"><canvas data-insi="${i}" aria-label="Instant print ${i + 1}"></canvas>
       ${INS.caps ? `<input type="text" class="inscap" data-insc="${i}" maxlength="32" value="${esc(p.cap || '')}" aria-label="Caption for print ${i + 1}">` : ''}
-      <button class="avtx" data-act="insDrop" data-i="${i}" aria-label="Remove print ${i + 1}">✕</button></li>`).join('')}
-      ${n < INS_MAX ? `<li><button class="avtslot avtadd insadd" data-act="insPick">${ico('plus', 20)}<span class="small">Add photos</span></button></li>` : ''}</ul>
-    <div class="row"><button class="btn primary" data-act="insSave">${ico('down', 18)} Save ${n > 1 ? `all ${n} prints` : 'print'}</button>${navigator.canShare ? `<button class="btn" data-act="insShare">Share</button>` : ''}</div>`;
+      <button class="insed" data-act="insEdit" data-i="${i}" aria-label="Edit print ${i + 1}: text, stickers, drawing">${TLI.draw}</button><button class="avtx" data-act="insDrop" data-i="${i}" aria-label="Remove print ${i + 1}">✕</button></li>`).join('')}
+      ${n < INS_MAX ? `<li><button class="avtslot avtadd insadd" data-act="insPick">${ico('plus', 20)}<span class="small">Add photos</span></button></li>` : ''}</ul>`;
 }
-function insMoreHTML() {
-  if (!INS.photos.length) return '';
-  const d = INS.dump, fm = INS.film;
-  return `<div class="aivform insmore">
-    <h2 class="ahh">Photo dump</h2><p class="small muted ahs">All your prints in one picture, for a post or a story.</p>
-    <div class="chips colchips" role="group" aria-label="Backdrop">${Object.entries(INS_BGS).map(([k, n]) => `<button data-act="insBg" data-k="${k}" aria-pressed="${INS.bg === k}">${n}</button>`).join('')}</div>
+const insShareBtn = act => navigator.canShare ? `<button class="btn sm" data-act="${act}">Share</button>` : '';
+function insDumpHTML() {
+  const d = INS.dump; return `<div class="chips colchips" role="group" aria-label="Backdrop">${Object.entries(INS_BGS).map(([k, n]) => `<button data-act="insBg" data-k="${k}" aria-pressed="${INS.bg === k}">${n}</button>`).join('')}</div>
     <div class="chips colchips" role="group" aria-label="Shape">${Object.entries(INS_SHAPES).map(([k, [n]]) => `<button data-act="insShape" data-k="${k}" aria-pressed="${INS.shape === k}">${n}</button>`).join('')}</div>
-    <div class="row"><button class="btn teal" data-act="insDump" ${INS.busy ? 'disabled' : ''}>Make photo dump</button></div>
-    ${d ? `<img class="insout" src="${d.url}" alt="Photo dump of your instant prints"><div class="row"><button class="btn primary sm" data-act="insDumpSave">Save</button>${navigator.canShare ? '<button class="btn sm" data-act="insDumpShare">Share</button>' : ''}</div>` : ''}
-    <h2 class="ahh" style="margin-top:12px">Developing video</h2><p class="small muted ahs">A ${Math.round(insFilmLen(Math.min(8, INS.photos.length)))}-second story: each print slides out of the camera, gets a shake and develops, to a lo-fi beat. Uses the backdrop above${INS.photos.length > 8 ? ' and the first 8 prints' : ''}.</p>
+    <div class="row"><button class="btn teal" data-act="insDump" ${INS.busy ? 'disabled' : ''}>Make photo dump</button><span class="small muted">All your prints in one picture.</span></div>
+    ${d ? `<img class="insout" src="${d.url}" alt="Photo dump of your instant prints"><div class="row" style="flex-wrap:wrap"><button class="btn primary sm" data-act="insDumpSave">Save</button>${insShareBtn('insDumpShare')}<button class="btn sm" data-act="insDumpEdit">Add text and stickers</button></div>` : ''}`;
+}
+function insFilmHTML() {
+  const fm = INS.film; return `<p class="small muted">A ${Math.round(insFilmLen(Math.min(8, INS.photos.length)))}-second story: each print slides out of the camera, gets a shake and develops, to a lo-fi beat.${INS.photos.length > 8 ? ' Uses the first 8 prints.' : ''}</p>
+    <div class="chips colchips" role="group" aria-label="Backdrop">${Object.entries(INS_BGS).map(([k, n]) => `<button data-act="insBg" data-k="${k}" aria-pressed="${INS.bg === k}">${n}</button>`).join('')}</div>
     <div class="row"><button class="btn teal" data-act="insFilm" ${INS.busy ? 'disabled' : ''}>${ico('studio', 18)} Make the video</button></div>
     <div class="insfilm" id="insFilmBox" ${INS.busy === 'film' ? '' : 'hidden'}><canvas id="insFilmC" width="1080" height="1920"></canvas><p class="small muted" id="insFilmP" role="status">Filming… keep this screen open.</p></div>
-    ${fm ? `<video class="insout" controls playsinline preload="metadata" src="${fm.url}#t=0.1"></video><div class="row"><button class="btn primary sm" data-act="insFilmSave">Save video</button>${navigator.canShare ? '<button class="btn sm" data-act="insFilmShare">Share</button>' : ''}</div>` : ''}
-  </div>`;
+    ${fm ? `<video class="insout" controls playsinline preload="metadata" src="${fm.url}#t=0.1"></video><div class="row" style="flex-wrap:wrap"><button class="btn primary sm" data-act="insFilmSave">Save video</button>${insShareBtn('insFilmShare')}<button class="btn sm" data-act="insFilmEdit">Open in Video editor</button></div>` : ''}`;
 }
+/* once there are photos: the full-screen look of the photo editor (phshell.js), the prints behind and the choices in panels */
+const INST = [['film', 'Film'], ['frame', 'Frame'], ['look', 'Look'], ['text', 'Captions'], ['photos', 'Add photos'], ['dump', 'Photo dump'], ['video', 'Developing video'], ['save', 'Save & share']];
+const insPanel = t => t === 'film' ? insFmtHTML() : t === 'frame' ? insFrameHTML() : t === 'look' ? insLookHTML() : t === 'text' ? insCapsHTML() + '<p class="small muted">Tap the line under a print to change its words.</p>' : t === 'dump' ? insDumpHTML() : t === 'video' ? insFilmHTML()
+  : t === 'photos' ? `<button class="btn primary" data-act="insPick" ${INS.photos.length < INS_MAX ? '' : 'disabled'}>${ico('plus', 18)} Choose photos</button><p class="small muted">${INS.photos.length} of ${INS_MAX} prints.</p>`
+  : `<div class="row"><button class="btn primary" data-act="insSave">${ico('down', 18)} Save ${INS.photos.length > 1 ? `all ${INS.photos.length} prints` : 'print'}</button>${insShareBtn('insShare')}</div><p class="small muted">Made on this device. The prints don’t carry the photo’s location or other details.</p>`;
+function insShell() {
+  const ed = edS(); phPaint({ key: 'instant', title: 'Instant photos', x: 'data-act="tab" data-v="home" aria-label="Close: back to Home"', save: '<button class="btn primary vedexp" data-act="insSave">Save</button>', cls: 'insstage', tl: dscBtn('instant'),
+    stage: '<div id="insPrints"></div><p class="avtwait small" id="insWait" role="status" hidden><i class="aivspin" aria-hidden="true"></i><span></span></p><input type="file" id="inspick" accept="image/*,.heic" multiple hidden>',
+    tools: INST, tool: ed.tool, shut: ed.shut, sheetTitle: INST.find(t => t[0] === ed.tool)?.[1] || '', sheet: insPanel(ed.tool), foot: '<span class="small muted">Drag a print to move the photo inside it. The pencil adds text, stickers and drawing.</span>' });
+  phSet($('#insPrints'), insPrintsHTML()); insInput(); insWire(); insFont().then(() => S.view === 'instant' && insPaint());
+}
+function insInput() { $('#inspick').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; await insAdd(fs); }; }
+/* a finished print, the photo dump or the developing video in the full editors */
+A.insEdit = async d => { const p = INS.photos[+d.i]; if (!p) return; await insFont(); const { c } = insCard(p, { w: INS.fmt === 'wide' ? 1600 : 1200 }), b = await toBlob(c, 'image/jpeg', 0.94); freeCanvas(c); openInPhotoEditor(b, `tripedit-instant-${insStamp()}-${+d.i + 1}.jpg`); };
+A.insDumpEdit = () => { if (INS.dump) openInPhotoEditor(INS.dump.blob, insDumpFile().name); };
+A.insFilmEdit = () => { if (INS.film) openInVideoEditor([insFilmFile()]); };
 // before any photos: the photo button first; after: the film choices, then the prints
-const insFormHTML = () => { const pr = `<div id="insPrints">${insPrintsHTML()}</div><p class="avtwait small" id="insWait" role="status" hidden><i class="aivspin" aria-hidden="true"></i><span></span></p>`, op = `<div id="insOpts">${insOptsHTML()}</div>`; return INS.photos.length ? op + pr : pr + op; };
+const insFormHTML = () => `<div id="insPrints">${insPrintsHTML()}</div><p class="avtwait small" id="insWait" role="status" hidden><i class="aivspin" aria-hidden="true"></i><span></span></p><div id="insOpts">${insOptsHTML()}</div>`;
 function viewInstant() {
+  if (INS.photos.length) return insShell(); document.body.classList.remove('phv'); S.ied = null;
   main.innerHTML = `<section class="band aihub aivideo instant"><div class="wrap">${dscBar('instant')}
     <p class="kicker"><i></i>Instant photos · free</p>
     <h1 class="lh">Your photos as <span class="grad-t">instant film prints.</span></h1>
     <p class="muted">The retro instant-camera look, without buying film: a white or coloured frame, soft faded colour, and your place and date written by hand. Then make a photo dump or a video of them developing.</p>
     <div class="aivform" id="insForm">${insFormHTML()}</div>
-    <div id="insMore">${insMoreHTML()}</div>
     <p class="privacy">${LOCK.replace(/18/g, '20')}<span>Made on this device. Your photos aren’t uploaded, and the prints don’t carry the photo’s location or other details.</span></p>
   </div></section>
   <input type="file" id="inspick" accept="image/*,.heic" multiple hidden>`;
-  $('#inspick').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; await insAdd(fs); };
-  insWire(); insFont().then(() => S.view === 'instant' && insPaint());
+  insInput(); insWire(); insFont().then(() => S.view === 'instant' && insPaint());
 }
 async function insAdd(files) {
   await insFont();
@@ -302,8 +310,10 @@ async function insAdd(files) {
   }
   insChanged(true);
 }
-function insChanged(prints) { if (INS.dump) { URL.revokeObjectURL(INS.dump.url); INS.dump = null; } if (prints) { const el = $('#insForm'); if (el) el.innerHTML = insFormHTML(); } const m = $('#insMore'); if (m) m.innerHTML = insMoreHTML(); insWire(); }
-const insMorePaint = () => { const m = $('#insMore'); if (m) m.innerHTML = insMoreHTML(); };
+function insChanged(prints) { if (INS.dump) { URL.revokeObjectURL(INS.dump.url); INS.dump = null; } if (prints) return viewInstant(); insMorePaint(); insWire(); }
+// scroll the panel (only the panel) to what was just made
+const insSeeOut = () => { const p = $('.phx .tpanel'); if (p) p.scrollTo({ top: p.scrollHeight, behavior: 'smooth' }); };
+const insMorePaint = () => { const ed = edS(), p = S.view === 'instant' && $('.phx .tpanel'); if (p && INS.photos.length && (ed.tool === 'dump' || ed.tool === 'video')) p.innerHTML = insPanel(ed.tool); };
 let insPaintT = 0;
 function insPaint(only) { // the previews, small so changes show at once
   for (const cv of $$('canvas[data-insi]')) {
@@ -357,7 +367,7 @@ A.insDump = async () => {
   if (INS.busy || !INS.photos.length) return; INS.busy = true; insBusy(true, 'Laying out your prints…');
   try { const [, W, H] = INS_SHAPES[INS.shape], c = await insDumpRender(W, H), b = await toBlob(c, 'image/jpeg', 0.92); freeCanvas(c); if (INS.dump) URL.revokeObjectURL(INS.dump.url); INS.dump = { blob: b, url: URL.createObjectURL(b) }; }
   catch (e) { toast('The photo dump couldn’t be made: ' + (e.message || e)); }
-  insBusy(false); INS.busy = false; insMorePaint(); setTimeout(() => $('.insout')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+  insBusy(false); INS.busy = false; insMorePaint(); setTimeout(() => insSeeOut(), 100);
 };
 const insDumpFile = () => new File([INS.dump.blob], `tripedit-photo-dump-${insStamp()}.jpg`, { type: 'image/jpeg' });
 A.insDumpSave = () => { if (INS.dump) saveFile(INS.dump.blob, insDumpFile().name); };
@@ -365,14 +375,14 @@ A.insDumpShare = () => { if (INS.dump) insShareFiles([insDumpFile()], 'Photo dum
 A.insFilm = async () => {
   if (INS.busy || !INS.photos.length) return; INS.busy = 'film';
   if (INS.film) { URL.revokeObjectURL(INS.film.url); INS.film = null; }
-  insMorePaint(); $('#insFilmBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  insMorePaint(); insSeeOut();
   const lock = keepAwake();
   try {
     const blob = await insFilmMake($('#insFilmC'), p => { const el = $('#insFilmP'); if (el) el.textContent = `Filming… ${Math.min(99, Math.round(p * 100))}%. Keep this screen open.`; });
     INS.film = { blob, url: URL.createObjectURL(blob), ext: /mp4/.test(blob.type) ? 'mp4' : 'webm' };
   } catch (e) { toast('The video couldn’t be made: ' + (e.message || e), 6000); }
   try { await lock?.release(); } catch (x) { }
-  INS.busy = false; if (S.view === 'instant') { insMorePaint(); setTimeout(() => $('video.insout')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100); }
+  INS.busy = false; if (S.view === 'instant') { insMorePaint(); setTimeout(() => insSeeOut(), 100); }
 };
 const insFilmFile = () => new File([INS.film.blob], `tripedit-instant-video-${insStamp()}.${INS.film.ext}`, { type: INS.film.blob.type });
 A.insFilmSave = () => { if (INS.film) saveFile(INS.film.blob, insFilmFile().name); };

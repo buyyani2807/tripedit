@@ -62,7 +62,7 @@ function refresh(partial) {
   document.body.classList.toggle('guestmode', S.view === 'wguest'); document.body.classList.toggle('tvmode', S.view === 'wtv'); // a guest's upload page and the hall screen hide the app's menus
   steps(); ({ home: viewHome, upload: viewUpload, best: viewBest, review: viewReview, share: viewShare, edit: viewEdit, plans: viewPlans, vlog: viewVlog, photos: viewPhotos, collage: viewCollage, ai: viewAiHub, aivideo: viewAiVideo, avatar: viewAvatar, instant: viewInstant, print: viewPrint, account: viewAccount, friends: viewFriends, ftpick: viewFtPick, join: viewJoin, album: viewAlbum, recap: viewRecap, wall: viewWall, wguest: viewWGuest, wtv: viewWTv, wfam: viewWFam })[S.view]();
 }
-function go(v) { document.body.classList.remove('ved'); if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
+function go(v) { document.body.classList.remove('ved', 'phv'); if (S.rcp) rcClose(); if (S.player) { S.player.stop(); S.player = null; } if (V.player) { V.player.stop(); V.player = null; } const prev = S.view; S.view = v; refresh(); scrollTo(0, 0); navRecord(v, prev); if (S.project) { S.project.lastView = v; saveProject(); } }
 A.go = d => go(d.v);
 /* browser and phone Back move between screens: each screen change adds a history entry */
 let navPop = false, navInit = false;
@@ -471,6 +471,7 @@ function reelPanel(P) {
   <div class="seglabel" style="margin-top:8px"><span>Tap a shot to trim, move or remove it</span><span>${segs.filter(s => itemById(s.id)?.type === 'video').length} clips</span></div>
   ${(() => { const inR = new Set(segs.map(s => s.id)), out = [...(P._picks || []), ...ready(P).filter(i => i.type === 'video' && !i.excluded)].filter(i => !inR.has(i.id)); return out.length ? `<details class="notin"><summary class="small">Not in this version (${out.length}) · tap one to add it</summary><div class="seg">${out.sort((a, b) => a.time - b.time).map(i => `<button data-act="sheet" data-id="${i.id}" aria-label="Add ${esc(i.name)}">${img(i.id)}${i.type === 'video' ? '<span class="v">clip</span>' : ''}</button>`).join('')}</div></details>` : ''; })()}
   <div class="seg" id="segs">${segs.map((s, k) => { const it = itemById(s.id); return it ? `<button data-act="sheet" data-id="${s.id}" data-seg="${k}" aria-label="Shot ${k + 1}">${img(s.id)}${it.type === 'video' ? '<span class="v">clip</span>' : ''}${it.locked ? '<span class="lk">★</span>' : ''}<small>${s.dur.toFixed(1)}s</small></button>` : ''; }).join('')}</div>
+  <button class="btn teal reeled" data-act="reelToEditor">${ico('cut', 18)} Open in Video editor</button><p class="small muted" style="margin:6px 0 0">Same reel, with every tool: stickers, text, effects, drawing, sound. This one stays as it is.</p>
   ${timelineHTML(P)}
   ${smartHTML(P)}
   ${stopsHTML(P)}

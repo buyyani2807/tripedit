@@ -156,7 +156,7 @@ const VART_SIZE = {};
 function vArtSize(k) {
   if (VART_SIZE[k]) return VART_SIZE[k]; const c = canvasOf(260, 260), x = c.getContext('2d', { willReadFrequently: true }), a = VART[k]; x.translate(130, 130); vArtDraw(x, { art: k, text: a[2], ...(a[4] || {}) }, 1.9, 5, 1 / 0.0042 * 1.2);
   const d = x.getImageData(0, 0, 260, 260).data; let y0 = 260, y1 = 0, x0 = 260, x1 = 0; for (let y = 0; y < 260; y += 2) for (let q = 0; q < 260; q += 2) if (d[(y * 260 + q) * 4 + 3] > 40) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, q); x1 = Math.max(x1, q); }
-  freeCanvas(c); const s = Math.min(1.5, 148 / Math.max(20, 2 * Math.max(130 - x0, x1 - 130), y1 - y0)); return VART_SIZE[k] = { u: 1 / 0.0042 * 1.2 * s, dy: ((y0 + y1) / 2 - 130) * s };
+  freeCanvas(c); const s = Math.min(1.5, 148 / Math.max(20, 2 * Math.max(130 - x0, x1 - 130), y1 - y0)); return VART_SIZE[k] = { u: 1 / 0.0042 * 1.2 * s, dy: ((y0 + y1) / 2 - 130) * s, h: y1 - y0 };
 }
 A.vAddArt = d => { const a = VART[d.v]; if (!a) return; vNewLayer({ kind: 'sticker', art: d.v, text: a[2], anim: d.v === 'circle' || d.v === 'arrow' || d.v === 'crew' ? 'none' : 'pop', x: 0.5, y: a[1] === 'Places' ? 0.24 : 0.36, ...(a[4] || {}) }); if (a[4]?.font) ttlFonts(V.layers).then(() => V.poster?.frame(V.tlT || 0, false)); };
 
@@ -174,8 +174,14 @@ function vCutOut(src, mask, edge) {
   o.drawImage(c, r + 2 - x0, r + 2 - y0); freeCanvas(c); return out;
 }
 A.vAddCut = async () => {
-  vPause(); const f = await vFilePick('image/*,.heic,.heif'); if (!f || !V.plan) return; let src;
-  try { const im = await decodeImage(f); src = scaled(im, 900); im.close?.(); } catch (e) { return toast('Couldn’t open that photo'); }
+  vPause(); const f = await vFilePick('image/*,.heic,.heif'); if (!f || !V.plan) return; const c = await vCutDialog(f); if (!c) return;
+  const file = new File([await toBlob(c, 'image/png')], 'sticker.png', { type: 'image/png' }), id = 'P' + uid(), url = URL.createObjectURL(file), img = new Image(); img.src = url; await img.decode(); freeCanvas(c); if (!V.plan) return URL.revokeObjectURL(url);
+  V.pipSrc.set(id, { file, url, kind: 'photo', dur: 4, img }); vNewLayer({ kind: 'pip', cut: 1, src: id, text: '✂ My sticker', x: 0.5, y: 0.32, size: 1, shape: 'rect', border: false, anim: 'pop' });
+};
+/* choose what to keep of a photo; resolves to the sticker as a canvas, or null when cancelled (also used by the photo editor and Collage) */
+async function vCutDialog(f) {
+  let src; try { const im = await decodeImage(f); src = scaled(im, 900); im.close?.(); } catch (e) { toast('Couldn’t open that photo'); return null; }
+  let done; const out = new Promise(r => { done = r; });
   const clear = vSeeThrough(src), st = { mask: null, taps: [], edge: false, run: 0 };
   const d = dialog(`<h3>Photo sticker</h3><p class="small muted" id="cutSay">${clear ? 'This picture already has a see-through background.' : 'Looking for the people…'}</p><div class="cutv"><canvas id="cutCv"></canvas></div>
     <label class="ck"><input type="checkbox" id="cutEdge"> White edge</label><div class="row"><button class="btn teal" id="cutOk" disabled>Add sticker</button>${clear ? '' : '<button class="btn" id="cutAll">Keep the whole photo</button>'}<button class="btn" id="cutNo">Cancel</button></div>`);
@@ -191,14 +197,11 @@ A.vAddCut = async () => {
   };
   paint(); if (clear) $('#cutOk').disabled = false; else find();
   cv.onclick = e => { if (clear) return; const r = cv.getBoundingClientRect(); st.taps = [[clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]]; say('Finding it…'); find(); };
-  const end = () => { st.run++; d.hidden = true; };
-  const add = async whole => {
-    const c = vCutOut(src, whole || clear ? null : st.mask, $('#cutEdge').checked); if (!c) return say('Nothing left to keep. Tap the thing you want.'); end();
-    const file = new File([await toBlob(c, 'image/png')], 'sticker.png', { type: 'image/png' }), id = 'P' + uid(), url = URL.createObjectURL(file), img = new Image(); img.src = url; await img.decode(); freeCanvas(c); if (!V.plan) return URL.revokeObjectURL(url);
-    V.pipSrc.set(id, { file, url, kind: 'photo', dur: 4, img }); vNewLayer({ kind: 'pip', cut: 1, src: id, text: '✂ My sticker', x: 0.5, y: 0.32, size: 1, shape: 'rect', border: false, anim: 'pop' });
-  };
-  $('#cutNo').onclick = end; $('#cutOk').onclick = () => add(false); if ($('#cutAll')) $('#cutAll').onclick = () => add(true);
-};
+  const end = c => { st.run++; d.hidden = true; done(c || null); };
+  const add = whole => { const c = vCutOut(src, whole || clear ? null : st.mask, $('#cutEdge').checked); if (!c) return say('Nothing left to keep. Tap the thing you want.'); end(c); };
+  $('#cutNo').onclick = () => end(null); $('#cutOk').onclick = () => add(false); if ($('#cutAll')) $('#cutAll').onclick = () => add(true);
+  return out;
+}
 /* the kept part, full size, for the picture in the dialog */
 function vCutLayer(src, mask) { const W = src.width, H = src.height, m = canvasOf(W, H), x = m.getContext('2d', { willReadFrequently: true }); x.drawImage(mask, 0, 0, W, H); const b = x.getImageData(0, 0, W, H); for (let i = 0; i < b.data.length; i += 4) b.data[i + 3] = b.data[i]; x.putImageData(b, 0, 0); x.globalCompositeOperation = 'source-in'; x.drawImage(src, 0, 0); return m; }
 Object.assign(window.TripEdit, { VART, vArtDraw, vLoopAt, vCutOut }); // handy for testing

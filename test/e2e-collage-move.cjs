@@ -3,6 +3,7 @@
 // pinch to resize and turn, the photo touched comes to the top, saved image matches.
 // Needs the 8091 server (python3 -m http.server 8091 -d public) and photos in PHOTOS (default /tmp/ptest/p*.jpg, 4 or more).
 const { chromium } = require('playwright');
+const PT = require('./_tools.cjs');
 const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp', DIR = process.env.PHOTOS || '/tmp/ptest';
 (async () => {
   const b = await chromium.launch();
@@ -52,9 +53,9 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await touch('touchStart', [at(0.75, 0.25)]); await touch('touchEnd', []); await page.waitForTimeout(400);
   s = await st(); if (s.sel !== 1) fail('tap should select photo 2'); 
   // 6) Freestyle
-  await page.click('[data-act=colFree]'); await page.waitForTimeout(1200);
+  await PT.open(page, 'layout'); await page.click('[data-act=colFree]'); await page.waitForTimeout(1200);
   s = await st(); console.log('freestyle on', s.free, Object.keys(s.fp || {}).length); if (!s.free || Object.keys(s.fp || {}).length !== 4) fail('Freestyle should give every photo a place');
-  if (await page.$eval('[data-act=colFree]', e => e.getAttribute('aria-pressed')) !== 'true') fail('Freestyle button should be pressed');
+  if (await page.$eval('[data-act=colFree]', e => e.getAttribute('aria-pressed')) !== 'true') fail('Freestyle button should be pressed'); await PT.close(page); await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/collage-free-start.png` });
   B = await box();
   let cellsPx = await page.evaluate(() => { const r = document.querySelector('#colc').getBoundingClientRect(), cv = document.querySelector('#colc'); return TripEdit.S.colCells.map(c => [r.left + (c.x + c.w / 2) / cv.width * r.width, r.top + (c.y + c.h / 2) / cv.height * r.height]); });
@@ -69,10 +70,11 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
     await touch('touchEnd', []); await page.waitForTimeout(600); }
   s = await st(); const r3 = s.fp[id3]; console.log('free pinch w', q3.w, '->', r3.w, 'turn', q3.r, '->', r3.r);
   if (!(r3.w > q3.w * 1.8) || !(r3.r - q3.r >= 20)) fail('pinch should resize and turn the photo');
-  const sl = await page.$eval('input[data-inp="colFSize"]', e => +e.value).catch(() => null); if (sl == null || Math.abs(sl - r3.w) > 0.02) fail('Size slider should match: ' + sl);
+  await page.click('.phfoot [data-act=tool][data-t=photo]'); await page.waitForTimeout(200);
+  const sl = await page.$eval('input[data-inp="colFSize"]', e => +e.value).catch(() => null); if (sl == null || Math.abs(sl - r3.w) > 0.02) fail('Size slider should match: ' + sl); await PT.close(page);
   // buttons on the photo
   await page.click('[data-act=colFTurn][data-d="1"]'); await page.waitForTimeout(150); s = await st(); if (s.fp[id3].r % 15 !== 0) fail('turn button should snap to 15°');
-  await page.click('[data-act=colFStraight]'); await page.waitForTimeout(150); s = await st(); if (s.fp[id3].r !== 0) fail('Straighten');
+  await page.click('.phfoot [data-act=tool][data-t=photo]'); await page.click('[data-act=colFStraight]'); await PT.close(page); await page.waitForTimeout(150); s = await st(); if (s.fp[id3].r !== 0) fail('Straighten');
   await page.click('[data-act=colFTurn][data-d="-1"]'); await page.waitForTimeout(150);
   await page.click('[data-act=colFSz][data-d="-1"]'); await page.waitForTimeout(150); s = await st(); if (!(s.fp[id3].w < r3.w)) fail('− should shrink');
   const vv = await page.evaluate(() => visualViewport.scale); if (vv !== 1) fail('page zoomed: ' + vv);
@@ -85,7 +87,7 @@ const fs = require('fs'), path = require('path'), OUT = process.env.OUT || '/tmp
   await page.reload(); await page.waitForTimeout(1500); s = await st().catch(() => null);
   // back to a layout
   if (await page.evaluate(() => TripEdit.S.view) !== 'collage') { await page.evaluate(() => { const T = TripEdit; return T.A.go({ v: 'collage' }); }).catch(() => { }); await page.waitForTimeout(800); }
-  if (await page.$('[data-act=colLayout]')) { await page.click('[data-act=colLayout][data-k="0"]'); await page.waitForTimeout(500); s = await st(); if (s.free) fail('picking a layout should leave freestyle'); }
+  if (await page.$('#colc')) { await PT.open(page, 'layout'); await page.click('[data-act=colLayout][data-k="0"]'); await page.waitForTimeout(500); s = await st(); if (s.free) fail('picking a layout should leave freestyle'); }
   console.log(errs.length ? errs.join('\n') : 'no page errors'); if (errs.length) process.exitCode = 1;
   console.log(process.exitCode ? 'SOME CHECKS FAILED' : 'ALL CHECKS PASSED');
   await b.close();

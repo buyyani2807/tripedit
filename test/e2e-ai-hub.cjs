@@ -2,6 +2,7 @@
 // Run: python3 test/ai_styles_fixtures.py /tmp/ais && PORT=8097 AI_TEST_CODE=letmein FAKE_AI_IMAGE=/tmp/ais/after.png node test/mock-server.js &
 //      node test/e2e-ai-hub.cjs
 const { chromium } = require(process.env.PW || 'playwright');
+const PT = require('./_tools.cjs');
 const OUT = process.env.OUT || '/tmp', URL0 = 'http://localhost:' + (process.env.PORT || 8097) + '/index.html', PHOTO = (process.env.FIX || '/tmp/ais') + '/before.jpg';
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process.exitCode = 1; };
 (async () => {
@@ -40,15 +41,17 @@ const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process
   ok(await page.locator('.ahfocus').count() === 1, 'sky box highlighted'); await page.waitForTimeout(500);
   await page.screenshot({ path: OUT + '/hub-to-editor.png' });
   // the editor's own tabs are unchanged
-  const tabs = await page.$$eval('.tools [data-act=tool]', l => l.map(x => x.dataset.t).join(','));
-  ok(tabs === 'auto,crop,fit,adjust,style,looks,pro,bw,fx,lights,art,portrait,noise,restore,remove,bg,expand,text,stickers,draw,size,ai', 'editor tabs as expected');
+  const tabs = await page.$$eval('.phrail [data-act=tool]', l => l.map(x => x.dataset.t).join(','));
+  ok(tabs === 'auto,style,stickers,text,crop,adjust,fx,draw,bg,portrait,remove,ai,fit,art,looks,pro,bw,lights,expand,restore,noise,size', 'editor tabs as expected');
+  // closing the editor brings the tab bar back
+  await PT.close(page); await page.click('.phtop > .vedx'); await page.waitForTimeout(400);
   // an on-device tool: same photo again reopens the saved set and still lands on the tool
   await page.click('#tabbar [data-v=ai]'); await page.waitForSelector('.aihub');
   const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act=aiUse][data-k=face]')]); await fc2.setFiles(PHOTO);
-  await page.waitForSelector('[data-act=tool][data-t=portrait][aria-selected=true]', { timeout: 60000 }); ok(true, 'Smile and eyes opens Portrait');
+  await page.waitForSelector('[data-act=tool][data-t=portrait][aria-selected=true]', { timeout: 60000, state: 'attached' }); ok(true, 'Smile and eyes opens Portrait');
   // the pick is used once: opening a photo later starts on Auto
-  await page.click('[data-act=editDone]'); await page.waitForTimeout(500);
-  if (await page.locator('[data-act=edit]').count()) { await page.click('[data-act=edit] >> nth=0'); await page.waitForSelector('[data-act=tool][data-t=auto][aria-selected=true]'); ok(true, 'next photo opens on Auto'); }
+  await PT.close(page); await page.click('.phtop > .vedx'); await page.waitForTimeout(500);
+  if (await page.locator('[data-act=edit]').count()) { await page.click('[data-act=edit] >> nth=0'); await page.waitForSelector('[data-act=tool][data-t=auto][aria-selected=true]', { state: 'attached' }); ok(true, 'next photo opens on Auto'); await PT.close(page); await page.click('.phtop > .vedx'); await page.waitForTimeout(400); }
   // video tools go to Studio; Back returns to AI tools
   await page.click('#tabbar [data-v=ai]'); await page.waitForSelector('.aihub'); await page.click('[data-act=aiUse][data-k=captions]'); await page.waitForTimeout(500);
   ok(/#studio/.test(page.url()), 'captions opens Reel Studio'); await page.goBack(); await page.waitForSelector('.aihub'); ok(true, 'Back returns to AI tools');

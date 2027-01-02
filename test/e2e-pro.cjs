@@ -1,6 +1,7 @@
 // Photo editor: Colour looks, Colour & light, B&W, Light effects, Dress & backdrop, Sharpen a soft photo. Needs the 8091 server
 // (python3 -m http.server 8091 -d public). Uses the template pictures in public/tpl, so no photos to fetch. Writes screenshots to OUT.
 const { chromium } = require('playwright');
+const PT = require('./_tools.cjs');
 const path = require('path'), fs = require('fs'), OUT = process.env.OUT || '/tmp', TPL = path.join(__dirname, '../public/tpl');
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process.exitCode = 1; };
 // a 5-step look: fn maps [r, g, b] (0..1) to a new colour
@@ -16,7 +17,7 @@ const setup = async (b, vp, photos) => {
     window.mean = a => { const s = [0, 0, 0]; for (let i = 0; i < a.data.length; i += 4) for (let k = 0; k < 3; k++) s[k] += a.data[i + k]; return s.map(v => v / (a.data.length / 4)); }; });
   const open = async f => { await page.evaluate(() => { TripEdit.S.project = null; TripEdit.A.go({ v: 'home' }); }); await page.setInputFiles('#photoPicker', f); if (Array.isArray(f)) { await page.waitForFunction(n => TripEdit.S.project?.items.filter(i => i.status === 'done').length === n, f.length, { timeout: 30000 }); await page.waitForTimeout(500); await page.evaluate(() => TripEdit.A.edit({ id: TripEdit.S.project.items[0].id })); } await page.waitForSelector('#ec', { timeout: 30000 }); await page.evaluate(async () => { cur().enhOff = true; window.base = await saved(); }); };
   await open(photos);
-  return { page, errs, open, tool: async t => { await page.click(`[data-act=tool][data-t=${t}]`); await page.waitForTimeout(250); } };
+  return { page, errs, open, tool: async t => { await PT.open(page, t); await page.waitForTimeout(250); } };
 };
 const idle = page => page.waitForFunction(() => document.querySelector('#busy')?.hidden !== false, null, { timeout: 90000 }).then(() => page.waitForTimeout(500));
 const load = async (page, act, f) => { const [c] = await Promise.all([page.waitForEvent('filechooser'), page.click(`[data-act=${act}]`)]); await c.setFiles(f); await page.waitForTimeout(700); await idle(page); };

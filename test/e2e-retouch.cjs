@@ -1,6 +1,7 @@
 // Photo editor: Portrait > Skin, Portrait > Face finish, Noise. Needs the 8091 server (python3 -m http.server 8091 -d public) and in
 // PHOTOS (default /tmp/ptest): obama.jpg (see make_bestshot.py) and n/noisy.jpg + n/clean.jpg (make_noisy.py). Writes images to OUT.
 const { chromium } = require('playwright');
+const PT = require('./_tools.cjs');
 const path = require('path'), fs = require('fs'), OUT = process.env.OUT || '/tmp', PH = process.env.PHOTOS || '/tmp/ptest';
 const ok = (c, m) => { console.log((c ? 'ok: ' : 'FAIL: ') + m); if (!c) process.exitCode = 1; };
 const setup = async (b, vp) => {
@@ -12,7 +13,7 @@ const setup = async (b, vp) => {
     window.saved = async strip => { const r = await T.renderPhoto(cur(), T.S.project, 0, !!strip), m = await createImageBitmap(r.blob), c = document.createElement('canvas'); c.width = m.width; c.height = m.height; const x = c.getContext('2d'); x.drawImage(m, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
     window.diff = (a, b, [x0, y0, x1, y1]) => { let s = 0, n = 0; for (let y = Math.floor(y0 * a.height); y < y1 * a.height; y++) for (let x = Math.floor(x0 * a.width); x < x1 * a.width; x++) { const i = (y * a.width + x) * 4; for (let k = 0; k < 3; k++) s += Math.abs(a.data[i + k] - b.data[i + k]); n += 3; } return s / n; };
     window.box = pts => { const u = pts.map(p => p[0]), v = pts.map(p => p[1]); return [Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)]; }; });
-  return { page, errs, tool: async t => { await page.click(`[data-act=tool][data-t=${t}]`); await page.waitForTimeout(300); } };
+  return { page, errs, tool: async t => { await PT.open(page, t); await page.waitForTimeout(300); } };
 };
 const picked = (page, k, v) => page.waitForFunction(([k, v]) => cur().edit[k].k === v && document.querySelector('#busy')?.hidden, [k, v], { timeout: 90000 }).then(() => page.waitForTimeout(700));
 const portrait = async b => {
