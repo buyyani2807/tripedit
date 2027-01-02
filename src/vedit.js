@@ -16,7 +16,7 @@ const VEI = Object.fromEntries(Object.entries({
 const VED_TITLE = { voice: 'Voiceover', sfx: 'Sound FX', stk: 'Stickers', canvas: 'Format', tr: 'Transition', look: 'Filter', fx: 'Effects', kf: 'Zoom', vol: 'Volume', anim: 'Animation', adj: 'Adjust', nr: 'Remove noise', stab: 'Steady', crop: 'Crop', speed: 'Speed', music: 'Music', hook: 'Hook text', caps: 'Captions', edits: 'Auto edit', exp: 'Export' };
 const VED_GLOBAL = ['voice', 'sfx', 'stk', 'canvas', 'music', 'hook', 'caps', 'edits', 'exp']; // tools that aren't about one clip
 function vEdBody(on) { document.body.classList.toggle('ved', !!on); }
-const vEdFmt = () => { const p = VPRESET[V.opt.preset]; const r = p.w / p.h, shape = r < 0.6 ? '9:16' : r < 0.9 ? '4:5' : r < 1.1 ? '1:1' : '16:9'; return `${shape} · ${Math.min(p.w, p.h)}p`; };
+const vEdFmt = () => { const p = VPRESET[V.opt.preset]; const shape = VSHAPES[V.opt.preset] || '9:16'; return `${shape} · ${Math.min(p.w, p.h)}p`; };
 function vEdHtml(pre, cw, ch) {
   const wide = pre.w > pre.h;
   return `<div class="vedtop"><button class="vedx" data-act="vEdClose" aria-label="Close the editor: back to clips and settings">${VEI.x}</button>
@@ -63,7 +63,7 @@ function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
   const tl = `<div class="tlwrap ved">${tlBox}${addSound}</div>`;
   const bar = `<div class="tlbar vedbar" role="toolbar" aria-label="${s ? 'Clip tools' : 'Tools'}">${vEdBar(s, sel, P, isPhoto)}</div>`;
   if (sheet) {
-    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
+    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? L.cut ? 'Sticker' : 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
     const body = ['music', 'hook', 'caps', 'edits', 'exp'].includes(sheet) && !V.asel && !V.lsel ? vEdPanel(sheet) : panel;
     const all = ['look', 'fx', 'kf', 'tr', 'adj', 'crop'].includes(sheet) && P.segs.length > 1 ? `<button class="vsall" data-act="vSetAll" data-k="${sheet}">Apply to all clips</button>` : '';
     // on a wide screen the tools stay on the left while a panel is open; on a phone the panel takes their place (CSS)

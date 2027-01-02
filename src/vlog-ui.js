@@ -157,7 +157,7 @@ class VlogPlayer {
     const b = tvStamp(ctx, W, H, L, lt, L.t1 - t); this.lboxes.push({ id: L.id, x: L.x - b.w / W / 2, y: L.y - b.h / H / 2, w: b.w / W, h: b.h / H });
   }
   layer(L, t) {
-    L = vKfAt(L, t);
+    L = vLoopAt(vKfAt(L, t), t);
     if (L.kind === 'pip') return this.pip(L, t);
     if (L.kind === 'scene') return this.scene(L, t);
     const { ctx, W, H } = this, u = Math.min(W, H), lt = t - L.t0, inp = clamp(lt / 0.35, 0, 1), outp = clamp((L.t1 - t) / 0.25, 0, 1), ez = 1 - (1 - inp) ** 3;
@@ -172,11 +172,17 @@ class VlogPlayer {
       case 'neon': a *= lt < 0.5 ? (Math.sin(lt * 60) > 0 ? 1 : 0.2) : 0.9 + 0.1 * Math.sin(lt * 9); break;
       case 'wave': a *= inp; break;
     }
-    if (L.kind === 'sticker' && L.anim !== 'none') rot += Math.sin(lt * 2.4) * 0.08;
-    if (a <= 0.01 || !txt) return;
+    if (L.kind === 'sticker' && !L.art && !L.loop && L.anim !== 'none') rot += Math.sin(lt * 2.4) * 0.08;
+    if (a <= 0.01 || !txt && !L.art) return;
+    if (L.art) { // a moving sticker (vstick.js)
+      if (!VART[L.art]) return; ctx.save(); ctx.globalAlpha = a; ctx.translate(L.x * W + dx, L.y * H + dy); ctx.rotate(rot); ctx.scale(sc, sc); const [w, h] = vArtDraw(ctx, L, lt, L.t1 - L.t0, u);
+      this.lboxes.push({ id: L.id, x: L.x - w * sc / 2 / W, y: L.y - h * sc / 2 / H, w: w * sc / W, h: h * sc / H });
+      if (!this.playing && V.lsel === L.id) { ctx.setLineDash([u * 0.012, u * 0.009]); ctx.lineWidth = Math.max(2, u * 0.003); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.globalAlpha = 1; ctx.strokeRect(-w / 2, -h / 2, w, h); }
+      ctx.restore(); return;
+    }
     ctx.save(); ctx.globalAlpha = a; ctx.translate(L.x * W + dx, L.y * H + dy); ctx.rotate(rot); ctx.scale(sc, sc);
     const meme = L.kind === 'text' && L.style === 'meme'; if (meme) txt = txt.toUpperCase(); // meme captions: big white capitals with a black edge
-    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' ? 700 : TTL_FONTS[L.font] ? L.font === 'film' ? 800 : 400 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' || L.font === 'slim' ? 700 : TTL_FONTS[L.font] ? L.font === 'film' ? 800 : 400 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const lines = L.kind === 'sticker' ? [txt] : wrapText(ctx, txt, W * 0.8 / (L.size || 1)).slice(0, 4), lh = fs * 1.22, wMax = Math.max(...lines.map(l => ctx.measureText(l).width)), hh = lines.length * lh;
     const col = L.color || '#fff', st = L.kind === 'sticker' ? 'sticker' : L.style || 'shadow';
     if (st === 'chat') { // a chat-app message bubble (white, or WhatsApp green for "me"), with a small tail
@@ -224,8 +230,8 @@ class VlogPlayer {
     }
     const sw = srcW(el), sh = srcH(el); if (!sw) return;
     const shape = L.shape || 'round', full = shape === 'none', sq = shape === 'circle' || shape === 'heart' || shape === 'star';
-    const w = (full ? W : W * 0.38 * (L.size || 1)) * (L.anim === 'pop' || L.anim === 'zoom' ? 0.6 + 0.4 * ez : 1), h = full ? H * w / W : sq ? w : w * Math.min(1.78, sh / sw), cx = full ? W / 2 + (L.x - 0.5) * W : L.x * W, cy = full ? H / 2 + (L.y - 0.5) * H : L.y * H;
-    const op = clamp(L.op ?? 1, 0, 1), blend = L.blend && L.blend !== 'normal' ? L.blend : '', plain = !blend && !L.ck && op >= 1 && !full, dy = L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0;
+    const w = (full ? W : W * 0.38 * (L.size || 1)) * (L.anim === 'pop' || L.anim === 'zoom' ? 0.6 + 0.4 * ez : 1), h = full ? H * w / W : sq ? w : w * (L.cut ? sh / sw : Math.min(1.78, sh / sw)), cx = full ? W / 2 + (L.x - 0.5) * W : L.x * W, cy = full ? H / 2 + (L.y - 0.5) * H : L.y * H;
+    const op = clamp(L.op ?? 1, 0, 1), blend = L.blend && L.blend !== 'normal' ? L.blend : '', plain = !blend && !L.ck && !L.cut && op >= 1 && !full, dy = L.anim === 'slide' ? (1 - ez) * H * 0.1 : 0;
     const q = cropRect(sw, sh, w / h, {}), img = L.ck ? vChroma(el, q, w, h, L.ck, L.cks ?? 0.5) : el;
     ctx.save(); ctx.globalAlpha = (L.anim === 'fade' || L.anim === 'slide' ? inp : Math.min(1, inp * 2)) * op; ctx.translate(cx, cy + dy); ctx.rotate((L.rot || 0) * Math.PI / 180);
     vShapePath(ctx, shape, w, h);
@@ -520,13 +526,13 @@ function vPaintTL() {
   PPS = P.total > 120 ? Math.max(8, Math.round(56 * 120 / P.total)) : 56;
   const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${V.ed ? vFilmTiles(g, Math.max(18, g.dur * PPS)) : ''}${vMarks(g, P.plain)}${i === sel ? `<span class="tldur" data-noi18n>${g.dur.toFixed(1)}s</span>` : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
-  const tlBox = `<div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%">${V.ed ? vRuler(P) : ''}<div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = vALen(a) || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}${V.ed ? vMusLane() : ''}</div></div><div class="tlph" aria-hidden="true"></div></div>`;
+  const tlBox = `<div class="tlbox"><div class="tl" id="tlS"><div class="tlcol" style="padding:0 50%">${V.ed ? vRuler(P) : ''}<div class="tlin">${blocks}</div>${V.layers.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vLanes() * 28}px">${V.layers.map(L => `<button class="tly ${L.kind} ${V.lsel === L.id ? 'on' : ''}" data-act="vLSel" data-id="${L.id}" style="top:${L._lane * 28}px;left:${vXAt(L.t0)}px;width:${Math.max(24, vXAt(Math.min(L.t1, P.total)) - vXAt(L.t0))}px">${esc(L.art ? '✦ ' + (L.text || VART[L.art]?.[0] || '') : L.kind === 'sticker' ? L.text : L.text.slice(0, 24))}${(L.kf || []).map(k => `<i class="kfd" style="left:${Math.round(vXAt(L.t0 + k.t) - vXAt(L.t0)) - 4}px" aria-hidden="true"></i>`).join('')}</button>`).join('')}</div>` : ''}${V.audio.length ? `<div class="tll" style="width:${vXAt(P.total)}px;height:${vALanes() * 28}px">${V.audio.map(a => { const d = vALen(a) || 1; return `<button class="tly aud ${a.kind} ${V.asel === a.id ? 'on' : ''}" data-act="vASel" data-id="${a.id}" style="top:${a._lane * 28}px;left:${vXAt(a.t0)}px;width:${Math.max(24, vXAt(Math.min(a.t0 + d, P.total)) - vXAt(a.t0))}px">${a.kind === 'voice' ? '🎙 ' : a.kind === 'sfx' ? '🔊 ' : '♪ '}${esc(a.name)}</button>`; }).join('')}</div>` : ''}${V.ed ? vMusLane() : ''}</div></div><div class="tlph" aria-hidden="true"></div></div>`;
   const panel = V.asel && vAud(V.asel) ? vAudPanel(vAud(V.asel))
       : V.tool === 'voice' ? `<div class="tlopt"><div class="row"><button class="btn ${V.recording ? 'danger' : 'primary'}" data-act="vRec">${V.recording ? '■ Stop recording' : '● Record from white line'}</button><button class="btn" data-act="vAudFile">Add audio file</button></div><p class="small muted">The reel plays silently while you talk. Your voice is cleaned up like the rest, and the music dips under it.</p></div>`
       : V.tool === 'sfx' ? `<div class="tlopt"><div class="chips">${Object.entries(VSFX).map(([k, l]) => `<button data-act="vAddSfx" data-v="${k}">${l}</button>`).join('')}</div><p class="small muted">Tap to add at the white line. Made on your phone, free to use anywhere.</p></div>`
       : V.lsel && vLayer(V.lsel) ? vLayerPanel(vLayer(V.lsel))
-      : V.tool === 'stk' ? `<div class="tlopt">${Object.entries(VSTK).map(([g, l]) => `<p class="small muted" style="margin:2px 0">${g}</p><div class="chips stk2">${l.map(e => `<button data-act="vAddStk" data-v="${e}" aria-label="Add ${e}">${e}</button>`).join('')}</div>`).join('')}<p class="small muted" style="margin:2px 0">Badges</p><div class="chips">${VBADGE.map(b => `<button data-act="vAddBadge" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`
-      : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${[['reels', '9:16'], ['feed', '4:5'], ['square', '1:1'], ['youtube', '16:9']].map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
+      : V.tool === 'stk' ? vStkPanel()
+      : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${Object.entries(VSHAPES).map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
       : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt">${vVis(V.tool, L, cur, s)}${V.tool === 'look' ? vLookSld(s) : ''}${V.ed ? '' : `<div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button></div>`}${V.tool === 'tr' ? '<p class="small muted" style="margin:0">Plays as this clip starts.</p>' : ''}</div>`; })()
       : ['vol', 'anim', 'adj'].includes(V.tool) ? vClipPanel(V.tool, s, c)
@@ -628,9 +634,10 @@ A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.
 const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
   const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, full = L.kind === 'scene' && L.scn !== 'stamp', chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
-  return `<div class="tlopt lpanel">${L.kind === 'text' || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="160" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="120" aria-label="Second line">` : ''}` : ''}
-    ${L.kind === 'pip' ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
-    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : VTA, L.anim)}`}
+  return `<div class="tlopt lpanel">${L.kind === 'text' || L.art || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="160" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="120" aria-label="Second line">` : ''}` : ''}
+    ${L.kind === 'pip' && !L.cut ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
+    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : L.art ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', none: 'Still' } : VTA, L.anim)}<span class="small muted">Keeps moving</span>${chips('loop', VLOOP, L.loop || 'none')}`}
+    ${L.art && VART_TINT.includes(L.art) ? `<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
     ${full ? '' : `<label class="sld"><span>Size <b>${Math.round((C.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${C.size || 1}" data-chg="vLNum" data-k="size"></label>
     <label class="sld"><span>Tilt <b>${Math.round(C.rot || 0)}°</b></span><input type="range" min="-180" max="180" step="1" value="${Math.round(C.rot || 0)}" data-chg="vLNum" data-k="rot"></label>
@@ -720,7 +727,7 @@ A.vAddPip = async () => {
   V.pipSrc.set(id, m); vNewLayer({ kind: 'pip', src: id, text: '▣ ' + f.name.slice(0, 18), x: 0.72, y: 0.3, size: 1, shape: 'round', anim: 'pop', t1: Math.min(V.plan.total, (V.tlT || 0) + Math.min(m.dur, 8)) });
 };
 A.vLSet = d => lEdit(L => { L[d.k] = d.v; if (d.k === 'shape' && d.v === 'none') { L.x = 0.5; L.y = 0.5; delete L.kf; } if (d.k === 'ck' && d.v) L.border = false; });
-A.vLText = (d, el) => lEdit(L => { L.text = el.value.trim() || L.text; });
+A.vLText = (d, el) => lEdit(L => { L.text = el.value.trim() || (L.art && !['charge', 'process', 'crew', 'tune'].includes(L.art) ? '' : L.text); });
 A.vLNum = (d, el) => lEdit(L => { const v = +el.value; if (d.k === 'len') L.t1 = Math.min(V.plan.total, L.t0 + v); else vLayVal(L, d.k, v); });
 A.vLStart = () => lEdit(L => { const len = L.t1 - L.t0; L.t0 = Math.min(V.tlT || 0, V.plan.total - 0.5); L.t1 = Math.min(V.plan.total, L.t0 + len); });
 A.vLEnd = () => lEdit(L => { L.t1 = V.plan.total + 0.01; });

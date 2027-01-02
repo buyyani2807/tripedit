@@ -855,7 +855,24 @@
   "Light effects": "ஒளி விளைவுகள்",
   "Noise & blur": "இரைச்சல் & மங்கல்",
   "Dress & backdrop": "உடை & பின்னணி",
-  "Use on all photos": "எல்லாப் படங்களுக்கும் பயன்படுத்து"
+  "Use on all photos": "எல்லாப் படங்களுக்கும் பயன்படுத்து",
+  "Turn a photo into a sticker": "போட்டோவை ஸ்டிக்கராக்கு",
+  "Photo sticker": "போட்டோ ஸ்டிக்கர்",
+  "White edge": "வெள்ளை விளிம்பு",
+  "Add sticker": "ஸ்டிக்கர் சேர்",
+  "Keep the whole photo": "முழு போட்டோவையும் வை",
+  "Keeps moving": "அசைந்துகொண்டே இருக்கும்",
+  "Places": "இடங்கள்",
+  "Food": "உணவு",
+  "Friends": "நண்பர்கள்",
+  "Wobble": "தள்ளாட்டம்",
+  "Spin": "சுழல்",
+  "Float": "மிதப்பு",
+  "Pulse": "துடிப்பு",
+  "Swing": "ஊஞ்சல்",
+  "Looking for the people…": "ஆட்களைத் தேடுகிறது…",
+  "Bright part stays. Tap something else in the photo to keep that instead.": "பிரகாசமான பகுதி இருக்கும். வேறொன்றை வைக்க போட்டோவில் அதைத் தட்டவும்.",
+  "Tap the thing you want to keep: a plate, a car, a building.": "வைக்க வேண்டியதைத் தட்டவும்: தட்டு, கார், கட்டிடம்."
  },
  "prefixes": [
   [

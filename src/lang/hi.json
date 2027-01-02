@@ -855,7 +855,24 @@
   "Light effects": "लाइट इफ़ेक्ट",
   "Noise & blur": "नॉइज़ और धुंधलापन",
   "Dress & backdrop": "कपड़े और बैकड्रॉप",
-  "Use on all photos": "सभी फ़ोटो पर लगाएँ"
+  "Use on all photos": "सभी फ़ोटो पर लगाएँ",
+  "Turn a photo into a sticker": "फ़ोटो को स्टिकर बनाओ",
+  "Photo sticker": "फ़ोटो स्टिकर",
+  "White edge": "सफ़ेद किनारा",
+  "Add sticker": "स्टिकर जोड़ो",
+  "Keep the whole photo": "पूरी फ़ोटो रखो",
+  "Keeps moving": "चलता रहे",
+  "Places": "जगहें",
+  "Food": "खाना",
+  "Friends": "दोस्त",
+  "Wobble": "डगमग",
+  "Spin": "घूमना",
+  "Float": "तैरना",
+  "Pulse": "धड़कन",
+  "Swing": "झूलना",
+  "Looking for the people…": "लोगों को ढूँढ रहे हैं…",
+  "Bright part stays. Tap something else in the photo to keep that instead.": "चमकीला हिस्सा रहेगा। कुछ और रखना हो तो फ़ोटो में उस पर टैप करो।",
+  "Tap the thing you want to keep: a plate, a car, a building.": "जो रखना है उस पर टैप करो: प्लेट, गाड़ी, इमारत।"
  },
  "prefixes": [
   [
