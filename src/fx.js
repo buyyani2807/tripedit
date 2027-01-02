@@ -1,5 +1,6 @@
 /* ---------- effects shared by Reel Studio (drawn every frame) and photos and collages (drawn once, "still") ---------- */
 const PFX = { none: 'None', grain: 'Film grain', dust: 'Dust & scratches', vhs: 'Retro VHS', date: 'Date stamp', glitch: 'Glitch', rgb: 'RGB split', leak: 'Light leak', prism: 'Prism', glow: 'Dreamy glow', vignette: 'Vignette' };
+const FXM = {}; // more effects, drawn by name (src/vmore.js)
 let fxNoiseC = null;
 function fxNoise() { if (fxNoiseC) return fxNoiseC; const c = fxNoiseC = canvasOf(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; }
 function fxRand(seed) { let s = (seed >>> 0) || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
@@ -18,7 +19,8 @@ function drawFx(ctx, W, H, fx, o = {}) {
   const noise = (a, op) => { ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = op; const p = ctx._fxPat || (ctx._fxPat = ctx.createPattern(fxNoise(), 'repeat')); if (p.setTransform && typeof DOMMatrix !== 'undefined') p.setTransform(new DOMMatrix().translate(R() * 256, R() * 256).scale(k)); ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); ctx.restore(); };
   const shifted = (d, a) => { const tmp = fxCopy(o.src || ctx.canvas, W, H); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a; ctx.drawImage(tmp, d, 0); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 1; ctx.fillStyle = `rgba(255,90,120,${(0.1 * amt).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return tmp; };
   ctx.save();
-  if (fx === 'glitch' || fx === 'rgb') {
+  if (FXM[fx]) FXM[fx](ctx, W, H, { t, lt: o.lt ?? t, amt, u, still, rnd, src: o.src || ctx.canvas, noise });
+  else if (fx === 'glitch' || fx === 'rgb') {
     if (fx === 'rgb' || still || (t * 1.7 % 1) < 0.16) {
       const tmp = shifted(u * (fx === 'rgb' ? 0.008 : 0.018) * (0.4 + 0.6 * amt), 0.55 * amt);
       if (fx === 'glitch') for (let i = 0; i < 7; i++) { const y = rnd() * H, h = H * (0.01 + 0.045 * rnd()), dx = (rnd() - 0.5) * W * 0.12 * amt; ctx.drawImage(tmp, 0, y, W, h, dx, y, W, h); }

@@ -10,8 +10,8 @@ const TTL_USES = { grand: ['film'], script: ['script'], sky: [], serif: ['film',
 /* loads the display fonts these layers draw with; canvas text does not wait for a font by itself */
 async function ttlFonts(layers) {
   const need = new Set(); for (const L of layers || []) { if (L.scn === 'title') (TTL_USES[L.ttl] || []).forEach(f => need.add(f)); else if (L.scn === 'cam') need.add('cam'); else if (TTL_FONTS[L.font]) need.add(L.font); if (L.style === 'meme') need.add('poster'); }
-  if (!need.size || !document.fonts?.load) return;
-  try { await Promise.race([Promise.all([...need].flatMap(f => TTL_FONTS[f]).map(f => document.fonts.load(f, 'Aa0'))), sleep(4000)]); } catch (e) { }
+  if (!need.size || !document.fonts?.load) return; const txt = 'Aa0' + (layers || []).map(L => L.text || '').join(''); // the words too: a font's Hindi or Tamil part is a file of its own
+  try { await Promise.race([Promise.all([...need].flatMap(f => TTL_FONTS[f]).map(f => document.fonts.load(f, txt))), sleep(4000)]); } catch (e) { }
 }
 
 /* ---------- title looks ---------- */
@@ -128,9 +128,9 @@ function camDraw(ctx, W, H, o, t) {
    photo. film: a film strip that rolls on at each cut. nest: the next shot sits inside this one and grows until it fills the
    screen (dur: how long this shot lasts). srcs: [this shot, next, the one after, one more] (missing ones fall back to this shot) */
 let LAY_TINY = null;
-function layBase(ctx, W, H, lay, srcs, lt, filt, dur) {
+function layBase(ctx, W, H, lay, srcs, lt, filt, dur, lut) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  const use = s => { const [g, f] = gradeFor(s, filt); if ('filter' in ctx) ctx.filter = f; return g; }; // the picture to draw right away, with the filter set or already in it
+  const use = s => { const [g, f] = gradeFor(s, filt, lut); if ('filter' in ctx) ctx.filter = f; return g; }; // the picture to draw right away, with the filter set or already in it
   if (lay === 'cam') { const s = use(srcs[0]), b = camBox(W, H), q = cropRect(srcW(s), srcH(s), b.w / b.h, { z: 1.07 + 0.02 * Math.sin(lt * 0.9), fx: 0.5 + Math.sin(lt * 1.7) * 0.008, fy: 0.45 + Math.cos(lt * 1.3) * 0.008 }); ctx.drawImage(s, q.x, q.y, q.w, q.h, b.x, b.y, b.w, b.h); }
   else if (lay === 'polaroid') {
     const s = use(srcs[0]), f = 'filter' in ctx ? ctx.filter : 'none', u = Math.min(W, H * 0.62), pw = u * 0.7, m = u * 0.042, cw = pw + m * 2, ch = pw + m + u * 0.17, t = LAY_TINY = LAY_TINY || canvasOf(18, 32), q = cropRect(srcW(s), srcH(s), W / H, {}), a = tvOut(clamp(lt / 0.22, 0, 1)), z = 0.9 + 0.1 * a;
@@ -182,7 +182,7 @@ function skyCut(src) {
 const SKYCUT = new WeakMap();
 const skyFor = src => { if (!SKYCUT.has(src)) { let c = null; try { c = skyCut(src); } catch (e) { } SKYCUT.set(src, c); } return SKYCUT.get(src); };
 /* draws the cut-out where its photo was last drawn. q: the crop used, src: the photo */
-function drawCut(ctx, W, H, src, q, filt) { const c = skyFor(src); if (!c) return; const g = filt && filt !== 'none' && !ctxFilterOK() && gradeGL(c, filt) || c, k = g.width / srcW(src); ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = 'transparent'; if ('filter' in ctx && filt) ctx.filter = filt; ctx.drawImage(g, q.x * k, q.y * k, q.w * k, q.h * k, 0, 0, W, H); ctx.restore(); }
+function drawCut(ctx, W, H, src, q, filt, lut) { const c = skyFor(src); if (!c) return; const [g, cf] = gradeFor(c, filt, lut), k = g.width / srcW(src); ctx.save(); ctx.globalAlpha = 1; ctx.shadowColor = 'transparent'; if ('filter' in ctx) ctx.filter = cf; ctx.drawImage(g, q.x * k, q.y * k, q.w * k, q.h * k, 0, 0, W, H); ctx.restore(); }
 
 /* ---------- a template's title and overlay as layers ----------
    fill: fills {place} and the like. b: beats it stays (none: to the end) */

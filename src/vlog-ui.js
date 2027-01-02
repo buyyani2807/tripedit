@@ -90,7 +90,10 @@ class VlogPlayer {
           for (const q of on) if (q.p0 && q.v.currentTime > q.at0 + 0.01) { const s = (performance.now() - q.p0) / 1000 - (q.v.currentTime - q.at0) / (q.v.playbackRate || 1); VSTART = clamp(VSTART * 0.5 + s * 0.5, 0, 1.5); q.p0 = 0; }
         }
       }
-      else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking) r.v.currentTime = exp;
+      else if (Math.abs(r.v.currentTime - exp) > 0.05 && !r.v.seeking && r.want !== exp) { r.want = exp; r.v.currentTime = exp; }
+      if (this === V.poster && !live) { // the still preview: the clip is on its way to this moment, so draw again once it is there, or the last change would not show
+        this.at = t; if (r.v.seeking && !r.again) { r.again = 1; r.v.addEventListener('seeked', () => { r.again = 0; if (this === V.poster && !V.player) this.frame(this.at, false); }, { once: true }); } else if (!r.v.seeking) r.want = null;
+      }
       if (r.v.readyState >= 2 && !r.v.seeking) this.drawBase(r, sh, lt); else this.wait = !r.noPlay; // play() stops the sound until the picture is there
     } else if (!r.err) this.drawBase(r, sh, lt);
     const { ctx } = this; this.compose(sh, t);
@@ -110,24 +113,24 @@ class VlogPlayer {
     let z = (sh.zoom || 1) * (cr?.z || 1); const bx0 = cr?.fx ?? 0.5, by0 = cr?.fy ?? (z > 1 && !cr ? 0.42 : 0.5); let fx = bx0, fy = by0; if (r.kind === 'photo' && !r.frz && (!seg.kf || seg.kf === 'none')) z *= 1 + 0.08 * clamp(lt / sh.dur, 0, 1);
     if (own) switch (seg.kf) { case 'in': z *= 1 + 0.25 * e; break; case 'out': z *= 1.25 - 0.25 * e; break; case 'left': z *= 1.18; fx = bx0 + 0.15 - 0.3 * e; break; case 'right': z *= 1.18; fx = bx0 - 0.15 + 0.3 * e; break; case 'up': z *= 1.18; fy = by0 + 0.15 - 0.3 * e; break; case 'punch': z *= q0 < 0.12 ? 1 + 0.3 * (1 - (1 - q0 / 0.12) ** 3) : 1.3; break; }
     if (stb) z *= stb.z;
-    const lk = seg.look && seg.look !== 'auto' && (!sh.roll || seg.clip === sh.clip) ? VFILT[seg.look] : VLOOK[V.opt.look], amt = lk && lk === VFILT[seg.look] ? vLookAmt(seg) : 1, look = lookMix(lk?.[1] || 'none', amt), tint = lk?.[2], ex = !vIsPlain() && r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
-    const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none', gl = f !== 'none' && !ctxFilterOK();
+    const mine = seg.look && (!sh.roll || seg.clip === sh.clip), lut = mine && vLutOf(seg), lk = mine && seg.look !== 'auto' ? VFILT[seg.look] : VLOOK[V.opt.look], amt = lk && lk === VFILT[seg.look] ? vLookAmt(seg) : 1, look = lookMix(lk?.[1] || 'none', amt), tint = lk?.[2], ex = !vIsPlain() && r.c.exposure && Math.abs(r.c.exposure - 1) > 0.03 ? ` brightness(${r.c.exposure.toFixed(3)})` : '';
+    const adj = own ? seg.adj : null, f = ((look === 'none' ? '' : look) + ex + vAdjFilter(adj)).trim() || 'none';
     this.cut = null;
     if (seg.lay && own) { // a template's camcorder box or three strips (titles.js)
       const near = k => { const n = this.ready.get(sh.si == null ? -1 : this.i + k); return n && !n.err ? n.frames?.[0] || n.v || n.img : null; }, fit = x => x && srcW(x) > 0 && (x.readyState === undefined || x.readyState >= 2) ? x : null;
-      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1)), fit(near(3)) || fit(near(-1))], sp0 + lt, f, seg.dur); // (its own drawing asks for the filter)
+      layBase(ctx, W, H, seg.lay, [src, fit(near(1)) || fit(near(-2)), fit(near(2)) || fit(near(-1)), fit(near(3)) || fit(near(-1))], sp0 + lt, f, seg.dur, lut); // (its own drawing asks for the filter)
     } else {
-    const gs = gl && gradeGL(src, f), cf = gs ? 'none' : f; if (gs) src = gs; // already filtered: don't ask the canvas for it too
-    const mv = stb && !turned ? stb.o : [0, 0];
+    const [gs, cf] = gradeFor(src, f, lut); src = gs; // where it is already filtered, cf is 'none'
+    const mv = stb && !turned ? stb.o : [0, 0], kx = srcW(src) / sw, ky = srcH(src) / shh;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = seg.bg || V.opt.bg || (V.opt.fit ? 'blur' : 'fill'), diff = Math.abs(Math.log((sw / shh) / (W / H))) > (V.opt.bg ? 0.04 : 0.5);
     if (bg !== 'fill' && diff) {
-      if (bg === 'blur') { const q = cropRect(sw, shh, W / H, {}); if (ctxFilterOK()) { ctx.filter = `blur(${Math.round(Math.min(W, H) * 0.03)}px) brightness(0.6) saturate(1.2)`; ctx.drawImage(src, q.x, q.y, q.w, q.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); } else vSoftBg(ctx, src, q, W, H); }
+      if (bg === 'blur') { const q = cropRect(sw, shh, W / H, {}); q.x *= kx; q.w *= kx; q.y *= ky; q.h *= ky; if (ctxFilterOK()) { ctx.filter = `blur(${Math.round(Math.min(W, H) * 0.03)}px) brightness(0.6) saturate(1.2)`; ctx.drawImage(src, q.x, q.y, q.w, q.h, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); } else vSoftBg(ctx, src, q, W, H); }
       else if (bg === 'grad') { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ffb03a'); g.addColorStop(0.52, '#ff4f7b'); g.addColorStop(1, '#a35bff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
       else { ctx.fillStyle = bg === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
       if ('filter' in ctx) ctx.filter = cf; const k = Math.min(W / sw, H / shh) * z, w = sw * k, h = shh * k; if (stb) { const cw = w / stb.z, chh = h / stb.z; ctx.save(); ctx.beginPath(); ctx.rect((W - cw) / 2, (H - chh) / 2, cw, chh); ctx.clip(); } ctx.drawImage(src, (W - w) / 2 - mv[0] * w, (H - h) / 2 - mv[1] * h, w, h); if (stb) ctx.restore();
     } else {
-      if ('filter' in ctx) ctx.filter = cf; const q = cropRect(sw, shh, W / H, { z, fx, fy }), kx = srcW(src) / sw, ky = srcH(src) / shh; q.x = clamp(q.x + mv[0] * sw, 0, sw - q.w); q.y = clamp(q.y + mv[1] * shh, 0, shh - q.h); ctx.drawImage(src, q.x * kx, q.y * ky, q.w * kx, q.h * ky, 0, 0, W, H); if (r.kind === 'photo' && !(cr && (cr.r || cr.fh || cr.fv || cr.a))) this.cut = { src: r.img, q, f };
+      if ('filter' in ctx) ctx.filter = cf; const q = cropRect(sw, shh, W / H, { z, fx, fy }); q.x = clamp(q.x + mv[0] * sw, 0, sw - q.w); q.y = clamp(q.y + mv[1] * shh, 0, shh - q.h); ctx.drawImage(src, q.x * kx, q.y * ky, q.w * kx, q.h * ky, 0, 0, W, H); if (r.kind === 'photo' && !(cr && (cr.r || cr.fh || cr.fv || cr.a))) this.cut = { src: r.img, q, f, lut };
     }
     }
     if ('filter' in ctx) ctx.filter = 'none';
@@ -139,8 +142,8 @@ class VlogPlayer {
     const { ctx, W, H, base } = this, seg = this.plan.segs[sh.si] || {}, st = seg.start ?? 0, lt = t - st, TD = 0.4;
     const tr = seg.tr && seg.tr !== 'none' && lt < TD && (sh.si > 0 ? this.snap && this.snapFor === sh.si : seg.tr === 'fade' || seg.tr === 'dip') ? (sh.si > 0 ? seg.tr : 'open') : null, p = tr ? clamp(lt / TD, 0, 1) : 1, e = 1 - (1 - p) ** 3;
     ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    if (seg.fx === 'shake') ctx.translate(Math.sin(t * 47) * W * 0.008, Math.cos(t * 39) * H * 0.006);
-    if (seg.fx === 'pulse' && this.plan.beat) { const b = this.plan.beat, ph = ((t - (this.plan.off || 0)) % b + b) % b / b, k = 1 + 0.05 * Math.max(0, 1 - ph * 5); ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); }
+    const fa = vFxAmt(seg); if (seg.fx === 'shake') ctx.translate(Math.sin(t * 47) * W * 0.008 * fa, Math.cos(t * 39) * H * 0.006 * fa);
+    if (seg.fx === 'pulse' && this.plan.beat) { const b = this.plan.beat, ph = ((t - (this.plan.off || 0)) % b + b) % b / b, k = 1 + 0.05 * fa * Math.max(0, 1 - ph * 5); ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); }
     const xf = !tr && vAnimXf(seg, lt, W, H);
     if (xf) vDrawXf(ctx, base, xf, W, H);
     else if (!tr) ctx.drawImage(base, 0, 0);
@@ -158,7 +161,7 @@ class VlogPlayer {
   }
   /* a drawn travel scene or stamp (travel.js) */
   scene(L, t) {
-    const { ctx, W, H } = this, lt = t - L.t0; if (L.scn === 'cam') return camDraw(ctx, W, H, L, t); if (L.scn === 'title') return ttlDraw(ctx, W, H, L, lt, L.t1 - L.t0, () => { const c = this.cut; if (c) drawCut(ctx, W, H, c.src, c.q, c.f); }); if (L.scn !== 'stamp') return tvScene(ctx, W, H, L.scn, L, lt, L.t1 - L.t0, this.tv = this.tv || {});
+    const { ctx, W, H } = this, lt = t - L.t0; if (L.scn === 'cam') return camDraw(ctx, W, H, L, t); if (L.scn === 'title') return ttlDraw(ctx, W, H, L, lt, L.t1 - L.t0, () => { const c = this.cut; if (c) drawCut(ctx, W, H, c.src, c.q, c.f, c.lut); }); if (L.scn !== 'stamp') return tvScene(ctx, W, H, L.scn, L, lt, L.t1 - L.t0, this.tv = this.tv || {});
     const b = tvStamp(ctx, W, H, L, lt, L.t1 - t); this.lboxes.push({ id: L.id, x: L.x - b.w / W / 2, y: L.y - b.h / H / 2, w: b.w / W, h: b.h / H });
   }
   layer(L, t) {
@@ -166,18 +169,20 @@ class VlogPlayer {
     if (L.kind === 'pip') return this.pip(L, t);
     if (L.kind === 'scene') return this.scene(L, t);
     if (L.kind === 'draw') return vDrawLayer(this, L, t);
+    if (L.kind === 'text' && this === V.poster && !this.playing && V.lsel === L.id) L = { ...L, anim: 'none', out: 'cut' }; // being edited: shown whole even where it is still coming in, so it can be seen and dragged
     const { ctx, W, H } = this, u = Math.min(W, H), lt = t - L.t0, inp = clamp(lt / 0.35, 0, 1), outp = clamp((L.t1 - t) / 0.25, 0, 1), ez = 1 - (1 - inp) ** 3;
-    let a = Math.min(1, outp) * clamp(L.op ?? 1, 0, 1), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
+    let a = vTxtOutA(L, t, outp) * clamp(L.op ?? 1, 0, 1), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
     switch (L.anim) {
       case 'pop': sc *= inp < 1 ? 0.3 + 0.7 * ez + Math.sin(inp * Math.PI) * 0.18 : 1; a *= Math.min(1, inp * 3); break;
       case 'fade': a *= inp; break;
       case 'slide': dy = (1 - ez) * H * 0.08; a *= inp; break;
-      case 'type': if (L.kind === 'text') { const n = Math.ceil(clamp(lt / Math.min(1.2, (L.t1 - L.t0) * 0.6), 0, 1) * [...txt].length); txt = [...txt].slice(0, n).join(''); } break;
+      case 'type': if (L.kind === 'text') { const ch = vClusters(txt), n = Math.ceil(clamp(lt / Math.min(1.2, (L.t1 - L.t0) * 0.6), 0, 1) * ch.length); txt = ch.slice(0, n).join(''); } break;
       case 'bounce': dy = -Math.abs(Math.sin(lt * 4)) * u * 0.03; sc *= 0.5 + 0.5 * ez; break;
       case 'zoom': sc *= 2.2 - 1.2 * ez; a *= inp; break;
       case 'neon': a *= lt < 0.5 ? (Math.sin(lt * 60) > 0 ? 1 : 0.2) : 0.9 + 0.1 * Math.sin(lt * 9); break;
       case 'wave': a *= inp; break;
     }
+    if (L.kind === 'text') { if (VTXT[L.anim]) a *= Math.min(1, inp * 3); const o = vTxtOut(L, t, txt, H); txt = o.txt; sc *= o.sc; dy += o.dy; }
     if (L.kind === 'sticker' && !L.art && !L.loop && L.anim !== 'none') rot += Math.sin(lt * 2.4) * 0.08;
     if (a <= 0.01 || !txt && !L.art) return;
     if (L.art) { // a moving sticker (vstick.js)
@@ -188,9 +193,9 @@ class VlogPlayer {
     }
     ctx.save(); ctx.globalAlpha = a; ctx.translate(L.x * W + dx, L.y * H + dy); ctx.rotate(rot); ctx.scale(sc, sc);
     const meme = L.kind === 'text' && L.style === 'meme'; if (meme) txt = txt.toUpperCase(); // meme captions: big white capitals with a black edge
-    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' || L.font === 'slim' ? 700 : TTL_FONTS[L.font] ? L.font === 'film' ? 800 : 400 : 900} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const fs = u * (L.kind === 'sticker' ? 0.16 : meme ? 0.095 : 0.075 * (VTF_K[L.font] || 1)), font = meme ? MEME_FONT : (VTF[L.font] || VTF.sans)[1]; ctx.font = `${L.kind === 'sticker' ? 400 : L.font === 'hand' || L.font === 'serif' || L.font === 'slim' ? 700 : VTF_W[L.font] || (TTL_FONTS[L.font] ? L.font === 'film' ? 800 : 400 : 900)} ${fs}px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const lines = L.kind === 'sticker' ? [txt] : wrapText(ctx, txt, W * 0.8 / (L.size || 1)).slice(0, 4), lh = fs * 1.22, wMax = Math.max(...lines.map(l => ctx.measureText(l).width)), hh = lines.length * lh;
-    const col = L.color || '#fff', st = L.kind === 'sticker' ? 'sticker' : L.style || 'shadow';
+    let col = L.color || '#fff'; const st = L.kind === 'sticker' ? 'sticker' : L.style || 'shadow';
     if (st === 'chat') { // a chat-app message bubble (white, or WhatsApp green for "me"), with a small tail
       const pad = fs * 0.5, bw = wMax + pad * 2, bh = hh + pad * 1.1, left = (L.x ?? 0.5) <= 0.5; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = fs * 0.3; ctx.shadowOffsetY = fs * 0.06;
       ctx.fillStyle = col; rrect(ctx, -bw / 2, -bh / 2, bw, bh, fs * 0.45); ctx.fill();
@@ -198,7 +203,7 @@ class VlogPlayer {
     if (st === 'box' || st === 'tag') { const pad = fs * (st === 'tag' ? 0.45 : 0.35); ctx.fillStyle = st === 'tag' ? col : col === '#111111' ? '#fff' : 'rgba(0,0,0,.72)'; rrect(ctx, -wMax / 2 - pad, -hh / 2 - pad * 0.6, wMax + pad * 2, hh + pad * 1.2, st === 'tag' ? (hh + pad * 1.2) / 2 : fs * 0.22); ctx.fill(); }
     if (st === 'label') { const p = fs * 0.32, k = fs * 0.09; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = fs * 0.2; ctx.fillStyle = col === '#ffffff' ? '#ffd23e' : col; rrect(ctx, -wMax / 2 - p - k, -hh / 2 - p * 0.35 - k, wMax + (p + k) * 2, hh + p * 0.7 + k * 2, fs * 0.36); ctx.fill(); ctx.restore(); ctx.fillStyle = '#0c0c0c'; rrect(ctx, -wMax / 2 - p, -hh / 2 - p * 0.35, wMax + p * 2, hh + p * 0.7, fs * 0.3); ctx.fill(); } // a black sticker label with a coloured edge
     if (L.kind === 'sticker') { const q = Math.ceil((L.size || 1) * 4) / 4, im = this.emoji(txt, fs, q, ctx.font), w = im.width / q, h = im.height / q; ctx.drawImage(im, -w / 2, -h / 2, w, h); }
-    else lines.forEach((l, k) => {
+    else { const TX = vTxtPlan(L, lines, lt, t); lines.forEach((l, k) => {
       const y = (k - (lines.length - 1) / 2) * lh;
       const draw = (x, yy, s) => {
         if (st === 'outline' || st === 'meme') { ctx.lineWidth = fs * (st === 'meme' ? 0.22 : 0.16); ctx.strokeStyle = col === '#111111' ? '#fff' : '#000'; ctx.strokeText(s, x, yy); }
@@ -208,9 +213,10 @@ class VlogPlayer {
         else ctx.fillStyle = st === 'tag' ? (col === '#ffffff' || col === '#ffe14d' ? '#111' : '#fff') : st === 'chat' ? '#111' : st === 'neon' || st === 'label' ? '#fff' : col;
         ctx.fillText(s, x, yy); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       };
-      if (L.anim === 'wave' && L.kind === 'text') { const ch = [...l]; let x = -ctx.measureText(l).width / 2; ch.forEach((c, j) => { const w = ctx.measureText(c).width; draw(x + w / 2, y + Math.sin(lt * 6 - j * 0.5) * fs * 0.12, c); x += w; }); }
+      if (L.anim === 'wave' && L.kind === 'text') { const ch = vClusters(l); let x = -ctx.measureText(l).width / 2; ch.forEach((c, j) => { const w = ctx.measureText(c).width; draw(x + w / 2, y + Math.sin(lt * 6 - j * 0.5) * fs * 0.12, c); x += w; }); }
+      else if (TX) vTxtDraw(ctx, TX, k, l, y, fs, draw, c => { col = c || L.color || '#fff'; });
       else draw(0, y, l);
-    });
+    }); }
     const bw = (wMax + fs * 0.8) * sc, bh = (hh + fs * 0.6) * sc; this.lboxes.push({ id: L.id, x: (L.x * W - bw / 2) / W, y: (L.y * H - bh / 2) / H, w: bw / W, h: bh / H });
     if (!this.playing && V.lsel === L.id) { ctx.setLineDash([fs * 0.15, fs * 0.12]); ctx.lineWidth = Math.max(2, fs * 0.03); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.globalAlpha = 1; ctx.strokeRect(-wMax / 2 - fs * 0.4, -hh / 2 - fs * 0.3, wMax + fs * 0.8, hh + fs * 0.6); }
     ctx.restore();
@@ -251,8 +257,8 @@ class VlogPlayer {
   effect(fx, t, lt, seg) {
     const { ctx, W, H } = this;
     if (fx === 'bw') { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(0,0,0,${clamp(1 - lt / 0.6, 0, 1).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
-    if (fx === 'strobe') { const b = this.plan.beat || 0.5, ph = ((t - (this.plan.off || 0)) % b + b) % b / b; ctx.save(); ctx.globalAlpha = 0.55 * Math.max(0, 1 - ph * 6); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
-    drawFx(ctx, W, H, fx, { t, lt, date: seg && vWallMs(vClip(seg.clip)?.time) });
+    if (fx === 'strobe') { const b = this.plan.beat || 0.5, ph = ((t - (this.plan.off || 0)) % b + b) % b / b; ctx.save(); ctx.globalAlpha = 0.55 * vFxAmt(seg) * Math.max(0, 1 - ph * 6); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+    drawFx(ctx, W, H, fx, { t, lt, amt: vFxAmt(seg), date: seg && vWallMs(vClip(seg.clip)?.time) });
   }
   overlays(t) {
     const { ctx, W, H } = this, vert = H > W, u = Math.min(W, H);
@@ -553,7 +559,7 @@ function vPaintTL() {
       : V.tool === 'draw' ? vDrawPanel()
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${Object.entries(VSHAPES).map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
-      : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: VFILT, fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt">${vVis(V.tool, L, cur, s)}${V.tool === 'look' ? vLookSld(s) : ''}${V.ed ? '' : `<div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button></div>`}${V.tool === 'tr' ? '<p class="small muted" style="margin:0">Plays as this clip starts.</p>' : ''}</div>`; })()
+      : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: vLookList(), fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt">${vVis(V.tool, L, cur, s)}${V.tool === 'look' ? vLookSld(s) + vLutBar(s) : V.tool === 'fx' ? vFxSld(s) : ''}${V.ed ? '' : `<div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button></div>`}${V.tool === 'tr' ? '<p class="small muted" style="margin:0">Plays as this clip starts.</p>' : ''}</div>`; })()
       : ['vol', 'anim', 'adj'].includes(V.tool) ? vClipPanel(V.tool, s, c)
       : V.tool === 'stab' ? vStabPanel(s, c) : V.tool === 'nr' ? vNrPanel(s, c)
       : V.tool === 'crop' ? (() => { const cr = s.crop || {}; return `<div class="tlopt"><p class="small muted" style="margin:0">Drag the preview to move the framing. The reel's shape (9:16, 4:5…) is under Canvas.</p>
@@ -658,9 +664,9 @@ function vLayerPanel(L) {
   return `<div class="tlopt lpanel">${L.kind === 'text' || L.art || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="160" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="120" aria-label="Second line">` : ''}` : ''}
     ${L.kind === 'pip' && !L.cut ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
     ${L.kind === 'draw' ? vDrawLayerExtra(L) : ''}
-    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : L.kind === 'draw' ? VDRAW_ANIM : L.art ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', none: 'Still' } : VTA, L.anim)}<span class="small muted">Keeps moving</span>${chips('loop', VLOOP, L.loop || 'none')}`}
+    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${L.kind === 'text' ? vTxtTiles(L) : chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : L.kind === 'draw' ? VDRAW_ANIM : L.art ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', none: 'Still' } : { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', neon: 'Flicker', none: 'Still' }, L.anim)}<span class="small muted">Keeps moving</span>${chips('loop', VLOOP, L.loop || 'none')}`}
     ${L.art && VART_TINT.includes(L.art) ? `<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
-    ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${chips('font', VTF, L.font)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
+    ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${vFontRow(L)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
     ${full ? '' : `<label class="sld"><span>Size <b>${Math.round((C.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${C.size || 1}" data-chg="vLNum" data-k="size"></label>
     <label class="sld"><span>Tilt <b>${Math.round(C.rot || 0)}°</b></span><input type="range" min="-180" max="180" step="1" value="${Math.round(C.rot || 0)}" data-chg="vLNum" data-k="rot"></label>
     ${vLayerExtra(L)}`}
@@ -748,8 +754,8 @@ A.vAddPip = async () => {
   } catch (e) { return toast('Couldn’t open that file'); }
   V.pipSrc.set(id, m); vNewLayer({ kind: 'pip', src: id, text: '▣ ' + f.name.slice(0, 18), x: 0.72, y: 0.3, size: 1, shape: 'round', anim: 'pop', t1: Math.min(V.plan.total, (V.tlT || 0) + Math.min(m.dur, 8)) });
 };
-A.vLSet = d => lEdit(L => { L[d.k] = d.v; if (d.k === 'shape' && d.v === 'none') { L.x = 0.5; L.y = 0.5; delete L.kf; } if (d.k === 'ck' && d.v) L.border = false; });
-A.vLText = (d, el) => lEdit(L => { L.text = el.value.trim() || (L.art && !['charge', 'process', 'crew', 'tune'].includes(L.art) ? '' : L.text); });
+A.vLSet = d => lEdit(L => { L[d.k] = d.v; if (d.k === 'shape' && d.v === 'none') { L.x = 0.5; L.y = 0.5; delete L.kf; } if (d.k === 'ck' && d.v) L.border = false; if (L.kind === 'text') vFontReady(L); });
+A.vLText = (d, el) => lEdit(L => { L.text = el.value.trim() || (L.art && !['charge', 'process', 'crew', 'tune'].includes(L.art) ? '' : L.text); vFontReady(L); });
 A.vLNum = (d, el) => lEdit(L => { const v = +el.value; if (d.k === 'len') L.t1 = Math.min(V.plan.total, L.t0 + v); else vLayVal(L, d.k, v); });
 A.vLStart = () => lEdit(L => { const len = L.t1 - L.t0; L.t0 = Math.min(V.tlT || 0, V.plan.total - 0.5); L.t1 = Math.min(V.plan.total, L.t0 + len); });
 A.vLEnd = () => lEdit(L => { L.t1 = V.plan.total + 0.01; });
@@ -767,7 +773,7 @@ A.vCropN = (d, el) => {
   s.crop = { ...(s.crop || {}), [d.k]: +el.value }; const lab = $(d.k === 'z' ? '#vcZ' : '#vcA'); if (lab) lab.textContent = d.k === 'z' ? (+el.value).toFixed(2) + '×' : (+el.value).toFixed(1) + '°';
   V.poster?.frame(V.tlT || 0, false);
 };
-A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k], la = V.plan.segs[V.sel]?.lookAmt; vEdit(P => P.segs.forEach((g, i) => { if (d.k === 'look') g.lookAmt = la; if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
+A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k], la = V.plan.segs[V.sel]?.lookAmt, fa = V.plan.segs[V.sel]?.fxAmt; vEdit(P => P.segs.forEach((g, i) => { if (d.k === 'look') g.lookAmt = la; if (d.k === 'fx') g.fxAmt = fa; if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
 A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; vCvOff(s); s.rev = !s.rev; s.cuts = []; delete s.cv; });
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });

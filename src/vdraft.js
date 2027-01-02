@@ -26,7 +26,7 @@ function vdSave() {
 async function vdWrite(key) {
   const fresh = !VD.id, id = VD.id = VD.id || uid(), kept = VD.kept, base = 'vdf:' + id + ':', clips = V.clips.filter(c => c.status === 'done');
   // the edit as it is at this moment; the files can take a while to copy
-  const st = { ...JSON.parse(JSON.stringify({ v: 1, id, t: Date.now(), plain: vIsPlain(), total: V.plan.total, tlT: V.tlT || 0, manual: !!V.manual, opt: V.opt, plan: vdPlan(), layers: V.layers, audio: V.audio, edits: V.edits, words: [...V.words], subs: [...V.subs], tripPlace: V.tripPlace || '', tplHook: V.tplHook })),
+  const st = { ...JSON.parse(JSON.stringify({ v: 1, id, t: Date.now(), plain: vIsPlain(), total: V.plan.total, tlT: V.tlT || 0, manual: !!V.manual, opt: V.opt, plan: vdPlan(), layers: V.layers, audio: V.audio, edits: V.edits, words: [...V.words], subs: [...V.subs], tripPlace: V.tripPlace || '', tplHook: V.tplHook, luts: vLutsUsed() })),
     clips: clips.map(c => Object.fromEntries(VD_CLIP.map(k => [k, c[k]]).concat([['snd', !!c.pcm]]))), pips: [...V.pipSrc].filter(([k]) => V.layers.some(L => L.src === k)).map(([k, m]) => [k, { kind: m.kind, dur: m.dur }]),
     music: vdMusicFile() ? { name: V.music.name, lib: V.music.lib || null, file: V.music.file.name } : null };
   const files = clips.map(c => ['c:' + c.id, c.file]);
@@ -90,7 +90,7 @@ A.vdOpen = async d => {
     for (const [k, m] of st.pips) { const f = await file('p:' + k).catch(() => null); if (!f) { lost.push('overlay'); continue; } const p = { ...m, file: f, url: URL.createObjectURL(f) }; if (m.kind === 'photo') { p.img = new Image(); p.img.src = p.url; await p.img.decode(); } pips.push([k, p]); kept.add('p:' + k); }
     const song = st.music && await file('m:' + st.music.name).catch(() => null);
     A.vClear(); // empties the Studio; the edit that was open stays saved
-    Object.assign(V, { clips, layers: st.layers, audio: st.audio.filter(a => abuf.some(b => b[0] === a.id)), edits: st.edits || {}, tripPlace: st.tripPlace, tplHook: st.tplHook, opt: { ...vDefaults(), ...st.opt }, words: new Map(st.words), subs: new Map(st.subs), manual: st.manual, hist: [], fut: [], sel: -1, tool: null, bar: null });
+    vLutsKeep(st.luts); Object.assign(V, { clips, layers: st.layers, audio: st.audio.filter(a => abuf.some(b => b[0] === a.id)), edits: st.edits || {}, tripPlace: st.tripPlace, tplHook: st.tplHook, opt: { ...vDefaults(), ...st.opt }, words: new Map(st.words), subs: new Map(st.subs), manual: st.manual, hist: [], fut: [], sel: -1, tool: null, bar: null });
     V.abuf = new Map(abuf); for (const [k, p] of pips) V.pipSrc.set(k, p);
     if (V.opt.music === 'own') {
       try { await vLoadSong(song instanceof File ? song : new File([song], st.music.file, { type: song.type })); V.music.name = st.music.name; if (st.music.lib) V.music.lib = st.music.lib; kept.add('m:' + st.music.name); }

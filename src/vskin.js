@@ -66,7 +66,7 @@ function vMarks(g, plain) {
 const VPIC = new Map(); // clip id -> its decoded thumbnail
 function vVis(k, list, cur, s) {
   const c = vClip(s.clip), pv = k === 'tr' ? vClip(V.plan.segs[V.sel - 1]?.clip) : null, bg = x => x?.thumb ? ` style="background-image:url('${x.thumb}')"` : '', drawn = k === 'look' || k === 'fx';
-  return `<div class="vvis" role="group">${Object.entries(list).map(([v, l]) => `<button data-act="vSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}"><span class="vvp ${drawn ? '' : `m-${k} m-${k}-${v}`}" aria-hidden="true">${drawn ? '<canvas width="128" height="160"></canvas>' : `${pv ? `<i${bg(pv)}></i>` : ''}<i class="m"${bg(c)}></i>`}</span><em>${k === 'look' && v === 'auto' && V.plan.plain ? 'No filter' : Array.isArray(l) ? l[0] : l}</em></button>`).join('')}</div>`;
+  return `<div class="vvis" role="group">${Object.entries(list).map(([v, l]) => `<button data-act="vSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}"${v.startsWith('lut:') ? ' data-noi18n' : ''}><span class="vvp ${drawn ? '' : `m-${k} m-${k}-${v}`}" aria-hidden="true">${drawn ? '<canvas width="128" height="160"></canvas>' : `${pv ? `<i${bg(pv)}></i>` : ''}<i class="m"${bg(c)}></i>`}</span><em>${k === 'look' && v === 'auto' && V.plan.plain ? 'No filter' : esc(Array.isArray(l) ? l[0] : l)}</em></button>`).join('')}</div>`;
 }
 function vVisDraw() {
   const cs = document.querySelectorAll('#vtl .vvis canvas'), s = V.plan?.segs[V.sel], c = s && vClip(s.clip); if (!cs.length || !c?.thumb) return;
@@ -75,9 +75,9 @@ function vVisDraw() {
   for (const cv of cs) {
     const b = cv.closest('button').dataset, x = cv.getContext('2d'), W = cv.width, H = cv.height, lk = b.k === 'look' ? (b.v === 'auto' ? VLOOK[V.opt.look] : VFILT[b.v]) : null;
     try {
-      const [src, f] = gradeFor(im, lk?.[1] || 'none'), q = cropRect(srcW(src), srcH(src), W / H, { fx: 0.5, fy: 0.45 }); if ('filter' in x) x.filter = f; x.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H); if ('filter' in x) x.filter = 'none';
+      const [src, f] = gradeFor(im, lk?.[1] || 'none', b.k === 'look' && vLutOf({ look: b.v })), q = cropRect(srcW(src), srcH(src), W / H, { fx: 0.5, fy: 0.45 }); if ('filter' in x) x.filter = f; x.drawImage(src, q.x, q.y, q.w, q.h, 0, 0, W, H); if ('filter' in x) x.filter = 'none';
       const t = lk?.[2]; if (t) { x.save(); x.globalCompositeOperation = t[1]; x.globalAlpha = t[2]; x.fillStyle = t[0]; x.fillRect(0, 0, W, H); x.restore(); }
-      if (b.k === 'fx') drawFx(x, W, H, b.v, { still: true, seed: 5, t: 0.1, src: cv });
+      if (b.k === 'fx') drawFx(x, W, H, b.v, { still: true, seed: 5, t: FXM[b.v] ? 1.3 : 0.1, src: cv });
     } catch (e) { console.warn('picture', b.v, e.message); }
   }
 }
@@ -96,7 +96,7 @@ function vSkinPaint() {
   if (sh && k?.name === sh.getAttribute('aria-label')) sh.classList.add('still');
   if (same) { if ($('.vsbd', el)) $('.vsbd', el).scrollTop = k.top; rows.forEach((r, i) => { r.scrollLeft = k.x[i] || 0; }); if ($('.vedbar', el)) $('.vedbar', el).scrollLeft = k.bar; }
   else rows.forEach(r => { const on = r.querySelector('[aria-pressed=true]'); if (on && on.offsetLeft + on.offsetWidth > r.clientWidth) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); // opens at what is set
-  vFilmRun(); vArtThumbs();
+  vFilmRun(); vArtThumbs(); vTxtThumbs();
 }
 
 /* ----- desktop: what the side panel says while no tool is open ----- */
