@@ -168,6 +168,7 @@ class VlogPlayer {
     L = vLoopAt(vKfAt(L, t), t);
     if (L.kind === 'pip') return this.pip(L, t);
     if (L.kind === 'scene') return this.scene(L, t);
+    if (L.kind === 'draw') return vDrawLayer(this, L, t);
     if (L.kind === 'text' && this === V.poster && !this.playing && V.lsel === L.id) L = { ...L, anim: 'none', out: 'cut' }; // being edited: shown whole even where it is still coming in, so it can be seen and dragged
     const { ctx, W, H } = this, u = Math.min(W, H), lt = t - L.t0, inp = clamp(lt / 0.35, 0, 1), outp = clamp((L.t1 - t) / 0.25, 0, 1), ez = 1 - (1 - inp) ** 3;
     let a = vTxtOutA(L, t, outp) * clamp(L.op ?? 1, 0, 1), sc = L.size || 1, dx = 0, dy = 0, rot = (L.rot || 0) * Math.PI / 180, txt = L.text || '';
@@ -545,7 +546,7 @@ const vCapLines = () => `<p class="small muted">Fix any word. Leave a line empty
 /* ---------- timeline: scroll to scrub, tap a clip to trim, split, change speed, reverse, copy, move or delete ---------- */
 let PPS = 56; // pixels per second on the timeline; fewer for a long video (a plain edit), so a 10-minute clip isn't 30,000 px wide
 function vPaintTL() {
-  const el = $('#vtl'); if (!el || !V.plan) return; const P = V.plan, sel = V.sel ?? -1, s = P.segs[sel];
+  const el = $('#vtl'); if (!el || !V.plan) return; vDrawLeave(); const P = V.plan, sel = V.sel ?? -1, s = P.segs[sel];
   PPS = P.total > 120 ? Math.max(8, Math.round(56 * 120 / P.total)) : 56;
   const blocks = P.segs.map((g, i) => { const c = vClip(g.clip); return `<button class="tlc ${i === sel ? 'on' : ''} ${g.kind}" data-act="vSel" data-i="${i}" style="width:${Math.max(18, g.dur * PPS)}px;background-image:url('${c?.thumb || ''}')" aria-label="Clip ${i + 1}, ${g.dur.toFixed(1)} seconds">${V.ed ? vFilmTiles(g, Math.max(18, g.dur * PPS)) : ''}${vMarks(g, P.plain)}${i === sel ? `<span class="tldur" data-noi18n>${g.dur.toFixed(1)}s</span>` : ''}${i && g.tr && g.tr !== 'none' ? '<em class="trm" aria-hidden="true"></em>' : ''}${(g.cuts || []).map(c => `<i style="left:${c.at * PPS}px;width:${c.dur * PPS}px"></i>`).join('')}</button>`; }).join('');
   const sp = s ? (s.sp || 1) : 1, c = s && vClip(s.clip), isPhoto = c?.kind === 'photo';
@@ -555,6 +556,7 @@ function vPaintTL() {
       : V.tool === 'sfx' ? `<div class="tlopt"><div class="chips">${Object.entries(VSFX).map(([k, l]) => `<button data-act="vAddSfx" data-v="${k}">${l}</button>`).join('')}</div><p class="small muted">Tap to add at the white line. Made on your phone, free to use anywhere.</p></div>`
       : V.lsel && vLayer(V.lsel) ? vLayerPanel(vLayer(V.lsel))
       : V.tool === 'stk' ? vStkPanel()
+      : V.tool === 'draw' ? vDrawPanel()
       : V.tool === 'canvas' ? `<div class="tlopt"><span class="small muted">Shape</span><div class="chips">${Object.entries(VSHAPES).map(([k, l]) => `<button data-act="vCanvas" data-v="${k}" aria-pressed="${V.opt.preset === k || (k === 'reels' && ['shorts', 'status'].includes(V.opt.preset) && false)}">${l}</button>`).join('')}</div><span class="small muted">Background when a clip doesn't fill the shape</span><div class="chips">${Object.entries(VBG).map(([k, l]) => `<button data-act="vBg" data-v="${k}" aria-pressed="${(V.opt.bg || (V.opt.fit ? 'blur' : 'fill')) === k}">${l}</button>`).join('')}</div></div>`
       : !s ? '<p class="small muted">Scroll the timeline to scrub. Tap a clip to edit it, or add text and stickers at the white line.</p>'
       : ['tr', 'look', 'fx', 'kf'].includes(V.tool) ? (() => { const L = { tr: VTR, look: vLookList(), fx: VFX, kf: VKF }[V.tool], cur = s[V.tool] || (V.tool === 'look' ? 'auto' : 'none'); return `<div class="tlopt">${vVis(V.tool, L, cur, s)}${V.tool === 'look' ? vLookSld(s) + vLutBar(s) : V.tool === 'fx' ? vFxSld(s) : ''}${V.ed ? '' : `<div class="row"><button class="btn sm ghost" data-act="vSetAll" data-k="${V.tool}">Apply to all clips</button></div>`}${V.tool === 'tr' ? '<p class="small muted" style="margin:0">Plays as this clip starts.</p>' : ''}</div>`; })()
@@ -565,7 +567,7 @@ function vPaintTL() {
         <label class="sld"><span>Straighten<b id="vcA">${(cr.a || 0).toFixed(1)}°</b></span><input type="range" data-inp="vCropN" data-k="a" min="-15" max="15" step="0.5" value="${cr.a || 0}"></label>
         <div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-act="vCropTurn" data-d="-90">⟲ Rotate left</button><button class="btn sm" data-act="vCropTurn" data-d="90">⟳ Rotate right</button><button class="btn sm" data-act="vCropFlip" data-k="fh">⇋ Flip</button><button class="btn sm" data-act="vCropFlip" data-k="fv">⇵ Flip vertical</button></div>
         <div class="row">${V.ed ? '' : '<button class="btn sm ghost" data-act="vSetAll" data-k="crop">Apply to all clips</button>'}${s.crop ? '<button class="btn sm ghost" data-act="vCropReset">Reset</button>' : ''}</div></div>`; })()
-      : V.tool === 'speed' ? `<div class="tlopt"><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}${vSpeedExtra(s, c)}</div>`
+      : V.tool === 'speed' ? `<div class="tlopt"><div class="seg3">${[0.25, 0.5, 1, 1.5, 2, 3].map(x => `<button data-act="vSpeed" data-v="${x}" aria-pressed="${sp === x && !vCvHand(s.cv)}">${x}×</button>`).join('')}</div>${s.kind === 'talk' && sp !== 1 && !vCvHand(s.cv) ? '<p class="small muted">Voice changes pitch at this speed. Captions follow.</p>' : ''}${vSpeedExtra(s, c)}</div>`
       : V.tool === 'trim' || !V.tool ? (isPhoto ? `<div class="tlopt"><label class="sld"><span>Show for <b id="trD">${s.dur.toFixed(1)}s</b></span><input type="range" min="0.5" max="8" step="0.1" value="${s.dur}" data-chg="vTrimP"></label></div>`
         : `<div class="tlopt"><div id="vTrimBar"></div><p class="small muted" style="margin:0">Drag the yellow ends to trim, or drag the middle to use another part. Clip is ${c.dur.toFixed(1)}s long; ${s.dur.toFixed(1)}s of it plays in the ${P.plain ? 'video' : 'reel'}.</p></div>`)
       : `<p class="small muted">Clip ${sel + 1} of ${P.segs.length} · ${s.kind === 'talk' ? 'talking' : isPhoto ? 'photo' : 'B-roll'} · ${s.dur.toFixed(1)}s. Split cuts at the white line.</p>`;
@@ -576,6 +578,7 @@ function vPaintTL() {
     <div class="tlbar" role="toolbar" aria-label="Clip tools">
       <button data-act="vAddText">${TLI.text}Text</button>
       <button data-act="vTool" data-t="stk" aria-pressed="${V.tool === 'stk'}">${TLI.stk}Sticker</button>
+      <button data-act="vTool" data-t="draw" aria-pressed="${V.tool === 'draw'}">${TLI.draw}Draw</button>
       <button data-act="vTool" data-t="canvas" aria-pressed="${V.tool === 'canvas'}">${TLI.canvas}Canvas</button>
       <button data-act="vTool" data-t="voice" aria-pressed="${V.tool === 'voice'}">${TLI.mic}Voiceover</button>
       <button data-act="vTool" data-t="sfx" aria-pressed="${V.tool === 'sfx'}">${TLI.sfx}Sound FX</button>
@@ -601,7 +604,7 @@ function vPaintTL() {
       <button data-act="vDelSeg" ${s && P.segs.length > 1 ? '' : 'disabled'}>${TLI.del}Delete</button>
     </div>
     ${panel}`;
-  vStabRun(); vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel)); if (V.ed) vEdMounted(); vSkinPaint();
+  vStabRun(); vMountTrim(s, c); if (V.asel) vMountATrim(vAud(V.asel)); if (V.ed) vEdMounted(); vSkinPaint(); vDrawMount(); vCvMount(s, c);
   const sc = $('#tlS'); sc.scrollLeft = vXAt(V.tlT || 0); vEdCtl();
   let raf = 0; sc.onscroll = () => { if (V.player) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!V.plan) return; V.tlT = clamp(vTAt(sc.scrollLeft), 0, P.total - 0.01); const l = $('#tlT'); if (l) l.textContent = fmtT(V.tlT); V.poster?.frame(V.tlT, false); clearTimeout(vSeekT); vSeekT = setTimeout(() => vSeekPv(V.tlT), 160); }); };
 }
@@ -623,7 +626,7 @@ const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}
 const TLI = Object.fromEntries(Object.entries({
   trim: '<path d="M7 4v16M17 4v16M7 8h10M7 16h10"/>', speed: '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/>', rev: '<path d="M9 7H4V2"/><path d="M4.5 7A8 8 0 1 1 4 13"/>',
   tr: '<path d="M4 5h7v14H4zM13 5h7v14h-7z"/><path d="M9 12h6"/>', look: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>', fx: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>', kf: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>',
-  text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
+  text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', stk: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', draw: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M14.5 6l3 3"/><path d="M13 20h7"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><rect x="7" y="6" width="10" height="12" rx="1.5"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', sfx: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', pip: '<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="7" rx="1.5"/>',
   nr: '<path d="M3 12h2M7 9v6M11 5v14M15 8v8"/><path d="M18 15l4 4M22 15l-4 4"/>', stab: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M3 8v8M21 8v8M8 3h8M8 21h8"/>',
   vol: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/>', frz: '<path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>',
@@ -647,19 +650,21 @@ A.vSplit = () => {
   vEdit(P => {
     const sp = s.sp || 1, a = { ...s, dur: lt, cuts: (s.cuts || []).filter(c => c.at < lt - 0.2).map(c => ({ ...c, dur: Math.min(c.dur, lt - c.at) })) };
     const b = { ...s, dur: s.dur - lt, cuts: (s.cuts || []).filter(c => c.at >= lt).map(c => ({ ...c, at: c.at - lt })) };
-    if (s.frz) b.in = s.in; else if (s.rev) { a.in = s.in + (s.dur - lt) * sp; b.in = s.in; } else b.in = s.cv && VCURVE[s.cv]?.[1] ? s.in + vCurvePos(s.cv, lt / s.dur) * s.dur * sp : s.in + lt * sp;
-    delete a.cv; delete b.cv; a.aout = 'none'; b.ain = 'none'; a.fo = 0; b.fi = 0; // a speed curve, animation or fade belongs to the whole clip
+    if (s.frz) b.in = s.in; else if (s.rev) { a.in = s.in + (s.dur - lt) * sp; b.in = s.in; } else b.in = vCv(s) ? s.in + vCurvePos(s.cv, lt / s.dur) * s.dur * sp : s.in + lt * sp;
+    delete a.cv; delete b.cv; a.aout = 'none'; b.ain = 'none'; a.fo = 0; b.fi = 0; // a ready-made speed curve, animation or fade belongs to the whole clip
+    if (vCvHand(vCv(s))) vCvSplit(s, a, b, lt); // a curve shaped by hand carries on across the cut
     P.segs.splice(i, 1, a, b); V.sel = i + 1;
   });
   toast('Split');
 };
-A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel], old = s.sp || 1; s.dur = s.dur * old / v; s.sp = v; for (const c of s.cuts || []) c.at = c.at * old / v; }); };
+A.vSpeed = d => { const v = +d.v; vEdit(P => { const s = P.segs[V.sel]; if (vCvHand(s.cv)) { vCvOff(s); delete s.cv; } const old = s.sp || 1; s.dur = s.dur * old / v; s.sp = v; for (const c of s.cuts || []) c.at = c.at * old / v; }); };
 const vLayer = id => V.layers.find(L => L.id === id);
 function vLayerPanel(L) {
   const P = V.plan, C = vKfAt(L, V.tlT || 0), len = L.t1 - L.t0, full = L.kind === 'scene' && L.scn !== 'stamp', chips = (k, list, cur) => `<div class="chips">${Object.entries(list).map(([v, l]) => `<button data-act="vLSet" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${Array.isArray(l) ? l[0] : l}</button>`).join('')}</div>`;
   return `<div class="tlopt lpanel">${L.kind === 'text' || L.art || L.kind === 'scene' && L.scn !== 'bars' && L.scn !== 'cam' ? `<input type="text" value="${esc(L.text)}" data-chg="vLText" maxlength="160" aria-label="Text">${L.sub ? `<input type="text" value="${esc(L.sub)}" data-chg="vLSub" data-k="sub" maxlength="120" aria-label="Second line">` : ''}` : ''}
     ${L.kind === 'pip' && !L.cut ? `<span class="small muted">Shape</span>${chips('shape', VSHAPE, L.shape || 'round')}<label class="ck"><input type="checkbox" data-chg="vLBorder" ${L.border !== false ? 'checked' : ''}> White border</label>` : ''}
-    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${L.kind === 'text' ? vTxtTiles(L) : chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : L.art ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', none: 'Still' } : { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', neon: 'Flicker', none: 'Still' }, L.anim)}<span class="small muted">Keeps moving</span>${chips('loop', VLOOP, L.loop || 'none')}`}
+    ${L.kind === 'draw' ? vDrawLayerExtra(L) : ''}
+    ${L.kind === 'scene' ? '' : `<span class="small muted">Animation</span>${L.kind === 'text' ? vTxtTiles(L) : chips('anim', L.kind === 'pip' ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', none: 'Still' } : L.kind === 'draw' ? VDRAW_ANIM : L.art ? { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', none: 'Still' } : { pop: 'Pop', fade: 'Fade', slide: 'Slide up', bounce: 'Bounce', zoom: 'Zoom', neon: 'Flicker', none: 'Still' }, L.anim)}<span class="small muted">Keeps moving</span>${chips('loop', VLOOP, L.loop || 'none')}`}
     ${L.art && VART_TINT.includes(L.art) ? `<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
     ${L.kind === 'text' ? `<span class="small muted">Style</span>${chips('style', VTS, L.style)}<span class="small muted">Font</span>${vFontRow(L)}<div class="row swr">${VTC.map(c => `<button class="sw8" data-act="vLSet" data-k="color" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${L.color === c}"></button>`).join('')}</div>` : ''}
     ${full ? '' : `<label class="sld"><span>Size <b>${Math.round((C.size || 1) * 100)}%</b></span><input type="range" min="0.4" max="2.5" step="0.05" value="${C.size || 1}" data-chg="vLNum" data-k="size"></label>
@@ -769,7 +774,7 @@ A.vCropN = (d, el) => {
   V.poster?.frame(V.tlT || 0, false);
 };
 A.vSetAll = d => { const v = V.plan.segs[V.sel]?.[d.k], la = V.plan.segs[V.sel]?.lookAmt, fa = V.plan.segs[V.sel]?.fxAmt; vEdit(P => P.segs.forEach((g, i) => { if (d.k === 'look') g.lookAmt = la; if (d.k === 'fx') g.fxAmt = fa; if (d.k !== 'tr' || i > 0) g[d.k] = v && typeof v === 'object' ? { ...v } : v; })); toast('Applied to all clips'); };
-A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; s.rev = !s.rev; s.cuts = []; delete s.cv; });
+A.vRev = () => vEdit(P => { const s = P.segs[V.sel]; vCvOff(s); s.rev = !s.rev; s.cuts = []; delete s.cv; });
 A.vDup = () => vEdit(P => { const s = P.segs[V.sel]; P.segs.splice(V.sel + 1, 0, JSON.parse(JSON.stringify(s))); V.sel++; });
 A.vMove = d => vEdit(P => { const i = V.sel, j = i + +d.d; [P.segs[i], P.segs[j]] = [P.segs[j], P.segs[i]]; V.sel = j; });
 A.vDelSeg = () => vEdit(P => { P.segs.splice(V.sel, 1); V.sel = -1; V.tool = null; });
@@ -789,6 +794,7 @@ function vMountTrim(s, c) {
     onInput: (a, b, edge) => vPeek?.show(edge === 'b' ? b - 0.04 : a),
     onChange: (a, b, edge) => {
       if (Math.abs(a - s.in) < 0.01 && Math.abs((b - a) / sp - s.dur) < 0.01) return;
+      if (vCvHand(vCv(s))) return vCvTrim(s, a, b, edge);
       vEdit(() => { s.in = a; s.dur = (b - a) / sp; s.cuts = (s.cuts || []).filter(x => x.at < s.dur - 0.5); V.tlT = edge === 'b' ? s.start + s.dur - 0.05 : s.start; });
     },
   });
@@ -885,7 +891,7 @@ function vModeSet(plain, force) {
   V.layers = V.layers.filter(L => !L.tpl); vSaveOpt(); return true;
 }
 A.vPick = () => $('#vpick').click();
-A.vClear = d => { if (d) vdForget(); else vdLeave(); vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.tripPlace = ''; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
+A.vClear = d => { V.drw = null; if (d) vdForget(); else vdLeave(); vDropReel(); V.clips.forEach(c => URL.revokeObjectURL(c.url)); V.clips = []; V.tripPlace = ''; V.words.clear(); V.subs.clear(); vPaintClips(); vPaintOpts(); vPaintRight(); };
 A.vDel = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; URL.revokeObjectURL(c.url); V.clips = V.clips.filter(x => x !== c); vPaintClips(); vRebuild(); };
 A.vRole = d => { V.manual = false; V.sel = -1; const c = vClip(d.id); if (!c) return; c.role = d.r; vPaintClips(); vPaintOpts(); vRebuild(); };
 A.vStyle = d => { V.opt.style = d.s; V.opt.tpl = ''; V.layers = V.layers.filter(L => !L.tpl); Object.assign(V.opt, pickStyle(d.s)); vSaveOpt(); vPaintStyles(); vPaintOpts(); vRebuild(); vqPicked(); };

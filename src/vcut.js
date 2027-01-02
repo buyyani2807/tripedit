@@ -163,7 +163,7 @@ function vClipPanel(tool, s, c) {
 }
 function vSpeedExtra(s, c) {
   if (c?.kind === 'photo') return '';
-  return `<span class="small muted">Speed curve</span>${s.rev ? '<p class="small muted">Turn off Reverse to use a speed curve.</p>' : vChips('vCurve', 'cv', VCURVE, s.cv || 'none')}${s.cv ? `<p class="small muted">The clip keeps its length; it rushes and slows inside it.${s.kind === 'talk' ? ' Voices change pitch with the speed.' : ''}</p>` : ''}`;
+  return `<span class="small muted">Speed curve</span>${s.rev ? '<p class="small muted">Turn off Reverse to use a speed curve.</p>' : vCvPanel(s)}${s.cv && !vCvHand(s.cv) ? `<p class="small muted">The clip keeps its length; it rushes and slows inside it.${s.kind === 'talk' ? ' Voices change pitch with the speed.' : ''}</p>` : ''}`;
 }
 function vLayerExtra(L) {
   const C = vKfAt(L, V.tlT || 0), here = vKfHere(L), n = L.kf?.length || 0, pip = L.kind === 'pip';
@@ -193,22 +193,23 @@ A.vAdjN = (d, el) => {
 A.vAdjReset = () => vEdit(P => { delete P.segs[V.sel].adj; });
 A.vCurve = d => {
   const s = vCur(); if (!s) return; if (s.rev) return toast('Turn off Reverse first');
-  vEdit(P => { const g = P.segs[V.sel]; if (d.v === 'none') delete g.cv; else g.cv = d.v; });
+  if (d.v === 'hand') return vCvStart(s);
+  vEdit(P => { const g = P.segs[V.sel]; vCvOff(g); if (d.v === 'none') delete g.cv; else g.cv = d.v; });
 };
 /* freeze frame: the picture at the white line holds for 2 seconds; the clip carries on after it */
 A.vFreeze = () => {
   const P = V.plan; if (!P) return; const t = V.tlT || 0, i = V.sel >= 0 && P.segs[V.sel] && t >= P.segs[V.sel].start - 0.01 && t <= P.segs[V.sel].start + P.segs[V.sel].dur + 0.01 ? V.sel : vSegAt(t), s = P.segs[i];
   if (!s || vClip(s.clip)?.kind === 'photo') return toast('Freeze works on video clips. Put the white line on one.');
-  const lt = clamp(t - s.start, 0, s.dur), sp = s.sp || 1, cv = !s.rev && s.cv && VCURVE[s.cv]?.[1] ? s.cv : '';
+  const lt = clamp(t - s.start, 0, s.dur), sp = s.sp || 1, cv = vCv(s);
   const at = s.frz ? s.in : s.rev ? s.in + (s.dur - lt) * sp : cv ? s.in + vCurvePos(cv, lt / s.dur) * s.dur * sp : s.in + lt * sp;
   vEdit(P => {
-    const fr = { ...JSON.parse(JSON.stringify(s)), frz: 1, in: at, dur: 2, sp: 1, cuts: [], tr: 'none', ain: 'none', aout: 'none' }; delete fr.cv; delete fr.rev;
+    const fr = { ...JSON.parse(JSON.stringify(s)), frz: 1, in: at, dur: 2, sp: 1, cuts: [], tr: 'none', ain: 'none', aout: 'none' }; delete fr.cv; delete fr.rev; delete fr.sp0;
     if (lt < 0.15) { P.segs.splice(i, 0, fr); V.sel = i; }
     else if (s.dur - lt < 0.15) { P.segs.splice(i + 1, 0, fr); V.sel = i + 1; }
     else {
       const a = { ...s, dur: lt, aout: 'none', cuts: (s.cuts || []).filter(c => c.at < lt - 0.2).map(c => ({ ...c, dur: Math.min(c.dur, lt - c.at) })) }, b = { ...s, dur: s.dur - lt, ain: 'none', tr: 'none', cuts: (s.cuts || []).filter(c => c.at >= lt).map(c => ({ ...c, at: c.at - lt })) };
       if (s.frz) { /* both halves stay frozen on the same picture */ } else if (s.rev) { a.in = s.in + (s.dur - lt) * sp; b.in = s.in; } else b.in = at;
-      if (cv) { delete a.cv; delete b.cv; }
+      if (cv) { delete a.cv; delete b.cv; } if (vCvHand(cv)) vCvSplit(s, a, b, lt);
       P.segs.splice(i, 1, a, fr, b); V.sel = i + 1;
     }
     V.tool = null; V.tlT = P.segs.slice(0, V.sel).reduce((x, g) => x + g.dur, 0) + 0.3;

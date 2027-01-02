@@ -13,8 +13,8 @@ const VEI = Object.fromEntries(Object.entries({
   cc: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.5 2.5 0 1 0 0 3.6M17.5 10.2a2.5 2.5 0 1 0 0 3.6"/>', hook: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   auto: '<path d="M5 19L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3 1.3.7-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>', file: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M10 17v-5l5-1v5"/>',
 }).map(([k, d]) => [k, `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
-const VED_TITLE = { voice: 'Voiceover', sfx: 'Sound FX', stk: 'Stickers', canvas: 'Format', tr: 'Transition', look: 'Filter', fx: 'Effects', kf: 'Zoom', vol: 'Volume', anim: 'Animation', adj: 'Adjust', nr: 'Remove noise', stab: 'Steady', crop: 'Crop', speed: 'Speed', music: 'Music', hook: 'Hook text', caps: 'Captions', edits: 'Auto edit', exp: 'Export' };
-const VED_GLOBAL = ['voice', 'sfx', 'stk', 'canvas', 'music', 'hook', 'caps', 'edits', 'exp']; // tools that aren't about one clip
+const VED_TITLE = { voice: 'Voiceover', sfx: 'Sound FX', stk: 'Stickers', draw: 'Draw', canvas: 'Format', tr: 'Transition', look: 'Filter', fx: 'Effects', kf: 'Zoom', vol: 'Volume', anim: 'Animation', adj: 'Adjust', nr: 'Remove noise', stab: 'Steady', crop: 'Crop', speed: 'Speed', music: 'Music', hook: 'Hook text', caps: 'Captions', edits: 'Auto edit', exp: 'Export' };
+const VED_GLOBAL = ['voice', 'sfx', 'stk', 'draw', 'canvas', 'music', 'hook', 'caps', 'edits', 'exp']; // tools that aren't about one clip
 function vEdBody(on) { document.body.classList.toggle('ved', !!on); }
 const vEdFmt = () => { const p = VPRESET[V.opt.preset]; const shape = VSHAPES[V.opt.preset] || '9:16'; const q = V.quse; return `${shape} · ${vExpName(q?.k || 1, p)}${q?.fps > 30 ? ' · 60' : ''}`; };
 function vEdHtml(pre, cw, ch) {
@@ -52,20 +52,20 @@ function vEdBar(s, sel, P, isPhoto) {
       ${vEdBtn('vDup', TLI.dup, 'Copy')}${vEdBtn('vMove', TLI.left, 'Left', `data-d="-1" ${sel > 0 ? '' : 'disabled'}`)}${vEdBtn('vMove', TLI.right, 'Right', `data-d="1" ${sel < P.segs.length - 1 ? '' : 'disabled'}`)}`;
   if (V.bar === 'audio') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Audio</span>${T('music', VEI.audio, 'Music')}${T('voice', TLI.mic, 'Record')}${T('sfx', TLI.sfx, 'Sound FX')}${vEdBtn('vAudFile', VEI.file, 'Sound file')}`;
   if (V.bar === 'text') return `${back('vEdBar', 'Back to all tools')}<span class="vedlbl">Text</span>${vEdBtn('vAddText', VEI.addtext, 'Add text')}${T('hook', VEI.hook, 'Hook text')}${T('caps', VEI.cc, 'Captions')}${T('stk', TLI.stk, 'Stickers')}`;
-  return `${vEdBtn('vEdPick', VEI.edit, 'Edit')}${vEdBtn('vEdBar', VEI.audio, 'Audio', 'data-b="audio"')}${vEdBtn('vEdBar', TLI.text, 'Text', 'data-b="text"')}${T('stk', TLI.stk, 'Stickers')}${vEdBtn('vAddPip', TLI.pip, 'Overlay')}
+  return `${vEdBtn('vEdPick', VEI.edit, 'Edit')}${vEdBtn('vEdBar', VEI.audio, 'Audio', 'data-b="audio"')}${vEdBtn('vEdBar', TLI.text, 'Text', 'data-b="text"')}${T('stk', TLI.stk, 'Stickers')}${T('draw', TLI.draw, 'Draw')}${vEdBtn('vAddPip', TLI.pip, 'Overlay')}
     ${vEdBtn('vToolAt', TLI.fx, 'Effects', 'data-t="fx"')}${vEdBtn('vToolAt', TLI.look, 'Filters', 'data-t="look"')}${vEdBtn('vToolAt', TLI.adj, 'Adjust', 'data-t="adj"')}${T('caps', VEI.cc, 'Captions')}${T('canvas', TLI.canvas, 'Format')}${T('edits', VEI.auto, V.plan?.plain ? 'More' : 'Auto edit')}`;
 }
 /* the timeline area of the editor: timeline, then either a tool panel (sheet) or the clip's trim bar + tool row */
 function vEdTL(tlBox, panel, s, c, sel, P, isPhoto) {
   const sheet = V.asel && vAud(V.asel) ? 'sound' : V.lsel && vLayer(V.lsel) ? 'layer' : V.tool && V.tool !== 'trim' && (s || VED_GLOBAL.includes(V.tool)) ? V.tool : null;
-  $('#vright')?.classList.toggle('hasSheet', !!sheet);
+  $('#vright')?.classList.toggle('hasSheet', !!sheet); $('#vright')?.classList.toggle('drawing', sheet === 'draw');
   const addSound = !V.audio.length && !vMusOn() && !sheet ? `<button class="vedaddsnd" data-act="vEdBar" data-b="audio">♪ Add music, voice or sound</button>` : '';
   const tl = `<div class="tlwrap ved">${tlBox}${addSound}</div>`;
   const bar = `<div class="tlbar vedbar" role="toolbar" aria-label="${s ? 'Clip tools' : 'Tools'}">${vEdBar(s, sel, P, isPhoto)}</div>`;
   if (sheet) {
-    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? L.cut ? 'Sticker' : 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
+    const L = sheet === 'layer' && vLayer(V.lsel), title = sheet === 'sound' ? 'Sound' : L ? (L.kind === 'pip' ? L.cut ? 'Sticker' : 'Overlay' : L.kind === 'sticker' ? 'Sticker' : L.kind === 'scene' ? 'Travel scene' : L.kind === 'draw' ? 'Drawing' : 'Text') : sheet === 'edits' && V.plan?.plain ? 'More' : VED_TITLE[sheet] || 'Edit';
     const body = ['music', 'hook', 'caps', 'edits', 'exp'].includes(sheet) && !V.asel && !V.lsel ? vEdPanel(sheet) : panel;
-    const all = ['look', 'fx', 'kf', 'tr', 'adj', 'crop'].includes(sheet) && P.segs.length > 1 ? `<button class="vsall" data-act="vSetAll" data-k="${sheet}">Apply to all clips</button>` : '';
+    const all = ['look', 'fx', 'kf', 'tr', 'adj', 'crop'].includes(sheet) && P.segs.length > 1 ? `<button class="vsall" data-act="vSetAll" data-k="${sheet}">Apply to all clips</button>` : sheet === 'draw' ? vDrawHead() : '';
     // on a wide screen the tools stay on the left while a panel is open; on a phone the panel takes their place (CSS)
     return `${tl}<section class="vsheet${L ? ' lay' : ''}" aria-label="${esc(title)}"><div class="vshd"><b>${esc(title)}${s && !VED_GLOBAL.includes(sheet) && !V.asel && !V.lsel ? ` <span class="muted">· clip ${sel + 1}</span>` : ''}</b>${all}<button class="vsok" data-act="vSheetDone" aria-label="Done">${ico('check', 20)}</button></div><div class="vsbd">${body}</div></section>${bar}`;
   }
