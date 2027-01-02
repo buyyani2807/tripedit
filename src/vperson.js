@@ -253,7 +253,7 @@ A.vCbg = async d => {
   vEdit(P => { const s = P.segs[V.sel]; delete s.cbp; if (d.v === 'off') delete s.cbg; else s.cbg = d.v; if (id) s.cbp = id; });
 };
 /* big words across the middle of the picture, behind whoever is there */
-A.vAddBeh = async () => { vPause(); const t = await askText('Text behind the person', ''); if (!t) return; vNewLayer({ kind: 'text', text: t, style: 'shadow', font: 'poster', color: '#ffffff', anim: 'fade', beh: 1, x: 0.5, y: 0.36, size: 2.2 }); };
+A.vAddBeh = async () => { vPause(); const t = await askText('Text behind the person', ''); if (!t) return; vNewLayer({ kind: 'text', text: t, style: 'shadow', font: 'poster', color: '#ffffff', anim: 'fade', beh: 1, x: 0.5, y: 0.36, size: 2.2 }); ttlFonts(V.layers).then(() => V.poster?.frame(V.tlT || 0, false)); };
 function vPsnLayer(L) {
   if (L.kind === 'scene' && L.scn !== 'stamp') return ''; const vid = L.kind === 'pip' && !L.cut;
   return `${vid ? `<label class="ck"><input type="checkbox" data-chg="vLPsn" data-k="cutp" ${L.cutp ? 'checked' : ''}> Cut out the person</label>` : ''}<label class="ck"><input type="checkbox" data-chg="vLPsn" data-k="beh" ${L.beh ? 'checked' : ''}> Behind the person in the video</label>
