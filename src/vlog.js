@@ -459,7 +459,7 @@ function vFlatten(plan) {
   for (const s of plan.segs) { s.sp = s.sp || 1; for (const c of s.cuts || []) if (c.at == null) c.at = c.start - s.start; s.start = t; for (const c of s.cuts || []) c.start = t + c.at; t += s.dur; }
   const total = plan.max ? Math.min(t, plan.max) : t, shots = [];
   plan.segs.forEach((s, si) => {
-    const cv = !s.rev && !s.frz && s.cv && VCURVE[s.cv]?.[1] ? s.cv : '';
+    const cv = s.frz ? '' : vCv(s);
     const src = lt => s.frz ? s.in : s.rev ? s.in + (s.dur - lt) * s.sp : cv ? s.in + vCurvePos(cv, lt / s.dur) * s.dur * s.sp : s.in + lt * s.sp; // source time of a point inside the segment
     const piece = (a, b) => shots.push({ clip: s.clip, in: s.rev ? src(b - s.start) : src(a - s.start), start: a, dur: b - a, zoom: s.zoom || 1, still: s.still, roll: s.kind === 'roll' ? 1 : 0, sp: s.sp, rev: s.rev, si, cv, sdur: s.dur, sin: s.in, soff: a - s.start, frz: s.frz ? 1 : 0 });
     if (s.kind === 'roll') { if (s.clip) piece(s.start, Math.min(s.start + s.dur, total)); return; }
@@ -475,17 +475,21 @@ function vFlatten(plan) {
 /* speed curves (Montage, Hero, Bullet…): the speed changes inside one clip. The clip keeps its length on the reel and the
    same stretch of footage; only how fast it moves through it changes. Points are relative speeds, evenly spaced. */
 const VCURVE = { none: ['None'], ramp: ['Ramp', [1.9, 1.5, 0.8, 0.7, 0.8, 1.5]], montage: ['Montage', [1.8, 1.8, 0.35, 0.35, 1.8, 1.8]], hero: ['Hero', [2, 2, 2, 0.2, 2, 2, 2]], bullet: ['Bullet', [2.6, 2.6, 0.2, 0.2, 0.2, 2.6]], jump: ['Jump cut', [0.5, 0.5, 3, 0.5, 0.5]], flashin: ['Flash in', [3.5, 2.5, 1, 0.8, 0.8]], flashout: ['Flash out', [0.8, 0.8, 1, 2.5, 3.5]] };
-const vCurveTabs = new Map(), VCN = 128;
+/* a clip's speed curve, if it has one that applies: a name from VCURVE, or a curve shaped by hand (src/vcurve.js), written as
+   "u:x,speed;x,speed…" with x = place in the clip's footage (0..1) and real speeds. Its clip gets longer or shorter with it. */
+const vCvHand = id => typeof id === 'string' && id.startsWith('u:'), vCv = s => !s.rev && s.cv && (VCURVE[s.cv]?.[1] || vCvHand(s.cv)) ? s.cv : '';
+const vCurveTabs = new Map(), VCN = 128, VCN2 = 256;
 function vCurveTab(id) { // cumulative position (0..1) through the footage at VCN+1 points, and the speed there (mean 1)
   if (vCurveTabs.has(id)) return vCurveTabs.get(id);
+  if (vCvHand(id)) { const t = vCvTab(vCvPts(id)); if (vCurveTabs.size > 60) vCurveTabs.clear(); vCurveTabs.set(id, t); return t; }
   const pts = VCURVE[id]?.[1]; if (!pts) return null; const r = [], cum = [0];
   for (let i = 0; i <= VCN; i++) { const x = i / VCN * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(x)); r.push(pts[k] + (pts[k + 1] - pts[k]) * (x - k)); }
   for (let i = 1; i <= VCN; i++) cum.push(cum[i - 1] + (r[i - 1] + r[i]) / 2);
   const tot = cum[VCN], t = { pos: cum.map(v => v / tot), rate: r.map(v => v * VCN / tot) }; vCurveTabs.set(id, t); return t;
 }
-function vCurvePos(id, q) { const t = vCurveTab(id); if (!t) return q; q = clamp(q, 0, 1) * VCN; const k = Math.min(VCN - 1, Math.floor(q)); return t.pos[k] + (t.pos[k + 1] - t.pos[k]) * (q - k); }
-function vCurveInv(id, p) { const t = vCurveTab(id); if (!t) return p; p = clamp(p, 0, 1); let lo = 0, hi = VCN; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t.pos[m] <= p) lo = m; else hi = m; } const a = t.pos[lo], b = t.pos[hi]; return (lo + (b > a ? (p - a) / (b - a) : 0)) / VCN; }
-function vCurveRate(id, q) { const t = vCurveTab(id); return t ? t.rate[Math.round(clamp(q, 0, 1) * VCN)] : 1; }
+function vCurvePos(id, q) { const t = vCurveTab(id); if (!t) return q; const n = t.pos.length - 1; q = clamp(q, 0, 1) * n; const k = Math.min(n - 1, Math.floor(q)); return t.pos[k] + (t.pos[k + 1] - t.pos[k]) * (q - k); }
+function vCurveInv(id, p) { const t = vCurveTab(id); if (!t) return p; p = clamp(p, 0, 1); const n = t.pos.length - 1; let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t.pos[m] <= p) lo = m; else hi = m; } const a = t.pos[lo], b = t.pos[hi]; return (lo + (b > a ? (p - a) / (b - a) : 0)) / n; }
+function vCurveRate(id, q) { const t = vCurveTab(id); return t ? t.rate[Math.round(clamp(q, 0, 1) * (t.rate.length - 1))] : 1; }
 /* where in the clip's own footage a shot is, lt seconds into it (speed, speed curve, freeze frame) */
 function vSrcAt(sh, lt) { if (sh.frz) return sh.in; if (sh.cv) return sh.sin + vCurvePos(sh.cv, (sh.soff + lt) / sh.sdur) * sh.sdur * sh.sp; return sh.in + lt * (sh.sp || 1); }
 function itemTime(id) { return V.clips.find(c => c.id === id)?.time; }
@@ -512,7 +516,7 @@ function vCaptionTrack(plan) {
     if (s.kind !== 'talk') continue;
     const k = s.clip + ':' + lang + ':' + V.opt.model, words = V.words.get(k) || [], tr = V.subs.get(k) || [];
     if (s.rev || s.frz) continue; const sp = s.sp || 1, span = s.dur * sp; // reversed speech and freeze frames get no captions
-    const cv = s.cv && VCURVE[s.cv]?.[1] ? s.cv : '', at = x => s.start + (cv ? vCurveInv(cv, clamp(x - s.in, 0, span) / span) * s.dur : clamp(x - s.in, 0, span) / sp); // footage time -> reel time
+    const cv = vCv(s), at = x => s.start + (cv ? vCurveInv(cv, clamp(x - s.in, 0, span) / span) * s.dur : clamp(x - s.in, 0, span) / sp); // footage time -> reel time
     for (const w of words) { const m = (w.t0 + w.t1) / 2; if (m < s.in || m >= s.in + span || FILLER.test(cleanWord(w.text)) && V.opt.fillers) continue; out.push({ t0: at(w.t0), t1: at(w.t1), text: vScriptText(w.text), key: k + ':' + w.t0 }); }
     for (const w of tr) { const a = Math.max(w.t0, s.in), b = Math.min(w.t1, s.in + span); if (b - a < 0.25) continue; const prev = subs[subs.length - 1]; if (prev && prev.text === w.text && Math.abs(prev.t1 - at(a)) < 0.3) { prev.t1 = at(b); continue; } subs.push({ t0: at(a), t1: at(b), text: w.text }); }
   }
@@ -582,11 +586,11 @@ async function vMixAudio(plan, onProg, level = 1) {
     for (const s of [...talkSegs, ...rollSegs].filter(x => x.clip === id)) {
       if (s.start >= plan.total) continue;
       const sp = s.sp || 1, span = s.dur * sp, src = oc.createBufferSource(), g = oc.createGain(); src.connect(g); g.connect(s.kind === 'talk' ? hp : oc.destination);
-      const a = s.start, b = Math.min(plan.total, s.start + s.dur), cv = !s.rev && s.cv && VCURVE[s.cv]?.[1] ? s.cv : '', fx = s.vfx && s.vfx !== 'none' ? s.vfx : ''; let off = s.in;
+      const a = s.start, b = Math.min(plan.total, s.start + s.dur), cv = vCv(s), fx = s.vfx && s.vfx !== 'none' ? s.vfx : ''; let off = s.in;
       if (s.nr) { onProg && onProg('Taking out the background noise…'); const cl = await vClean(ab, id, s.in, span, s.nr); src.buffer = s.rev ? vReverseBuf(cl, 0, span) : cl; off = 0; }
       else if (s.rev) { src.buffer = vReverseBuf(ab, s.in, span); off = 0; } else if (fx) { src.buffer = vSliceBuf(ab, s.in, span); off = 0; } else src.buffer = ab;
       if (fx) src.buffer = await vVoiceFx(src.buffer, fx);
-      if (cv) { const n = 64, r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = clamp(vCurveRate(cv, i / (n - 1)) * sp, 0.05, 16); src.playbackRate.setValueCurveAtTime(r, a, s.dur); }
+      if (cv) { const n = vCvHand(cv) ? VCN2 + 1 : 64, r = new Float32Array(n); for (let i = 0; i < n; i++) r[i] = clamp(vCurveRate(cv, i / (n - 1)) * sp, 0.05, 16); src.playbackRate.setValueCurveAtTime(r, a, s.dur); }
       else src.playbackRate.value = sp;
       vFades(g.gain, a, b, s.vol ?? (s.kind === 'talk' ? 1 : 0), s.fi, s.fo);
       src.start(a, off, cv ? vCurvePos(cv, (b - a) / s.dur) * span : (b - a) * sp);
