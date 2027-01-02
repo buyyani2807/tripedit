@@ -78,7 +78,7 @@ function vAnimXf(seg, lt, W, H) {
   }
   return a === 1 && s === 1 && !x && !y && !r ? null : { a, s, x, y, r };
 }
-function vDrawXf(ctx, img, xf, W, H) { ctx.save(); ctx.globalAlpha *= clamp(xf.a, 0, 1); ctx.translate(W / 2 + xf.x, H / 2 + xf.y); ctx.rotate(xf.r); ctx.scale(xf.s, xf.s); ctx.drawImage(img, -W / 2, -H / 2); ctx.restore(); }
+function vDrawXf(ctx, img, xf, W, H) { ctx.save(); ctx.globalAlpha *= clamp(xf.a, 0, 1); ctx.translate(W / 2 + xf.x, H / 2 + xf.y); ctx.rotate(xf.r); ctx.scale(xf.s, xf.s); ctx.drawImage(img, -W / 2, -H / 2, W, H); ctx.restore(); }
 /* Adjust: values −100…100 (vignette and fade 0…100). Brightness, contrast, saturation and hue use the canvas filter;
    warmth, tint, fade and vignette are painted on top, so they also work where the filter isn't supported (iPhone Safari). */
 const VADJ = { br: ['Brightness', -100, 100], ct: ['Contrast', -100, 100], sa: ['Saturation', -100, 100], wm: ['Warmth', -100, 100], tn: ['Tint', -100, 100], hu: ['Hue', -100, 100], fd: ['Fade', 0, 100], vg: ['Vignette', 0, 100] };
