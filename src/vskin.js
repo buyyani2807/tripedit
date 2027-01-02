@@ -9,8 +9,8 @@ const VFILM_H = 64;
 const vFilmW = c => clamp(Math.round(VFILM_H * ((c.w && c.h ? c.w / c.h : 0) || 0.5625)), 34, 114);
 /* the pictures for one piece of the timeline: each tile shows the frame nearest to its own moment (speed and reverse included) */
 function vFilmTiles(g, w) {
-  const f = VFILM.m.get(g.clip), c = vClip(g.clip); if (!f?.url || !c?.dur) return ''; const k = Math.min(400, Math.ceil(w / f.w)), span = g.frz ? 0 : g.dur * (g.sp || 1); let h = '';
-  for (let j = 0; j < k; j++) { const q = clamp((j + 0.5) * f.w / w, 0, 1), t = g.in + (g.rev ? 1 - q : q) * span; h += `<s style="background-position:${-f.w * clamp(Math.floor(t / c.dur * f.n), 0, f.n - 1)}px 0"></s>`; }
+  const f = VFILM.m.get(g.clip), c = vClip(g.clip); if (!f?.url || !c?.dur) return ''; const k = Math.min(400, Math.ceil(w / f.w)), span = g.frz ? 0 : g.dur * (g.sp || 1), cv = g.frz ? '' : vCv(g); let h = '';
+  for (let j = 0; j < k; j++) { const q = clamp((j + 0.5) * f.w / w, 0, 1), t = g.in + (g.rev ? 1 - q : cv ? vCurvePos(cv, q) : q) * span; h += `<s style="background-position:${-f.w * clamp(Math.floor(t / c.dur * f.n), 0, f.n - 1)}px 0"></s>`; }
   return `<span class="tlf" aria-hidden="true" style="--f:url('${f.url}');--fw:${f.w}px;--fs:${f.w * f.n}px ${VFILM_H}px">${h}</span>`;
 }
 const vFilmIdle = () => V.ed && V.plan && !V.player && !V.recording && !V.busy && !TRIM_FILM.busy && !document.hidden;
@@ -58,7 +58,7 @@ const VMK = {
   on: vMini('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/>'), off: vMini('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 10l4 4M21 10l-4 4"/>'),
 };
 function vMarks(g, plain) {
-  const m = [(g.sp || 1) !== 1 && `${g.sp}×`, g.rev && VMK.rev, g.cv && VMK.cv, g.frz && VMK.frz, g.vol === 0 ? VMK.off : !plain && (g.vol || 0) > 0 && g.kind !== 'talk' && VMK.on, g.fx && g.fx !== 'none' && VMK.fx].filter(Boolean);
+  const m = [(g.sp || 1) !== 1 && !vCvHand(g.cv) && `${+(+g.sp).toFixed(2)}×`, g.rev && VMK.rev, g.cv && VMK.cv, g.frz && VMK.frz, g.vol === 0 ? VMK.off : !plain && (g.vol || 0) > 0 && g.kind !== 'talk' && VMK.on, g.fx && g.fx !== 'none' && VMK.fx].filter(Boolean);
   return m.length ? `<span class="tlm" data-noi18n>${m.map(x => `<b>${x}</b>`).join('')}</span>` : '';
 }
 
